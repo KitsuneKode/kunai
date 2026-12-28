@@ -22,14 +22,21 @@ export default function AppleIcon() {
         width: "100%",
         height: "100%",
         display: "flex",
-        alignItems: "center",
+        // She stands on the edge: her shoulders are cut straight, and with room below they float.
+        alignItems: mascot.length > 0 ? "flex-end" : "center",
         justifyContent: "center",
         background: kunaiBrand.ink,
       }}
     >
       {mascot.length > 0 ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={mascot} alt="" width={150} height={150} style={{ objectFit: "contain" }} />
+        <img
+          src={mascot}
+          alt=""
+          width={184}
+          height={184}
+          style={{ objectFit: "contain", marginBottom: -12 }}
+        />
       ) : (
         <KunaiMark size={118} />
       )}

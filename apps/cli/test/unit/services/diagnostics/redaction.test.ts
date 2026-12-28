@@ -228,3 +228,17 @@ describe("Kunai's own identifiers survive redaction", () => {
     });
   });
 });
+
+test("an address and a signature written into the path are hidden", () => {
+  const shown = String(
+    redactDiagnosticValue(
+      "https://manifest.example.com/hls/ip/203.0.113.7/sig/AOq0QJ8wRQIhAK/file/index.m3u8",
+    ),
+  );
+  expect(shown).not.toContain("203.0.113.7");
+  expect(shown).not.toContain("AOq0QJ8wRQIhAK");
+  expect(shown).toContain("/file/index.m3u8");
+  expect(
+    String(redactDiagnosticValue("https://manifest.example.com/ip/2001%3Adb8%3A%3A1/id/a")),
+  ).not.toContain("2001");
+});

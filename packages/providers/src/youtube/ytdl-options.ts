@@ -1,5 +1,16 @@
 import { toYoutubeSubtitlePreferenceTokens } from "./subtitle-language";
 
+/** Exponential backoff for yt-dlp's own HTTP retries (1s -> 2s -> 4s -> ... -> 20s). */
+export const YOUTUBE_YTDLP_RETRY_SLEEP_EXPR = "http:exp=1:20";
+
+/**
+ * Exclude direct `googlevideo.com` media URLs from mpv's `ytdl_hook` so a
+ * failing direct URL (e.g. 403 after an IP change) returns immediately instead
+ * of spawning yt-dlp on a signed CDN URL, while keeping `ytdl_hook` loaded for
+ * watch-URL fallback in the same persistent mpv window.
+ */
+export const YOUTUBE_MPV_YTDL_HOOK_EXCLUDE_PATTERN = "%.googlevideo%.com/";
+
 export type YoutubeYtdlOptionsInput = {
   readonly cookiesFromBrowser?: string;
   readonly cookiesFile?: string;
@@ -157,11 +168,12 @@ export function joinMpvYtdlRawOptions(options: readonly string[]): string | unde
 }
 
 /**
- * mpv script-opts that stop mpv-ytdlautoformat from overriding Kunai's ytdl-format.
+ * mpv script-opts that stop mpv-ytdlautoformat from overriding Kunai's ytdl-format
+ * and keep ytdl_hook off direct googlevideo.com URLs.
  * @see https://github.com/Samillion/mpv-ytdlautoformat
  */
 export function buildYoutubeMpvScriptOpts(): string {
-  return "ytdlautoformat-domains=";
+  return `ytdlautoformat-domains=,ytdl_hook-exclude=${quoteMpvSuboptionValue(YOUTUBE_MPV_YTDL_HOOK_EXCLUDE_PATTERN)}`;
 }
 
 export function joinMpvScriptOpts(...parts: readonly (string | undefined)[]): string | undefined {

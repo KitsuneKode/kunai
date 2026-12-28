@@ -30,6 +30,7 @@ export function applySearchSelectionSessionRouting(
   container: Pick<Container, "stateManager">,
   result: SearchResult,
 ): ShellMode {
+  primeShareBootstrapStartSeconds(result.startSeconds);
   const state = container.stateManager.getState();
   const targetMode = resolveShellModeForSearchResult(result, state.mode);
   if (targetMode === state.mode) return targetMode;

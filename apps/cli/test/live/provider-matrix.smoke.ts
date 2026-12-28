@@ -199,6 +199,7 @@ type MatrixResult = {
   readonly skipped: boolean;
   readonly failureCodes: readonly string[];
   readonly resolveDurationMs?: number | null;
+  readonly prepareDurationMs?: number | null;
   readonly smokeDurationMs: number;
   readonly streamReachable?: boolean | null;
   readonly selectedSourceLabel?: string | null;
@@ -273,6 +274,7 @@ async function runMatrixEntry(entry: ProviderMatrixEntry): Promise<MatrixResult>
     skipped,
     failureCodes: stringArray(parsed.failureCodes),
     resolveDurationMs: numberOrNull(parsed.resolveDurationMs),
+    prepareDurationMs: numberOrNull(parsed.prepareDurationMs),
     smokeDurationMs: durationMs,
     streamReachable: booleanOrNull(parsed.streamReachable),
     selectedSourceLabel: stringOrNull(parsed.selectedSourceLabel),

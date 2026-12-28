@@ -195,3 +195,20 @@ export async function prepareLaunchSubtitles(
     localSubtitlePaths: new Set(localized.values()),
   };
 }
+
+/**
+ * What a window can open with right now: files already on disk. Remote ones
+ * start downloading into `files` and join once the video is open, so a slow
+ * subtitle server never holds back the picture.
+ */
+export function openWithSubtitlesOnDisk(
+  input: LaunchSubtitleInput,
+  files: SubtitleFiles,
+): Promise<PreparedLaunchSubtitles> {
+  const isRemote = (url: string) => isAllowedMpvUrl(url, "remote");
+  if (collectLaunchSubtitleFiles(input.subtitle, input.subtitleTracks).some(isRemote)) {
+    void prepareLaunchSubtitles(input, files);
+  }
+  const subtitle = input.subtitle && !isRemote(input.subtitle) ? input.subtitle : null;
+  return prepareLaunchSubtitles({ ...input, subtitle, subtitleTracks: undefined }, files);
+}

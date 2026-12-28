@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import {
   forgetPublishedCheckForTest,
   loadPublishedCheck,
+  peekPublishedCheck,
+  usePublishedCheckWhen,
 } from "@/services/playback/published-check";
 
 const NOW = Date.parse("2026-12-20T12:00:00.000Z");
@@ -42,6 +44,16 @@ describe("Kunai's daily check, as the app reads it", () => {
     expect(asked).toHaveLength(1);
     await loadPublishedCheck(fetchImpl, NOW + HOUR);
     expect(asked).toHaveLength(2);
+  });
+
+  test("orders nothing while Fix sources automatically is off, and does again once it is on", async () => {
+    const { fetchImpl } = answering(published("2026-12-20T04:00:00.000Z"));
+    let on = false;
+    usePublishedCheckWhen(() => on);
+    await loadPublishedCheck(fetchImpl, NOW);
+    expect(peekPublishedCheck(NOW)).toBeNull();
+    on = true;
+    expect(peekPublishedCheck(NOW)?.check.get("movy")).toBe(false);
   });
 
   test("a check from last week says nothing about today", async () => {

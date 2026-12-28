@@ -3,11 +3,59 @@ declare module "*/web/app.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/player.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/states.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/steady.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/talk.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/parts.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/elsewhere.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/stream.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/cards.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/episodes.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/places.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/search.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/settings.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/shelf.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/title.js" {
   const source: string;
   export default source;
 }

@@ -9,6 +9,11 @@ import {
 } from "@/domain/playback/playback-problem";
 
 describe("playback problem model", () => {
+  test("expiration before the first provider result is a timeout, not a missing episode", () => {
+    const problem = buildProviderResolveProblem({ attempts: [], startupExpired: true });
+    expect(problem.cause).toBe("provider-timeout");
+    expect(problem.recommendedAction).toBe("refresh");
+  });
   test("reports a local player launch failure without suggesting provider recovery", () => {
     const problem = buildLocalPlaybackFailureProblem();
 

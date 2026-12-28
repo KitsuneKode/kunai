@@ -38,6 +38,7 @@ import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore 
 import { COMMAND_CONTEXTS, resolveCommandContext } from "./commands";
 import { companionMode } from "./companion-policy";
 import { notePaletteCommand, noteTipMoment } from "./contextual-tips";
+import { episodeNotes } from "./episode-notes";
 import { kannaText, stablePick } from "./kanna-voice";
 import { isUndoKey } from "./keybinding-runtime";
 import { LoadingShell } from "./loading-shell";
@@ -56,6 +57,7 @@ import { ShellFrame } from "./shell-frame";
 import { ResizeBlocker } from "./shell-primitives";
 import { APP_LABEL } from "./shell-theme";
 import type { SendMove } from "./stage/use-player-remote";
+import { togetherLabel } from "./together-label";
 import type {
   LoadingShellState,
   PlaybackRecommendationRailItem,
@@ -235,6 +237,7 @@ export function buildPlaybackRootLoadingShellState(
       : undefined,
     subtitleTrack: compactPlaybackSubtitleStatus(playbackSubtitleStatus),
     nextEpisodeLabel: state.episodeNavigation.nextLabel,
+    episodeNotes: episodeNotes(state.episodeNavigation),
     previousEpisodeLabel: state.episodeNavigation.previousLabel,
     hasNextEpisode: state.episodeNavigation.hasNext,
     hasPreviousEpisode: state.episodeNavigation.hasPrevious,
@@ -348,13 +351,20 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
     }),
     [activePlaybackStatsSnapshot, input, state.playbackNote],
   );
-  const { sleepTimer } = input.container;
+  const { sleepTimer, watchTogether } = input.container;
   const sleepLabel = sleepWords(
     useSyncExternalStore(sleepTimer.subscribe, sleepTimer.getState, sleepTimer.getState),
   );
+  const roomLabel = togetherLabel(
+    useSyncExternalStore(watchTogether.subscribe, watchTogether.getState, watchTogether.getState),
+  );
   const loadingState = useMemo(
-    () => ({ ...buildPlaybackRootLoadingShellState(statsInput), sleepLabel }),
-    [statsInput, sleepLabel],
+    () => ({
+      ...buildPlaybackRootLoadingShellState(statsInput),
+      sleepLabel,
+      togetherLabel: roomLabel,
+    }),
+    [statsInput, sleepLabel, roomLabel],
   );
 
   const answerCountdown = (answer: "start" | "stop") => {
@@ -698,6 +708,7 @@ function PlaybackShell({
           title={state.title}
           episodeLabel={state.episodeLabel ?? ""}
           nextEpisodeLabel={state.nextEpisodeLabel}
+          episodeNotes={episodeNotes(container.stateManager.getState().episodeNavigation)}
           queueNextLabel={state.queueNextLabel}
           queueNextEntryId={state.queueNextEntryId}
           resumeLabel={state.resumeLabel}

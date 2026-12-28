@@ -10,6 +10,7 @@ import {
   animeggStreamUrl,
   parseAnimeggEmbedSources,
   parseAnimeggEpisodeNumbers,
+  parseAnimeggEpisodePath,
   parseAnimeggEpisodeTabs,
   parseAnimeggSearchResults,
 } from "../src/animegg/site";
@@ -131,6 +132,19 @@ describe("parseAnimeggEpisodeNumbers", () => {
   });
 });
 
+describe("parseAnimeggEpisodePath", () => {
+  test("finds the real episode path when the episode slug differs from the series slug", () => {
+    const html = `
+      <a href="/other-show-episode-1">unrelated</a>
+      <a href="/shingeki-no-kyojin-episode-19" class="anm_det_pop">19</a>
+      <a href="/shingeki-no-kyojin-episode-1" class="anm_det_pop">1</a>
+    `;
+    expect(parseAnimeggEpisodePath(html, 1)).toBe("/shingeki-no-kyojin-episode-1");
+    expect(parseAnimeggEpisodePath(html, 19)).toBe("/shingeki-no-kyojin-episode-19");
+    expect(parseAnimeggEpisodePath(html, 2)).toBeNull();
+  });
+});
+
 describe("parseAnimeggEpisodeTabs", () => {
   test("reads the site's own audio labelling rather than guessing", () => {
     expect(parseAnimeggEpisodeTabs(EPISODE_HTML)).toEqual([
@@ -226,7 +240,13 @@ describe("resolveAnimeggSlug", () => {
     expect(resolveAnimeggSlug(title("anilist:21", "one-piece"))).toBe("one-piece");
   });
 
-  test("never takes the title id for a slug, however slug-shaped it is", () => {
+  test("accepts only a validated AnimeGG namespaced id when no native id was saved", () => {
+    expect(resolveAnimeggSlug(title("animegg:naruto"))).toBe("naruto");
+    expect(resolveAnimeggSlug(title("animegg:../series"))).toBeNull();
+    expect(resolveAnimeggSlug(title("animegg:other", "one-piece"))).toBe("one-piece");
+  });
+
+  test("never takes an unscoped or foreign title id for a slug", () => {
     // AniList's id for One Piece is 21, and another site's slug can be plain
     // kebab too; either would be sent as /series/<id> and could play a
     // same-named page as though it were this show.
@@ -574,5 +594,106 @@ describe("AnimeGG resolve gate", () => {
         (url) => url.includes("deadhost.example/720") || url.includes("deadhost.example/480"),
       ),
     ).toEqual([]);
+  });
+
+  test("falls back to the series page episode link on a 404 episode URL", async () => {
+    const requested: string[] = [];
+    const result = await animeggProviderModule.resolve(
+      {
+        title: {
+          id: "anilist:16498",
+          kind: "anime",
+          title: "Attack on Titan",
+          externalIds: { providerNativeIds: { animegg: "attack-on-titan" } },
+        },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      {
+        now: () => "2026-12-25T00:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async (input) => {
+            const url = String(input);
+            requested.push(url);
+            if (url.endsWith("/attack-on-titan-episode-1")) {
+              return new Response("not found", { status: 404 });
+            }
+            if (url.endsWith("/series/attack-on-titan")) {
+              return new Response(
+                '<a href="/shingeki-no-kyojin-episode-1" class="anm_det_pop">1</a>',
+              );
+            }
+            if (url.endsWith("/shingeki-no-kyojin-episode-1")) {
+              return new Response(EPISODE_HTML);
+            }
+            if (url.includes("/embed/")) return new Response(EMBED_HTML);
+            return new Response(null, {
+              headers: { "content-type": "video/mp4", "content-length": "1024" },
+            });
+          },
+        },
+      },
+    );
+
+    expect(result.status).toBe("resolved");
+    const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+    expect(selected?.headers?.referer).toBe("https://www.animegg.org/shingeki-no-kyojin-episode-1");
+    expect(requested).toContain("https://www.animegg.org/series/attack-on-titan");
+  });
+
+  test("resolves /play redirects once so mpv receives the final https stream URL", async () => {
+    let cdnRequests = 0;
+    const result = await animeggProviderModule.resolve(
+      {
+        title: {
+          id: "anilist:21",
+          kind: "anime",
+          title: "One Piece",
+          externalIds: { providerNativeIds: { animegg: "one-piece" } },
+        },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+        qualityPreference: "1080p",
+      },
+      {
+        now: () => "2026-12-25T00:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async (input) => {
+            const url = String(input);
+            if (url.includes("/embed/")) return new Response(EMBED_HTML);
+            if (url.startsWith("https://www.animegg.org/play/")) {
+              return new Response(null, {
+                status: 302,
+                headers: { location: "https://cdn-hop.example/1" },
+              });
+            }
+            if (url === "https://cdn-hop.example/1") {
+              return new Response(null, {
+                status: 302,
+                headers: { location: "https://s1.vidcache.net/video.mp4" },
+              });
+            }
+            if (url === "https://s1.vidcache.net/video.mp4") {
+              cdnRequests++;
+              return new Response(null, {
+                headers: { "content-type": "video/mp4", "content-length": "1024" },
+              });
+            }
+            return new Response(EPISODE_HTML);
+          },
+        },
+      },
+    );
+
+    expect(result.status).toBe("resolved");
+    const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+    expect(cdnRequests).toBe(1);
+    expect(selected?.url).toBe("https://s1.vidcache.net/video.mp4");
   });
 });

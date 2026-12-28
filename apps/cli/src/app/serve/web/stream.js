@@ -10,9 +10,34 @@ const BUFFER = {
   maxMaxBufferLength: 60,
   maxBufferSize: 30_000_000,
   backBufferLength: 20,
-  // What a home line usually carries, so the first picture is not the smallest one.
-  abrEwmaDefaultEstimate: 6_000_000,
+  // Low enough to start soon on a slow line. A quick one gets a sharper picture in seconds.
+  abrEwmaDefaultEstimate: 3_000_000,
 };
+
+/** How long one answer may take inside the iPhone script. */
+const WHOLE_ANSWER_MS = 60_000;
+
+/**
+ * The iPhone script hands over an answer only once all of it is there, so its first byte
+ * comes as late as its last. The usual ten seconds for a first byte would throw a slow
+ * piece away when it is nearly done, and start it again for ever.
+ *
+ * @param {Pick<import("hls.js").HlsConfig, "fragLoadPolicy" | "playlistLoadPolicy" | "manifestLoadPolicy">} usual
+ */
+export function patient({ fragLoadPolicy, playlistLoadPolicy, manifestLoadPolicy }) {
+  const longer = (/** @type {import("hls.js").LoadPolicy} */ policy) => ({
+    default: {
+      ...policy.default,
+      maxTimeToFirstByteMs: WHOLE_ANSWER_MS,
+      maxLoadTimeMs: Math.max(policy.default.maxLoadTimeMs, WHOLE_ANSWER_MS),
+    },
+  });
+  return {
+    fragLoadPolicy: longer(fragLoadPolicy),
+    playlistLoadPolicy: longer(playlistLoadPolicy),
+    manifestLoadPolicy: longer(manifestLoadPolicy),
+  };
+}
 
 /**
  * Fetched only when needed: most browsers never ask for it. A whole address, as
@@ -39,6 +64,18 @@ export const canHelp = () => "MediaSource" in globalThis || "ManagedMediaSource"
 export const wantsPieces = ({ kind, direct }, video) =>
   !direct && (inside !== undefined || (kind === "hls" && !opensHls(video)));
 
+/** Here or in the phone's own player: both turn a track on by its mode. @param {HTMLTrackElement} track @param {TextTrackList} all */
+const chosen = ({ track }, all) =>
+  new Promise((done) => {
+    const look = () => {
+      if (track.mode === "disabled") return;
+      all.removeEventListener("change", look);
+      done(true);
+    };
+    all.addEventListener("change", look);
+    look();
+  });
+
 /**
  * @param {HTMLTrackElement} track
  * @param {string} address
@@ -49,9 +86,9 @@ export async function loadTrack(track, address) {
     return;
   }
   const film = track.parentElement;
-  // The film goes first: only the chosen subtitles are worth fetching before it plays.
-  if (film && track.previousElementSibling)
-    await new Promise((ready) => film.addEventListener("playing", ready, { once: true }));
+  // A film can have twenty of them, and fetching them all holds up its picture.
+  if (film instanceof HTMLVideoElement && track.previousElementSibling)
+    await chosen(track, film.textTracks);
   if (!track.isConnected) return;
   const answer = await fetch(address);
   if (answer.ok && track.isConnected) track.src = URL.createObjectURL(await answer.blob());
@@ -74,6 +111,7 @@ export async function playInPieces(video, { media: address, kind }, start, onTro
   const hls = new Hls({
     ...BUFFER,
     loader: inside ? FetchLoader : Hls.DefaultConfig.loader,
+    ...(inside && patient(Hls.DefaultConfig)),
     startPosition: start > 0 ? start : -1,
     // The page sends its own subtitles, and its rules allow no worker.
     enableWorker: false,
@@ -87,7 +125,10 @@ export async function playInPieces(video, { media: address, kind }, start, onTro
     if (!fatal || over) return;
     if (type === Hls.ErrorTypes.MEDIA_ERROR && !mended) {
       mended = true;
+      const going = !video.paused;
       hls.recoverMediaError();
+      // Taking the video off and on again leaves it paused.
+      if (going) void video.play().catch(() => {});
       return;
     }
     over = true;

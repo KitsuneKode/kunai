@@ -78,10 +78,14 @@ export interface WatchStats {
 }
 
 export class StatsService {
-  private readonly repo: WatchStatsRepository;
+  private opened: WatchStatsRepository | undefined;
 
-  constructor(db: KunaiDatabase) {
-    this.repo = new WatchStatsRepository(db, ANIME_ONLY_PROVIDER_IDS);
+  constructor(private readonly db: KunaiDatabase) {}
+
+  /** Opened on first use: by then the sources that came with an update are in the list. */
+  private get repo(): WatchStatsRepository {
+    this.opened ??= new WatchStatsRepository(this.db, ANIME_ONLY_PROVIDER_IDS);
+    return this.opened;
   }
 
   computeStreak(mediaKind?: "movie" | "series" | "anime" | "video"): {

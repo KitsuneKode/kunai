@@ -34,7 +34,7 @@ export function resolveYoutubeYtdlRawOptions(
     cookiesFile: config.cookiesFile,
     extractorArgs: extractorArgsFor(selected, config),
     poToken: config.poToken,
-    sponsorblockRemove: config.sponsorblockRemove,
+    // Native SponsorBlock timing owns streaming skips; yt-dlp's postprocessor flag is download-only.
     isLive,
     qualityLabel: selected.qualityLabel,
     subtitleLanguage,

@@ -49,6 +49,9 @@ type ResolveWorkContext = {
   readonly ledger: ResolveWorkLedger;
 };
 
+/** How long a head start keeps going after the cursor left, for playback to take over. */
+const HAND_OVER_MS = 5_000;
+
 export class PlaybackResolveWorkService {
   /**
    * One physical resolve per work key. Each consumer leaves on its own
@@ -57,6 +60,10 @@ export class PlaybackResolveWorkService {
    * "deadline/fallback, discard".
    */
   private readonly inFlight = createKeyedJoiner<PlaybackResolveWorkOutput, ResolveWorkContext>();
+
+  private recoveryNumber = 0;
+  /** The head start still running after its reader left. There is at most one. */
+  private leftRunning: { readonly key: string; readonly stop: () => void } | null = null;
 
   constructor(
     private readonly coordinator: ResolveCoordinator,
@@ -69,6 +76,8 @@ export class PlaybackResolveWorkService {
        * new joiners.
        */
       readonly stremioAddonsAvailable?: () => boolean;
+      /** Test seam: runs `run` after `ms` and returns how to call it off. */
+      readonly startTimer?: (run: () => void, ms: number) => () => void;
     } = {},
   ) {}
 
@@ -91,13 +100,24 @@ export class PlaybackResolveWorkService {
       purpose: resolveWorkPurposeForIntent(request.intentKind),
       freshnessPolicy,
     } as const;
-    const resolveWorkKey = buildResolveWorkKey(identity);
+    // A retry must never inherit a reader that can still return a failed URL.
+    // Use a private sequence number so signed URLs stay out of work keys.
+    const resolveWorkKey =
+      buildResolveWorkKey(identity) +
+      (input.blockedStreamUrls?.length || input.failedStartupProviders?.length
+        ? ":retry:" + ++this.recoveryNumber
+        : "");
     // Downloads never touch addons either way; for the rest, availability at
     // join time is part of the key so post-disable callers start fresh work.
     const joinKey =
       (this.options.stremioAddonsAvailable?.() ?? false) && request.intentKind !== "download"
         ? `${resolveWorkKey}:addons`
         : resolveWorkKey;
+    if (this.leftRunning && this.leftRunning.key !== joinKey) this.leftRunning.stop();
+    const readerSignal =
+      request.intentKind === "prefetch" && request.budgetLane === "background"
+        ? this.outlive(input.signal, joinKey)
+        : input.signal;
     const consumer: Consumer = { onEvent: input.onEvent, onFeedback: input.onFeedback };
 
     return this.inFlight
@@ -132,7 +152,7 @@ export class PlaybackResolveWorkService {
           });
         },
         {
-          signal: input.signal,
+          signal: readerSignal,
           context: () => ({
             consumers: new Set<Consumer>(),
             ledger: createResolveWorkLedger({
@@ -159,6 +179,44 @@ export class PlaybackResolveWorkService {
         if (input.signal.aborted) throw abortError();
         throw error;
       });
+  }
+
+  /**
+   * Pressing Enter ends the head start and asks for the same stream a moment
+   * later. Ending it at once would throw the work away, so it runs on briefly
+   * and playback joins it. Asking for anything else stops it.
+   */
+  private outlive(reader: AbortSignal, key: string): AbortSignal {
+    if (reader.aborted) return reader;
+    const work = new AbortController();
+    reader.addEventListener(
+      "abort",
+      () => {
+        // A worded reason, such as "shutdown", means stop now.
+        if (typeof reader.reason === "string") {
+          work.abort(reader.reason);
+          return;
+        }
+        const startTimer =
+          this.options.startTimer ??
+          ((run, ms) => {
+            const timer = setTimeout(run, ms);
+            timer.unref?.();
+            return () => clearTimeout(timer);
+          });
+        const stop = () => {
+          cancelTimer();
+          if (this.leftRunning === entry) this.leftRunning = null;
+          work.abort(reader.reason);
+        };
+        const cancelTimer = startTimer(stop, HAND_OVER_MS);
+        const entry = { key, stop };
+        this.leftRunning?.stop();
+        this.leftRunning = entry;
+      },
+      { once: true },
+    );
+    return work.signal;
   }
 
   async prefetch(

@@ -15,6 +15,8 @@ import {
 } from "@/domain/session/SessionState";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 
+import { createTestStateManager } from "../../helpers/session-state";
+
 const config = {
   animeLanguageProfile: { audio: "original", subtitle: "en", quality: "auto" },
   seriesLanguageProfile: { audio: "original", subtitle: "none", quality: "auto" },
@@ -162,6 +164,28 @@ describe("playback provider switch", () => {
       mode: "youtube",
       provider: "youtube",
     });
+  });
+
+  test("a saved source for the title being opened keeps that title open", () => {
+    const stateManager = createTestStateManager();
+    const title = { id: "1396", type: "series" as const, name: "Breaking Bad" };
+    stateManager.dispatch({ type: "SELECT_TITLE", title });
+
+    applyTitleProviderPreferenceToSession(
+      {
+        config: { getRaw: () => ({ titleProviderPreferences: { "1396": "rivestream" } }) },
+        stateManager,
+        providerRegistry: {
+          get: () => ({ metadata: { id: "rivestream", isAnimeProvider: false } }),
+        },
+      } as never,
+      title.id,
+      title,
+      stateManager.getState().mode,
+    );
+
+    expect(stateManager.getState().provider).toBe("rivestream");
+    expect(stateManager.getState().currentTitle).toEqual(title);
   });
 
   test("applyTitleProviderPreferenceToSession ignores a saved provider from another lane", () => {

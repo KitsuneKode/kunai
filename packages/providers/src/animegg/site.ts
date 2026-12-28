@@ -123,6 +123,33 @@ export function parseAnimeggEpisodeNumbers(html: string, slug: string): number[]
 }
 
 /**
+ * Find the real episode path for an episode number on a `/series/<slug>` page.
+ *
+ * Most shows share one slug between `/series/<slug>` and `/<slug>-episode-<n>`,
+ * but a few do not (Attack on Titan lives at `/series/attack-on-titan` while
+ * episodes 1–25 live at `/shingeki-no-kyojin-episode-<n>`). Only the series'
+ * own episode-list anchors (`class="anm_det_pop"`) are trusted so a related
+ * show link cannot stand in.
+ */
+export function parseAnimeggEpisodePath(html: string, episode: number): string | null {
+  if (!Number.isInteger(episode) || episode <= 0) return null;
+  const hrefPattern = new RegExp(`\\bhref="(\\/[a-z0-9][a-z0-9-]*-episode-${episode})"`, "i");
+  const isEpisodeLink = /\bclass="[^"]*\banm_det_pop\b/i;
+
+  let pos = 0;
+  while ((pos = indexOfTagName(html, "a", pos)) !== -1) {
+    const end = findTagEnd(html, pos);
+    if (end === -1) break;
+    const tagHtml = html.slice(pos, end + 1);
+    pos = end + 1;
+    if (!isEpisodeLink.test(tagHtml)) continue;
+    const match = hrefPattern.exec(tagHtml);
+    if (match?.[1]) return match[1];
+  }
+  return null;
+}
+
+/**
  * The `#videos` tab list on an episode page. Each tab carries the embed id, the
  * mirror's name and whether it is the subbed or dubbed version — the site's own
  * answer to both "which mirrors" and "which audio", so neither is guessed.

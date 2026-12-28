@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-25T15:20:00Z"
+lastReviewed: "2026-12-28"
 ---
 
 # Kunai — Provider Guide
@@ -229,8 +229,10 @@ below is for the smaller case of moving a host or switching a source off.
 
 - **What is in it.** All sources except YouTube (`SOURCE_ROSTER` in
   `packages/providers/src/source-roster.ts`), bundled into one script of about
-  120 KB. A pack updates sources the app already ships. A new source still needs
-  a release, because the app holds its name, order and settings.
+  120 KB. A pack also brings sources the app never shipped (Kunai 0.7 and later;
+  older apps ignore them). They join at the next start, after the shipped ones
+  unless the hotfix manifest's lane order says otherwise, and leave when the pack
+  is rolled back. A retired id never comes back this way.
 - **Contract.** `packages/providers/src/pack/` is the whole boundary.
   `format.ts` is the manifest, `host.ts` the only things a pack may import
   (`PACK_BUILTINS`, `PACK_BUN_APIS`). Apps already installed cannot be changed,
@@ -255,8 +257,8 @@ below is for the smaller case of moving a host or switching a source off.
   ones (`source-updates.ts`, `live-sources.ts`).
 - **Ways back.** `kunai providers rollback` returns to the previous pack, then to
   the bundled sources, and automatic updates stay off until someone asks for
-  one. `reset` removes packs. "Fix sources automatically" in Settings turns the
-  whole thing off. A pack that does not load is refused for good and the bundled
+  one. `reset` removes packs. "Fix sources automatically" in Settings stops the
+  checks; an update that is already installed stays in use. A pack that does not load is refused for good and the bundled
   sources stay.
 - **Publishing.** `.github/workflows/source-pack.yml` builds the pack, tries
   every source, and waits for approval of `release-production`. It then signs,
@@ -429,8 +431,8 @@ Provider priority is user-configurable:
 
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
-  New profiles start with `movy`. The fallback order in
-  `packages/config/src/defaults.ts` is `["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"]`.
+  New profiles start with `vidrock`. The fallback order in
+  `packages/config/src/defaults.ts` is `["imovies", "rivestream", "cyneva", "punkflix", "movy", "kaizoku-films", "cineruv", "modiplay", "vumeto", "vidlink"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
@@ -622,14 +624,14 @@ Third lane provider for standalone videos, Shorts, playlists, and channels.
   Short, and is intentionally unsupported in TMDB and AniList modes, just like the
   other YouTube content shapes.
 - **Detail/quality:** `yt-dlp -J` on cache miss (SQLite `youtube_metadata_cache`, 15-minute TTL). Resolve fails with `yt-dlp-missing` when yt-dlp is absent. Default height preference is **1080p** (`youtubeLanguageProfile.quality`); change under `/settings` → General → YouTube quality. Discovered formats use exact selectors. Without a discovered format, non-live playback uses `bv*[height<=?H]+ba/bv*[height<=?H]/bv*+ba/b/ba`: `bv*` permits premerged renditions and `<=?H` permits unknown heights. The final default fallback may exceed the preference; this is not a strict cap.
-- **Playback:** canonical `https://www.youtube.com/watch?v=ID` with mpv `--ytdl-format` and `--ytdl-raw-options` (SponsorBlock, live edge via `no-live-from-start=`, PO tokens). Live broadcasts apply a short-buffer demuxer profile (`demuxer-readahead-secs=10`, `demuxer-max-bytes=32MiB`, `cache-pause-wait=1`) at spawn **and** on every persistent loadfile replacement — a replacement inherits nothing from spawn argv, so both paths read one shared constant. Live playback also suppresses the `--start` seek, the loadfile `start`, the watch-later resume prompt, and the in-process reconnect seek: a broadcast has no absolute position to return to. Kunai disables mpv-ytdlautoformat overrides via `--script-opts=ytdlautoformat-domains=` so a user-level `ytdlautoformat` script cannot force 720p. **No full video file is written for play** — mpv streams via yt-dlp; only JSON metadata is cached in SQLite.
+- **Playback:** single-lookup direct media when available — the first `yt-dlp -J` probe extracts direct video/audio URLs, sanitized headers, and `expire` timestamps (`packages/providers/src/youtube/direct-media.ts`), which `PlayerServiceImpl` and `VlcPlayerService` open directly (`--audio-files-append` / `:input-slave`) while excluding `googlevideo.com` from `ytdl_hook` (`--script-opts=ytdlautoformat-domains=,ytdl_hook-exclude=%19%%.googlevideo%.com/`). If a direct address is expired, missing, or fails to open (e.g. HTTP 403 after an IP change), the player silently falls back within the same start to the canonical `https://www.youtube.com/watch?v=ID` with mpv `--ytdl-format` and `--ytdl-raw-options` (`retry-sleep=http:exp=1:20`, live edge via `no-live-from-start=`, PO tokens). Live broadcasts apply a short-buffer demuxer profile (`demuxer-readahead-secs=10`, `demuxer-max-bytes=32MiB`, `cache-pause-wait=1`) at spawn **and** on every persistent loadfile replacement, and suppress `--start`, loadfile `start`, the resume prompt, and reconnect seeks. **No full video file is written for play** — only normalized metadata (bounded by URL `expire`) is cached in SQLite.
 - **Subtitles:** Automatically attaches all human-authored tracks, the original language track (`-orig`), and user-configured language translations while filtering out machine-translation spam and `live_chat` JSON metadata.
 - **Downloads:** explicit queue via `d` / download flows; yt-dlp writes `.mp4` to `downloadPath` (or OS default) with `-f` from the same format selector, `--merge-output-format mp4`, cookies/extractor args, and optional `--sponsorblock-remove`; live streams rejected at enqueue.
 - **Process output is bounded:** metadata mode caps complete stdout/stderr payloads, while download progress mode caps each incomplete output line and retains only a bounded stderr tail. A malformed or stalled yt-dlp process is terminated instead of growing an unbounded in-memory progress buffer.
 - **History:** persisted as `mediaKind: "video"`; resume/continue restores youtube shell mode; playlist rows label `#N`.
 - **Share:** `kunai://` links use `cat=youtube:VIDEO_ID` and `kind=video`.
 - **Settings:** `/settings` → Sources → YouTube section for Invidious instance, Piped URL, cookies, extractor args, PO token, SponsorBlock categories (`config.youtubeMetadata.*`). Rebinds provider without restart.
-- **Extractor args are one `youtube:` prefix.** yt-dlp strips `IE_KEY:` exactly once and splits the rest on `;`, so `youtube:a=1;youtube:b=2` parses `b` as the key `youtube:b` and the value is never read. Everything that edits these args goes through the parse/serialize pair in `packages/providers/src/youtube/ytdl-options.ts`. The default is `player_client=visionos,web`, mirroring yt-dlp's own `_DEFAULT_CLIENTS`: `visionos` is the only client with no GVS PO-token policy, and yt-dlp skips rather than attempts formats whose token is missing, so a token-gated client in front wastes a whole failover lane.
+- **Extractor args are one `youtube:` prefix.** yt-dlp strips `IE_KEY:` exactly once and splits the rest on `;`, so `youtube:a=1;youtube:b=2` parses `b` as the key `youtube:b` and the value is never read. Everything that edits these args goes through the parse/serialize pair in `packages/providers/src/youtube/ytdl-options.ts`. The default asks for `visionos,web`, which answers about 2 s sooner than yt-dlp's own choice with the same top qualities (five videos, 2026-12-26, yt-dlp 2026.12.12). When those clients are refused, the lookup runs once more and yt-dlp chooses. A value the user sets is used as it is; HTTP 429 responses back off exponentially both inside yt-dlp (`--retry-sleep http:exp=1:20`) and across Kunai's metadata lookups (`packages/providers/src/youtube/rate-limit-backoff.ts`).
 - **Diagnostics:** `/diagnostics` shows yt-dlp version and Invidious health (`youtube.ytdlp.probe`, `youtube.invidious.health` events).
 - **Stats:** watch time aggregates under the `video` kind in `/stats`.
 - **Dependencies:** `yt-dlp` required for playback and downloads; search can work via Invidious/Piped without it.
@@ -833,6 +835,11 @@ only the contracts every provider must honour.
 | Rivestream          | [rivestream.md](./provider-dossiers/rivestream.md)                                                                            |
 | VidRock             | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
 | PunkFlix            | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
+| Vumeto              | [vumeto.md](./provider-dossiers/vumeto.md)                                                                                    |
+| Anime Salt          | [animesalt.md](./provider-dossiers/animesalt.md)                                                                              |
+| Cyneva              | [cyneva.md](./provider-dossiers/cyneva.md)                                                                                    |
+| AnimeLok            | [animelok.md](./provider-dossiers/animelok.md)                                                                                |
+| iMovies             | [imovies.md](./provider-dossiers/imovies.md)                                                                                  |
 | Kaizoku             | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
 | PirateXPlay         | [piratexplay.md](./provider-dossiers/piratexplay.md)                                                                          |
 | Videasy (retired)   | [videasy.md](../.archive/docs/provider-dossiers/videasy.md) — historical shutdown record                                      |
@@ -856,16 +863,25 @@ Use its reachability results to diagnose resolution and HTTP failures. For playb
 check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and require a successful
 decode of the requested frame count. Record a skipped player check as unverified.
 
-`anilight` is the **default** anime provider (`animeProvider: "anilight"`,
-`animeProviderPriority: ["anizone", "kaizoku", "anidap", "kickassanime", "piratexplay", "hianime", "animegg", "allanime", "miruro"]`,
-provider-defaults revision 21). Revision 16 moved the lane default off HiAnime:
-HiAnime is the richer residential provider but Cloudflare-blocks datacenter egress
-structurally — the 2026-12-17 release signoff failed its anime lane from GitHub
-runners twice while every lane passed residentially — and users behind filtered
-networks share that vantage shape, while AniLight resolved and probed from every
-vantage with full sub+dub coverage. Revisions 19 and 20 order the fallbacks by
-twelve titles each on 2026-12-23 and 24 (how many played, then how soon); captcha-gated AllAnime and unreachable Miruro sit
-at the tail. The lead
+`hianime` is the **default** anime provider (`animeProvider: "hianime"`,
+`animeProviderPriority: ["anizone", "kaizoku", "koianime", "piratexplay", "kickassanime", "animesalt", "anilight", "animelok", "animegg", "anidap", "allanime", "miruro"]`,
+provider-defaults revision 25). Revision 25 puts AniZone and Kaizoku first in anime fallback,
+and iMovies and RiveStream first for film and TV fallback. Cyneva uses its TMDB proxy and
+AnimeLok looks up a Ravok player by AniList episode. They share some upstream servers
+with other providers. Custom orders and disabled providers remain in effect.
+
+Automatic desktop starts share one deadline across retries. Balanced allows 36 seconds
+and Fast allows 22. A Balanced player reporting incoming video data can spend the
+remaining time waiting for progress. Expiration while resolving is a timeout, not a
+catalog miss. Manual recovery and quality-first keep their existing budgets.
+
+Revision 23 orders both lanes by whether a source's
+video server sends faster than the picture plays, measured on 2026-12-26: a stream that
+opens and then trickles is worse than one that takes longer to find. AniLight led from
+revision 16 because it answers from every network, datacenters included, which HiAnime
+does not; its server sent only 38 to 127 kB/s on four of
+five titles. Captcha-gated AllAnime
+and unreachable Miruro sit at the tail. The lead
 originally moved off AniDB when anidb.app stopped
 serving the old origin (HTTP 302 to an unrelated site, 2026-10-24), matching
 ani-cli's earlier move to HiAnime (c99221d). The AniDB provider module was
@@ -974,9 +990,15 @@ default to the table — a bump alone stamps configs without changing them.
 | `modiplay`      | movie, series | direct-http | `packages/providers/src/modiplay/direct.ts`      |
 | `punkflix`      | movie, series | direct-http | `packages/providers/src/punkflix/direct.ts`      |
 | `kaizoku-films` | movie, series | direct-http | `packages/providers/src/kaizoku-films/direct.ts` |
+| `vumeto`        | movie, series | direct-http | `packages/providers/src/vumeto/direct.ts`        |
+| `animesalt`     | anime         | direct-http | `packages/providers/src/animesalt/direct.ts`     |
+| `cyneva`        | movie, series | direct-http | `packages/providers/src/cyneva/direct.ts`        |
+| `animelok`      | anime         | direct-http | `packages/providers/src/animelok/direct.ts`      |
+| `imovies`       | movie, series | direct-http | `packages/providers/src/imovies/direct.ts`       |
 | `kaizoku`       | anime         | direct-http | `packages/providers/src/kaizoku/direct.ts`       |
 | `piratexplay`   | anime         | direct-http | `packages/providers/src/piratexplay/direct.ts`   |
 | `anizone`       | anime         | direct-http | `packages/providers/src/anizone/direct.ts`       |
+| `koianime`      | anime         | direct-http | `packages/providers/src/koianime/direct.ts`      |
 | `animegg`       | anime         | direct-http | `packages/providers/src/animegg/direct.ts`       |
 | `kickassanime`  | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts`  |
 | `allanime`      | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`      |
@@ -1071,7 +1093,7 @@ History and continuation use **canonical catalog ids** as the merge key (`anilis
 Default hot path prefers provider-native episode titles:
 
 - **Miruro** — pipe `episodes` entries (title, description, image, airDate). When ≥80% of catalog episodes have titles after merge, AniList/Jikan enrichment is skipped.
-- **AllAnime** — resolve-time `tobeparsed` `episodeInfo` seeds a per-show cache; `listEpisodes` uses seeded metadata when coverage is sufficient, otherwise falls back to AniList/Jikan via `fetchAnimeEpisodeMetadataByNumber` (deprecated for default hot path, kept for sparse catalogs and filler/recap flags).
+- **AllAnime** — resolve-time `tobeparsed` `episodeInfo` seeds a per-show cache; `listEpisodes` uses seeded metadata when coverage is sufficient, otherwise falls back to AniList/Jikan via `fetchAnimeEpisodeMetadataByNumber` (deprecated for default hot path, kept for sparse catalogs). Filler and recap marks do not come from here: `EpisodeMarksService` looks them up for every source.
 
 All active providers implement `CoreProviderModule` with `resolve(input, context) → ProviderResolveResult`. Resolution flows through `ProviderEngine` which handles retry, timeout, and fallback. Candidate providers can live in `packages/providers` or `.reference/experiments`, but they do not join `PROVIDER_ROSTER` until they pass the quality gate.
 
@@ -1100,12 +1122,20 @@ never helps; the name has to resolve correctly the first time.
 - **Metadata only.** `createRelayFetchPort` routes provider `fetch` through
   `createDohFetch` (`packages/relay/src/doh-transport.ts`): pinned dial of the
   DoH answer with TLS verified against the original hostname, redirects
-  followed hop by hop, `Content-Encoding` decoded. IP literals, `localhost`,
+  followed hop by hop, `Content-Encoding` decoded. Reads ask for packed pages,
+  keep their connection for 15 s, and open a second connection when the first
+  stays quiet (`firstAnswer` in `packages/core/src/first-answer.ts`). A request
+  already pinned to an address keeps its `tls.serverName`. IP literals, `localhost`,
   single-label and private-suffix names, proxied requests, NXDOMAIN, and public
   names answering with private addresses all go to native fetch unchanged.
 - **Probes never use DoH.** The player resolves media hosts with system DNS, so
   the port's `probeFetch` does too and `verifyCandidateStream` probes with it.
   A probe that resolved through DoH could approve a stream mpv cannot reach.
+- **Checks overlap, and never repeat a read.** `selectVerifiedStream` starts the
+  next check when one takes over 1.5 s. A playlist a source read for its
+  qualities is handed to the check once (`playlists-just-read.ts`); the video
+  itself is always fetched. `firstThenSoon` waits 0.8 s more for a source's
+  other servers once one has answered.
 - **curl-impersonate** callers add `curlResolveArgs(url)`: `--resolve` with the
   shared answer, or nothing. `--doh-url` was rejected because curl does not fall
   back to system DNS when the DoH endpoint is blocked.
@@ -1115,8 +1145,11 @@ never helps; the name has to resolve correctly the first time.
 A user can add Stremio addons as extra movie and series providers. They are the
 one kind of provider module that does not come from this repository:
 `loadProductionProviderModules()` appends one module per stored manifest URL
-after the bundled roster, and returns exactly the bundled roster when none is
-installed. Rules, limits and lifecycle are in
+after the bundled roster, and `syncStremioAddons` keeps the running engine and
+registry in sync when addons are enabled, disabled, added, or removed without a
+restart. All addon streams for desktop mpv and VLC route through Kunai's
+loopback `StreamGateway` (`addon-stream-relay.ts`) so redirecting files and HLS
+playlists play safely. Rules, limits and lifecycle are in
 [features/stremio-addons.md](./features/stremio-addons.md).
 
 ## User Overrides

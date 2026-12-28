@@ -6,8 +6,15 @@ describe("youtubeSearchTarget", () => {
   test("an ordinary query uses ytsearch", () => {
     expect(youtubeSearchTarget("lofi beats", undefined)).toBe("ytsearch12:lofi beats");
     expect(youtubeSearchTarget("lofi beats", "video")).toBe("ytsearch12:lofi beats");
-    expect(youtubeSearchTarget("lofi beats", "playlist")).toBe("ytsearch12:lofi beats");
-    expect(youtubeSearchTarget("lofi beats", "channel")).toBe("ytsearch12:lofi beats");
+  });
+
+  test("channel and playlist queries use YouTube's own search filters", () => {
+    expect(youtubeSearchTarget("Blender", "channel")).toBe(
+      "https://www.youtube.com/results?search_query=Blender&sp=EgIQAg%3D%3D",
+    );
+    expect(youtubeSearchTarget("blender open movies", "playlist")).toBe(
+      "https://www.youtube.com/results?search_query=blender%20open%20movies&sp=EgIQAw%3D%3D",
+    );
   });
 
   test("a Shorts query uses YouTube's own Shorts filter instead", () => {

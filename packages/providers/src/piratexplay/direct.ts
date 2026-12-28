@@ -29,10 +29,11 @@ import {
   detectHlsMasterDynamicRange,
   parseHlsMasterAudioRenditions,
   parseHlsMasterMaxHeight,
+  readPlaybackMaster,
   type HlsAudioRendition,
 } from "../shared/hls-ladder";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
-import { verifyCandidateStream } from "../shared/resolve-gate";
+import { mediaRefusalCode, verifyCandidateStream } from "../shared/resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
 import {
   createSourceCandidateFromStream,
@@ -40,8 +41,10 @@ import {
   createVariantCandidateFromStream,
 } from "../shared/source-inventory";
 import { selectReadyStream } from "../shared/startup-selection";
+import { fetchGuardedStreamTarget } from "../shared/stream-reachability";
 import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { CHROME_137_USER_AGENT } from "../shared/user-agent";
+import { readPrefixBytes } from "../shared/verified-media-evidence";
 import { PIRATEXPLAY_PROVIDER_ID, piratexplayManifest } from "./manifest";
 import {
   buildPiratexplayCandidateUrls,
@@ -96,6 +99,7 @@ async function fetchText(
   context: ProviderRuntimeContext,
   url: string,
   init: RequestInit & { readonly timeoutMs?: number },
+  providerId: string = PIRATEXPLAY_PROVIDER_ID,
 ): Promise<{ readonly status: number; readonly text: string; readonly ok: boolean }> {
   const requester =
     (context.fetch?.probeFetch ?? context.fetch?.fetch)?.bind(context.fetch) ?? fetch;
@@ -105,7 +109,7 @@ async function fetchText(
   const text = await response.text();
   if (isCloudflareBlockBody(text)) {
     throw new ProviderHttpError({
-      providerId: PIRATEXPLAY_PROVIDER_ID,
+      providerId,
       stage: "fetch",
       status: response.status || 403,
       code: "blocked",
@@ -179,27 +183,6 @@ async function findMatchingRow(
   return null;
 }
 
-async function fetchMasterPlaylist(
-  context: ProviderRuntimeContext,
-  url: string,
-): Promise<string | null> {
-  const requester = context.fetch?.probeFetch ?? context.fetch?.fetch;
-  const bound = requester ? requester.bind(context.fetch) : fetch;
-  const timeout = AbortSignal.timeout(MASTER_TIMEOUT_MS);
-  const signal = context.signal ? combineAbortSignals([context.signal, timeout]) : timeout;
-  try {
-    const response = await bound(url, {
-      headers: { ...STREAM_HEADERS, Accept: "application/vnd.apple.mpegurl,*/*" },
-      signal,
-    });
-    if (!response.ok) return null;
-    const body = await response.text();
-    return body.trimStart().startsWith("#EXTM3U") ? body : null;
-  } catch {
-    return null;
-  }
-}
-
 async function sniffCaptionFormat(
   context: ProviderRuntimeContext,
   url: string,
@@ -211,18 +194,97 @@ async function sniffCaptionFormat(
   const timeout = AbortSignal.timeout(2_000);
   const signal = context.signal ? combineAbortSignals([context.signal, timeout]) : timeout;
   try {
-    const response = await bound(url, {
-      headers: { ...STREAM_HEADERS, Range: "bytes=0-63" },
+    const outcome = await fetchGuardedStreamTarget({
+      url,
+      fetchImpl: bound,
+      resolvesLocally: context.fetch?.resolvesLocally,
+      init: { headers: { ...STREAM_HEADERS, Range: "bytes=0-63" } },
       signal,
     });
-    if (!response.ok && response.status !== 206) return "unknown";
-    const head = (await response.text()).trimStart();
+    if (outcome.kind !== "response") return "unknown";
+    const { response } = outcome;
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      return "unknown";
+    }
+    const head = new TextDecoder().decode(await readPrefixBytes(response.body, 64)).trimStart();
     if (head.startsWith("WEBVTT")) return "vtt";
     if (/^\d+\r?\n\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->/.test(head)) return "srt";
     return "unknown";
   } catch {
     return "unknown";
   }
+}
+
+/** The catalogs use different episode identities but the same multi-audio player. */
+export async function readRavokMedia(
+  context: ProviderRuntimeContext,
+  ravokHash: string,
+  origin: string,
+  providerId: string,
+) {
+  const request = (
+    ctx: ProviderRuntimeContext,
+    url: string,
+    init: RequestInit & { readonly timeoutMs?: number },
+  ) => fetchText(ctx, url, init, providerId);
+  let embedHtml = "";
+  let videoJson: unknown;
+  const [embedOutcome, postOutcome] = await Promise.all([
+    request(context, `${RAVOK_ORIGIN}/video/${ravokHash}`, {
+      headers: { ...PAGE_HEADERS, Referer: `${origin}/` },
+      timeoutMs: EMBED_TIMEOUT_MS,
+    }).catch(() => null),
+    request(context, `${RAVOK_ORIGIN}/player/index.php?data=${ravokHash}&do=getVideo`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-Requested-With": "XMLHttpRequest",
+        Referer: `${RAVOK_ORIGIN}/video/${ravokHash}`,
+        "User-Agent": CHROME_137_USER_AGENT,
+      },
+      body: `hash=${encodeURIComponent(ravokHash)}&r=${encodeURIComponent(`${origin}/`)}`,
+    }),
+  ]);
+  if (embedOutcome?.ok) embedHtml = embedOutcome.text;
+  if (!postOutcome.ok) {
+    throw providerHttpErrorForStatus({
+      status: postOutcome.status,
+      message: `Ravok video API returned HTTP ${postOutcome.status}`,
+      providerId,
+      stage: "video",
+    });
+  }
+  try {
+    videoJson = JSON.parse(postOutcome.text);
+  } catch {
+    throw new ProviderHttpError({
+      providerId,
+      stage: "video",
+      code: "parse-failed",
+      message: "Ravok video API returned invalid JSON",
+      retryable: false,
+    });
+  }
+  const manifestUrl = parseRavokVideoResponse(videoJson);
+  if (!manifestUrl) {
+    throw new ProviderHttpError({
+      providerId,
+      stage: "video",
+      code: "parse-failed",
+      message: "Ravok video API returned no playable HLS manifest",
+      retryable: false,
+    });
+  }
+
+  const rawTracks = embedHtml ? parseRavokCaptionTracks(embedHtml) : [];
+  const [master, firstFormat] = await Promise.all([
+    readPlaybackMaster(context, manifestUrl, STREAM_HEADERS, MASTER_TIMEOUT_MS),
+    rawTracks[0]
+      ? sniffCaptionFormat(context, rawTracks[0].url)
+      : Promise.resolve("unknown" as const),
+  ]);
+  return { manifestUrl, rawTracks, master, firstFormat, headers: STREAM_HEADERS };
 }
 
 type AudioChoice = {
@@ -364,45 +426,9 @@ export const piratexplayProviderModule: CoreProviderModule = {
       );
     }
 
-    let embedHtml = "";
-    let videoJson: unknown;
+    let media: Awaited<ReturnType<typeof readRavokMedia>>;
     try {
-      const [embedOutcome, postOutcome] = await Promise.all([
-        fetchText(context, `${RAVOK_ORIGIN}/video/${ravokHash}`, {
-          headers: { ...PAGE_HEADERS, Referer: `${SITE_ORIGIN}/` },
-          timeoutMs: EMBED_TIMEOUT_MS,
-        }).catch(() => null),
-        fetchText(context, `${RAVOK_ORIGIN}/player/index.php?data=${ravokHash}&do=getVideo`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "X-Requested-With": "XMLHttpRequest",
-            Referer: `${RAVOK_ORIGIN}/video/${ravokHash}`,
-            "User-Agent": CHROME_137_USER_AGENT,
-          },
-          body: `hash=${encodeURIComponent(ravokHash)}&r=${encodeURIComponent(`${SITE_ORIGIN}/`)}`,
-        }),
-      ]);
-      if (embedOutcome?.ok) embedHtml = embedOutcome.text;
-      if (!postOutcome.ok) {
-        throw providerHttpErrorForStatus({
-          status: postOutcome.status,
-          message: `Ravok video API returned HTTP ${postOutcome.status}`,
-          providerId: PIRATEXPLAY_PROVIDER_ID,
-          stage: "video",
-        });
-      }
-      try {
-        videoJson = JSON.parse(postOutcome.text);
-      } catch {
-        throw new ProviderHttpError({
-          providerId: PIRATEXPLAY_PROVIDER_ID,
-          stage: "video",
-          code: "parse-failed",
-          message: "Ravok video API returned invalid JSON",
-          retryable: false,
-        });
-      }
+      media = await readRavokMedia(context, ravokHash, SITE_ORIGIN, PIRATEXPLAY_PROVIDER_ID);
     } catch (error) {
       if (context.signal?.aborted) return fail("cancelled", "PirateXPlay resolve cancelled");
       if (error instanceof ProviderHttpError) {
@@ -415,18 +441,7 @@ export const piratexplayProviderModule: CoreProviderModule = {
       );
     }
 
-    const manifestUrl = parseRavokVideoResponse(videoJson);
-    if (!manifestUrl) {
-      return fail("parse-failed", "Ravok video API returned no playable HLS manifest");
-    }
-
-    const rawTracks = embedHtml ? parseRavokCaptionTracks(embedHtml) : [];
-    const [master, firstFormat] = await Promise.all([
-      fetchMasterPlaylist(context, manifestUrl),
-      rawTracks[0]
-        ? sniffCaptionFormat(context, rawTracks[0].url)
-        : Promise.resolve("unknown" as const),
-    ]);
+    const { manifestUrl, rawTracks, master, firstFormat } = media;
     if (context.signal?.aborted) return fail("cancelled", "PirateXPlay resolve cancelled");
 
     const requestedAudio = resolveAnimeAudioIntent(
@@ -542,7 +557,7 @@ export const piratexplayProviderModule: CoreProviderModule = {
     if (context.signal?.aborted) return fail("cancelled", "PirateXPlay probe cancelled");
     if (!verdict.accepted) {
       return fail(
-        "not-found",
+        mediaRefusalCode(verdict.probe),
         `PirateXPlay selected stream is unreachable (${verdict.reason})`,
         true,
       );

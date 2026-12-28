@@ -25,6 +25,7 @@ import type {
   PlaybackSourceGroupView,
   PlaybackSourceInventoryView,
 } from "@/services/playback/PlaybackSourceInventoryView";
+import { extractDirectMediaFromCandidate } from "@/services/providers/direct-media-extract";
 import { reselectResolveResultStream } from "@/services/providers/provider-result-adapter";
 import {
   resolveYtdlFormatFromCandidate,
@@ -550,11 +551,7 @@ function selectPreferredStream(
   }
 
   if (selected && !selected.url) {
-    // The pinned stream is dead (re-resolve dropped its URL, or the group row
-    // pointed at the first of several same-label streams and that one died).
-    // Fail over to a same-group sibling with a URL before giving up: same
-    // source, same quality label, best rank first. Only then is the pick
-    // genuinely unplayable.
+    // Pinned stream lost its URL: fail over to a same-group sibling with the best rank.
     const label = selected.qualityLabel ?? null;
     selected =
       [...result.streams]
@@ -594,14 +591,15 @@ function selectPreferredStream(
     audioLanguages: selected.audioLanguages ? [...selected.audioLanguages] : undefined,
     hardSubLanguage: selected.hardSubLanguage,
     requiresYtdl: selected.requiresYtdl,
+    audioOnly: selected.metadata?.audioOnly === true || undefined,
+    directMedia: extractDirectMediaFromCandidate(selected),
     ytdlFormat: selected.requiresYtdl ? resolveYtdlFormatFromCandidate(selected) : undefined,
     ytdlRawOptions: selected.requiresYtdl
       ? resolveYoutubeYtdlRawOptions(selected, subtitlePreference)
       : undefined,
     subtitle: keepCurrentSubtitle ? stream.subtitle : undefined,
     subtitleSource: keepCurrentSubtitle ? stream.subtitleSource : "none",
-    // The gate attested the previous selection's URL and headers. A changed
-    // pick was never probed, so the attestation must not travel with it.
+    // A changed pick was never probed: what the gate said of the old one must not travel with it.
     providerResolveResult: reselectResolveResultStream(result, selected.id),
   };
 }

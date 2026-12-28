@@ -1,5 +1,7 @@
+import { Phones } from "@/components/home/phones";
 import { JsonLd } from "@/components/layout/json-ld";
 import { PageHead } from "@/components/layout/page-head";
+import { ANDROID_APP_URL } from "@/lib/install-commands";
 import { pageBreadcrumbJsonLd } from "@/lib/json-ld";
 import { buildPageMetadata } from "@/lib/page-metadata";
 import type { Metadata } from "next";
@@ -9,21 +11,23 @@ import type { ReactNode } from "react";
 export const dynamic = "force-static";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Kunai on your iPhone | Free, without a computer",
+  title: "Kunai on your iPhone or Android phone | Free",
   absoluteTitle: true,
   description:
-    "Put Kunai on your iPhone in three steps. Watch films, series and anime and go on where you stopped. Free, without a computer or an account.",
-  socialDescription: "Films, series and anime on your iPhone. Free, without a computer.",
+    "Put Kunai on your iPhone or Android phone in a few taps. Watch films, series and anime and go on where you stopped. Free, without a computer or an account.",
+  socialDescription: "Films, series and anime on your phone. Free, without a computer.",
   path: "/phone",
 });
 
-/** Each step has one thing to tap, and what the phone shows after it. */
-const STEPS: readonly {
+type Step = {
   readonly title: string;
   readonly after: ReactNode;
-  readonly href: string;
-  readonly tap: string;
-}[] = [
+  readonly href?: string;
+  readonly tap?: string;
+};
+
+/** Each step has one thing to tap, and what the phone shows after it. */
+const IPHONE: readonly Step[] = [
   {
     title: "Get Scriptable",
     after:
@@ -48,35 +52,87 @@ const STEPS: readonly {
     href: "scriptable:///run/Kunai",
     tap: "Open Kunai",
   },
+  {
+    title: "Put it on your Home Screen",
+    after: "The next page has Kunai's own icon and shows which two buttons to tap.",
+    href: "/phone/open",
+    tap: "Get the icon",
+  },
 ];
+
+const ANDROID: readonly Step[] = [
+  {
+    title: "Download the app",
+    after: "Open this page on the phone. If the browser asks whether to keep the file, keep it.",
+    href: ANDROID_APP_URL,
+    tap: "Download for Android",
+  },
+  {
+    title: "Install it",
+    after: (
+      <>
+        Open the file when it is there. Android asks once whether your browser may install apps.
+        Allow it, go back and tap <b>Install</b>. You can turn that off again afterwards, in
+        Android's settings under <b>Install unknown apps</b>.
+      </>
+    ),
+  },
+];
+
+function Steps({ steps }: { readonly steps: readonly Step[] }) {
+  return (
+    <ol className="rows taps">
+      {steps.map(({ title, after, href, tap }) => (
+        <li key={title}>
+          <h3>{title}</h3>
+          <p>{after}</p>
+          {href ? (
+            <a href={href} className="button button--ink">
+              {tap}
+            </a>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export default function PhonePage() {
   return (
     <main id="content">
-      <JsonLd data={pageBreadcrumbJsonLd("Kunai on your iPhone", "/phone")} />
-      <PageHead color="films" print="transmitter" title="Kunai on your iPhone">
+      <JsonLd data={pageBreadcrumbJsonLd("Kunai on your phone", "/phone")} />
+      <PageHead color="films" title="Kunai on your phone">
         <p className="lead">
-          Films, series and anime, without a computer or an account. Open this page in Safari on the
-          iPhone. You need iOS 17.1 or newer.
+          Films, series and anime, without a computer or an account. Open this page on the phone.
         </p>
       </PageHead>
 
-      <section className="band" aria-labelledby="steps">
-        <div className="band__in">
-          <h2 id="steps" className="big big--2 sub">
-            Three steps
-          </h2>
-          <ol className="rows taps">
-            {STEPS.map(({ title, after, href, tap }) => (
-              <li key={title}>
-                <h3>{title}</h3>
-                <p>{after}</p>
-                <a href={href} className="button button--ink">
-                  {tap}
-                </a>
-              </li>
-            ))}
-          </ol>
+      <section className="band" aria-label="Install">
+        <div className="band__in setup">
+          <div className="setup__steps">
+            <p className="scan">
+              <img src="/phone-qr.svg" alt="" width="104" height="104" />
+              <span>
+                Reading this on a computer? Point the phone&apos;s camera at the code to open this
+                page there.
+              </span>
+            </p>
+            <div>
+              <h2 id="iphone" className="big big--2 sub">
+                On an iPhone
+              </h2>
+              <p>Use Safari. You need iOS 17.1 or newer.</p>
+              <Steps steps={IPHONE} />
+            </div>
+            <div>
+              <h2 id="android" className="big big--2 sub">
+                On Android
+              </h2>
+              <p>You need Android 9 or newer and a 64-bit ARM phone.</p>
+              <Steps steps={ANDROID} />
+            </div>
+          </div>
+          <Phones />
         </div>
       </section>
 
@@ -87,22 +143,31 @@ export default function PhonePage() {
           </h2>
           <ul className="rows">
             <li>
-              <h3>An icon on the Home Screen</h3>
-              <p>
-                In Scriptable, tap the three dots on Kunai, open its settings and choose Add to Home
-                Screen.
-              </p>
-            </li>
-            <li>
-              <h3>What you were watching, on the Home Screen</h3>
+              <h3>What you were watching, on the iPhone Home Screen</h3>
               <p>Add a Scriptable widget, hold it, tap Edit Widget and choose Kunai.</p>
             </li>
             <li>
-              <h3>Updates</h3>
-              <p>Kunai fetches a newer version when you close it, and uses it the next time.</p>
+              <h3>Is it safe?</h3>
+              <p>
+                Apple reviews Scriptable, but neither Apple nor Google has reviewed Kunai. On an
+                iPhone, it never asks for your photos, contacts or location. The Android app can use
+                the internet and keep a video playing, nothing more. Your history is kept on the
+                phone.
+              </p>
+              <a href="https://github.com/KitsuneKode/kunai" className="link">
+                Read the code
+              </a>
             </li>
             <li>
-              <h3>Android, or an older iPhone</h3>
+              <h3>Updates</h3>
+              <p>
+                On an iPhone, Kunai fetches a newer version when you close it. On Android, download
+                it here again. What you watched stays. Each update is signed, and the phone refuses
+                one that was changed on the way.
+              </p>
+            </li>
+            <li>
+              <h3>An older phone</h3>
               <p>Run Kunai on a computer and open it in the phone&apos;s browser.</p>
               <Link href="/docs/users/phone" className="link">
                 Watch over your Wi-Fi

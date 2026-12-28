@@ -3,7 +3,11 @@ import type { EpisodeInfo, ShellMode, TitleInfo } from "@/domain/types";
 import {
   isProviderFallbackEligible,
   resolveEffectiveProviderHealth,
+  type EffectiveProviderHealth,
 } from "@/services/playback/provider-health-policy";
+import { orderProviderCandidates } from "@/services/playback/provider-ordering";
+import { resolveEffectiveHealthWithPublished } from "@/services/playback/ProviderCandidatePlanner";
+import { peekPublishedCheck } from "@/services/playback/published-check";
 import type { ProviderId } from "@kunai/types";
 
 import { invalidateEpisodePlaybackCaches } from "./playback-source-cache-invalidation";
@@ -38,6 +42,37 @@ export function pickCompatibleFallbackProvider(input: {
       !input.excludedProviderIds?.has(candidate.metadata.id) &&
       (input.isFallbackEligible?.(candidate.metadata.id) ?? true),
   );
+}
+
+/**
+ * Order compatible fallback providers by current health (local + daily check)
+ * and latency so automatic failover hops into a working source before degraded
+ * ones. Preserves configured order whenever health is tied.
+ */
+export function orderFallbackProviders<T extends FallbackProviderCandidate>(
+  container: { readonly providerHealth: Pick<Container["providerHealth"], "get"> },
+  providers: readonly T[],
+): readonly T[] {
+  const published = peekPublishedCheck();
+  const now = new Date();
+  const healthById: Record<string, EffectiveProviderHealth | undefined> = {};
+  const byId = new Map<string, T>();
+  for (const provider of providers) {
+    const id = provider.metadata.id as ProviderId;
+    byId.set(id, provider);
+    healthById[id] = resolveEffectiveHealthWithPublished(
+      id,
+      container.providerHealth.get(id),
+      published,
+      now,
+    );
+  }
+  return orderProviderCandidates(
+    providers.map((p) => p.metadata.id as ProviderId),
+    healthById,
+  )
+    .map((id) => byId.get(id))
+    .filter((provider): provider is T => provider !== undefined);
 }
 
 /**

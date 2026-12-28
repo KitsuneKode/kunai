@@ -42,9 +42,13 @@ export const modiplayManifest = defineProviderManifest({
   },
   browserSafe: false,
   relaySafe: false,
+});
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const modiplayDocumentation = {
   notes: [
     "TMDB-addressed embed lookup on rozgarlelo.modiplay.xyz resolving the vsembed slot.",
     "Serves multi-quality fMP4 HLS playlists (often Hindi and English dual audio) with .txt/.woff2 names.",
     "Local HTTP only: no browser, credentials, or relay.",
   ],
-});
+} as const;

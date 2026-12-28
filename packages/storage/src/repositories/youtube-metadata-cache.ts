@@ -36,6 +36,13 @@ export class YoutubeMetadataCacheRepository {
       .run(record.videoId, record.payloadJson, record.source, record.fetchedAt, record.expiresAt);
   }
 
+  delete(videoId: string): number {
+    const result = this.db
+      .query(`DELETE FROM youtube_metadata_cache WHERE video_id = ?`)
+      .run(videoId);
+    return result.changes ?? 0;
+  }
+
   purgeAll(): number {
     const result = this.db.query(`DELETE FROM youtube_metadata_cache`).run();
     return result.changes ?? 0;

@@ -8,7 +8,7 @@ import { wrapText } from "../shell-text";
 import { palette } from "../shell-theme";
 import { choicesNeedAside, StageChoices } from "../stage/stage-choices";
 import { StagePage, type StagePageSpace } from "../stage/stage-page";
-import { PRESS, type StageKey } from "../stage/stage-parts";
+import { PRESS, StageActions, type StageKey } from "../stage/stage-parts";
 import { StageScreen } from "../stage/stage-screen";
 import { themeChips } from "../theme-chips";
 import { listSettingsTabLabels } from "./build-page";
@@ -58,6 +58,7 @@ export const SettingsOverlay = React.memo(function SettingsOverlay({
   status = null,
   cancellable = false,
   pointer,
+  onConfirmChoice,
   panel,
 }: {
   readonly page: BuiltSettingsPage;
@@ -69,6 +70,7 @@ export const SettingsOverlay = React.memo(function SettingsOverlay({
   /** The action that is running can be stopped. */
   readonly cancellable?: boolean;
   readonly pointer?: (event: SettingsPointerEvent) => void;
+  readonly onConfirmChoice?: (keep: boolean) => void;
   readonly panel?: React.ReactNode;
 }) {
   const notice = error ?? status;
@@ -79,10 +81,28 @@ export const SettingsOverlay = React.memo(function SettingsOverlay({
       : null;
 
   if (state.inputMode.active && inputDef?.kind === "text" && !panel) {
+    if (state.inputMode.confirm) {
+      const confirm = state.inputMode.confirm;
+      const labels = confirm.defaultKeep ? ["Keep source", "Discard"] : ["Discard", "Keep source"];
+      return (
+        <SettingsTextConfirmation
+          title={inputDef.label}
+          summary={confirm.summary}
+          labels={labels}
+          selected={confirm.choiceIndex}
+          onRun={
+            onConfirmChoice
+              ? (index) => onConfirmChoice(confirm.defaultKeep ? index === 0 : index === 1)
+              : undefined
+          }
+        />
+      );
+    }
     return (
       <SettingsTyping
         def={inputDef}
         buffer={state.inputMode.buffer}
+        checking={state.inputMode.checking === true}
         notice={notice}
         noticeColor={noticeColor}
       />
@@ -221,11 +241,13 @@ export const SettingsOverlay = React.memo(function SettingsOverlay({
 function SettingsTyping({
   def,
   buffer,
+  checking,
   notice,
   noticeColor,
 }: {
   readonly def: Extract<SettingRowDef, { kind: "text" }>;
   readonly buffer: string;
+  readonly checking: boolean;
   readonly notice: string | null;
   readonly noticeColor?: string;
 }) {
@@ -240,11 +262,15 @@ function SettingsTyping({
     <StageScreen
       title={def.label}
       lines={(width) => note(width).length + 5}
-      keys={[
-        { key: "Enter", label: def.summarize ? "add" : "save", press: PRESS.enter },
-        { key: "Esc", label: "cancel", press: PRESS.escape },
-        { key: "Ctrl+U", label: "clear", press: "\x15" },
-      ]}
+      keys={
+        checking
+          ? [{ key: "Esc", label: "cancel", press: PRESS.escape }]
+          : [
+              { key: "Enter", label: def.summarize ? "add" : "save", press: PRESS.enter },
+              { key: "Esc", label: "cancel", press: PRESS.escape },
+              { key: "Ctrl+U", label: "clear", press: "\x15" },
+            ]
+      }
     >
       {({ width }) => (
         <>
@@ -258,16 +284,67 @@ function SettingsTyping({
             <LineEditorText
               value={shown}
               cursor={shown.length}
-              focused
+              focused={!checking}
               placeholder={def.placeholder}
               maxWidth={Math.max(8, width - (plain ? 17 : 0))}
             />
           </Box>
-          {notice ? (
+          {checking ? (
+            <Box marginTop={1} flexShrink={0}>
+              <Text color={palette.textDim}>Checking source…</Text>
+            </Box>
+          ) : notice ? (
             <Box marginTop={1} flexShrink={0}>
               <Text color={noticeColor ?? palette.textDim}>{notice}</Text>
             </Box>
           ) : null}
+        </>
+      )}
+    </StageScreen>
+  );
+}
+
+/** One-line manifest summary and keep/discard choice before storing a pasted source. */
+function SettingsTextConfirmation({
+  title,
+  summary,
+  labels,
+  selected,
+  onRun,
+}: {
+  readonly title: string;
+  readonly summary: string;
+  readonly labels: readonly string[];
+  readonly selected: number;
+  readonly onRun?: (index: number) => void;
+}) {
+  const lines = (width: number) => wrapText(summary, Math.min(width, 72), 4);
+  return (
+    <StageScreen
+      title={title}
+      lines={(width) => lines(width).length + 4}
+      keys={[
+        { key: "←→", label: "choose" },
+        { key: "Enter", label: "confirm", press: PRESS.enter },
+        { key: "Esc", label: "discard", press: PRESS.escape },
+      ]}
+    >
+      {({ width }) => (
+        <>
+          {lines(width).map((line) => (
+            <Text key={line} color={palette.text}>
+              {line}
+            </Text>
+          ))}
+          <Box marginTop={1} flexShrink={0}>
+            <StageActions
+              id="settings:text-confirm"
+              labels={labels}
+              selected={selected}
+              active={Boolean(onRun)}
+              onRun={(index) => onRun?.(index)}
+            />
+          </Box>
         </>
       )}
     </StageScreen>

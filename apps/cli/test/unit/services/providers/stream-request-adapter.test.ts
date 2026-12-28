@@ -436,3 +436,17 @@ test("a title's other names reach the source, once each, in both identity shapes
     expect(input.title.aliases).toEqual(["Black Clover 2nd Season"]);
   }
 });
+
+test("a channel row asks for its own video, wherever it now sits in the list", () => {
+  const input = streamRequestToResolveInput(
+    {
+      title: { id: "youtube:@channel", type: "series", name: "Channel" },
+      episode: { season: 1, episode: 3, externalIds: { youtubeId: "dQw4w9WgXcQ" } },
+      audioPreference: "original",
+      subtitlePreference: "none",
+    },
+    "youtube",
+  );
+  expect(input.title.id).toBe("youtube:@channel");
+  expect(input.title.externalIds?.youtubeId).toBe("dQw4w9WgXcQ");
+});

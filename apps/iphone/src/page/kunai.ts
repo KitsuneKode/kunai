@@ -1,19 +1,43 @@
 import { bodyOf, createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
 import { PhoneLibrary } from "@/app/serve/phone-library";
 import { PhonePlayback } from "@/app/serve/phone-playback";
+import { changeSettings, readSettings } from "@/app/serve/phone-settings";
+import { PhoneShelf } from "@/app/serve/phone-shelf";
 import { bootstrapCoreInfra, bootstrapPersistence } from "@/container/bootstrap-persistence";
 import { bootstrapProviders } from "@/container/bootstrap-providers";
 import { fetchArmIdGraph } from "@/services/catalog/arm-client";
 import { CatalogIdentityService } from "@/services/catalog/CatalogIdentityService";
+import { createEpisodeMarksService } from "@/services/catalog/create-episode-marks-service";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
+import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
 import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
 
-import { ask, scriptSide, toBase64 } from "./bridge";
+import { ask, scriptSide, scriptStopped, toBase64 } from "./bridge";
 import { written } from "./disk";
 import { settleAll } from "./stand-ins/sqlite";
 
 const PHONE = "phone";
+
+/**
+ * Sources whose streams opened in a phone's own player on 2026-12-26, the ones with
+ * quick video servers first. Only an order to begin with: what this phone finds out about
+ * each source changes it, each stream is still tried before it is used, and the rest come after.
+ */
+const OPENS_ALONE = [
+  "vidrock",
+  "imovies",
+  "cineruv",
+  "kaizoku-films",
+  "rivestream",
+  "anizone",
+  "anilight",
+  "hianime",
+  "kickassanime",
+  "kaizoku",
+];
+
+const STOPPED = "iOS stopped Kunai in the background. Close Kunai and open it again.";
 
 /** Leaves the first thing to go on with where the widget finds it. */
 async function tellWidget(library: PhoneLibrary): Promise<void> {
@@ -40,15 +64,25 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     ...persistence,
     ...providers,
     continueWatchingService: new ContinueWatchingService(persistence.historyRepository),
+    recommendationService: new RecommendationServiceImpl(persistence.recommendationCache),
+    episodeMarks: createEpisodeMarksService(persistence.recommendationCache),
     searchRegistry: new SearchRegistryImpl(core, [...SEARCH_SERVICE_DEFINITIONS]),
     catalogIdentityService: new CatalogIdentityService({
       arm: { fetchIds: fetchArmIdGraph },
       cache: persistence.catalogCrosswalk,
     }),
   };
-  const playback = new PhonePlayback(container, { direct: true });
+  const playback = new PhonePlayback(container, { direct: { first: OPENS_ALONE } });
   const library = new PhoneLibrary(container);
-  const answers = createPhoneAnswers({ library, playback });
+  const answers = createPhoneAnswers({
+    library,
+    playback,
+    shelf: new PhoneShelf(container, library),
+    settings: {
+      read: () => readSettings(persistence.config),
+      change: (body) => changeSettings(persistence.config, body),
+    },
+  });
 
   // The page is about to go: stop what plays, then write everything down.
   scriptSide.close = () => {
@@ -58,16 +92,23 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
   };
 
   return async (request) => {
+    const stopped = scriptStopped();
+    const signal = AbortSignal.any([request.signal, stopped]);
     try {
       const { pathname } = new URL(request.url);
       if (pathname.startsWith("/g/")) return await playback.media(request);
       const body = await bodyOf(request);
       if (!body) return refuse("The page sent something Kunai could not read.", 400);
-      const answer = await answers(request, body, PHONE, request.signal);
+      const answer = await answers(request, body, PHONE, signal);
+      // The home screen answers with what it has, and says so when the rest failed.
+      const lacks =
+        !answer.ok || (pathname === "/api/home" && (await answer.clone().json()).failed === true);
+      if (stopped.aborted && lacks) return refuse(STOPPED, 503);
       if (pathname === "/api/home") void tellWidget(library);
       return answer;
     } catch (error) {
       if (request.signal.aborted) return refuse("Stopped.", 499);
+      if (stopped.aborted) return refuse(STOPPED, 503);
       console.warn(error instanceof Error ? (error.stack ?? error.message) : String(error));
       return refuse("That did not work. Try again.", 502);
     }

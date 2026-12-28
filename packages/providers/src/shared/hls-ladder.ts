@@ -2,6 +2,7 @@ import type { ProviderFetchPort, ProviderRuntimeContext, VideoDynamicRange } fro
 
 import { readBoundedTextBody } from "./bounded-text-body";
 import { isHlsMasterPlaylist, isHlsPlaylistUrl } from "./hls-manifest";
+import { keepPlaylist, type ReadPlaylist } from "./playlists-just-read";
 import {
   detectDynamicRangeFromLabel,
   normalizeQualityLabel,
@@ -79,6 +80,8 @@ export type ExpandHlsMasterPlaylistOptions = {
   readonly masterUrl: string;
   readonly headers?: Record<string, string>;
   readonly signal?: AbortSignal;
+  /** Told the playlist once it is known to be one. */
+  readonly onPlaylist?: (playlist: ReadPlaylist) => void;
   /** Cap variants after sort (highest quality first). */
   readonly maxVariants?: number;
 };
@@ -114,6 +117,7 @@ export async function expandHlsMasterInventory(
     // The master URL is provider markup, not a vetted candidate yet — the same
     // SSRF blocklist the probe applies has to gate this fetch too, or a page
     // could aim the expansion at a link-local or LAN address.
+    const deadline = createTimeoutSignal(signal, 12_000);
     const outcome = await fetchGuardedStreamTarget({
       fetchImpl: options.fetch,
       resolvesLocally: options.resolvesLocally,
@@ -121,7 +125,7 @@ export async function expandHlsMasterInventory(
       init: {
         headers: headers ?? {},
       },
-      signal: createTimeoutSignal(signal, 12_000),
+      signal: deadline,
     });
     if (outcome.kind === "blocked") {
       return empty({ kind: "blocked-target" });
@@ -138,13 +142,14 @@ export async function expandHlsMasterInventory(
 
     // Bounded read: a hostile or mis-labelled body must not buffer unbounded,
     // and a truncated master must never parse as a real ladder.
-    const text = await readBoundedTextBody(response.body);
+    const text = await readBoundedTextBody(response.body, undefined, deadline);
     if (text === null) {
       return empty({ kind: "http-error", httpStatus: response.status });
     }
     if (!/^\s*#EXTM3U(?:\s|$)/.test(text)) {
       return empty({ kind: "not-master", httpStatus: response.status });
     }
+    options.onPlaylist?.({ text, finalUrl: baseUrl });
     if (!isHlsMasterPlaylist(text)) {
       return { ...empty({ kind: "not-master", httpStatus: response.status }), isHls: true };
     }
@@ -191,6 +196,42 @@ export async function expandHlsMasterInventory(
   }
 }
 
+/** Use the player's network path when the next probe will reuse this read. */
+export function inspectPlaybackPlaylist(
+  context: ProviderRuntimeContext,
+  options: Pick<ExpandHlsMasterPlaylistOptions, "masterUrl" | "headers" | "signal" | "onPlaylist">,
+): Promise<HlsMasterInventory> {
+  const port = context.fetch;
+  return expandHlsMasterInventory({
+    ...options,
+    fetch: (port?.probeFetch ?? port?.fetch)?.bind(port) ?? fetch,
+    resolvesLocally: port?.resolvesLocally,
+    onPlaylist: (playlist) => {
+      keepPlaylist(context, options.masterUrl, options.headers, playlist);
+      options.onPlaylist?.(playlist);
+    },
+  });
+}
+
+/** Keep the full master for providers that need native audio names and track defaults. */
+export async function readPlaybackMaster(
+  context: ProviderRuntimeContext,
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs: number,
+): Promise<string | null> {
+  let master: string | null = null;
+  await inspectPlaybackPlaylist(context, {
+    masterUrl: url,
+    headers,
+    signal: createTimeoutSignal(context.signal, timeoutMs),
+    onPlaylist: ({ text }) => {
+      master = text;
+    },
+  });
+  return master;
+}
+
 /**
  * The best quality and the languages a playlist offers. An unreadable one says
  * nothing here; the shared stream check decides whether it plays.
@@ -203,9 +244,7 @@ export async function describeHlsPlaylist(
   readonly qualityClass: number | undefined;
   readonly audioLanguages: readonly string[];
 }> {
-  const { variants, audioLanguages } = await expandHlsMasterInventory({
-    fetch: context.fetch?.fetch.bind(context.fetch) ?? fetch,
-    resolvesLocally: context.fetch?.resolvesLocally,
+  const { variants, audioLanguages } = await inspectPlaybackPlaylist(context, {
     masterUrl: url,
     headers: options.headers,
     signal: createTimeoutSignal(context.signal, options.timeoutMs),

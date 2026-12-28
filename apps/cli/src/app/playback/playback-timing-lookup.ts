@@ -18,8 +18,13 @@ import {
   buildPlaybackDiagnosticEvent,
   type DiagnosticFailureClass,
 } from "@/services/diagnostics/diagnostic-event-helpers";
+import { SponsorBlockTimingSource } from "@/services/youtube/SponsorBlockTimingSource";
 
-const timingAggregator = new PlaybackTimingAggregator([IntroDbTimingSource, AniSkipTimingSource]);
+const timingAggregator = new PlaybackTimingAggregator([
+  IntroDbTimingSource,
+  AniSkipTimingSource,
+  SponsorBlockTimingSource,
+]);
 
 export function playbackTimingCacheKey(
   title: TitleInfo,

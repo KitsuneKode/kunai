@@ -19,17 +19,20 @@ export function showSourceAsked(context: PhaseContext, event: ProviderEngineEven
     stateManager.dispatch({ type: "NOTE_ASKED_SOURCE", source: { id, name: nameOf(id), outcome } });
   switch (event.type) {
     case "provider-attempt-started":
-      // Tried from here on, so Shift+F and its label move past it.
-      stateManager.dispatch({
-        type: "RECORD_FALLBACK_TRIED_PROVIDERS",
-        providerIds: [event.providerId],
-      });
       return note(event.providerId, "asking");
     case "provider-retry-scheduled":
       return note(event.providerId, "asking");
     case "provider-attempt-succeeded":
+      stateManager.dispatch({
+        type: "RECORD_FALLBACK_TRIED_PROVIDERS",
+        providerIds: [event.providerId],
+      });
       return note(event.providerId, "found");
     case "provider-attempt-failed":
+      stateManager.dispatch({
+        type: "RECORD_FALLBACK_TRIED_PROVIDERS",
+        providerIds: [event.providerId],
+      });
       return note(event.providerId, outcomeOfFailure(event.failure.code));
     case "provider-fallback-started":
       return updatePlaybackFeedback(context, {

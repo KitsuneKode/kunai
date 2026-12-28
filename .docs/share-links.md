@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T23:02:00Z"
+lastReviewed: "2026-12-26T00:27:12Z"
 ---
 
 # Share Links & PlaybackTargetRef
@@ -14,7 +14,7 @@ The web code is a checksummed, base64url-encoded ref. The landing page is a pure
 ## URL grammar
 
 ```
-kunai://play?cat=<ns>:<id>&kind=<movie|series|anime|video>&s=<season>&e=<episode>&abs=<absolute>&t=<seconds>&src=<providerId>&sq=<quality>&n=<label>
+kunai://play?cat=<ns>:<id>&kind=<movie|series|anime|video>&s=<season>&e=<episode>&abs=<absolute>&t=<seconds>&src=<providerId>&sq=<quality>&n=<label>&room=<name>&rs=<host:port>&rw=0
 kunai://download?...   # same query params, queues a download instead of playback
 ```
 
@@ -26,17 +26,19 @@ kunai://play?q=<query>&kind=...
 
 ### Parameters
 
-| Param     | Meaning                                                                                                              |
-| --------- | -------------------------------------------------------------------------------------------------------------------- |
-| `cat`     | Catalog anchor: `tmdb`, `anilist`, `mal`, `imdb`, or `youtube` namespace + id (`tmdb:1396`)                          |
-| `q`       | Search query fallback (mutually exclusive with `cat`)                                                                |
-| `kind`    | `movie`, `series`, `anime`, or `video`. Optional: a link without it is read as `series`, whatever the namespace says |
-| `s` / `e` | Season and episode (1-based)                                                                                         |
-| `abs`     | Absolute episode number (anime)                                                                                      |
-| `t`       | Start timestamp in seconds, `1m23s`, or `1:23`                                                                       |
-| `src`     | Provider hint (`allanime`, etc.)                                                                                     |
-| `sq`      | Quality hint                                                                                                         |
-| `n`       | Human label (not required for resolution)                                                                            |
+| Param         | Meaning                                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `cat`         | Catalog anchor: `tmdb`, `anilist`, `mal`, `imdb`, or `youtube` namespace + id (`tmdb:1396`)                          |
+| `q`           | Search query fallback (mutually exclusive with `cat`)                                                                |
+| `kind`        | `movie`, `series`, `anime`, or `video`. Optional: a link without it is read as `series`, whatever the namespace says |
+| `s` / `e`     | Season and episode (1-based)                                                                                         |
+| `abs`         | Absolute episode number (anime)                                                                                      |
+| `t`           | Start timestamp in seconds, `1m23s`, or `1:23`                                                                       |
+| `src`         | Provider hint (`allanime`, etc.)                                                                                     |
+| `sq`          | Quality hint                                                                                                         |
+| `n`           | Human label (not required for resolution)                                                                            |
+| `room` / `rs` | A Syncplay room to join and its server. One without the other is ignored                                             |
+| `rw`          | `0` when that room does not wait for someone who is loading                                                          |
 
 Parser returns `null` when neither `cat` nor `q` is present, or when the catalog namespace is invalid.
 
@@ -80,7 +82,7 @@ inherits the previous lane's provider chain.
 
 A share link's `kind` chooses the lane (`anime`, `video` → YouTube, anything
 else → series/movie). Launch-time links and `/watch` both go through
-`applyShareLaneAndProviderHint`: when the session is in another lane it
+`alignSessionToShareTarget`: when the session is in another lane it
 switches to that lane's default provider; already in the lane, it keeps the
 session's provider. A `src=` hint applies only when that provider belongs to the
 link's lane, so an anime provider hint never lands on a TMDB movie.
@@ -101,6 +103,19 @@ which still wins — and is armed once the auto-picked title is known, so the
 timestamp lands on the episode the link names. `/watch` opens the query
 mid-session and leaves the pick to the viewer, so it says which episode and time
 the link names instead of dropping them (`noteShareTarget`).
+
+A catalog link that names an episode marks its title `launchSource: "picked"`
+(`resolve-share-target.ts`), so it plays that episode without asking where to
+start, whatever was watched last.
+
+## Rooms
+
+A link with a room opens its title like any other. `alignSessionToShareTarget`
+leaves the invitation with `watchTogether.invite`, and `PlaybackPhase` asks
+about it before anything plays (`answerInvite`). Nothing is sent to the server
+until the person says yes. Links with a room have no compact `k1…` form.
+`kunai --join` takes such a link, a room name, or `host:port/room`
+(`app/bootstrap/pending-share-launch.ts`).
 
 ## Examples
 

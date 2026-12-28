@@ -97,6 +97,34 @@ describe("resolveYoutube", () => {
     expect(result.streams.length).toBeGreaterThan(0);
   });
 
+  ytdlpTest("a live stream never goes above the quality asked for", async () => {
+    const format = (format_id: string, height: number, acodec: string) => ({
+      format_id,
+      height,
+      vcodec: "avc1",
+      acodec,
+      tbr: height,
+    });
+    const info = normalizeYtDlpVideoInfo(
+      {
+        id: FIXTURE_VIDEO_ID,
+        title: "Live",
+        is_live: true,
+        formats: [format("high", 1080, "mp4a"), format("low", 480, "none")],
+      },
+      FIXTURE_VIDEO_ID,
+    );
+    configureYoutubeProvider({ metadataCache: { get: () => info, set: () => {} } });
+    const resolve = youtubeProviderModule.resolve;
+    if (!resolve) throw new Error("YouTube provider resolve adapter is not configured");
+    const result = await resolve(
+      { ...buildResolveInput(), qualityPreference: "480p" },
+      TEST_CONTEXT,
+    );
+    const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+    expect(selected?.qualityLabel).toContain("480");
+  });
+
   /**
    * Each configured player client becomes its own source. Clients fail
    * independently — one answers 403 on media URLs while another plays the same
@@ -324,5 +352,35 @@ ytdlpTest(
     expect(selected313?.metadata?.formatId).toBe("313");
     expect(selected313?.metadata?.ytdlFormat).toBe("313+ba[language~='(?i)^ja(?:[-_]|$)']/313+ba");
     expect(fetches).toBe(2);
+
+    // Default "original" audio on a multi-audio video explicitly targets the original language.
+    const origResult = await resolve(
+      { ...buildResolveInput(), qualityPreference: "4K", preferredAudioLanguage: "original" },
+      TEST_CONTEXT,
+    );
+    const selectedOrig = origResult.streams.find(
+      (stream) => stream.id === origResult.selectedStreamId,
+    );
+    expect(selectedOrig?.metadata?.ytdlFormat).toBe("401+ba[language~='(?i)^en(?:[-_]|$)']/401+ba");
+
+    // Audio-only mode emits a dedicated audio selector and marks audioOnly on metadata.
+    configureYoutubeProvider({
+      extractorArgs: "youtube:player_client=visionos,web",
+      audioOnly: true,
+      metadataService: {
+        get: () => metadata,
+        getOrFetch: async () => metadata,
+      },
+    });
+    const audioOnlyResult = await resolve(
+      { ...buildResolveInput(), preferredAudioLanguage: "es" },
+      TEST_CONTEXT,
+    );
+    const audioStream = audioOnlyResult.streams.find(
+      (stream) => stream.id === audioOnlyResult.selectedStreamId,
+    );
+    expect(audioStream?.qualityLabel).toBe("Audio only");
+    expect(audioStream?.metadata?.audioOnly).toBe(true);
+    expect(audioStream?.metadata?.ytdlFormat).toBe("ba[language~='(?i)^es(?:[-_]|$)']/ba/b");
   },
 );

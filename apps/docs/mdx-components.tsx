@@ -3,6 +3,7 @@ import { DocsRootCards } from "@/components/docs/docs-root-cards";
 import { ProviderDocSection } from "@/components/docs/provider-doc-section";
 import { QuickStartSteps } from "@/components/docs/quick-start-steps";
 import { ScopeCallout } from "@/components/docs/scope-callout";
+import { Phones } from "@/components/home/phones";
 import { CliFlagsTable } from "@/components/reference/cli-flags-table";
 import { CommandReference } from "@/components/reference/command-reference";
 import { FeatureStatusTable } from "@/components/reference/feature-status-table";
@@ -39,6 +40,7 @@ const kunaiMdxComponents = {
   DocSectionCards,
   DocsRootCards,
   QuickStartSteps,
+  Phones,
   ScopeCallout,
   ProviderDocSection,
 } satisfies MDXComponents;

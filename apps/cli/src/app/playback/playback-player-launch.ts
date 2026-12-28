@@ -30,7 +30,7 @@ import {
   playbackSubtitlePreference,
 } from "@/app/playback/playback-profile-context";
 import { didPlaybackFailToStart } from "@/app/playback/playback-session-controller";
-import { startFromBeginning } from "@/app/playback/playback-start-intent";
+import { startAtResumePoint, startFromBeginning } from "@/app/playback/playback-start-intent";
 import type { ReadyEpisodeStream } from "@/app/playback/playback-stream-ready";
 import { runPlaybackSession } from "@/app/playback/run-playback-session";
 import { describePlaybackSubtitleStatus } from "@/app/playback/subtitle-status";
@@ -54,6 +54,7 @@ import type { LocalPlaybackSource } from "@/services/offline/local-playback-sour
 import type { PlaybackStartupStage } from "@/services/playback/playback-startup-timeline";
 
 export type PlayerLaunchInput = {
+  readonly startupWindow?: import("./startup-window").StartupWindow;
   readonly stream: StreamInfo;
   readonly title: TitleInfo;
   readonly episode: EpisodeInfo;
@@ -196,6 +197,7 @@ export async function launchPlayback(input: PlayerLaunchInput): Promise<Playback
     player,
     subtitleStatus,
     startAt,
+    startupWindow: input.startupWindow,
     sessionAborted: context.signal.aborted,
     iterationAborted: playbackIterationSignal?.aborted ?? false,
     correlation,
@@ -428,8 +430,13 @@ export async function playEpisode(
   const { maybePrefetchNext } = prefetch;
   // Play in MPV — consume the pending resume position on the first play only.
   // Pass loading handle so launchPlayback can update it in-place (no shell flicker).
-  const startIntent = run.pendingStart;
+  const roomSeconds = context.container.watchTogether.startHere();
+  const startIntent =
+    roomSeconds === null
+      ? run.pendingStart
+      : startAtResumePoint(roomSeconds, { suppressResumePrompt: true });
   run.pendingStart = startFromBeginning();
+  run.lastStart = startIntent;
 
   if (context.signal.aborted) {
     stateManager.dispatch({ type: "SET_PLAYBACK_STATUS", status: "idle" });
@@ -458,7 +465,11 @@ export async function playEpisode(
       onStartupMark: (stage) => recordStartupMark(stage, preparedStream),
       successfulProviderId: providerHandoff.successfulProviderId,
       playbackIterationSignal: playbackIterationAbort.signal,
+      startupWindow:
+        run.localPlaybackSource || preparedStream.requiresYtdl ? undefined : run.startupWindow,
       onConfirmedPlaybackStart: () => {
+        run.startupWindow = undefined;
+        run.failedStartupProviders = undefined;
         run.playbackSession = confirmPlaybackStart({
           session: run.playbackSession,
           transition: (session, event) =>
@@ -496,7 +507,8 @@ export async function playEpisode(
     throw error;
   }
 
-  if (didPlaybackFailToStart(result) || result.watchedSeconds === 0) {
+  const playedProgress = Math.max(result.watchedSeconds, result.lastReliableProgressSeconds ?? 0);
+  if (playedProgress <= 0 || (didPlaybackFailToStart(result) && playedProgress <= 10)) {
     run.pendingStart = startIntent;
   }
 

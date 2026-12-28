@@ -129,7 +129,7 @@ async function fetchPayload(
 
   const playlist = await describeHlsPlaylist(context, hlsUrl, {
     timeoutMs: 8_000,
-    headers: { ...PLAYBACK_HEADERS, Accept: "application/vnd.apple.mpegurl,*/*" },
+    headers: PLAYBACK_HEADERS,
   });
   const qualityHint = qualityFromPunkflixResolution(
     data.quality?.resolution,

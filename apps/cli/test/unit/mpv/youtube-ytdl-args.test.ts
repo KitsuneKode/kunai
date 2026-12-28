@@ -31,7 +31,9 @@ describe("buildMpvArgs youtube playback", () => {
 
     expect(args.some((arg) => arg.startsWith("--ytdl-format="))).toBe(true);
     expect(args.includes("--ytdl=no")).toBe(false);
-    expect(args).toContain("--ytdl-raw-options=sub-langs=%4%(?!),ignore-config=");
+    expect(args).toContain(
+      "--ytdl-raw-options=retry-sleep=%13%http:exp=1:20,sub-langs=%4%(?!),ignore-config=",
+    );
   });
 
   test("maps youtube subtitle preference to mpv slang aliases", () => {
@@ -65,9 +67,11 @@ describe("buildMpvArgs youtube playback", () => {
     );
 
     expect(args).toContain(
-      "--ytdl-raw-options=sponsorblock-remove=%13%sponsor,intro,no-live-from-start=,sub-langs=%4%(?!),ignore-config=",
+      "--ytdl-raw-options=sponsorblock-remove=%13%sponsor,intro,no-live-from-start=,retry-sleep=%13%http:exp=1:20,sub-langs=%4%(?!),ignore-config=",
     );
-    expect(args).toContain("--script-opts=ytdlautoformat-domains=");
+    expect(args).toContain(
+      "--script-opts=ytdlautoformat-domains=,ytdl_hook-exclude=%19%%.googlevideo%.com/",
+    );
   });
 
   test("configures low-latency demuxer and disables start seeking for live streams", () => {
@@ -145,7 +149,9 @@ describe("live streams on the persistent session", () => {
     expect(options["demuxer-readahead-secs"]).toBe("10");
     expect(options["demuxer-max-bytes"]).toBe("32MiB");
     expect(options["cache-pause-wait"]).toBe("1");
-    expect(options["ytdl-raw-options"]).toBe("sub-langs=%4%(?!),ignore-config=");
+    expect(options["ytdl-raw-options"]).toBe(
+      "retry-sleep=%13%http:exp=1:20,sub-langs=%4%(?!),ignore-config=",
+    );
     expect(options["demuxer-lavf-o"]).toContain("reconnect_max_retries=5");
   });
 

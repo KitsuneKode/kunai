@@ -14,15 +14,16 @@ on the [Commands and sources](/docs/users/feature-tour).
 
 ## Install and run
 
-| Command                             | When to use                                          |
-| ----------------------------------- | ---------------------------------------------------- |
-| `curl … \| bash` (`install.sh`)     | Preferred end-user install (binary; no Bun required) |
-| `npm install -g @kitsunekode/kunai` | npm channel (Node launcher; no Bun required)         |
-| `bun install -g @kitsunekode/kunai` | Bun global channel                                   |
-| `kunai`                             | Open the interactive shell                           |
-| `kunai -S "Title"`                  | Bootstrap with a search query                        |
-| `kunai -i 438631 -t movie`          | Open a known TMDB id (non-anime)                     |
-| `kunai -a -S "Anime"`               | Anime mode with bootstrap search                     |
+| Command                             | When to use                                               |
+| ----------------------------------- | --------------------------------------------------------- |
+| `curl … \| bash` (`install.sh`)     | Preferred end-user install (binary; no Bun required)      |
+| `npm install -g @kitsunekode/kunai` | npm channel (Node launcher; no Bun required)              |
+| `bun install -g @kitsunekode/kunai` | Bun global channel                                        |
+| `kunai`                             | Open the interactive shell                                |
+| `kunai -S "Title"`                  | Bootstrap with a search query                             |
+| `kunai -i 438631 -t movie`          | Open a known TMDB id (non-anime)                          |
+| `kunai -a -S "Anime"`               | Anime mode with bootstrap search                          |
+| `kunai --join "<link or room>"`     | [Watch together](/docs/users/watch-together) with someone |
 
 From a repo clone (contributor-oriented), use `bun run dev -- <flags>` so Bun forwards argv to the CLI.
 

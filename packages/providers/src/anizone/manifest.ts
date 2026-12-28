@@ -50,10 +50,14 @@ export const anizoneManifest = defineProviderManifest({
   relayProfile: {
     upstreamHosts: ["anizone.to", "seiryuu.vid-cdn.xyz"],
   },
+});
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const anizoneDocumentation = {
   notes: [
     "2026-12-22: added as an independent self-hosted anime origin (CDN: seiryuu.vid-cdn.xyz). Plain HTTP GET with zero Cloudflare challenges, zero Turnstile, zero login, and zero client-side crypto.",
     "Search (`GET /anime?search=<query>`) embeds catalog items inside Alpine `items: JSON.parse('...')`. Episode pages (`GET /anime/<slug>/<ep>`) embed the player payload JSON with `src` (master.m3u8), `subtitles[]` (.srt), `chapter` (.vtt), `snapshot`, and `storyboard`.",
     "Streams are standard AES-128 HLS (`#EXT-X-KEY:METHOD=AES-128`), played natively by mpv. The master playlist is kept whole (never split into video-only rungs) because audio lives in `#EXT-X-MEDIA:TYPE=AUDIO` renditions (e.g. Dandadan carries ja/en/de/es-419/es/fr/it/pt-BR/th).",
     "Sub/dub availability is determined by inspecting the master playlist's real audio renditions; a dub request on a sub-only master emits `audio:fallback` rather than silently relabelling Japanese as English.",
   ],
-});
+} as const;

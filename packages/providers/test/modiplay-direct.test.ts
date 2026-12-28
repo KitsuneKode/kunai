@@ -88,6 +88,8 @@ describe("ModiPlay direct resolver", () => {
     expect(result.status).toBe("resolved");
     expect(result.streamReachabilityVerified).toBe(true);
     expect(result.streams).toHaveLength(1);
+    expect(requests.filter((url) => url.endsWith("master.txt"))).toHaveLength(1);
+    expect(requests.some((url) => url.endsWith("seg-1.woff2"))).toBe(true);
     expect(result.streams[0]?.qualityLabel).toBe("1080p");
     expect(result.streams[0]?.audioLanguages).toEqual(["hi", "en"]);
     expect(result.streams[0]?.headers?.Referer).toBe("https://vsembed.com/9hl7");

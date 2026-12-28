@@ -12,6 +12,7 @@ import type { EpisodePrefetchTarget } from "@/app/playback/episode-prefetch";
 import { warmOriginalAudio } from "@/app/playback/original-audio";
 import type { EpisodeAttempt } from "@/app/playback/playback-episode-attempt";
 import { getAnimeEpisodeOptions } from "@/app/playback/playback-episode-catalog";
+import { withEpisodeMarks } from "@/app/playback/playback-episode-marks";
 import { buildPlaybackEpisodePickerOptions } from "@/app/playback/playback-episode-picker";
 import { updatePlaybackFeedback } from "@/app/playback/playback-phase-feedback";
 import type { PlaybackLoopState } from "@/app/playback/playback-phase-session";
@@ -23,10 +24,7 @@ import {
 } from "@/app/playback/playback-profile-context";
 import { shouldFetchPlaybackTiming } from "@/app/playback/playback-timing-fetch-policy";
 import { getPlaybackTimingMetadata } from "@/app/playback/playback-timing-lookup";
-import {
-  resolveEpisodeAvailability,
-  toEpisodeNavigationState,
-} from "@/domain/playback/playback-policy";
+import { resolveEpisodeAvailability } from "@/domain/playback/playback-policy";
 import type { EpisodePickerOption, PlaybackTimingMetadata, EpisodeInfo } from "@/domain/types";
 import { fetchTitleDetail, peekTitleDetail } from "@/services/catalog/TitleDetailService";
 import { listReadyEpisodes, findNextReadyEpisode } from "@/services/offline/offline-episode-index";
@@ -66,7 +64,7 @@ export async function loadEpisodeContext(
     historyTitleLookup,
   } = loop;
   const { container } = context;
-  const { stateManager, historyRepository, config, diagnosticsService, playerControl } = container;
+  const { stateManager, historyRepository, config, diagnosticsService } = container;
   const { currentEpisode, sourceAuthority, sourceProviderId, localPlayback, recordStartupMark } =
     attempt;
   const { controller: resolveController } = attempt.resolve;
@@ -210,7 +208,7 @@ export async function loadEpisodeContext(
           },
         }),
       );
-  const [currentAnimeEpisodes, shellEpisodePicker, episodeAvailability] = await Promise.all([
+  const [currentAnimeEpisodes, shellEpisodePicker, plainAvailability] = await Promise.all([
     currentAnimeEpisodesPromise,
     shellEpisodePickerPromise,
     episodeAvailabilityPromise,
@@ -221,14 +219,12 @@ export async function loadEpisodeContext(
   });
   recordStartupMark("episode-context-ready");
 
-  const navigationState = toEpisodeNavigationState(title.type, episodeAvailability, {
-    isAnime: stateManager.getState().mode === "anime",
+  const episodeAvailability = withEpisodeMarks(loop, attempt, plainAvailability, {
+    fromSource: currentAnimeEpisodes,
+    downloaded: localPlayback
+      ? listReadyEpisodes(container.offlineAssetService, offlineTitleId)
+      : undefined,
   });
-  stateManager.dispatch({
-    type: "SET_EPISODE_NAVIGATION",
-    navigation: navigationState,
-  });
-  playerControl.setEpisodeNavigationAvailability(navigationState);
 
   if (episodeAvailability.tmdbUnavailable) {
     diagnosticsService.record({

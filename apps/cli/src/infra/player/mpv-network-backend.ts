@@ -25,12 +25,6 @@ export function parseMpvNetworkBackend(stdout: string): MpvNetworkBackend {
   return flag[1]?.toLowerCase() === "yes" ? "curl" : "curl-off";
 }
 
-export function shouldDisableCurlForAddon(backend: MpvNetworkBackend | undefined): boolean {
-  // A timeout cannot prove curl is absent. Prefer an unsupported-option
-  // error on an unprobed old build to following an addon redirect.
-  return backend !== undefined && backend !== "lavf";
-}
-
 export function clearMpvNetworkBackendCapabilityCache(): void {
   cache?.clear();
 }

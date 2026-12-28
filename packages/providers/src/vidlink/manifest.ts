@@ -43,9 +43,13 @@ export const vidlinkManifest = defineProviderManifest({
   relayProfile: {
     upstreamHosts: ["vidlink.pro", "enc-dec.app"],
   },
+});
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const vidlinkDocumentation = {
   notes: [
     "Browserless: TMDB id is encrypted via enc-dec.app, then sources are fetched from vidlink.pro/api/b.",
     "Returns a multi-quality HLS playlist (mpv selects the rendition) plus provider subtitles.",
     "External dependency: relies on enc-dec.app for the id-encryption step; falls back to other providers if it is unavailable.",
   ],
-});
+} as const;

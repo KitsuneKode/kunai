@@ -1,4 +1,6 @@
+import type { AutoNextNotice } from "@/domain/playback/auto-next-notice";
 import type { PlayerCapabilities } from "@/domain/playback/player-capabilities";
+import type { EpisodeNavigationState } from "@/domain/session/episode-navigation";
 import type { EpisodeInfo, TitleInfo } from "@/domain/types";
 import { isJsonObject } from "@kunai/types";
 
@@ -20,17 +22,24 @@ export type ActivePlaybackStreamPickerAction =
 type PlaybackSessionToggleEvent =
   | { readonly type: "SET_SESSION_AUTOPLAY_PAUSED"; readonly paused: boolean }
   | { readonly type: "SET_SESSION_AUTOSKIP_PAUSED"; readonly paused: boolean }
-  | { readonly type: "SET_SESSION_STOP_AFTER_CURRENT"; readonly enabled: boolean };
+  | { readonly type: "SET_SESSION_STOP_AFTER_CURRENT"; readonly enabled: boolean }
+  | { readonly type: "SET_AUTO_NEXT"; readonly notice: AutoNextNotice };
 
 type PlaybackSessionToggleState = {
   readonly autoplaySessionPaused: boolean;
   readonly autoskipSessionPaused: boolean;
   readonly stopAfterCurrent: boolean;
+  readonly autoNext?: AutoNextNotice | null;
+  readonly episodeNavigation?: Pick<EpisodeNavigationState, "skipped">;
 };
 
 export type ActivePlaybackCommandDispatchDeps = {
   readonly playerControl: {
     readonly nextCurrentPlayback: (reason: string) => Promise<unknown> | unknown;
+    readonly selectCurrentPlaybackEpisode?: (
+      episode: EpisodeInfo,
+      reason: string,
+    ) => Promise<boolean> | boolean;
     readonly previousCurrentPlayback: (reason: string) => Promise<unknown> | unknown;
     readonly returnToSearchFromPlayback: (reason: string) => Promise<unknown> | unknown;
     readonly recoverCurrentPlayback: (reason: string) => Promise<unknown> | unknown;
@@ -104,6 +113,22 @@ export async function dispatchActivePlaybackCommand(
   if (action === "next") {
     if (!canGoNext) return "ignored";
     await deps.playerControl.nextCurrentPlayback("playback-loading-command-next");
+    return "handled";
+  }
+  if (action === "play-skipped") {
+    const { episodeNavigation, autoNext } = deps.stateManager.getState();
+    const skipped = episodeNavigation?.skipped;
+    if (!skipped) return "ignored";
+    if (autoNext) {
+      // The countdown is already leaving this episode; it only has to go elsewhere.
+      const notice = { ...autoNext, answer: "skipped" as const };
+      if (!autoNext.answer) deps.stateManager.dispatch({ type: "SET_AUTO_NEXT", notice });
+      return "handled";
+    }
+    await deps.playerControl.selectCurrentPlaybackEpisode?.(
+      skipped.first,
+      "playback-loading-command-play-skipped",
+    );
     return "handled";
   }
   if (action === "previous") {

@@ -58,7 +58,7 @@ export function resolvePostPlaybackExitOutcome(
 
 export type PostPlaybackEpisodeNavigationRoute = {
   readonly episode: EpisodeInfo;
-  readonly source: "next" | "previous" | "next-season";
+  readonly source: "next" | "previous" | "next-season" | "skipped";
 };
 
 export function resolvePostPlaybackEpisodeNavigationRoute(input: {
@@ -69,6 +69,9 @@ export function resolvePostPlaybackEpisodeNavigationRoute(input: {
   if (input.titleType !== "series") return null;
   if (input.action === "next" && input.availability.nextEpisode) {
     return { episode: input.availability.nextEpisode, source: "next" };
+  }
+  if (input.action === "play-skipped" && input.availability.skippedNextEpisode) {
+    return { episode: input.availability.skippedNextEpisode, source: "skipped" };
   }
   if (input.action === "previous" && input.availability.previousEpisode) {
     return { episode: input.availability.previousEpisode, source: "previous" };

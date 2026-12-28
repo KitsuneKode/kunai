@@ -5,7 +5,7 @@ import {
   playbackSubtitlePreference,
 } from "@/app/playback/playback-profile-context";
 import type { EpisodeInfo, ShellMode, TitleInfo } from "@/domain/types";
-import { buildApiStreamResolveCacheKey } from "@/services/cache/stream-resolve-cache";
+import { buildApiStreamResolveCacheKey, rowTitleId } from "@/services/cache/stream-resolve-cache";
 import type { CacheStore } from "@/services/persistence/CacheStore";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import type {
@@ -13,6 +13,7 @@ import type {
   SourceInventoryService,
 } from "@/services/playback/SourceInventoryService";
 import type { CoreProviderManifest } from "@kunai/core";
+import { invalidateYoutubeVideoMetadata, parseYoutubeCatalogId } from "@kunai/providers/youtube";
 
 export function buildSourceInventoryCacheInput(
   providerId: string,
@@ -26,7 +27,7 @@ export function buildSourceInventoryCacheInput(
   return {
     providerId,
     mediaKind: mode === "youtube" ? "video" : mode === "anime" ? "anime" : title.type,
-    titleId: title.id,
+    titleId: rowTitleId(title, episode),
     season: episode.season,
     episode: episode.episode,
     providerEpisodeIdentity: episode.providerEpisodeIdentity,
@@ -108,5 +109,21 @@ export async function invalidateEpisodePlaybackCaches(input: {
     );
   } catch {
     // best-effort
+  }
+
+  if (input.providerId === "youtube") {
+    const parsed = parseYoutubeCatalogId(input.title.id);
+    // In a playlist or channel the video is the episode, not the title.
+    const videoId =
+      parsed.kind === "video"
+        ? parsed.nativeId
+        : (input.episode.externalIds?.youtubeId ?? input.title.externalIds?.youtubeId);
+    if (videoId) {
+      try {
+        invalidateYoutubeVideoMetadata(videoId);
+      } catch {
+        // best-effort
+      }
+    }
   }
 }

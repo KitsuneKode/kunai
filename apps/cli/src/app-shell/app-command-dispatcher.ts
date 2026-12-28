@@ -53,6 +53,8 @@ function ignoredActivePlaybackReason(
   switch (action) {
     case "next":
       return "No next episode available";
+    case "play-skipped":
+      return "Next does not go past any episode here";
     case "previous":
       return "No previous episode available";
     case "toggle-autoplay":

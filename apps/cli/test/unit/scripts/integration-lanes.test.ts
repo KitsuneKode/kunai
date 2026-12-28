@@ -98,3 +98,12 @@ test("skipping all integration tests is a clean exit, and a typo is not", () => 
   expect(run("all").exitCode).toBe(0);
   expect(run("typo").exitCode).not.toBe(0);
 });
+
+test("the dedicated mpv job fails before running any tests if mpv is missing", () => {
+  const result = Bun.spawnSync([process.execPath, "scripts/test-suite-run.ts", "set", "mpv"], {
+    cwd: CLI_ROOT,
+    env: { ...process.env, PATH: join(CLI_ROOT, "test") },
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr.toString()).toContain("the mpv set needs mpv on PATH");
+});

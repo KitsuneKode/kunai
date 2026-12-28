@@ -151,9 +151,9 @@ export async function advanceToNextEpisode(
     });
   }
   if (catalogAutoNext?.kind === "episode") {
-    const nextEpisodeAdvance = catalogAutoNext.episode;
-    const countdownResult = await host.runAutoNextCountdown(nextEpisodeAdvance);
-    if (countdownResult === "cancelled") {
+    const planned = catalogAutoNext.episode;
+    const nextEpisodeAdvance = await host.runAutoNextCountdown(planned);
+    if (!nextEpisodeAdvance) {
       // Stop/back/previous cancels this advance only; the session
       // autoplay preference reflects what the user set with `a`.
       stayHere();
@@ -168,8 +168,8 @@ export async function advanceToNextEpisode(
         message: "Auto-next countdown cancelled",
         context: {
           titleId: title.id,
-          nextSeason: nextEpisodeAdvance.season,
-          nextEpisode: nextEpisodeAdvance.episode,
+          nextSeason: planned.season,
+          nextEpisode: planned.episode,
         },
       });
       updatePlaybackFeedback(context, {

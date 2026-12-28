@@ -21,6 +21,7 @@
 //     playback-post-play-entry.ts    the post-play menu
 // =============================================================================
 
+import { consumeShareBootstrapStartSeconds } from "@/app/bootstrap/share-bootstrap-start";
 import type { EpisodePrefetchTiming } from "@/app/playback/episode-prefetch";
 import { resetLateSubtitleLookups } from "@/app/playback/late-subtitle-resolver";
 import {
@@ -60,8 +61,9 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
   private async runAutoNextCountdown(
     context: PhaseContext,
     episode: EpisodeInfo,
-  ): Promise<"continue" | "cancelled" | "skipped"> {
+  ): Promise<EpisodeInfo | null> {
     const { stateManager, playerControl } = context.container;
+    const { skipped } = stateManager.getState().episodeNavigation;
     const episodeLabel = seasonEpisodeCode(episode.season, episode.episode);
     const nextLabel = stateManager.getState().episodeNavigation.nextLabel ?? episodeLabel;
     let cancelledByAction = false;
@@ -72,10 +74,10 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
     // analogue of the manual `n` path, which paints locally in the Lua bridge before
     // signalling. Cleared below if the user cancels so a paused-idle window does not
     // keep showing "loading".
-    await applyMpvEpisodeLoadingOverlay(playerControl.getActive(), episode);
+    await applyMpvEpisodeLoadingOverlay(playerControl.getActive(), episode, skipped?.note);
 
     const outcome = await runVisibleAdvanceCountdown(stateManager, {
-      next: { kind: "episode", label: nextLabel },
+      next: { kind: "episode", label: nextLabel, skipped },
       signal: context.signal,
       sleep: this.timing.countdownSleep ?? ((ms) => Bun.sleep(ms)),
       onTick: (remaining) => {
@@ -108,9 +110,10 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
       // No advance is coming; drop the pre-painted loading pane so the paused idle
       // window is clean instead of frozen on "Loading…".
       await playerControl.getActive()?.setEpisodeTransitionLoading?.(null);
+      return null;
     }
 
-    return outcome;
+    return outcome === "instead" && skipped ? skipped.first : episode;
   }
 
   async execute(title: TitleInfo, context: PhaseContext): Promise<PhaseResult<PlaybackOutcome>> {
@@ -134,8 +137,14 @@ export class PlaybackPhase implements Phase<TitleInfo, PlaybackOutcome> {
 
     try {
       const blocked = await gatePlaybackStart(session, title);
-      if (blocked) return blocked;
+      if (blocked) {
+        // A link's start time belongs to this title, not to the next one picked.
+        consumeShareBootstrapStartSeconds();
+        return blocked;
+      }
 
+      // A link that led here can invite to a room. That is asked before anything plays.
+      await context.container.watchTogether.answerInvite();
       const bootstrap = await bootstrapPlaybackEpisode(session, title);
       if (bootstrap.kind === "exit") return bootstrap.result;
 

@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { resolveAnimeAudioIntent } from "../shared/anime-audio-intent";
 import { formatAnimeEpisodeLabel } from "../shared/anime-metadata";
+import { markupToPlainText } from "../shared/markup-text";
 import {
   resolveMultiSourceProvider,
   type MultiSourceResolvePayload,
@@ -546,19 +547,19 @@ export const anilightProviderModule: CoreProviderModule = {
     return entries.flatMap((entry) => {
       const number = entry.number ?? entry.epNum;
       if (!number) return [];
-      const details = entry;
+      const name = entry.title && markupToPlainText(entry.title);
       return [
         {
           index: number,
-          label: formatAnimeEpisodeLabel(number, details.title),
-          ...(details.title ? { name: details.title } : null),
+          label: formatAnimeEpisodeLabel(number, name),
+          ...(name ? { name } : null),
           detail: `Episode ${number}`,
           totalEpisodeCount: entries.length,
           providerEpisodeIdentity: { providerId: ANILIGHT_PROVIDER_ID, value: `ep:${number}` },
-          release: details.airedAt
-            ? { airDate: details.airedAt, status: "released" as const }
+          release: entry.airedAt
+            ? { airDate: entry.airedAt, status: "released" as const }
             : undefined,
-          artwork: details.img ? { thumbnailUrl: details.img } : undefined,
+          artwork: entry.img ? { thumbnailUrl: entry.img } : undefined,
         },
       ];
     });

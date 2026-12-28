@@ -213,10 +213,25 @@ function isSensitiveQueryKey(key: string): boolean {
 }
 
 function redactPathIds(pathname: string): string {
+  // Live manifests write the query into the path: `/ip/<address>/…/sig/<token>/`.
   return pathname
     .split("/")
-    .map((part) => (isOpaqueIdentifier(part) ? "[redacted-id]" : part))
+    .map((part, index, parts) => {
+      const value = decodePathPart(part);
+      const named = index > 0 && isSensitiveQueryKey(parts[index - 1] ?? "") && value !== "";
+      return named || isOpaqueIdentifier(part) || looksLikeIpAddress(value)
+        ? "[redacted-id]"
+        : part;
+    })
     .join("/");
+}
+
+function decodePathPart(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
 
 function isOpaqueIdentifier(value: string): boolean {

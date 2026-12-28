@@ -35,15 +35,17 @@ function bunTestArgs(testArgs: string[]): string[] {
 
 const baselineTimeout = timeoutFlagFor();
 
-if (suite === "set") {
-  if (extraArgs.includes("mpv") && !Bun.which("mpv")) {
+async function runIntegrationSet(names: readonly string[]): Promise<number> {
+  if (names.includes("mpv") && !Bun.which("mpv")) {
     console.error("test-suite-run: the mpv set needs mpv on PATH; without it every test skips");
-    process.exit(1);
+    return 1;
   }
   // One process per file: each mostly waits on the shells or players it starts.
-  const files = integrationSetFiles(extraArgs).map((file) => [file]);
-  process.exit(await runIntegrationLanes(bunTestArgs([baselineTimeout]), files, cwd));
+  const files = integrationSetFiles(names).map((file) => [file]);
+  return runIntegrationLanes(bunTestArgs([baselineTimeout]), files, cwd);
 }
+
+if (suite === "set") process.exit(await runIntegrationSet(extraArgs));
 
 const skipped = suite === "integration" ? skippedIntegrationFiles() : [];
 if (skipped === "all") {

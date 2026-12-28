@@ -16,12 +16,18 @@ export type PhoneCard = {
   readonly progress?: number;
   /** Where Play goes, for a title already started. */
   readonly episode?: PhoneEpisodeRef;
+  /** Still to come, or a film so new that sources seldom have it. */
+  readonly tooNew?: true;
 };
 
 export type PhoneEpisodeRef = { readonly season: number; readonly episode: number };
 
 export type PhoneRow = { readonly label: string; readonly cards: readonly PhoneCard[] };
-export type PhoneHome = { readonly rows: readonly PhoneRow[] };
+export type PhoneHome = {
+  readonly rows: readonly PhoneRow[];
+  /** A list of popular titles that did not load, so the page can offer to try again. */
+  readonly failed?: true;
+};
 export type PhoneSearch = { readonly cards: readonly PhoneCard[]; readonly failed: boolean };
 
 export type PhoneTitle = {
@@ -31,11 +37,42 @@ export type PhoneTitle = {
   /** Short facts in reading order: year, length, rating. */
   readonly facts: readonly string[];
   readonly genres: readonly string[];
+  /** Why this one may not play yet. */
+  readonly note?: string;
   /** Empty for a film. */
   readonly seasons: readonly number[];
+  /** Whether it is on My list. */
+  readonly saved: boolean;
+  /** Whether the whole film was watched. */
+  readonly finished?: true;
+  readonly cast: readonly PhonePerson[];
+  readonly trailer?: string;
   /** What the Play button starts. */
   readonly next: PhoneEpisodeRef & { readonly resumeSeconds: number };
 };
+
+export type PhonePerson = {
+  readonly name: string;
+  readonly role?: string;
+  readonly photo?: string;
+};
+
+/** What someone kept, and what they watched, newest first. */
+export type PhoneShelf = {
+  readonly saved: readonly PhoneCard[];
+  readonly watched: readonly PhoneCard[];
+};
+
+export type PhoneSettings = {
+  /** A language such as `en`, or `none`. */
+  readonly subtitles: string;
+  readonly animeAudio: PhoneAudio;
+  readonly autoNext: boolean;
+  readonly skipIntro: boolean;
+  readonly skipFillerEpisodes: boolean;
+  readonly skipRecapEpisodes: boolean;
+};
+export type PhoneAudio = "original" | "dub";
 
 export type PhoneEpisode = PhoneEpisodeRef & {
   readonly name: string;
@@ -44,6 +81,29 @@ export type PhoneEpisode = PhoneEpisodeRef & {
   readonly minutes?: number;
   readonly progress?: number;
   readonly finished?: true;
+};
+
+export type PhoneMark = "filler" | "recap";
+
+/** Which episodes of a series are filler or a recap. Empty when nobody can say for sure. */
+export type PhoneMarks = {
+  readonly marks: readonly (PhoneEpisodeRef & { readonly mark: PhoneMark })[];
+  /** "24 of 220 are filler". */
+  readonly count?: string;
+  /** Why the skip settings can't be followed here. */
+  readonly missing?: string;
+};
+
+/** Where Previous and Next lead from one episode. */
+export type PhoneAround = {
+  readonly before?: PhoneEpisodeRef;
+  readonly after?: PhoneEpisodeRef;
+  /** Set when `after` is filler or a recap itself. */
+  readonly mark?: PhoneMark;
+  /** "Skips 3 filler episodes", or that only those are left. */
+  readonly note?: string;
+  /** The first episode Next goes past. */
+  readonly skipped?: PhoneEpisodeRef;
 };
 
 export type PhoneSubtitle = {
@@ -63,10 +123,41 @@ export type PhonePlay = {
   readonly poster?: string;
   readonly start: number;
   readonly source: string;
+  readonly sourceId: string;
+  /** Every source that may have this title, for someone who wants another one. */
+  readonly sources: readonly { readonly id: string; readonly name: string }[];
+  /** Only for anime: what this stream speaks. */
+  readonly audio?: PhoneAudio;
   /** Whether the settings ask for subtitles on this title. */
   readonly showSubtitles: boolean;
   readonly autoNext: boolean;
   readonly subtitles: readonly PhoneSubtitle[];
+};
+
+/** A player from another site, in place of a stream. */
+export type PhoneElsewhere = {
+  readonly session: string;
+  readonly address: string;
+  readonly title: string;
+  readonly detail?: string;
+  readonly start: number;
+  readonly autoNext: boolean;
+};
+
+/** A part people often jump over. Times are in seconds. */
+export type PhoneSkip = {
+  readonly kind: "intro" | "recap" | "credits" | "preview";
+  readonly from: number;
+  readonly to: number;
+  /** Whether the settings say to jump over it without asking. */
+  readonly alone: boolean;
+};
+
+/** One source of the search that is going on. */
+export type PhoneAsked = {
+  readonly source: string;
+  /** `unreachable`: the site did not answer. `unplayable`: it had a stream, which did not open. */
+  readonly state: "asking" | "nothing" | "unreachable" | "unplayable" | "found";
 };
 
 export type PhoneProgress = {
@@ -92,6 +183,8 @@ export type PhoneInside = {
     start: number,
     onTrouble: () => void,
   ) => Promise<() => void>;
+  /** Opens a trailer outside Kunai. */
+  readonly openOutside: (address: string) => void;
 };
 
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };

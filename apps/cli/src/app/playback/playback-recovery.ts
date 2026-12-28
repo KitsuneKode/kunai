@@ -32,6 +32,7 @@ import {
 } from "@/app/playback/playback-phase-session";
 import {
   isProviderIdFallbackEligible,
+  orderFallbackProviders,
   pickCompatibleFallbackProvider,
   switchPlaybackProviderFallback,
 } from "@/app/playback/playback-provider-fallback";
@@ -49,11 +50,13 @@ import {
 } from "@/app/playback/playback-source-failover";
 import {
   recoveryStartIntent,
+  secondsPlayedFrom,
   startAtResumePoint,
   startEpisodeNavigation,
 } from "@/app/playback/playback-start-intent";
 import type { AcquiredStream, ReadyEpisodeStream } from "@/app/playback/playback-stream-ready";
 import type { StreamSelectionIntent } from "@/app/playback/source-quality";
+import { PLACEHOLDER_CLIP_MAX_SECONDS } from "@/domain/playback/placeholder-clip";
 import { toHistoryTimestamp } from "@/domain/playback/playback-history";
 import {
   buildLocalPlaybackFailureProblem,
@@ -62,6 +65,8 @@ import {
 import type { EpisodeInfo, PlaybackResult } from "@/domain/types";
 import { classifyPlaybackFailureFromResult } from "@/infra/player/playback-failure-classifier";
 import { buildRecoveryDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
+import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
+import type { ProviderId } from "@kunai/types";
 
 export type QuitThresholdMode =
   PlaybackLoopState["context"]["container"]["config"]["quitNearEndThresholdMode"];
@@ -124,6 +129,9 @@ export async function recoverAfterPlayback(
     (result.endReason === "error" ||
       result.suspectedDeadStream === true ||
       didPlaybackFailToStart(result));
+  const streamPlayedBeforeDeath =
+    secondsPlayedFrom(run.lastStart, result.watchedSeconds) > PLACEHOLDER_CLIP_MAX_SECONDS &&
+    result.streamRejectedBeforePlayerLaunch !== true;
   if (shouldInvalidateStreamCache) {
     const invalidateProviderId = providerHandoff.successfulProviderId;
     const selectedResolveStream = preparedStream.providerResolveResult?.streams.find(
@@ -153,6 +161,19 @@ export async function recoverAfterPlayback(
       selectedStreamId: preparedStream.providerResolveResult?.selectedStreamId,
     });
     invalidateRecentEpisodeStream(currentEpisode);
+    recordPlaybackStreamOutcome(
+      container.providerHealth,
+      {
+        // SAFETY: successfulProviderId comes from a registered provider module.
+        providerId: invalidateProviderId as ProviderId,
+        survived: false,
+        stalled: streamPlayedBeforeDeath,
+        at: new Date().toISOString(),
+      },
+      () => {
+        void container.sourceUpdates?.refresh("source-down");
+      },
+    );
     if (result.suspectedDeadStream === true && result.streamRejectedBeforePlayerLaunch !== true) {
       container.titleProviderHealth.recordFailure(
         title.id,
@@ -160,6 +181,10 @@ export async function recoverAfterPlayback(
         undefined,
         "dead-stream",
       );
+    }
+    // A stream that actually played before dying earns fresh mid-stream recovery budget.
+    if (streamPlayedBeforeDeath) {
+      run.autoSourceRecoverAttempts = 0;
     }
     diagnosticsService.record({
       category: "playback",
@@ -177,9 +202,22 @@ export async function recoverAfterPlayback(
         wasPrefetched: Boolean(consumedBundle),
       },
     });
+  } else if (providerRecoveryAllowed && (streamPlayedBeforeDeath || result.endReason === "eof")) {
+    recordPlaybackStreamOutcome(container.providerHealth, {
+      // SAFETY: successfulProviderId comes from a registered provider module.
+      providerId: providerHandoff.successfulProviderId as ProviderId,
+      survived: true,
+      at: new Date().toISOString(),
+    });
   }
 
   const playbackControlAction = playerControl.consumeLastAction();
+  if (playbackControlAction || streamPlayedBeforeDeath) run.startupWindow = undefined;
+  if (run.startupWindow && shouldInvalidateStreamCache) {
+    (run.failedStartupProviders ??= []).push(providerHandoff.successfulProviderId);
+  } else run.failedStartupProviders = undefined;
+  const outOfTime =
+    run.startupWindow !== undefined && run.startupWindow.until - performance.now() < 2000;
   const confirmedStreamSelection =
     playbackControlAction === "pick-source" ||
     playbackControlAction === "pick-stream" ||
@@ -238,7 +276,7 @@ export async function recoverAfterPlayback(
   // user's session preference had changed just because they closed mpv.
   // Only an explicit toggle changes the visible autoplay setting.
   let shouldAutoFallbackProvider =
-    playbackDecision.shouldFallbackProvider && sourceAuthority.kind === "provider";
+    !outOfTime && playbackDecision.shouldFallbackProvider && sourceAuthority.kind === "provider";
   if (!providerRecoveryAllowed && playbackDecision.shouldRefreshSource) {
     const isExplicitLocalRelaunch =
       playbackControlAction === "refresh" || playbackControlAction === "recover";
@@ -286,7 +324,9 @@ export async function recoverAfterPlayback(
       playbackControlAction === "refresh" || playbackControlAction === "recover";
     const isAutoSourceRecover =
       !isExplicitSourceRefresh &&
-      (result.suspectedDeadStream === true || didPlaybackFailToStart(result));
+      (result.suspectedDeadStream === true ||
+        result.endReason === "error" ||
+        didPlaybackFailToStart(result));
 
     const selectedResolveStream = preparedStream.providerResolveResult?.streams.find(
       (candidate) => candidate.id === preparedStream.providerResolveResult?.selectedStreamId,
@@ -302,12 +342,16 @@ export async function recoverAfterPlayback(
       ? planQualityStepDown(preparedStream.providerResolveResult, run.recoveryQualityCeiling)
       : null;
 
-    if (isAutoSourceRecover && run.autoSourceRecoverAttempts >= MAX_AUTO_SOURCE_RECOVER_ATTEMPTS) {
+    if (
+      isAutoSourceRecover &&
+      (outOfTime || run.autoSourceRecoverAttempts >= MAX_AUTO_SOURCE_RECOVER_ATTEMPTS)
+    ) {
       diagnosticsService.record({
         category: "playback",
         level: "warn",
-        message:
-          "Auto-recover already attempted for this episode; opening post-play instead of looping",
+        message: outOfTime
+          ? "Episode startup deadline reached"
+          : "Auto-recover already attempted for this episode; opening post-play instead of looping",
         context: {
           provider: attempt.resolvedProviderId,
           titleId: title.id,
@@ -373,7 +417,10 @@ export async function recoverAfterPlayback(
           config.recoveryMode !== "manual" &&
           Boolean(
             pickCompatibleFallbackProvider({
-              providers: providerRegistry.getCompatible(title, stateManager.getState().mode),
+              providers: orderFallbackProviders(
+                container,
+                providerRegistry.getCompatible(title, stateManager.getState().mode),
+              ),
               currentProviderId: attempt.resolvedProviderId,
               excludedProviderIds: new Set(stateManager.getState().fallbackTriedProviderIds),
               isFallbackEligible: (providerId) =>
@@ -481,6 +528,7 @@ export async function recoverAfterPlayback(
         playbackControlAction === "recompute"
           ? "recover"
           : result.suspectedDeadStream === true ||
+              result.endReason === "error" ||
               didPlaybackFailToStart(result) ||
               playbackControlAction === "recover"
             ? "recover"
@@ -538,11 +586,16 @@ export async function recoverAfterPlayback(
     // A hop after a failure continues where the stream stopped; a hop the user
     // asked for offers the position, since another provider's cut can differ.
     run.pendingStart =
-      result.suspectedDeadStream === true || didPlaybackFailToStart(result)
+      result.suspectedDeadStream === true ||
+      result.endReason === "error" ||
+      didPlaybackFailToStart(result)
         ? recoveryStartIntent(reached, run.pendingStart)
         : startEpisodeNavigation({ targetResumeSeconds: reached });
     const fallback = pickCompatibleFallbackProvider({
-      providers: providerRegistry.getCompatible(title, stateManager.getState().mode),
+      providers: orderFallbackProviders(
+        container,
+        providerRegistry.getCompatible(title, stateManager.getState().mode),
+      ),
       currentProviderId: attempt.resolvedProviderId,
       excludedProviderIds: new Set(stateManager.getState().fallbackTriedProviderIds),
       isFallbackEligible: (providerId) => isProviderIdFallbackEligible(container, providerId),

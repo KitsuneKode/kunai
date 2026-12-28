@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-25T15:30:00Z"
+lastReviewed: "2026-12-25T15:45:00Z"
 ---
 
 # Kunai — Repo Infrastructure
@@ -207,7 +207,9 @@ action.** The composite deliberately does not check out.
 The installer-lint job registers the default `PSGallery` repository when a
 fresh runner has none, then installs `PSScriptAnalyzer` explicitly from that
 repository. Registration, installation and analyzer invocation errors remain
-fatal; missing tooling must not produce a passing installer lint check.
+fatal. Linux installer tests run in a separate job with a fresh checkout, so
+a gallery failure cannot prevent them from running. Installer changes require
+both jobs. CLI-only changes run the installer tests without contacting the gallery.
 
 A local composite (`uses: ./.github/actions/...`) is loaded from the workspace,
 so GitHub can only resolve it once the repository is already on disk. If the
@@ -235,11 +237,12 @@ The invariant is enforced two ways:
 | Job                 | What it proves                                                       | Runs when        |
 | ------------------- | -------------------------------------------------------------------- | ---------------- |
 | `static`            | formatting, lint, types, feature-map coverage, cited doc paths       | always           |
-| `test`              | unit tests of every package                                          | always           |
+| `test`              | package tests, including CLI integration without dedicated jobs      | always           |
 | `cli-integration`   | CLI integration tests without the installers, then the agent loop    | CLI or installer |
-| `installer-scripts` | shellcheck, shfmt, PSScriptAnalyzer, and `install.sh` tests on Linux | installer        |
-| `windows-cli`       | CLI tests in two halves, real mpv, storage suite                     | CLI or installer |
-| `installer-pwsh`    | `install.ps1` tests on Linux and Windows, one file per machine       | installer        |
+| `installer-lint`    | shellcheck, shfmt and PSScriptAnalyzer                               | installer        |
+| `installer-scripts` | Linux installer, signature and privacy tests                         | CLI or installer |
+| `windows-cli`       | CLI tests in three parts, real mpv, storage suite                    | CLI or installer |
+| `installer-pwsh`    | `install.ps1` tests on Linux and Windows, one file per machine       | CLI or installer |
 | `windows-binary`    | compiled binary through the Node npm launcher                        | CLI or installer |
 | `macos-cli`         | CLI tests in two halves, `install.sh` on BSD tools, storage suite    | CLI or installer |
 | `macos-mpv`         | the native mpv tests; the only Mac job that installs mpv             | CLI or installer |
@@ -249,6 +252,10 @@ The invariant is enforced two ways:
 | `installer-docker`  | every PR scenario, one job each for glibc and musl                   | installer        |
 | `checks-docs`       | docs site build and metadata freshness                               | docs             |
 | `agent-real-mpv`    | the agent loop with a real player                                    | CLI, `main` only |
+
+Shared CLI inputs include the root TypeScript and Bun configuration, dependency
+patches, the test helpers and the yt-dlp stub. When neither the CLI nor installer
+filter matches, the general test job keeps Turbo’s normal integration selection.
 
 Integration tests that need a job of their own are named once, in
 `INTEGRATION_SETS` (`apps/cli/scripts/integration-lanes.ts`). A job leaves a set
@@ -414,9 +421,9 @@ protocol; release promotion and attestation remain downstream protected gates.
 
 ### Windows parity
 
-`windows-cli` is a blocking `windows-latest` job, sharded two ways. Each shard
+`windows-cli` is a blocking `windows-latest` job, sharded three ways. Each shard
 provisions native mpv, so the real named-pipe IPC contract is mandatory, and
-runs its half of the CLI unit and integration files (`--shard=N/2` through the
+runs its third of the CLI unit and integration files (`--shard=N/3` through the
 `test:unit` / `test:integration` scripts, so unit stays `--parallel`). Shard 1
 also runs the storage package suite, including Windows SQLite teardown.
 `windows-binary` runs the compiled Windows binary through the plain Node npm

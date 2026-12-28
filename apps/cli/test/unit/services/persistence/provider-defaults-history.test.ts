@@ -8,6 +8,47 @@ import {
 } from "@/services/persistence/provider-defaults-history";
 
 describe("provider-defaults-history", () => {
+  test("revision 24 only migrates exact inherited lists", () => {
+    const saved = {
+      providerDefaultsRevision: 24,
+      provider: "vidrock",
+      providerPriority: [
+        "imovies",
+        "rivestream",
+        "cineruv",
+        "kaizoku-films",
+        "punkflix",
+        "movy",
+        "vidlink",
+        "cyneva",
+        "modiplay",
+      ],
+      animeProvider: "anizone",
+      animeProviderPriority: [
+        "hianime",
+        "koianime",
+        "kaizoku",
+        "kickassanime",
+        "anilight",
+        "animegg",
+        "anidap",
+        "piratexplay",
+        "animelok",
+        "allanime",
+        "miruro",
+      ],
+    };
+    expect(shouldMigrateInheritedAnimeDefaults(saved)).toBe(true);
+    expect(shouldMigrateInheritedSeriesDefaults(saved)).toBe(true);
+    expect(shouldMigrateInheritedAnimeDefaults({ ...saved, animeProvider: "kaizoku" })).toBe(false);
+    expect(
+      shouldMigrateInheritedSeriesDefaults({
+        ...saved,
+        providerPriority: saved.providerPriority.toReversed(),
+      }),
+    ).toBe(false);
+  });
+
   test("readProviderDefaultsRevision returns finite numeric revisions and 0 otherwise", () => {
     expect(readProviderDefaultsRevision({})).toBe(0);
     expect(readProviderDefaultsRevision({ providerDefaultsRevision: Number.NaN })).toBe(0);
@@ -132,6 +173,39 @@ describe("provider-defaults-history", () => {
     // Any order of one's own is a choice, and stays.
     expect(
       shouldMigrateInheritedSeriesDefaults({ ...written, providerPriority: ["movy", "vidrock"] }),
+    ).toBe(false);
+  });
+
+  test("a settings file v0.5.0 wrote gains iMovies and KOIanime", () => {
+    const written = {
+      providerDefaultsRevision: 21,
+      provider: "movy",
+      providerPriority: [
+        "vidrock",
+        "punkflix",
+        "kaizoku-films",
+        "cineruv",
+        "vidlink",
+        "rivestream",
+        "modiplay",
+      ],
+      animeProvider: "anilight",
+      animeProviderPriority: [
+        "anizone",
+        "kaizoku",
+        "anidap",
+        "kickassanime",
+        "piratexplay",
+        "hianime",
+        "animegg",
+        "allanime",
+        "miruro",
+      ],
+    };
+    expect(shouldMigrateInheritedSeriesDefaults(written)).toBe(true);
+    expect(shouldMigrateInheritedAnimeDefaults(written)).toBe(true);
+    expect(
+      shouldMigrateInheritedAnimeDefaults({ ...written, animeProviderPriority: ["hianime"] }),
     ).toBe(false);
   });
 });

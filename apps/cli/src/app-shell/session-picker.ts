@@ -1,5 +1,6 @@
 import type { OverlayPickerOption, PickerModalOverlayState } from "@/domain/session/SessionState";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
+import type { EpisodePickerOption } from "@/domain/types";
 
 type PickerOverlayInputBase = {
   readonly options: readonly OverlayPickerOption[];
@@ -20,6 +21,7 @@ type PickerOverlayInput =
       readonly season: number;
       readonly initialIndex?: number;
       readonly canSwitchSeason?: boolean;
+      readonly sourceEpisodes?: readonly EpisodePickerOption[];
     } & PickerOverlayInputBase)
   | ({ readonly type: "recommendation_picker" } & PickerOverlayInputBase);
 
@@ -33,16 +35,7 @@ export type SessionPickerOverlay = PickerModalOverlayState;
  */
 export const EPISODE_PICKER_SWITCH_SEASON = "__kunai:switch-season__";
 
-/**
- * Decode a picker result value into an episode/season number. Reserved tokens
- * (switch-season), empty strings, and non-numeric payloads are not episodes —
- * they cancel instead of becoming NaN or episode 1 downstream.
- */
-export function parsePickerValue(value: string | null | undefined): number | null {
-  if (!value || !/^-?\d+$/.test(value.trim())) return null;
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) ? parsed : null;
-}
+export { parsePickerValue } from "@/domain/session/picker-value";
 
 let pickerSequence = 0;
 

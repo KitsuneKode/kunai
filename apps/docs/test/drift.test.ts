@@ -10,6 +10,7 @@ import { source } from "../lib/source";
 
 const ROOT = path.resolve(import.meta.dir, "../../..");
 const DOCS_ROOT = path.join(ROOT, "docs");
+const INTERNAL_PROVIDERS_PATH = path.join(ROOT, ".docs/providers.md");
 const PROVIDER_ROSTER_PATHS = ["source-roster.ts", "roster.ts"].map((file) =>
   path.join(ROOT, "packages/providers/src", file),
 );
@@ -142,6 +143,21 @@ describe("docs codegen drift", () => {
     expect(supported).not.toContain("In 0.3.0");
     expect(platforms).not.toContain("Support posture (0.3.0)");
     expect(install).not.toContain("Platform support matrix (0.3.0)");
+  });
+
+  test("internal provider authority does not list retired AniDB as active", () => {
+    const content = fs.readFileSync(INTERNAL_PROVIDERS_PATH, "utf-8");
+    const activeStart = content.indexOf("## Active Beta Providers");
+    const activeEnd = content.indexOf("Cineby is not a production provider", activeStart);
+    const activeSection = content.slice(activeStart, activeEnd);
+
+    expect(activeStart).toBeGreaterThanOrEqual(0);
+    expect(activeEnd).toBeGreaterThan(activeStart);
+    expect(activeSection).not.toContain("| AniDB");
+    expect(content).toContain(
+      '`animeProviderPriority: ["anizone", "kaizoku", "koianime", "piratexplay", "kickassanime", "animesalt", "anilight", "animelok", "animegg", "anidap", "allanime", "miruro"]`',
+    );
+    expect(content).toContain("provider-defaults revision 25");
   });
 
   test("command count matches registry parse", () => {

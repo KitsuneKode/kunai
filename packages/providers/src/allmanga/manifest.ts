@@ -60,10 +60,14 @@ export const allanimeManifest = defineProviderManifest({
       Referer: "https://mkissa.to",
     },
   },
+});
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const allanimeDocumentation = {
   notes: [
     "AllManga-compatible client uses local fetch/decode logic for search, catalog, and source resolution.",
     "The active CLI path is browserless; unsupported extracted embeds should return deterministic failure.",
     "Source inventory: Default, Yt-mp4, S-mp4, Mp4 (mp4upload scrape), Luf-Mp4, Ak. Filemoon is gone.",
     "2026-10: mkissa crypto rotates buildId + every derivation constant together (81 → 119 → 140 → 171 → 177 → 181 → 189; 177 moved the boot payload to group/lane/host/buildId/epoch and added an env-gated mask XOR; 181 moved it to buildId:group:host:epoch:lane; 189 moved it to epoch|lane|group|host|buildId). GET persisted queries miss on 189, so episode resolve POSTs the desktop document once. Pinning the buildId alone is rejected invalid_boot_token. ani-cli v5 moved primary to anidb.app.",
   ],
-});
+} as const;

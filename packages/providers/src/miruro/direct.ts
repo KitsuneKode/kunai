@@ -34,6 +34,7 @@ import {
 import { resolveAnimeAudioIntent } from "../shared/anime-audio-intent";
 import {
   type AnimeEpisodeMetadata,
+  animeEpisodeMark,
   fetchAnimeEpisodeMetadataByNumber,
   formatAnimeEpisodeLabel,
   mergeMiruroPipeEpisodeMetadata,
@@ -1116,8 +1117,6 @@ export async function fetchMiruroEpisodeCatalog(
         synopsis: existing.synopsis ?? meta.synopsis,
         airDate: existing.airDate ?? meta.airDate,
         thumbnail: existing.thumbnail ?? meta.thumbnail,
-        isFiller: existing.isFiller ?? meta.isFiller,
-        isRecap: existing.isRecap ?? meta.isRecap,
         source: "merged",
       });
     }
@@ -1130,7 +1129,8 @@ export async function fetchMiruroEpisodeCatalog(
     const thumbnail = meta?.thumbnail?.trim() || entry.image?.trim();
     return {
       index: entry.number,
-      label: formatAnimeEpisodeLabel(entry.number, title, { filler: meta?.isFiller }),
+      label: formatAnimeEpisodeLabel(entry.number, title),
+      mark: animeEpisodeMark(meta),
       name: title || undefined,
       detail: synopsis || entry.id,
       release:

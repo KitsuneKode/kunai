@@ -27,7 +27,7 @@ describe("retired production providers", () => {
       titleProviderPreferences: {},
     });
 
-    expect(normalized.animeProvider).toBe("anilight");
+    expect(normalized.animeProvider).toBe(DEFAULT_CONFIG.animeProvider);
     expect(normalized.animeProviderPriority).toEqual(["kickassanime", "miruro"]);
   });
 

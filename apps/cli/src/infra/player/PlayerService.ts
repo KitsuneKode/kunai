@@ -168,6 +168,8 @@ export interface PlayerOptions {
   onNearEof?: () => void;
   /** Rejects before spawn; while one-shot playback is active, stops its mpv control. */
   abortSignal?: AbortSignal;
+  /** Bounds playlist preparation only, never an already playing video. */
+  startupDeadline?: number;
   /**
    * Verified offline source that authorized local filesystem targets for this
    * play. The player matches paths exactly before opting into local URL rules;

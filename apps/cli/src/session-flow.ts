@@ -11,6 +11,7 @@ import {
   purgeEpisodePlaybackCache,
   purgeTitlePlaybackCaches,
 } from "@/app/playback/playback-cache-purge";
+import type { LaunchSkips } from "@/app/playback/playback-episode-marks";
 import { applyUserProviderSwitch } from "@/app/playback/playback-provider-switch";
 import type { Container } from "@/container";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
@@ -71,6 +72,7 @@ type SelectionOpts = {
   animeEpisodes?: readonly EpisodePickerOption[];
   flags: { season?: string; episode?: string };
   getHistoryEntry: () => Promise<HistoryProgress | null>;
+  applySkips?: LaunchSkips["apply"];
   container?: Container;
 };
 
@@ -80,6 +82,8 @@ type NextHistoryEpisodeArgs = {
   history: HistoryProgress;
   animeEpisodeCount?: number;
   animeEpisodes?: readonly EpisodePickerOption[];
+  /** The skip settings: Next is the first episode they leave in. */
+  applySkips?: LaunchSkips["apply"];
   loaders?: {
     loadSeasons: typeof fetchSeriesData;
     loadEpisodes: typeof fetchEpisodes;
@@ -388,6 +392,7 @@ export async function chooseStartingEpisode(opts: SelectionOpts): Promise<Episod
     history,
     animeEpisodeCount: opts.animeEpisodeCount,
     animeEpisodes: opts.animeEpisodes,
+    applySkips: opts.applySkips,
   });
 
   // Resolve real episode names so each choice says *what* it plays, not just a
@@ -588,10 +593,6 @@ export async function resolveNextHistoryEpisode(
     },
   });
 
-  return nextSelection.nextEpisode
-    ? {
-        season: nextSelection.nextEpisode.season,
-        episode: nextSelection.nextEpisode.episode,
-      }
-    : null;
+  const { nextEpisode } = args.applySkips?.(nextSelection) ?? nextSelection;
+  return nextEpisode ? { season: nextEpisode.season, episode: nextEpisode.episode } : null;
 }

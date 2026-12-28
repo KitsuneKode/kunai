@@ -67,6 +67,12 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/actions/setup-bun-monorepo/**'
             cli:
+              # Shared runtime, dependency and test inputs outside the workspaces.
+              - 'tsconfig.base.json'
+              - 'bunfig.toml'
+              - 'patches/*.patch'
+              - 'test/helpers/**'
+              - '.github/scripts/yt-dlp-ci-stub.sh'
               - '.github/scripts/open-release-metadata-pr.sh'
               - '.github/workflows/ci.yml'
               - '.github/actions/setup-bun-monorepo/**'
@@ -207,6 +213,8 @@ jobs:
 
   test:
     name: Test
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -215,8 +223,8 @@ jobs:
       # starvation failures; rerunning without raising the cap just moves which
       # file loses under parallel load.
       KUNAI_TEST_TIMEOUT_MS: "60000"
-      # The `cli-integration` and `installer-scripts` jobs run these.
-      KUNAI_INTEGRATION_SKIP: all
+      # Keep Turbo's normal integration coverage if no dedicated jobs run.
+      KUNAI_INTEGRATION_SKIP: ${{ (needs.changes.outputs.cli == 'true' || needs.changes.outputs.installer == 'true') && 'all' || '' }}
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
@@ -274,7 +282,7 @@ jobs:
     timeout-minutes: 15
     env:
       KUNAI_TEST_TIMEOUT_MS: "60000"
-      # `installer-scripts` runs both when an installer changed.
+      # The dedicated PowerShell and shell jobs run alongside this job.
       KUNAI_INTEGRATION_SKIP: pwsh,installer
 
     steps:
@@ -365,7 +373,7 @@ jobs:
           echo "Every Postgres-gated case executed against a real database."
 
   windows-cli:
-    name: Windows CLI parity (${{ matrix.shard }}/2)
+    name: Windows CLI parity (${{ matrix.shard }}/3)
     needs: changes
     if: >-
       needs.changes.outputs.cli == 'true' ||
@@ -375,7 +383,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
@@ -395,13 +403,13 @@ jobs:
         timeout-minutes: 8
         run: ./.github/scripts/provision-windows-mpv.ps1
 
-      - name: Test CLI (shard ${{ matrix.shard }}/2)
+      - name: Test CLI (shard ${{ matrix.shard }}/3)
         env:
           # The `installer-pwsh` jobs run install.ps1's tests.
           KUNAI_INTEGRATION_SKIP: pwsh
         # Step-level bound so a wedged suite is attributed here rather than
         # surfacing as an unexplained job cancellation with no failing step.
-        # Each shard runs half the files of both suites (Bun's --shard), with
+        # Each shard runs a third of the files of both suites (Bun's --shard), with
         # the scripts' own flags (unit stays --parallel). The 60s per-test
         # timeout is the same starvation guard the unsharded leg had: under
         # full-suite load a different scheduling-heavy test loses the scripts'
@@ -413,9 +421,9 @@ jobs:
         # stop on a native command's failure by itself, hence the checks.
         shell: pwsh
         run: |
-          bun run --cwd apps/cli test:unit --shard=${{ matrix.shard }}/2 --timeout=60000
+          bun run --cwd apps/cli test:unit --shard=${{ matrix.shard }}/3 --timeout=60000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          bun run --cwd apps/cli test:integration --shard=${{ matrix.shard }}/2 --timeout=60000
+          bun run --cwd apps/cli test:integration --shard=${{ matrix.shard }}/3 --timeout=60000
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test Windows storage lifecycle
@@ -435,7 +443,9 @@ jobs:
   installer-pwsh:
     name: install.ps1 (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
-    if: needs.changes.outputs.installer == 'true'
+    if: >-
+      needs.changes.outputs.cli == 'true' ||
+      needs.changes.outputs.installer == 'true'
     runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 15
     strategy:
@@ -565,8 +575,13 @@ jobs:
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
           HOMEBREW_NO_ENV_HINTS: "1"
         run: |
-          nohup bash -c 'brew install mpv; echo $? > "$RUNNER_TEMP/mpv.exit"' \
-            > "$RUNNER_TEMP/mpv.log" 2>&1 &
+          # Publish only a complete status, including a failed brew exit code.
+          nohup bash -c '
+            status=0
+            brew install mpv || status=$?
+            echo "$status" > "$RUNNER_TEMP/mpv.exit.tmp" &&
+              mv "$RUNNER_TEMP/mpv.exit.tmp" "$RUNNER_TEMP/mpv.exit"
+          ' > "$RUNNER_TEMP/mpv.log" 2>&1 &
 
       - uses: ./.github/actions/setup-bun-monorepo
         with:
@@ -693,8 +708,9 @@ jobs:
             || { echo "installed binary failed codesign --verify" >&2; exit 1; }
           echo "macOS end-to-end install ok"
 
-  installer-scripts:
-    name: Installer script lint and tests
+  # Gallery tools must neither modify the test checkout nor gate its execution.
+  installer-lint:
+    name: Installer script lint
     needs: changes
     if: needs.changes.outputs.installer == 'true'
     runs-on: ubuntu-latest
@@ -721,6 +737,18 @@ jobs:
           Install-Module -Name PSScriptAnalyzer -Repository PSGallery -Force -Scope CurrentUser -ErrorAction Stop
           $issues = Invoke-ScriptAnalyzer -Path install.ps1 -Severity Error -ErrorAction Stop
           if ($issues) { $issues | Format-Table; exit 1 }
+
+  installer-scripts:
+    name: Linux installer tests
+    needs: changes
+    if: >-
+      needs.changes.outputs.cli == 'true' ||
+      needs.changes.outputs.installer == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
 
       - uses: ./.github/actions/setup-bun-monorepo
         with:
@@ -1053,6 +1081,7 @@ jobs:
         macos-cli,
         macos-mpv,
         macos-binary,
+        installer-lint,
         installer-scripts,
         build-cli,
         checks-docs,

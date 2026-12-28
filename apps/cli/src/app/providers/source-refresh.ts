@@ -1,4 +1,5 @@
 import type { Container } from "@/container";
+import { loadPublishedCheck } from "@/services/playback/published-check";
 import {
   getActiveProviderHotfixManifest,
   groupProvidersByLane,
@@ -21,6 +22,7 @@ export async function refreshSourcesAfterStartup(container: RefreshContainer): P
   await container.sourceUpdates.ready();
   const { offlineMode, sourceUpdates } = container.config.getRaw();
   if (offlineMode || !sourceUpdates) return;
+  void loadPublishedCheck();
 
   const [pack, manifest] = await Promise.all([
     container.sourceUpdates.refresh("background"),
@@ -54,7 +56,11 @@ export async function checkForSourceUpdates(container: RefreshContainer): Promis
     container.sourceUpdates.refresh("asked"),
     updateProviderDefinitionsFromShell(container),
   ]);
-  if (pack.status === "updated") return "Updated. The new sources are in use now";
+  if (pack.status === "updated") {
+    return pack.manifest.sources.every(container.sourceUpdates.has)
+      ? "Updated. The new sources are in use now"
+      : "Updated. Sources that are new to Kunai join when you start it again";
+  }
   if (pack.status === "failed") return `Could not update: ${pack.reason}`;
   return manifest.startsWith("Updated") ? manifest : "You have the newest sources";
 }

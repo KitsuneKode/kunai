@@ -1,7 +1,8 @@
 import type { AutoNextNotice } from "@/domain/playback/auto-next-notice";
 import type { SessionStateManager } from "@/domain/session/SessionStateManager";
 
-export type AutoplayAdvanceCountdownResult = "continue" | "cancelled" | "skipped";
+/** "skipped" ends the wait early; "instead" plays the skipped episode rather than the next. */
+export type AutoplayAdvanceCountdownResult = "continue" | "cancelled" | "skipped" | "instead";
 
 /** Seconds. Long enough to read the next title and reach for a key, short enough to binge. */
 const AUTO_NEXT_SECONDS = 5;
@@ -40,7 +41,7 @@ export async function runVisibleAdvanceCountdown(
     next,
     ...options
   }: Omit<AdvanceCountdownOptions, "sleep"> & {
-    readonly next: Pick<AutoNextNotice, "kind" | "label">;
+    readonly next: Pick<AutoNextNotice, "kind" | "label" | "skipped">;
     readonly sleep?: AdvanceCountdownOptions["sleep"];
   },
 ): Promise<AutoplayAdvanceCountdownResult> {
@@ -69,12 +70,14 @@ export async function runVisibleAdvanceCountdown(
           }),
         ]),
       isCancelled: () => answer() === "stop" || options.isCancelled(),
-      shouldSkip: () => answer() === "start" || options.shouldSkip?.() === true,
+      shouldSkip: () =>
+        answer() === "start" || answer() === "skipped" || options.shouldSkip?.() === true,
       onTick: (remaining) => {
         publish(remaining);
         options.onTick(remaining);
       },
     });
+    if (result !== "cancelled" && answer() === "skipped") result = "instead";
     return result;
   } finally {
     unsubscribe();

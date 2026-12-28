@@ -1,4 +1,5 @@
 export * from "./direct";
+export * from "./direct-media";
 export * from "./format-duration";
 export * from "./ids";
 export * from "./invidious-client";
@@ -7,6 +8,7 @@ export * from "./manifest";
 export * from "./media-addresses";
 export * from "./map-search-result";
 export * from "./piped-client";
+export * from "./rate-limit-backoff";
 export * from "./spawn-ytdlp";
 export * from "./ytdl-profile";
 export * from "./ytdl-options";

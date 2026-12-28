@@ -103,10 +103,9 @@ export async function readyEpisodeStream(
       : (playbackTimingByEpisode.get(fallbackCacheKey) ?? null));
   run.localEpisodeTiming = null;
   recordStartupMark("timing-ready", stream);
-  const playbackTiming = mergeTimingMetadata(
-    fetchedPlaybackTiming,
-    extractProviderNativeTiming(stream, title),
-  );
+  const playbackTiming = stream.isLive
+    ? null
+    : mergeTimingMetadata(fetchedPlaybackTiming, extractProviderNativeTiming(stream, title));
   if (playbackTiming) {
     const timingCacheKey = playbackTimingCacheKey(
       title,
@@ -121,7 +120,7 @@ export async function readyEpisodeStream(
   const effectiveTiming = { current: playbackTiming };
   if (
     shouldFetchPlaybackTiming({
-      networkAllowed: playbackNetworkAllowed,
+      networkAllowed: playbackNetworkAllowed && !stream.isLive,
       hasTiming: playbackTiming !== null,
     })
   ) {
@@ -211,7 +210,14 @@ export async function offerPrePlayConfirm(
     shouldOfferPrePlayConfirm(config.prePlayConfirm, buildPlaybackControlSummary(preparedStream))
   ) {
     loop.prePlayConfirmOffered = true;
+    const opened = performance.now();
     const picked = await openTracksPanel(preparedStream, {}, container);
+    // Time spent choosing a track is not a network stall.
+    if (run.startupWindow)
+      run.startupWindow = {
+        ...run.startupWindow,
+        until: run.startupWindow.until + performance.now() - opened,
+      };
     const selection = picked ? streamSelectionFromTrackPick(picked) : null;
     if (picked && (selection || picked.section === "subtitle")) {
       const resumeSeconds = run.pendingStart.startAt || run.pendingStart.resumePromptAt;

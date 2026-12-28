@@ -6,26 +6,54 @@ import {
   bodyOf,
   createPhoneAnswers,
   json,
+  type PhoneAnswersDeps,
   refuse,
   SAFE_HEADERS,
   text,
 } from "./phone-answers";
+import { ELSEWHERE } from "./phone-elsewhere";
 import { isHomeAddress, isOwnRequest, type PairAttempt, type PhoneGate } from "./phone-gate";
-import type { PhoneLibrary } from "./phone-library";
 import type { PhonePlayback } from "./phone-playback";
 // oxlint-disable-next-line import/default -- imported as text
 import pageScript from "./web/app.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageCards from "./web/cards.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageElsewhere from "./web/elsewhere.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageEpisodes from "./web/episodes.js" with { type: "text" };
 import { pageHtml } from "./web/page";
 // oxlint-disable-next-line import/default -- imported as text
 import pageParts from "./web/parts.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pagePlaces from "./web/places.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pagePlayer from "./web/player.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageSearch from "./web/search.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageSettings from "./web/settings.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageShelf from "./web/shelf.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageStates from "./web/states.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageSteady from "./web/steady.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageStream from "./web/stream.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageTalk from "./web/talk.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageTitle from "./web/title.js" with { type: "text" };
 
 import pageStyle from "./web/style.css" with { type: "text" };
 
 const MAX_BODY_BYTES = 8 * 1_024;
 
-/** The page may load its own files and posters. It runs nothing else and sits in no frame. */
+/**
+ * The page may load its own files and posters, and show one other player in a closed frame.
+ * It runs nothing else and sits in no frame itself.
+ */
 const PAGE_POLICY = [
   "default-src 'none'",
   "script-src 'self'",
@@ -34,6 +62,7 @@ const PAGE_POLICY = [
   // `blob:` is a stream the page puts together itself.
   "media-src 'self' blob:",
   "connect-src 'self'",
+  `frame-src ${ELSEWHERE}`,
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
@@ -41,20 +70,36 @@ const PAGE_POLICY = [
 
 const PAGE_HEADERS = { ...SAFE_HEADERS, "content-security-policy": PAGE_POLICY } as const;
 
+const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
+  ["/app.js", pageScript],
+  ["/parts.js", pageParts],
+  ["/cards.js", pageCards],
+  ["/elsewhere.js", pageElsewhere],
+  ["/episodes.js", pageEpisodes],
+  ["/places.js", pagePlaces],
+  ["/search.js", pageSearch],
+  ["/settings.js", pageSettings],
+  ["/shelf.js", pageShelf],
+  ["/title.js", pageTitle],
+  ["/player.js", pagePlayer],
+  ["/states.js", pageStates],
+  ["/steady.js", pageSteady],
+  ["/stream.js", pageStream],
+  ["/talk.js", pageTalk],
+]);
+
 export type PhoneServer = { readonly port: number; readonly stop: () => Promise<void> };
 
 /** Answers one request. Kept apart from the ports so tests can call it. */
-export function createPhoneHandler(deps: {
-  readonly gate: PhoneGate;
-  readonly hosts: ReadonlySet<string>;
-  readonly library: Pick<
-    PhoneLibrary,
-    "home" | "search" | "title" | "episodes" | "known" | "playable" | "providerFor" | "resumeAt"
-  >;
-  readonly playback: Pick<PhonePlayback, "play" | "media" | "subtitle" | "progress">;
-  readonly closing: AbortSignal;
-  readonly onError?: (message: string) => void;
-}): (request: Request, peer: string | undefined) => Promise<Response> {
+export function createPhoneHandler(
+  deps: PhoneAnswersDeps & {
+    readonly gate: PhoneGate;
+    readonly hosts: ReadonlySet<string>;
+    readonly playback: Pick<PhonePlayback, "media">;
+    readonly closing: AbortSignal;
+    readonly onError?: (message: string) => void;
+  },
+): (request: Request, peer: string | undefined) => Promise<Response> {
   const { gate, playback } = deps;
   const answers = createPhoneAnswers(deps);
 
@@ -63,9 +108,8 @@ export function createPhoneHandler(deps: {
     const { pathname } = url;
     if (request.method === "GET") {
       if (pathname === "/") return asset(pageHtml, "text/html");
-      if (pathname === "/app.js") return asset(pageScript, "text/javascript");
-      if (pathname === "/parts.js") return asset(pageParts, "text/javascript");
-      if (pathname === "/stream.js") return asset(pageStream, "text/javascript");
+      const script = PAGE_SCRIPTS.get(pathname);
+      if (script) return asset(script, "text/javascript");
       if (pathname === "/hls.js") return streamPlayerScript();
       if (pathname === "/style.css") return asset(pageStyle, "text/css");
       if (pathname.startsWith("/g/")) {

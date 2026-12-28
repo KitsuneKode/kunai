@@ -44,6 +44,10 @@ export const vidrockManifest = defineProviderManifest({
   relayProfile: {
     upstreamHosts: ["vidrock.net"],
   },
+});
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const vidrockDocumentation = {
   notes: [
     "Browserless fallback: GET vidrock.net/api/{movie|tv}/… returns a map of",
     "server lanes whose url fields are AES-256-GCM ciphertexts; each decrypts",
@@ -54,4 +58,4 @@ export const vidrockManifest = defineProviderManifest({
     "save; an all-null lane map is an upstream outage (title miss), while",
     "all-decrypt-failed is key rotation — the failure codes tell them apart.",
   ],
-});
+} as const;

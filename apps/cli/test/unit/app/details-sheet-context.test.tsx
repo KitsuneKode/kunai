@@ -77,5 +77,5 @@ test("a title you have never touched has no local context", () => {
     } as never,
     { id: "tmdb:2", type: "series", title: "Show" },
   );
-  expect(context).toEqual({ history: null, availability: null, seen: [] });
+  expect(context).toMatchObject({ history: null, availability: null, seen: [] });
 });

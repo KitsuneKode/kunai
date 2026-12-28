@@ -58,7 +58,6 @@ const inline = (await script.text()).replaceAll("</script", "<\\/script");
 
 const page = pageHtml
   .replace('<link rel="stylesheet" href="/style.css">', () => `<style>${style}</style>`)
-  .replace('<link rel="modulepreload" href="/parts.js">\n', "")
   .replace(
     '<script src="/app.js" type="module"></script>',
     () =>
@@ -73,8 +72,12 @@ const page = pageHtml
 
 await mkdir(join(root, "dist"), { recursive: true });
 await Bun.write(join(root, "dist/page.html"), page);
-await Bun.write(join(root, "dist/Kunai.js"), Bun.file(join(root, "src/host/Kunai.js")));
-const contents = page + (await Bun.file(join(root, "src/host/Kunai.js")).text());
+const host = await Promise.all(
+  ["Kunai.js", "signature.min.js"].map((name) => Bun.file(join(root, "src/host", name)).text()),
+);
+await Bun.write(join(root, "dist/Kunai.js"), host.join("\n"));
+/** Only copies from before signed updates still read this one. */
+const contents = page + host.join("\n");
 await Bun.write(
   join(root, "dist/version.txt"),
   new Bun.CryptoHasher("sha256").update(contents).digest("hex"),

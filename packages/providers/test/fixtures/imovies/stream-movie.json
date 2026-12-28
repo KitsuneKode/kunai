@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "id": "server-direct-castle",
+      "name": "Citadel",
+      "label": "Citadel",
+      "url": "https://cdn.example/castle/index.m3u8",
+      "type": "hls",
+      "quality": "720p"
+    },
+    {
+      "id": "server-direct-prime",
+      "name": "Prime",
+      "label": "Prime",
+      "type": "hls",
+      "url": "",
+      "resolvePath": "/stream/direct/prime/movie/438631"
+    },
+    {
+      "id": "server-vidlink",
+      "name": "Lyon",
+      "label": "Lyon",
+      "url": "https://embed.example/movie/438631",
+      "type": "embed"
+    }
+  ],
+  "pending": false
+}

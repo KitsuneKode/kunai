@@ -15,6 +15,17 @@ export type PlaybackTargetRef = {
   readonly startSeconds?: number;
   readonly title?: string;
   readonly hint?: { readonly providerId: string; readonly quality?: string };
+  /** Set when the link invites people to watch together. */
+  readonly room?: WatchRoomRef;
+};
+
+/** A room on a Syncplay server. */
+export type WatchRoomRef = {
+  readonly name: string;
+  /** `host:port` */
+  readonly server: string;
+  /** Everyone pauses while someone loads. */
+  readonly wait: boolean;
 };
 
 export type KunaiShareAction = "play" | "download";
@@ -45,7 +56,24 @@ const MAX_POSTER_URL_LENGTH = 2_048;
 const MAX_CATALOG_ANCHOR_LENGTH = 512;
 const BASE64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const CATALOG_NS: ReadonlySet<string> = new Set(["tmdb", "anilist", "mal", "imdb", "youtube"]);
-const PARAM_ORDER = ["cat", "q", "kind", "s", "e", "abs", "t", "src", "sq", "n"] as const;
+const PARAM_ORDER = [
+  "cat",
+  "q",
+  "kind",
+  "s",
+  "e",
+  "abs",
+  "t",
+  "src",
+  "sq",
+  "n",
+  "room",
+  "rs",
+  "rw",
+] as const;
+/** Syncplay cuts longer room names, which would put two people in different rooms. */
+export const MAX_WATCH_ROOM_NAME = 35;
+const WATCH_SERVER = /^(?:[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?|\[[0-9a-f:.]{2,45}\]):(\d{1,5})$/i;
 const ACTION_TO_CODE: Readonly<Record<KunaiShareAction, string>> = {
   play: "p",
   download: "d",
@@ -167,7 +195,8 @@ export function encodePlaybackTargetShortCode(
   ref: PlaybackTargetRef,
   action: KunaiShareAction = "play",
 ): string | null {
-  if (ref.anchor.by !== "catalog") return null;
+  // The compact form has no place for a room, and losing it silently would be worse.
+  if (ref.anchor.by !== "catalog" || ref.room) return null;
   const token = `${SHORT_CODE_PREFIX}${ACTION_TO_CODE[action]}${NS_TO_CODE[ref.anchor.ns]}${KIND_TO_CODE[ref.kind]}`;
   const fields = [
     encodeCompactCatalogId(ref.anchor.id),
@@ -249,6 +278,11 @@ function encodePlaybackTargetQuery(ref: PlaybackTargetRef): string {
   if (ref.hint?.providerId) params.set("src", ref.hint.providerId);
   if (ref.hint?.quality) params.set("sq", ref.hint.quality);
   if (ref.title) params.set("n", ref.title);
+  if (ref.room) {
+    params.set("room", ref.room.name);
+    params.set("rs", ref.room.server);
+    if (!ref.room.wait) params.set("rw", "0");
+  }
   return PARAM_ORDER.filter((key) => params.has(key))
     .map((key) => `${key}=${encodeURIComponent(params.get(key) as string)}`)
     .join("&");
@@ -274,6 +308,7 @@ function parseKunaiProtocolUrl(value: string): ParsedKunaiShare | null {
   const src = url.searchParams.get("src")?.trim().slice(0, 64);
   const quality = url.searchParams.get("sq")?.trim().slice(0, 64);
   const title = url.searchParams.get("n")?.trim().slice(0, 256);
+  const room = readRoom(url.searchParams);
 
   return {
     action,
@@ -286,8 +321,23 @@ function parseKunaiProtocolUrl(value: string): ParsedKunaiShare | null {
       ...(startSeconds !== null ? { startSeconds } : null),
       ...(src ? { hint: { providerId: src, ...(quality ? { quality } : null) } } : {}),
       ...(title ? { title } : null),
+      ...(room ? { room } : null),
     },
   };
+}
+
+/** `host:port` as Kunai writes it, or null when it is not one. */
+export function normalizeWatchServer(raw: string): string | null {
+  const value = raw.trim().toLowerCase();
+  const port = Number(WATCH_SERVER.exec(value)?.[1]);
+  return port >= 1 && port <= 65_535 ? value : null;
+}
+
+function readRoom(params: URLSearchParams): WatchRoomRef | null {
+  const name = params.get("room")?.trim();
+  const server = normalizeWatchServer(params.get("rs") ?? "");
+  if (!name || name.length > MAX_WATCH_ROOM_NAME || !server) return null;
+  return { name, server, wait: params.get("rw") !== "0" };
 }
 
 function parseCompactShareCode(value: string): ParsedKunaiShare | null {

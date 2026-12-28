@@ -25,7 +25,7 @@ import {
 
 import { cancelAllRootOverlays, cancelRootOverlay } from "./cancel-root-overlay";
 import { resolveCommandContext, resolveCommands } from "./commands";
-import { toggleEpisodeWatched, withMarks } from "./episode-picker-mark";
+import { toggleEpisodeWatched, useFillerWords, withMarks } from "./episode-picker-mark";
 import { isUndoKey } from "./keybinding-runtime";
 import { useOfflineMode } from "./offline-mode-context";
 import { findDiagnosticsSpanIdNearScroll } from "./root-overlay-history-projections";
@@ -232,7 +232,7 @@ export function RootOverlayShell({
     });
   }, [container, diagnosticsLines, overlay.type, state]);
   const [episodeMarks, setEpisodeMarks] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const genericPickerOptions = useMemo(
+  const plainPickerOptions = useMemo(
     () =>
       overlay.type === "season_picker" ||
       overlay.type === "episode_picker" ||
@@ -242,6 +242,7 @@ export function RootOverlayShell({
         : [],
     [overlay],
   );
+  const genericPickerOptions = useFillerWords(container, overlay, plainPickerOptions);
   const filteredProviderOptions = useMemo(
     () =>
       rankFuzzyMatches(providerOptions, filterQuery, (option) => [
@@ -259,6 +260,7 @@ export function RootOverlayShell({
           { value: option.label, weight: 0 },
           { value: option.detail, weight: 8 },
           { value: option.badge, weight: 12 },
+          { value: option.mark, weight: 12 },
         ],
       ),
     [genericPickerOptions, episodeMarks, pickerFilterQuery],

@@ -1,4 +1,4 @@
-import { ask, toBase64 } from "./bridge";
+import { ask, onScriptBack, toBase64 } from "./bridge";
 
 /**
  * The files Kunai thinks it has. They live in memory; the few worth keeping are
@@ -26,15 +26,28 @@ export async function openDisk(): Promise<void> {
 }
 
 let writing: Promise<unknown> = Promise.resolve();
+/** What the script was stopped before it could keep. */
+const unkept = new Set<string>();
 
 export function put(path: string, bytes: Uint8Array<ArrayBuffer>): void {
   files.set(path, bytes);
   const name = KEPT.get(path);
   if (!name || (name === "cache.sqlite" && bytes.length > MAX_CACHE_BYTES)) return;
   // One after another, so an older copy never lands on a newer one.
-  const write = () => ask({ write: name, data: toBase64(files.get(path) ?? bytes) });
-  writing = writing.then(write, write);
+  writing = writing.then(async () => {
+    unkept.delete(path);
+    await ask({ write: name, data: toBase64(files.get(path) ?? bytes) }).catch(() =>
+      unkept.add(path),
+    );
+  });
 }
+
+onScriptBack(() => {
+  for (const path of unkept) {
+    const bytes = files.get(path);
+    if (bytes) put(path, bytes);
+  }
+});
 
 /** Done when everything handed over so far is on the phone. */
 export const written = () => writing;
