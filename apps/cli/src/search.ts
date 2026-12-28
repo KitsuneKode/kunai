@@ -203,8 +203,9 @@ export async function discoverTmdbCatalog(
       ? (rows: SearchResult[]) => verifyFilmLengths(rows, limit, signal)
       : undefined;
   const rows = await collectSearchPages(sources, signal, countMatches, verify);
-  if (intent.sort === "relevance" || intent.sort === "progress") {
-    // Each endpoint already ranks its own titles. Share the first page equally.
+  if (intent.sort !== "rating" && intent.sort !== "recent") {
+    // Each endpoint ranks its own titles, and popularity counts films and series on
+    // different scales, so take one of each in turn.
     const films = rows.filter((row) => row.type === "movie");
     const series = rows.filter((row) => row.type === "series");
     const mixed: SearchResult[] = [];

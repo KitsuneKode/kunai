@@ -468,48 +468,55 @@ export function checkOrderAndUnreleased(
   }
 
   if (sort === "rating" || sort === "popular" || sort === "recent") {
-    let previous: CatalogDetailRecord | null = null;
-    for (const current of details) {
-      if (previous) {
-        if (sort === "rating") {
-          const prevVal = previous.rating ?? -1;
-          const currVal = current.rating ?? -1;
-          // TMDB discover and detail endpoints can drift slightly on live vote_average.
-          const tolerance = current.catalog === "tmdb" ? 0.05 : 0.01;
-          if (currVal > prevVal + tolerance) {
-            orderViolations.push({
-              title: current.title,
-              reason: `rating ${currVal.toFixed(2)} > previous ${previous.title} (${prevVal.toFixed(2)})`,
-            });
-          }
-        } else if (sort === "popular") {
-          const prevVal = previous.popularity ?? -1;
-          const currVal = current.popularity ?? -1;
-          // Allow small drift on live TMDB popularity between discover and detail calls.
-          const tolerance = current.catalog === "tmdb" ? Math.max(0.5, prevVal * 0.02) : 0;
-          if (currVal > prevVal + tolerance) {
-            orderViolations.push({
-              title: current.title,
-              reason: `popularity ${currVal.toFixed(1)} > previous ${previous.title} (${prevVal.toFixed(1)})`,
-            });
-          }
-        } else if (sort === "recent") {
-          const prevKey = previous.releaseDate ?? (previous.year ? `${previous.year}-00-00` : "");
-          const currKey = current.releaseDate ?? (current.year ? `${current.year}-00-00` : "");
-          if (currKey && prevKey && currKey > prevKey) {
-            orderViolations.push({
-              title: current.title,
-              reason: `date ${currKey} > previous ${previous.title} (${prevKey})`,
-            });
-          } else if (currKey && !prevKey) {
-            orderViolations.push({
-              title: current.title,
-              reason: `dated ${currKey} after undated ${previous.title}`,
-            });
+    // Popularity counts films and series on different scales, so each keeps its own order.
+    const runs =
+      sort === "popular"
+        ? [...Map.groupBy(details, (detail) => detail.mediaType).values()]
+        : [details];
+    for (const run of runs) {
+      let previous: CatalogDetailRecord | null = null;
+      for (const current of run) {
+        if (previous) {
+          if (sort === "rating") {
+            const prevVal = previous.rating ?? -1;
+            const currVal = current.rating ?? -1;
+            // TMDB discover and detail endpoints can drift slightly on live vote_average.
+            const tolerance = current.catalog === "tmdb" ? 0.05 : 0.01;
+            if (currVal > prevVal + tolerance) {
+              orderViolations.push({
+                title: current.title,
+                reason: `rating ${currVal.toFixed(2)} > previous ${previous.title} (${prevVal.toFixed(2)})`,
+              });
+            }
+          } else if (sort === "popular") {
+            const prevVal = previous.popularity ?? -1;
+            const currVal = current.popularity ?? -1;
+            // Allow small drift on live TMDB popularity between discover and detail calls.
+            const tolerance = current.catalog === "tmdb" ? Math.max(0.5, prevVal * 0.02) : 0;
+            if (currVal > prevVal + tolerance) {
+              orderViolations.push({
+                title: current.title,
+                reason: `popularity ${currVal.toFixed(1)} > previous ${previous.title} (${prevVal.toFixed(1)})`,
+              });
+            }
+          } else if (sort === "recent") {
+            const prevKey = previous.releaseDate ?? (previous.year ? `${previous.year}-00-00` : "");
+            const currKey = current.releaseDate ?? (current.year ? `${current.year}-00-00` : "");
+            if (currKey && prevKey && currKey > prevKey) {
+              orderViolations.push({
+                title: current.title,
+                reason: `date ${currKey} > previous ${previous.title} (${prevKey})`,
+              });
+            } else if (currKey && !prevKey) {
+              orderViolations.push({
+                title: current.title,
+                reason: `dated ${currKey} after undated ${previous.title}`,
+              });
+            }
           }
         }
+        previous = current;
       }
-      previous = current;
     }
   }
 

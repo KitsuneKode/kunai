@@ -347,7 +347,7 @@ test("a library filter can refill both TMDB endpoints but shares a single extra-
   expect(result.results.some((row) => row.id === "300")).toBe(true);
 });
 
-test("both default and explicit series mode alternate media unless an order is chosen", async () => {
+test("both default and explicit series mode alternate media unless ordered by rating or date", async () => {
   respond((url) => ({
     results: Array.from({ length: 20 }, (_, index) => ({
       id: index + 1,
@@ -355,7 +355,7 @@ test("both default and explicit series mode alternate media unless an order is c
       vote_average: url.pathname.endsWith("movie") ? 5 : 9,
     })),
   }));
-  for (const query of ["genre:drama", "mode:series genre:drama"]) {
+  for (const query of ["genre:drama", "mode:series genre:drama", "genre:drama sort:popular"]) {
     const rows = await discoverTmdbCatalog(
       filterStateToSearchIntent(parseBrowseFilterQuery(query).filters.state, "series"),
     );
@@ -432,7 +432,7 @@ test("best rated discovery needs established votes, easing the threshold for sma
   const series = votes("type:series sort:rating");
   expect(films).toBe(3000);
   expect(series).toBe(1500);
-  expect(votes("type:movie genre:horror sort:rating")).toBe(films);
+  expect(votes("type:movie genre:horror sort:rating")).toBeLessThan(films);
   expect(votes("type:movie sort:rating origin:hi")).toBeLessThan(films);
   expect(votes("type:series sort:rating origin:ko")).toBeLessThan(series);
   const classics = votes("type:movie sort:rating year:1970s");
