@@ -5,7 +5,7 @@
 import type { SearchResult, TitleInfo, SearchMetadata } from "@/domain/types";
 import { discoverTmdbCatalog, searchTmdbCatalog } from "@/search";
 
-import type { CountMatches } from "../search-pages";
+import type { SearchPagePolicy } from "../search-pages";
 import type { SearchService, SearchDeps } from "../SearchService";
 
 export class TMDBSearchService implements SearchService {
@@ -24,13 +24,13 @@ export class TMDBSearchService implements SearchService {
     query: string,
     signal?: AbortSignal,
     intent?: import("@/domain/search/SearchIntent").SearchIntent,
-    countMatches?: CountMatches,
+    policy?: SearchPagePolicy,
   ): Promise<SearchResult[]> {
     this.deps.logger.debug("TMDB search", { query });
 
     try {
       const results = intent
-        ? await discoverTmdbCatalog(intent, signal, countMatches)
+        ? await discoverTmdbCatalog(intent, signal, policy)
         : await searchTmdbCatalog(query, signal);
       this.deps.logger.info("TMDB search complete", { query, count: results.length });
       return results;

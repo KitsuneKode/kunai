@@ -26,7 +26,7 @@ export function useBrowseFilterState<T>(input: {
   readonly lastSearchedQuery: string;
   readonly optionsCount: number;
   readonly openOptions: readonly BrowseShellOption<T>[];
-  readonly runSearch: (query?: string) => Promise<void>;
+  readonly runSearch: (query?: string, warnings?: readonly string[]) => Promise<void>;
   readonly clearResults: () => void;
   readonly onNarrowApplied: (text: string, focus: "list" | "query") => void;
 }) {
@@ -157,10 +157,14 @@ export function useBrowseFilterState<T>(input: {
     (submittedText: string) => {
       setBrowseNotice(null);
       const liveMerged = mergeBrowseQuery(submittedText, activeFiltersRef.current);
+      if (!liveMerged.fullQuery && liveMerged.warnings.length > 0) {
+        setBrowseNotice({ text: liveMerged.warnings.join(". "), tone: "warn" });
+        return;
+      }
       if (liveMerged.hasTypedTokens) {
         commitSplitState(liveMerged.state.query, liveMerged.state, liveMerged.fullQuery);
       }
-      void runSearch(liveMerged.fullQuery);
+      void runSearch(liveMerged.fullQuery, liveMerged.warnings);
     },
     [commitSplitState, runSearch],
   );

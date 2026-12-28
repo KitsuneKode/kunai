@@ -6,7 +6,7 @@ import {
 import {
   describeSearchIntentFilters,
   parseSearchIntentText,
-  type SearchIntentParseError,
+  type ParsedSearchIntentText,
 } from "./SearchIntentParser";
 
 export type SearchIntentEngineResult = {
@@ -36,15 +36,15 @@ export function createSearchIntentEngine(): SearchIntentEngine {
           sort: intent.sort,
           errors: parsed.errors,
         }).filter((chip) => !chip.endsWith(" ignored")),
-        warnings: [
-          ...parsed.corrections.map((correction) => correction.message),
-          ...parsed.errors.map(formatParseWarning),
-        ],
+        warnings: searchIntentWarnings(parsed),
       };
     },
   };
 }
 
-function formatParseWarning(error: SearchIntentParseError): string {
-  return `Ignored unsupported filter ${error.key}:${error.value}`;
+export function searchIntentWarnings(parsed: ParsedSearchIntentText): readonly string[] {
+  return [
+    ...parsed.corrections.map((correction) => correction.message),
+    ...parsed.errors.map((error) => `Ignored unsupported filter ${error.key}:${error.value}`),
+  ];
 }

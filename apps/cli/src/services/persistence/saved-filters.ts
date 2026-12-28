@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 
 import { parseSavedFilters, type SavedFilter } from "@/domain/search/categories";
 import type { FilterLane } from "@/domain/search/filter-catalog";
+import { serializeFilterStateQuery } from "@/domain/search/filter-query";
 import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 import { writeAtomicJson } from "@/infra/fs/atomic-write";
 import { errorCode } from "@/infra/fs/errno";
@@ -50,6 +51,7 @@ export function createSavedFiltersStore(
 ) {
   let loaded: { file: string; entries: readonly SavedFilter[] } | undefined;
   let queue: Promise<void> = Promise.resolve();
+  let lastAttempt = queue;
   const listeners = new Set<() => void>();
 
   const current = () => {
@@ -87,7 +89,12 @@ export function createSavedFiltersStore(
         },
       );
     };
-    queue = queue.then(persist).catch((error) => {
+    lastAttempt = queue.then(persist);
+    queue = lastAttempt.catch((error) => {
+      if (loaded?.file === file) {
+        loaded = undefined;
+        for (const listener of listeners) listener();
+      }
       dbgErr("SavedFilters", "persist failed", error);
     });
     return next;
@@ -110,10 +117,11 @@ export function createSavedFiltersStore(
       readonly id?: string;
       readonly createdAt?: string;
     }): SavedFilter {
+      const parsed = parseSearchIntentText(input.query);
       const entry: SavedFilter = {
         id: input.id ?? randomUUID(),
         name: input.name.trim(),
-        query: input.query.trim(),
+        query: serializeFilterStateQuery(parsed.filterState),
         lane: input.lane,
         createdAt: input.createdAt ?? new Date().toISOString(),
       };
@@ -142,7 +150,7 @@ export function createSavedFiltersStore(
         return copy.slice(0, MAX_SAVED_FILTERS);
       });
     },
-    flush: (): Promise<void> => queue,
+    flush: (): Promise<void> => lastAttempt,
   };
 }
 

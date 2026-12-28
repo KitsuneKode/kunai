@@ -142,3 +142,40 @@ describe("runHeadlessSearchJson", () => {
     });
   });
 });
+
+test("headless search sends just the title and applies parsed filters", async () => {
+  let asked = "",
+    out = "";
+  const container = {
+    config: { provider: "tmdb", offlineMode: false },
+    providerRegistry: {
+      get: () => ({ metadata: { id: "tmdb", isAnimeProvider: false, isYoutubeProvider: false } }),
+    },
+    searchRegistry: {
+      getForProvider: () => ({
+        metadata: { id: "tmdb", name: "TMDB" },
+        search: async (q: string) => {
+          asked = q;
+          return [
+            { id: "film", type: "movie", title: "Dune" },
+            { id: "show", type: "series", title: "Dune" },
+          ];
+        },
+      }),
+    },
+  } as unknown as HeadlessSearchContainer;
+  await runHeadlessSearchJson({
+    container,
+    query: "Dune type:movie downloaded:true",
+    mode: "series",
+    write: (chunk) => {
+      out += chunk;
+    },
+  });
+  expect(asked).toBe("Dune");
+  expect(JSON.parse(out)).toMatchObject({
+    count: 1,
+    results: [{ id: "film" }],
+    filters: { unsupported: ["downloaded"] },
+  });
+});

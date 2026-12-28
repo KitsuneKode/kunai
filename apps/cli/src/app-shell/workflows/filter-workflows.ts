@@ -1,13 +1,11 @@
+import { saveBrowseFilter, saveFilterSubtitle } from "@/app/search/save-browse-filter";
 import { setSessionLane } from "@/app/session/mode-switch";
 import type { Container } from "@/container";
 import {
   canSaveFilterQuery,
-  laneForMode,
   modeForLane,
   savedFilterDefaultName,
 } from "@/domain/search/categories";
-import { filterWordsFor } from "@/domain/search/filter-catalog";
-import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 import type { ShellMode } from "@/domain/types";
 import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
 import { savedFilters } from "@/services/persistence/saved-filters";
@@ -50,23 +48,20 @@ export async function runSaveFilterPhaseAction(
     return { text: "Add a filter first.", tone: "warn" };
   }
   const defaultName = savedFilterDefaultName(activeQuery);
-  const subtitle = filterWordsFor(parseSearchIntentText(activeQuery).filterState)
-    .map((word) => word.label)
-    .join(", ");
   const name = await chooseTextInputShell({
     title: "Save filter",
-    subtitle,
+    subtitle: saveFilterSubtitle(activeQuery),
     initialValue: defaultName,
     label: "Name",
   });
   if (!name) return null;
-  const trimmedName = name.trim();
-  savedFilters.add({
-    name: trimmedName,
-    query: activeQuery,
-    lane: laneForMode(stateManager.getState().mode),
-  });
-  return { text: `Saved filter "${trimmedName}"`, tone: "ok" };
+  const { saved, note } = await saveBrowseFilter(
+    savedFilters,
+    name.trim(),
+    activeQuery,
+    stateManager.getState().mode,
+  );
+  return { text: note, tone: saved ? "ok" : "warn" };
 }
 
 export function applyLaneSwitchCarry(input: {

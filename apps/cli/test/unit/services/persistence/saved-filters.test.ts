@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { saveBrowseFilter } from "@/app/search/save-browse-filter";
 import { createSavedFiltersStore } from "@/services/persistence/saved-filters";
 
 const tempDirs: string[] = [];
@@ -108,4 +109,28 @@ describe("saved filters store", () => {
       ["screen", "Top films"],
     ]);
   });
+});
+
+test("a rejected write rolls back and the next save still works", async () => {
+  const file = tempFile();
+  writeFileSync(file, "blocked");
+  const path = join(file, "saved.json");
+  const store = createSavedFiltersStore(() => path);
+  const input = { name: "Films", lane: "screen" as const, query: "type:movie" };
+  const result = await saveBrowseFilter(store, input.name, input.query, "series");
+  expect(result.saved).toBe(false);
+  expect(result.note).toContain("Could not save");
+  await expect(store.flush()).rejects.toThrow();
+  expect(store.list()).toEqual([]);
+  rmSync(file);
+  store.add(input);
+  await store.flush();
+  expect(createSavedFiltersStore(() => path).list()).toHaveLength(1);
+});
+test("a preset with one malformed token keeps its valid filters after reload", async () => {
+  const file = tempFile();
+  const store = createSavedFiltersStore(() => file);
+  store.add({ name: "Films", lane: "screen", query: "smoke type:movie year:bad" });
+  await store.flush();
+  expect(createSavedFiltersStore(() => file).list()[0]?.query).toBe("smoke type:movie");
 });

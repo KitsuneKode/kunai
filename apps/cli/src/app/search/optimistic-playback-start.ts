@@ -31,7 +31,12 @@ export function announcePlaybackTitleStart(
 export async function resolvePlaybackTitleFromSearchSelection(
   container: Pick<
     Container,
-    "stateManager" | "catalogIdentityService" | "config" | "providerRegistry" | "workControl"
+    | "stateManager"
+    | "catalogIdentityService"
+    | "config"
+    | "providerRegistry"
+    | "workControl"
+    | "connectivity"
   >,
   originalSelected: SearchResult,
   selectionMode: ShellMode,
@@ -45,11 +50,12 @@ export async function resolvePlaybackTitleFromSearchSelection(
     originalSelected,
     chooseSearchResultTitle(originalSelected, config.animeTitlePreference),
   );
-  announcePlaybackTitleStart(
-    stateManager,
-    forceStartingMenu ? { ...optimisticTitle, forceStartingMenu: true } : optimisticTitle,
-    videoMetaFromSearchResult(originalSelected),
-  );
+  const initial = forceStartingMenu
+    ? { ...optimisticTitle, forceStartingMenu: true }
+    : optimisticTitle;
+  announcePlaybackTitleStart(stateManager, initial, videoMetaFromSearchResult(originalSelected));
+
+  if (!container.connectivity.isOnline()) return initial;
 
   try {
     const selected = deferAnimeProviderMapping

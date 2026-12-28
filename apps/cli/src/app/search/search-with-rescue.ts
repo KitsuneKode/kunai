@@ -20,24 +20,19 @@ export type RescuedSearch = SearchRoutingResult & {
 
 type RescueInput = {
   readonly intent: SearchIntent;
-  readonly mode: ShellMode;
   readonly context: SearchRoutingContext;
   readonly searchTitles: typeof searchTitles;
   /** Titles this profile already knows. Asked first: they need no network. */
-  readonly knownTitles: () => readonly TitleCandidate[];
+  readonly knownTitles: (mode: ShellMode) => readonly TitleCandidate[];
   readonly findSimilar?: typeof findSimilarWikidataTitles;
 };
 
-async function meantTitle(input: RescueInput): Promise<string | null> {
-  const known = closestTitle(input.intent.query, input.knownTitles());
+async function meantTitle(input: RescueInput, lane: "anime" | "series"): Promise<string | null> {
+  const known = closestTitle(input.intent.query, input.knownTitles(lane));
   if (known) return known;
   const findSimilar = input.findSimilar ?? findSimilarWikidataTitles;
   try {
-    const similar = await findSimilar(
-      input.intent.query,
-      input.mode === "anime" ? "anime" : "series",
-      { signal: input.context.signal },
-    );
+    const similar = await findSimilar(input.intent.query, lane, { signal: input.context.signal });
     return closestTitle(input.intent.query, similar) ?? (await meantWord(input));
   } catch (error) {
     if (input.context.signal?.aborted) throw error;
@@ -84,13 +79,16 @@ export async function searchWithRescue(input: RescueInput): Promise<RescuedSearc
   const ordered = (query: string, answer: SearchRoutingResult) =>
     intent.sort === "relevance" ? [...exactTitleFirst(query, answer.results)] : answer.results;
   const first = await input.searchTitles(intent, context);
+  context.signal?.throwIfAborted();
   if (first.results.length > 0) {
     return { ...first, results: ordered(intent.query, first) };
   }
   const honestlyEmpty =
     !first.diagnosis && !first.providerSearchFailures?.length && first.strategy !== "unsupported";
-  if (!honestlyEmpty || input.mode === "youtube" || intent.query.trim().length === 0) return first;
-  const correctedTo = await meantTitle(input);
+  if (!honestlyEmpty || first.resolvedLane === "youtube" || intent.query.trim().length === 0)
+    return first;
+  const correctedTo = await meantTitle(input, first.resolvedLane);
+  context.signal?.throwIfAborted();
   if (!correctedTo) return first;
   const second = await input.searchTitles({ ...intent, query: correctedTo }, context);
   if (second.results.length === 0) return first;

@@ -24,7 +24,8 @@ import {
 } from "@/services/catalog/tmdb-proxy";
 import {
   collectSearchPages,
-  type CountMatches,
+  collectShortFilms,
+  type SearchPagePolicy,
   type SearchPage,
 } from "@/services/search/search-pages";
 import { BoundedTtlCache } from "@kunai/core";
@@ -174,14 +175,14 @@ export type TmdbDiscoverPlan = {
 export async function discoverTmdbCatalog(
   intent: SearchIntent,
   signal?: AbortSignal,
-  countMatches?: CountMatches,
+  policy?: SearchPagePolicy,
 ): Promise<SearchResult[]> {
   if (intent.query.trim()) {
-    if (!countMatches) return searchTmdbCatalog(intent.query, signal);
+    if (!policy?.narrow) return searchTmdbCatalog(intent.query, signal);
     return collectSearchPages(
       [(page) => readTextPage(intent.query, page, signal)],
       signal,
-      countMatches,
+      policy.narrow,
     );
   }
   const { urls } = buildTmdbDiscoverPlan(intent);
@@ -198,11 +199,17 @@ export async function discoverTmdbCatalog(
     return { results, lastPage: Number(data.total_pages ?? 1) };
   });
   const limit = intent.filters.maxMinutes;
-  const verify =
-    limit !== undefined && urls.some((row) => row.type === "movie")
-      ? (rows: SearchResult[]) => verifyFilmLengths(rows, limit, signal)
-      : undefined;
-  const rows = await collectSearchPages(sources, signal, countMatches, verify);
+  // A runtime constraint always narrows discovery to the film endpoint.
+  if (limit !== undefined && urls[0]?.type === "movie" && sources[0]) {
+    return collectShortFilms(sources[0], signal, policy, async (row) => {
+      const detail = readSearchRecord(
+        await fetchTmdbSearchJson(`/movie/${encodeURIComponent(row.id)}?language=en-US`, signal),
+      );
+      const minutes = detail.runtime;
+      return typeof minutes === "number" && minutes > 0 && minutes <= limit;
+    });
+  }
+  const rows = await collectSearchPages(sources, signal, policy?.narrow);
   if (intent.sort !== "rating" && intent.sort !== "recent") {
     // Each endpoint ranks its own titles, and popularity counts films and series on
     // different scales, so take one of each in turn.
@@ -215,37 +222,10 @@ export async function discoverTmdbCatalog(
       if (film) mixed.push(film);
       if (show) mixed.push(show);
     }
-    return countMatches ? mixed : mixed.slice(0, 20);
+    return policy?.narrow ? mixed : mixed.slice(0, 20);
   }
   rows.sort((a, b) => compareTmdbResults(a, b, intent.sort));
-  return countMatches ? rows : rows.slice(0, 20);
-}
-
-// Discover sometimes accepts a shorter cut than the runtime on the film's page.
-// Check only length searches, four detail reads at a time, in discovery order.
-async function verifyFilmLengths(
-  rows: SearchResult[],
-  limit: number,
-  signal?: AbortSignal,
-): Promise<SearchResult[]> {
-  const verified: SearchResult[] = [];
-  for (let index = 0; index < rows.length; index += 4) {
-    signal?.throwIfAborted();
-    const batch = await Promise.allSettled(
-      rows.slice(index, index + 4).map(async (row) => {
-        const detail = readSearchRecord(
-          await fetchTmdbSearchJson(`/movie/${encodeURIComponent(row.id)}?language=en-US`, signal),
-        );
-        const minutes = detail.runtime;
-        return typeof minutes === "number" && minutes > 0 && minutes <= limit ? row : null;
-      }),
-    );
-    signal?.throwIfAborted();
-    for (const item of batch)
-      if (item.status === "fulfilled" && item.value) verified.push(item.value);
-    if (verified.length >= 20) break;
-  }
-  return verified;
+  return policy?.narrow ? rows : rows.slice(0, 20);
 }
 
 export function compareTmdbResults(
