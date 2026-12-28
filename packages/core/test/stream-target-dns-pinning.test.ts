@@ -108,6 +108,45 @@ describe("stream fetch DNS binding", () => {
     expect(dead.result).toBeInstanceOf(Error);
   });
 
+  test("tries the other address family once on HTTP 403 and remembers the working address", async () => {
+    const v4 = "93.184.216.34";
+    const v6 = "2606:4700:4700::1111";
+    const calls: string[] = [];
+    let cancelled403 = false;
+    const ask = () =>
+      fetchProbeTarget({
+        url: "https://ip-bound.example/master.m3u8",
+        init: {},
+        remaining: () => 1000,
+        resolveNamesFor: () => true,
+        resolveAddresses: async () => [v4, v6],
+        fetchImpl: async (url) => {
+          calls.push(new URL(url).hostname);
+          if (url.includes(v4)) {
+            return new Response(
+              new ReadableStream<Uint8Array>({
+                cancel() {
+                  cancelled403 = true;
+                },
+              }),
+              { status: 403 },
+            );
+          }
+          return new Response("#EXTM3U", { status: 200 });
+        },
+      });
+    const first = await ask();
+    expect(first.kind).toBe("response");
+    if (first.kind === "response") expect(first.response.status).toBe(200);
+    expect(cancelled403).toBe(true);
+    expect(calls).toEqual([v4, `[${v6}]`]);
+
+    // Second request goes straight to the IPv6 address that succeeded.
+    const second = await ask();
+    expect(second.kind).toBe("response");
+    expect(calls).toEqual([v4, `[${v6}]`, `[${v6}]`]);
+  });
+
   for (const answers of [[], ["93.184.216.34", "127.0.0.1"]]) {
     test(`never falls back to hostname resolution for ${JSON.stringify(answers)}`, async () => {
       let calls = 0;
