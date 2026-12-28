@@ -296,7 +296,8 @@ export function tmdbGenrePlan(intent: SearchIntent) {
     unsupported:
       genres.length !== wanted.length ||
       !supported.length ||
-      withoutGenres.some((genre) => active.some((kind) => !genreExistsFor(genre, kind))),
+      // A genre the catalog never files series under has none to leave out.
+      withoutGenres.some((genre) => !known(genre)),
   };
 }
 
@@ -344,17 +345,17 @@ export function buildTmdbDiscoverPlan(intent: SearchIntent): TmdbDiscoverPlan {
 /** A few votes can win a rating sort. Smaller catalogs need a lower floor to fill a page. */
 function voteFloor(type: TmdbType, { filters, sort }: SearchIntent): number {
   if (sort !== "rating" && filters.minRating === undefined) return 20;
-  const end = typeof filters.year === "number" ? filters.year : filters.year?.to;
+  const { year } = filters;
+  const end = typeof year === "number" ? year : year?.to;
   const old = end !== undefined && end < 1990;
-  const multiple = (filters.genres?.length ?? 0) > 1;
   const nonEnglish = filters.origin !== undefined && filters.origin !== "en";
   const step =
-    Number(sort !== "rating") +
-    Number(old) +
-    Number(multiple) +
-    Number(filters.maxMinutes !== undefined) +
-    2 * Number(nonEnglish);
-  const floors = type === "movie" ? [1000, 300, 100, 40] : [300, 100, 50, 25];
+    2 * Number(sort !== "rating") +
+    (old ? 2 : Number(typeof year === "number")) +
+    Math.min(filters.genres?.length ?? 0, 2) +
+    2 * Number(filters.maxMinutes !== undefined) +
+    3 * Number(nonEnglish);
+  const floors = type === "movie" ? [3000, 1000, 300, 100, 40] : [1500, 300, 100, 50, 25];
   return floors[step] ?? 20;
 }
 
