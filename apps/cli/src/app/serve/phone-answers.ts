@@ -116,7 +116,7 @@ export type PhoneAnswersDeps = {
   >;
   readonly playback: Pick<
     PhonePlayback,
-    "play" | "ready" | "elsewhere" | "subtitle" | "progress" | "asked" | "skips"
+    "play" | "ready" | "elsewhere" | "subtitle" | "progress" | "asked" | "skips" | "release"
   >;
   readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget">;
   readonly settings: {
@@ -263,6 +263,12 @@ export function createPhoneAnswers(
     if (request.method === "POST") {
       if (pathname === "/api/play") return play(device, body, signal);
       if (pathname === "/api/elsewhere") return elsewhere(device, body, signal);
+      if (pathname === "/api/release") {
+        const session = text(body.session);
+        if (!session) return refuse(BAD_REQUEST, 400);
+        playback.release(device, session);
+        return json({ done: true });
+      }
       if (pathname === "/api/ready") return ready(device, body, signal);
       if (CHANGES.has(pathname)) return change(pathname, body, signal);
       const report = pathname === "/api/progress" ? readProgress(body) : null;

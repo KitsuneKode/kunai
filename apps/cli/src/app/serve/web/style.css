@@ -1319,11 +1319,23 @@ input[type="url"] {
   left: 50%;
   z-index: 5;
 }
-#screen.covered-video .transport,
+/* During a stall, keep an exit even if the controls had already faded out. */
+#screen.buffering .transport {
+  opacity: 1;
+  pointer-events: none;
+}
+#screen.buffering .tools button {
+  pointer-events: auto;
+}
+#screen.covered-video:not(.buffering) .transport,
+#screen.buffering .transport-center,
+#screen.buffering .timeline,
+#screen.buffering .tools button:nth-child(n + 3),
+#player:not(.locked) #screen.buffering .tools button:nth-child(2),
 #screen.external .transport,
 .small-window .transport,
 .small-window .hint,
-.locked .tools button:not(:nth-child(2)),
+.locked #screen:not(.buffering) .tools button:not(:nth-child(2)),
 .locked .timeline,
 .locked .transport-center,
 .locked #skip,

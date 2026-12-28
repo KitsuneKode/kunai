@@ -57,9 +57,19 @@ const body = h("div");
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let typing;
 
+// Opening a result retains the search view. Cancel the uncommitted edit
+// before a title gets its own history entry.
+export function cancelTyping() {
+  if (typing === undefined) return;
+  clearTimeout(typing);
+  typing = undefined;
+  input.value = here().query ?? "";
+}
+
 /** Goes to what is in the search box. While typing, one step back leaves the whole search. */
 function search() {
   clearTimeout(typing);
+  typing = undefined;
   const query = input.value.trim();
   const before = here().query ?? "";
   if (query === before) return;
@@ -114,7 +124,7 @@ const genres = (lane) =>
 export async function showSearch(view, query, signal) {
   document.title = query ? `${query} | Kunai` : "Search | Kunai";
   // Letters still waiting to be searched must not pull someone back from another page.
-  signal.addEventListener("abort", () => clearTimeout(typing), { once: true });
+  signal.addEventListener("abort", cancelTyping, { once: true });
   if (input.value.trim() !== query || document.activeElement !== input) input.value = query;
   // Moving the box would close the keyboard someone is typing on.
   if (bar.parentElement !== view) {

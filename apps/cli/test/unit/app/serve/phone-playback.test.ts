@@ -680,3 +680,37 @@ describe("on the phone itself", () => {
     expect(phone.asked("phone")).toEqual([]);
   });
 });
+
+test("the fifth attempt can still play a different file from the configured source", async () => {
+  const { play, asked } = harness({
+    sources: ["demo", "a", "b", "c", "d", "e", "f"],
+    streams: [
+      { ...stream(B), from: "demo" },
+      { ...stream(C), from: "demo" },
+    ],
+    files: { [B]: MP4, [C]: MP4 },
+  });
+  const first = await play();
+  const second = await play({ failed: first?.session });
+  expect(second?.sourceId).toBe("demo");
+  expect(asked.at(-1)?.recoveryMode).toBe("manual");
+  expect(asked.map((item) => item.providerId)).toEqual(["demo", "a", "b", "c", "d", "demo"]);
+});
+
+test("release before the first picture revokes just that device session without recording progress", async () => {
+  const { play, phone, row } = harness({ streams: [stream(B)], files: { [B]: MP4 } });
+  const first = await play();
+  if (!first) throw new Error("missing first session");
+  const status = async (media: string) =>
+    (await phone.media(new Request("http://phone" + media))).status;
+  phone.release("other", first.session);
+  expect(await status(first.media)).toBe(200);
+  phone.release("phone", first.session);
+  expect(await status(first.media)).toBe(404);
+  expect(row()).toBeFalsy();
+  const second = await play();
+  if (!second) throw new Error("missing second session");
+  phone.release("phone", first.session);
+  expect(await status(second.media)).toBe(200);
+  phone.close();
+});

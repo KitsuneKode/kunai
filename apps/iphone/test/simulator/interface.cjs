@@ -588,6 +588,134 @@ async function compactPhone(page) {
   );
 }
 
+async function recoveryChecks(page) {
+  const checks = {};
+  const click = (selector) => page.locator(selector).first().click();
+  const home = async () => {
+    await page.goto("https://kunai.invalid/");
+    await page.waitForSelector(".lead .go");
+  };
+  await home();
+  await page.evaluate(() => {
+    window.pendingFile = true;
+    const schedule = window.setTimeout;
+    window.setTimeout = (fn, ms, ...args) => {
+      if (ms === 30000) {
+        window.expireBudget = fn;
+        return 0;
+      }
+      return schedule(fn, ms, ...args);
+    };
+  });
+  await click(".lead .go");
+  await page.waitForFunction(() => window.rangeStarted);
+  await page.evaluate(() => window.expireBudget());
+  await page.waitForSelector("#playing [role=alert]");
+  checks.retired = await page.evaluate(
+    () => window.retired?.join() === "spring-1-1" && !window.reports.length,
+  );
+
+  await home();
+  await click('[data-tab="search"]');
+  await page.fill("input[type=search]", "Sintel");
+  await page.waitForSelector(".found .card");
+  await page.evaluate(() => {
+    window.longSeason = true;
+    const schedule = window.setTimeout,
+      cancel = window.clearTimeout;
+    let queued;
+    window.setTimeout = (fn, ms, ...args) => {
+      if (ms !== 210) return schedule(fn, ms, ...args);
+      queued = fn;
+      return -1;
+    };
+    window.clearTimeout = (id) => {
+      if (id === -1) queued = null;
+      else cancel(id);
+    };
+    const field = document.querySelector("input[type=search]");
+    field.value = "Spring";
+    field.dispatchEvent(new Event("input"));
+    if (!queued) throw Error("missing debounce");
+    document.querySelector(".found .card").click();
+    window.setTimeout = schedule;
+    window.clearTimeout = cancel;
+    queued?.();
+  });
+  await page.waitForSelector(".title .go");
+  checks.search = await page.evaluate(
+    () =>
+      location.search === "?title=sintel" &&
+      document.querySelector("input[type=search]").value === "Sintel",
+  );
+  await click(".episode-link button");
+  await click('[data-season="2"]');
+  await click(".ranges button:nth-child(2)");
+  await page.evaluate(() => {
+    window.marked = "2-51";
+    dispatchEvent(new CustomEvent("librarychange", { detail: "sintel" }));
+  });
+  await page.goBack();
+  await page.waitForSelector(".episode-link button");
+  await click(".episode-link button");
+  await page.waitForSelector('.episodes [aria-label="Episode 51 watched"]');
+  checks.episode = await page.evaluate(
+    () =>
+      document.querySelector('[data-season="2"]').getAttribute("aria-pressed") === "true" &&
+      document.querySelector('[aria-label="Episode 51 watched"]').getAttribute("aria-pressed") ===
+        "true",
+  );
+
+  await home();
+  await page.evaluate(() => (window.movieResume = 0));
+  await click(".lead .quiet");
+  await page.waitForSelector(".title .go");
+  const restart = page.getByRole("button", { name: "Play from the start" });
+  assert.equal(await restart.isVisible(), false);
+  await page.evaluate(() => {
+    window.movieResume = 74;
+    dispatchEvent(new CustomEvent("librarychange", { detail: "spring" }));
+  });
+  await page.waitForFunction(() =>
+    document.querySelector(".title .go").textContent.includes("Continue"),
+  );
+  checks.restart = await restart.isVisible();
+  await page.evaluate(() => {
+    window.movieResume = 0;
+    window.movieFinished = true;
+    dispatchEvent(new CustomEvent("librarychange", { detail: "spring" }));
+  });
+  await page.waitForFunction(
+    () => !document.querySelector(".title .go").textContent.includes("Continue"),
+  );
+  const watched = page.getByRole("button", { name: "Watched", exact: true });
+  checks.finished =
+    (await watched.getAttribute("aria-pressed")) === "true" && !(await restart.isVisible());
+  await watched.click();
+  checks.unwatch = await page.evaluate(() => window.lastWatched?.on === false);
+
+  await home();
+  await click(".lead .go");
+  await page.waitForSelector("#skip button");
+  await click('[aria-label="Lock controls"]');
+  await page.evaluate(() => {
+    const video = document.querySelector("#video");
+    Object.defineProperty(video, "currentTime", { get: () => 14 });
+    document.querySelector(".transport").classList.add("asleep");
+  });
+  await page.waitForSelector("#screen.covered-video");
+  const unlock = page.getByRole("button", { name: "Unlock controls" });
+  const close = page.getByRole("button", { name: "Close player" });
+  checks.stall = (await unlock.isVisible()) && (await close.isVisible());
+  if (checks.stall) {
+    await unlock.click();
+    await close.click();
+    await page.waitForSelector("#player", { state: "hidden" });
+  }
+  console.log("recovery and history", checks);
+  assert.ok(Object.values(checks).every(Boolean));
+}
+
 async function main() {
   const html = readFileSync(join(__dirname, "../../dist/page.html"));
   const dir = mkdtempSync(join(tmpdir(), "kunai-clip-"));
@@ -657,6 +785,7 @@ async function main() {
         }
         return route.abort();
       });
+      await recoveryChecks(page);
       await exercise(page, width, height);
       await regressions(page, clip, width, height);
       await transitions(page, width);

@@ -320,7 +320,7 @@ export class PlaybackResolveService {
         : null;
     const isAdmitted = (providerId: ProviderId) =>
       !admittedIds || admittedIds.has(resolveProviderId(providerId));
-    const providerAdmitted = isAdmitted(input.providerId);
+    const canReuseStored = input.resolveIntent !== "refresh" && isAdmitted(input.providerId);
     const pinned = input.keepPrimaryFirst || input.selectedSourceId || input.selectedStreamId;
     const automatic = input.recoveryMode !== "manual" && !pinned;
     const failedProducers = new Set<ProviderId>(input.failedStartupProviders);
@@ -333,7 +333,7 @@ export class PlaybackResolveService {
         : resolveProviderId(id) === resolveProviderId(input.providerId));
 
     if (
-      providerAdmitted &&
+      canReuseStored &&
       input.prefetchedStream &&
       mayReplay(input.prefetchedStream.providerResolveResult?.providerId)
     ) {
@@ -367,7 +367,7 @@ export class PlaybackResolveService {
     const cacheKey = this.buildCacheKey(input, input.providerId);
     // Cache reads are best-effort: a failing store (disk full, corrupt DB) must
     // degrade to a live resolve rather than take the whole playback down.
-    let cachedStream = providerAdmitted ? await this.readCachedStream(cacheKey) : null;
+    let cachedStream = canReuseStored ? await this.readCachedStream(cacheKey) : null;
     let cacheBecameStale = false;
     if (cachedStream && !mayReplay(cachedStream.providerResolveResult?.providerId)) {
       // Leave the row intact for a later request or an explicit source choice.
@@ -458,7 +458,7 @@ export class PlaybackResolveService {
       qualityPreference: input.qualityPreference,
       startupPriority: input.startupPriority,
     };
-    const inventoryEntry = providerAdmitted ? await this.readSourceInventory(inventoryInput) : null;
+    const inventoryEntry = canReuseStored ? await this.readSourceInventory(inventoryInput) : null;
     const inventoryResult = inventoryEntry?.inventory ?? null;
     if (
       inventoryResult &&
@@ -746,7 +746,10 @@ export class PlaybackResolveService {
       const stream = resolvedStream;
 
       if (stream) {
-        if (!providerResultHasDeferredStream(engineResult.result)) {
+        if (
+          !engineResult.result.inventoryIncomplete &&
+          !providerResultHasDeferredStream(engineResult.result)
+        ) {
           await this.persistSourceInventory(
             { ...inventoryInput, providerId: engineResult.providerId ?? input.providerId },
             engineResult.result,
@@ -774,11 +777,7 @@ export class PlaybackResolveService {
         const commitDecision = this.resolveCommitDecision(input, resolveSignal);
 
         if (commitDecision.action !== "discard") {
-          await this.persistResolvedStream(
-            input,
-            engineResult.providerId ?? input.providerId,
-            stream,
-          );
+          await this.persistResolvedStream(input, resolvedProviderId, stream);
         }
 
         if (commitDecision.action === "persist-and-return") {
@@ -879,7 +878,7 @@ export class PlaybackResolveService {
     providerId: string,
     stream: StreamInfo,
   ): Promise<void> {
-    if (stream.deferredLocator) return;
+    if (stream.deferredLocator || stream.providerResolveResult?.inventoryIncomplete) return;
     const persistKey = this.buildCacheKey(input, providerId);
     try {
       await this.deps.cacheStore.set(persistKey, stream);

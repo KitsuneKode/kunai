@@ -22,7 +22,7 @@ import {
   settle,
   switchTab,
 } from "./places.js";
-import { showGenre, showSearch } from "./search.js";
+import { cancelTyping, showGenre, showSearch } from "./search.js";
 import { showSettings } from "./settings.js";
 import { showShelf } from "./shelf.js";
 import { homeBones, notice, problem } from "./states.js";
@@ -90,6 +90,7 @@ drawing.show = () => void show();
 
 /** @param {string} key @param {number} [restoreId] */
 function openTitle(key, restoreId) {
+  cancelTyping();
   const controller = new AbortController();
   const content = h("div");
   const previous = document.title;

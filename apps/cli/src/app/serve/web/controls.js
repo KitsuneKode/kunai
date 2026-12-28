@@ -207,3 +207,16 @@ export function controls(video, player, screen, options, next) {
     tick();
   };
 }
+
+/**
+ * What the phone's own previous and next buttons do. Left alone, they would
+ * still lead to the series that played before this film.
+ *
+ * @param {(() => void) | null} before
+ * @param {(() => void) | null} after
+ */
+export function neighbours(before, after) {
+  if (!("mediaSession" in navigator)) return;
+  navigator.mediaSession.setActionHandler("previoustrack", before);
+  navigator.mediaSession.setActionHandler("nexttrack", after);
+}

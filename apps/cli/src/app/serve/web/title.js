@@ -114,12 +114,41 @@ function draw(view, key, title, top, signal) {
     );
   }
   const series = seasons.length > 0;
-  const resuming = next.resumeSeconds > 0;
-  const label = series
-    ? `${resuming ? "Continue" : "Play"} ${code(next)}`
-    : resuming
-      ? `Continue from ${clock(next.resumeSeconds)}`
-      : "Play";
+  const primary = h("button", {
+    class: "go",
+    type: "button",
+    click: () => void start(key, series ? next : undefined),
+  });
+  const restart = h(
+    "button",
+    {
+      class: "quiet",
+      type: "button",
+      click: () => void start(key, series ? next : undefined, 0),
+    },
+    "Play from the start",
+  );
+  // A series whose seasons did not load is still a series.
+  const watched =
+    series || card.kind === "series"
+      ? null
+      : toggle(title.finished === true, ["Watched", "Watched"], (on) =>
+          ask("/api/watched", { key, on }),
+        );
+  /** @param {PhoneTitle} latest */
+  const updateActions = (latest) => {
+    next = latest.next;
+    const resuming = next.resumeSeconds > 0;
+    const label = series
+      ? (resuming ? "Continue " : "Play ") + code(next)
+      : resuming
+        ? "Continue from " + clock(next.resumeSeconds)
+        : "Play";
+    primary.replaceChildren(icon("play"), label);
+    restart.hidden = !resuming;
+    watched?.sync(latest.finished === true);
+  };
+  updateActions(title);
   const overview = title.overview ? h("p", { class: "dim synopsis" }, title.overview) : null;
   const similar = h("div");
   const episodes = series
@@ -139,17 +168,12 @@ function draw(view, key, title, top, signal) {
         ...[...title.facts, ...title.genres.slice(0, 2)].map((fact) => ` · ${fact}`),
       ),
       title.note ? h("p", { class: "small" }, title.note) : null,
-      h("button", { class: "go", type: "button" }, icon("play"), label),
+      primary,
       h(
         "div",
         { class: "actions" },
         toggle(title.saved, ["My list", "On my list"], (on) => ask("/api/save", { key, on })),
-        // A series whose seasons did not load is still a series.
-        series || card.kind === "series"
-          ? null
-          : toggle(title.finished === true, ["Watched", "Watched"], (on) =>
-              ask("/api/watched", { key, on }),
-            ),
+        watched,
         trailer
           ? h(
               "button",
@@ -157,17 +181,7 @@ function draw(view, key, title, top, signal) {
               "Trailer",
             )
           : null,
-        resuming
-          ? h(
-              "button",
-              {
-                class: "quiet",
-                type: "button",
-                click: () => void start(key, series ? next : undefined, 0),
-              },
-              "Play from the start",
-            )
-          : null,
+        restart,
       ),
       overview,
     ),
@@ -198,9 +212,6 @@ function draw(view, key, title, top, signal) {
     similar,
   );
 
-  const primary = view.querySelector(".title .go");
-  if (primary instanceof HTMLButtonElement)
-    primary.addEventListener("click", () => void start(key, series ? next : undefined));
   let refresh = 0;
   addEventListener(
     "librarychange",
@@ -212,17 +223,7 @@ function draw(view, key, title, top, signal) {
         () => null,
       );
       if (!latest || signal.aborted || request !== refresh) return;
-      const action = view.querySelector(".title .go");
-      if (action instanceof HTMLButtonElement) {
-        next = latest.next;
-        const resume = next.resumeSeconds > 0;
-        const text = series
-          ? (resume ? "Continue " : "Play ") + code(next)
-          : resume
-            ? "Continue from " + clock(next.resumeSeconds)
-            : "Play";
-        action.replaceChildren(icon("play"), text);
-      }
+      updateActions(latest);
     },
     { signal },
   );

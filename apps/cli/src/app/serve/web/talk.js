@@ -52,7 +52,7 @@ export async function ask(path, body, signal) {
       body: body && JSON.stringify(body),
       signal: signal ?? null,
       // Where you stopped still arrives when the page closes.
-      keepalive: path === "/api/progress",
+      keepalive: path === "/api/progress" || path === "/api/release",
     });
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -148,4 +148,9 @@ export function took(step) {
 export function report() {
   const where = inside ? "Kunai for iPhone" : app ? "Kunai for Android" : "Kunai in a browser";
   return [where, navigator.userAgent, ...diary.steps].join("\n");
+}
+
+/** The video never played. Release it without writing a progress event. @param {string} session */
+export function releaseSession(session) {
+  void ask("/api/release", { session }).catch(() => {});
 }

@@ -3011,3 +3011,34 @@ test("a manually selected provider cannot return another provider from its cache
   expect(result.providerId).toBe("primary");
   expect(result.stream?.url).toBe("https://primary.example/stream.m3u8");
 });
+
+test("a partial mirror inventory plays immediately but is not saved as a complete choice list", async () => {
+  const cacheStore = createMemoryCache(null);
+  let inventories = 0;
+  const service = new PlaybackResolveService({
+    engine: createMockEngine({
+      ...createResolvedEngineOutput("primary"),
+      result: { ...createResolvedProviderResult("primary"), inventoryIncomplete: true },
+    }),
+    cacheStore,
+    sourceInventory: {
+      get: async () => null,
+      set: async () => {
+        inventories++;
+      },
+      delete: async () => {},
+    },
+  });
+  const result = await service.resolve({
+    title,
+    episode: { season: 1, episode: 1 },
+    mode: "series",
+    providerId: "primary",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    signal: new AbortController().signal,
+  });
+  expect(result.stream?.url).toBe("https://primary.example/stream.m3u8");
+  expect(cacheStore.setKeys).toEqual([]);
+  expect(inventories).toBe(0);
+});

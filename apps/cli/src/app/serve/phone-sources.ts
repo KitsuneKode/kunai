@@ -1,4 +1,5 @@
 import type { Container } from "@/container";
+import type { StreamInfo } from "@/domain/types";
 import type { PlaybackResolveOutput } from "@/services/playback/PlaybackResolveService";
 import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
 import {
@@ -6,7 +7,7 @@ import {
   orderProviderCandidates,
 } from "@/services/playback/provider-ordering";
 
-import type { PhoneAsked } from "./phone-types";
+import type { PhoneAsked, PhoneAudio } from "./phone-types";
 
 const NOT_REACHED = new Set(["network-error", "timeout", "provider-unavailable"]);
 
@@ -61,4 +62,13 @@ export function browserSources(
       : [...others, providerId];
   orderAfterFailedStart(ids, failed);
   return ids;
+}
+
+/** What the chosen stream speaks. A source without a dub answers with the original. */
+export function spoken({ providerResolveResult, audioLanguages }: StreamInfo): PhoneAudio {
+  const chosen = providerResolveResult?.streams.find(
+    ({ id }) => id === providerResolveResult.selectedStreamId,
+  );
+  const says = chosen?.presentation ?? (audioLanguages?.includes("en") ? "dub" : "sub");
+  return says === "dub" ? "dub" : "original";
 }

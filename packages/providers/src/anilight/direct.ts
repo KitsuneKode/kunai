@@ -387,9 +387,15 @@ function collectSources(
   return sourceKey;
 }
 
+type MirrorLookup = {
+  stop: AbortController;
+  pending?: Promise<MultiSourceResolvePayload | null>;
+};
+
 async function fetchAnilightPayload(
   input: ProviderResolveInput,
   context: ProviderRuntimeContext,
+  lookup: MirrorLookup,
 ): Promise<MultiSourceResolvePayload | null> {
   const show = await resolveShow(input.title, context);
   if (!show) return null;
@@ -427,7 +433,7 @@ async function fetchAnilightPayload(
   }
 
   const sessionToken = await createSourceSession(context);
-  const stop = new AbortController();
+  const { stop } = lookup;
   const signal = context.signal ? AbortSignal.any([context.signal, stop.signal]) : stop.signal;
   const ask = async (backup: boolean) => {
     const streams: MultiSourceStreamInput[] = [];
@@ -453,13 +459,14 @@ async function fetchAnilightPayload(
   // a stalled mirror must not cost a working answer the entire startup budget.
   const both = [ask(false), ask(true)];
   const complete =
+    input.intent === "refresh" ||
     input.preferredSourceId ||
     input.preferredStreamId ||
     input.favoriteSourceNames?.length ||
     input.startupPriority === "quality-first";
-  const results = await (
-    complete ? Promise.all(both) : firstThenSoon(both, (result) => result.streams.length > 0)
-  ).finally(() => stop.abort());
+  const results = await (complete
+    ? Promise.all(both)
+    : firstThenSoon(both, (result) => result.streams.length > 0));
   context.signal?.throwIfAborted();
   const streams = results.flatMap((result) => result?.streams ?? []);
   const subtitles = results.flatMap((result) => (result?.streams.length ? result.subtitles : []));
@@ -473,15 +480,20 @@ async function fetchAnilightPayload(
       throw backup.error;
   }
 
-  return {
-    streams,
-    subtitles,
-    externalIds: {
-      anilistId: input.title.externalIds?.anilistId ?? input.title.anilistId,
-      malId: input.title.externalIds?.malId ?? input.title.malId,
-      providerNativeIds: { [ANILIGHT_PROVIDER_ID]: show.slug },
-    },
+  const externalIds = {
+    anilistId: input.title.externalIds?.anilistId ?? input.title.anilistId,
+    malId: input.title.externalIds?.malId ?? input.title.malId,
+    providerNativeIds: { [ANILIGHT_PROVIDER_ID]: show.slug },
   };
+  // The grace period starts probing. Only a verified win can retire the other request.
+  const pending = both.find((_, index) => !results[index]);
+  if (pending)
+    lookup.pending = pending.then((mirror) =>
+      mirror.streams.length
+        ? { streams: mirror.streams, subtitles: mirror.subtitles, externalIds }
+        : null,
+    );
+  return { streams, subtitles, externalIds };
 }
 
 export const anilightProviderModule: CoreProviderModule = {
@@ -570,15 +582,27 @@ export const anilightProviderModule: CoreProviderModule = {
   },
 
   async resolve(input, context) {
-    return resolveMultiSourceProvider({
-      providerId: ANILIGHT_PROVIDER_ID,
-      label: "AniLight",
-      input,
-      context,
-      supportedMediaKinds: ["anime"],
-      unsupportedMessage: "AniLight only supports anime",
-      traceMessage: "Resolved AniLight proxied direct stream",
-      fetchPayload: () => fetchAnilightPayload(input, context),
-    });
+    const lookup: MirrorLookup = { stop: new AbortController() };
+    const resolve = (fetchPayload: () => Promise<MultiSourceResolvePayload | null>) =>
+      resolveMultiSourceProvider({
+        providerId: ANILIGHT_PROVIDER_ID,
+        label: "AniLight",
+        input,
+        context,
+        supportedMediaKinds: ["anime"],
+        unsupportedMessage: "AniLight only supports anime",
+        traceMessage: "Resolved AniLight proxied direct stream",
+        requireVerifiedStream: true,
+        fetchPayload,
+      });
+    try {
+      const first = await resolve(() => fetchAnilightPayload(input, context, lookup));
+      if (!lookup.pending || context.signal?.aborted) return first;
+      if (first.status === "resolved") return { ...first, inventoryIncomplete: true };
+      const late = await lookup.pending;
+      return late ? await resolve(async () => late) : first;
+    } finally {
+      lookup.stop.abort();
+    }
   },
 };

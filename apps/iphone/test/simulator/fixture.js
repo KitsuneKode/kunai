@@ -77,7 +77,11 @@
         if (b.code !== "123456") return Response.json({ error: "Wrong code" }, { status: 403 });
         window.expired = false;
         return reply({});
+      case "/api/release":
+        (window.retired ??= []).push(b.session);
+        return reply({ done: true });
       case "/api/watched":
+        window.lastWatched = b;
         nextEpisode.set(card.key, b.on ? episode + 1 : episode);
         return reply({});
       case "/api/asked":
@@ -123,23 +127,28 @@
           facts: [card.year, "14 min"],
           genres: ["Adventure"],
           seasons: card.kind === "film" ? [] : [1, 2],
+          finished: window.movieFinished,
           saved: saved.has(card.key),
           cast: [],
           next: {
             season: 1,
             episode: nextEpisode.get(card.key) ?? 1,
-            resumeSeconds: progress.get(session) ?? 12,
+            resumeSeconds: window.movieResume ?? progress.get(session) ?? 12,
           },
         });
       case "/api/marks":
         return reply({ marks: [{ season, episode: 3, mark: "filler" }] });
       case "/api/episodes":
         return reply({
-          episodes: ["The journey", "Snowfall", "A visitor", "First light"].map((name, i) => ({
+          episodes: (window.longSeason
+            ? Array.from({ length: 65 }, (_, i) => "Episode " + (i + 1))
+            : ["The journey", "Snowfall", "A visitor", "First light"]
+          ).map((name, i) => ({
             name,
             season,
             episode: i + 1,
-            still: cards[i + season].poster,
+            still: cards[(i + season) % cards.length].poster,
+            finished: window.marked === season + "-" + (i + 1),
             minutes: 14,
           })),
         });

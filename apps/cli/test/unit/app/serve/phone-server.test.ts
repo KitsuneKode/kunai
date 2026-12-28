@@ -58,6 +58,9 @@ function harness() {
       subtitle: async () => new Response("WEBVTT"),
       asked: () => [],
       skips: async () => [],
+      release: (_device, session) => {
+        changed.push(["release", session]);
+      },
       progress: (_device, report) => {
         reports.push(report);
         return true;
@@ -243,4 +246,13 @@ test("it opens only the addresses it was given, on one port", async () => {
   } finally {
     await server.stop();
   }
+});
+
+test("only paired devices can release a named media session", async () => {
+  const { ask, connect, changed } = harness();
+  expect((await ask("/api/release", { session: "first" })).status).toBe(401);
+  await connect();
+  expect((await ask("/api/release", {})).status).toBe(400);
+  expect((await ask("/api/release", { session: "first" })).status).toBe(200);
+  expect(changed).toEqual([["release", "first"]]);
 });

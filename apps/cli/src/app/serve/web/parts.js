@@ -168,5 +168,12 @@ export function flips(button, on, show, change) {
     }
     busy = false;
   });
-  return button;
+  // Retained controls can receive a newer history snapshot while mounted.
+  return Object.assign(button, {
+    sync(/** @type {boolean} */ value) {
+      if (busy || value === on) return;
+      on = value;
+      show(on);
+    },
+  });
 }

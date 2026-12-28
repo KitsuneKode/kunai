@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-28T15:30:40Z"
+lastReviewed: "2026-12-28T16:20:46Z"
 ---
 
 # Kunai — Provider Guide
@@ -36,10 +36,10 @@ It checks one fixture per source on your network. A full run requires ten
 distinct film/TV providers, ten anime providers and YouTube. A requested lane
 must meet its own target. Individual provider IDs are diagnostic.
 
-Use `bun run providers:sweep` to measure coverage across titles. On the twelve
+Use `bun run --cwd apps/cli providers:sweep` to measure coverage across titles. On the twelve
 fixtures in each lane, ten separate providers must each start at least five
 films and five TV episodes, or ten anime titles, within the Balanced startup
-budget. Run `bun run providers:sweep app` separately for automatic playback with
+budget. Run `bun run --cwd apps/cli providers:sweep app` separately for automatic playback with
 fallback. Every scheduled title must start in budget. Missing results count
 against the original list. These are startup checks, not full watches.
 

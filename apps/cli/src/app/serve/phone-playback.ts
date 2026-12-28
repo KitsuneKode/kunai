@@ -46,7 +46,7 @@ import { elsewhere, NO_GATEWAY } from "./phone-elsewhere";
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia, opensAlone } from "./phone-opens";
 import { type Place, quickestPlace } from "./phone-quickest";
-import { bestFirst, browserSources, whyNothing } from "./phone-sources";
+import { bestFirst, browserSources, spoken, whyNothing } from "./phone-sources";
 import { phoneSubtitles, toWebVtt } from "./phone-subtitles";
 import type {
   PhoneAsked,
@@ -187,15 +187,6 @@ type Trail = {
 
 const communityTiming = new PlaybackTimingAggregator([IntroDbTimingSource, AniSkipTimingSource]);
 
-/** What the chosen stream speaks. A source without a dub answers with the original. */
-function spoken({ providerResolveResult, audioLanguages }: StreamInfo): PhoneAudio {
-  const chosen = providerResolveResult?.streams.find(
-    ({ id }) => id === providerResolveResult.selectedStreamId,
-  );
-  const says = chosen?.presentation ?? (audioLanguages?.includes("en") ? "dub" : "sub");
-  return says === "dub" ? "dub" : "original";
-}
-
 function resultOf(session: Session, ended: boolean): PlaybackResult {
   return {
     watchedSeconds: session.position,
@@ -250,6 +241,7 @@ export class PhonePlayback {
       trail.asked.add(request.avoid);
       trail.failed.add(request.avoid);
     }
+    if (retry) this.stop(device);
     const found = this.options.direct
       ? await this.race(request, trail, this.options.direct)
       : await this.oneByOne(request, trail);
@@ -378,14 +370,20 @@ export class PhonePlayback {
     const unplayable = new Set<string>();
     for (let tried = 0; tried < MAX_STREAMS; tried += 1) {
       request.signal.throwIfAborted();
-      const [source] = sources;
+      // Multiple files from one source may consume more than one turn.
+      const last = tried === MAX_STREAMS - 1;
+      const source =
+        last && !request.source && sources.includes(request.providerId)
+          ? request.providerId
+          : sources[0];
       if (!source) return null;
       this.tell(request.device, source, "asking");
       const found = await this.resolve({ ...request, providerId: source }, [...blocked], {
+        alone: last && source === request.providerId,
         failed,
       });
       // Asked for one source, the finder may fall back to another.
-      const askedBefore = sources.length > 1 && asked.has(found.providerId);
+      const askedBefore = !last && sources.length > 1 && asked.has(found.providerId);
       asked.add(source).add(found.providerId);
       if (!found.stream || askedBefore || blocked.includes(found.stream.url)) {
         const why = found.stream ? "nothing" : whyNothing(found.attempts);
@@ -580,6 +578,11 @@ export class PhonePlayback {
     return this.finish(session, state === "ended");
   }
 
+  /** A cancelled start can arrive after the device has selected another session. */
+  release(device: string, id: string): void {
+    if (this.devices.get(device)?.id === id) this.stop(device);
+  }
+
   /** Ends what a device was playing, keeping its place. */
   stop(device: string): void {
     const session = this.devices.get(device);
@@ -726,7 +729,8 @@ export class PhonePlayback {
   private newSession({ known, title, episode, start }: PhoneRequest, providerId: string) {
     const ledger = this.newLedger();
     const quiet = { tracking: false, position: start, duration: 0, paused: false, heard: 0 };
-    return { known, title, episode, providerId, ledger, ...quiet };
+    // Bound unattended URLs even when a device disconnects before acknowledging Play.
+    return { known, title, episode, providerId, ledger, leftAt: Date.now(), ...quiet };
   }
 
   private newLedger(): PlaybackHistoryLedger {

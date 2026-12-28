@@ -4,7 +4,7 @@
  * @import { PhoneAround, PhoneAsked, PhoneAudio, PhoneElsewhere, PhoneEpisodeRef, PhonePlay, PhoneProgress, PhoneSkip, PhoneTitle } from "../phone-types"
  */
 
-import { controls } from "./controls.js";
+import { controls, neighbours } from "./controls.js";
 import { asksOutside, showElsewhere } from "./elsewhere.js";
 import { around, episodeList, marksOf } from "./episodes.js";
 import { present, sheet, dismissAbove } from "./layers.js";
@@ -13,7 +13,7 @@ import { playbackChoices } from "./settings.js";
 import { askedList, playbackPanel } from "./states.js";
 import { steady } from "./steady.js";
 import { canHelp, loadTrack, playInPieces, wantsPieces } from "./stream.js";
-import { app, art, ask, begin, cards, inside, listed, took } from "./talk.js";
+import { app, art, ask, begin, cards, inside, listed, releaseSession, took } from "./talk.js";
 
 const REPORT_EVERY_MS = 10_000;
 const TOTAL_LIMIT_MS = 30_000;
@@ -76,6 +76,12 @@ let looking;
 /** Lets go of a stream the page itself puts together. */
 let letGo = () => {};
 let reports = 0;
+/** Last session returned by the server but not yet confirmed by the player. @type {string|undefined} */
+let pendingSession;
+function releasePending() {
+  if (pendingSession) releaseSession(pendingSession);
+  pendingSession = undefined;
+}
 
 /**
  * What stands in the picture's place until there is one.
@@ -85,6 +91,7 @@ let reports = 0;
  */
 function show(words, mark = h("i", { class: "spin" })) {
   screen.classList.add("covered-video");
+  screen.classList.toggle("buffering", Boolean(now?.begun || player.classList.contains("locked")));
   const image = now ? (art.get(now.key) ?? cards.get(now.key)?.poster) : undefined;
   // The same picture stays put while the words under it change.
   const old = cover.querySelector("img");
@@ -93,26 +100,13 @@ function show(words, mark = h("i", { class: "spin" })) {
 }
 
 function uncover() {
-  screen.classList.remove("covered-video");
+  screen.classList.remove("covered-video", "buffering");
   cover.replaceChildren();
 }
 
 /** Where they are. A video that broke, or has yet to start, says 0, which is not where they were. */
 const place = () =>
   now?.outside?.at ?? (video.readyState > 0 && now?.begun ? video.currentTime : (now?.at ?? 0));
-
-/**
- * What the phone's own previous and next buttons do. Left alone, they would
- * still lead to the series that played before this film.
- *
- * @param {(() => void) | null} before
- * @param {(() => void) | null} after
- */
-function neighbours(before, after) {
-  if (!("mediaSession" in navigator)) return;
-  navigator.mediaSession.setActionHandler("previoustrack", before);
-  navigator.mediaSession.setActionHandler("nexttrack", after);
-}
 
 /** Follows which sources Kunai is asking, until it has an answer.
  * @param {AbortSignal} signal
@@ -271,7 +265,8 @@ async function find(from, picked = false, unavailable = false) {
       },
       work.signal,
     );
-    if (now !== mine || work.signal.aborted) return;
+    if (now !== mine || work.signal.aborted) return releaseSession(play.session);
+    pendingSession = play.session;
     clearTimeout(looking);
     took(`${play.source} answered: ${play.kind}${play.direct ? ", opens alone" : ""}`);
     mine.play = play;
@@ -319,7 +314,8 @@ async function playOutside() {
   try {
     /** @type {PhoneElsewhere} */
     const found = await ask("/api/elsewhere", asksOutside(mine), work.signal);
-    if (now !== mine || work.signal.aborted) return;
+    if (now !== mine || work.signal.aborted) return releaseSession(found.session);
+    pendingSession = undefined;
     unload();
     mine.play = null;
     mine.begun = false;
@@ -480,6 +476,8 @@ function unload() {
 
 /** @param {string} words */
 function fail(words) {
+  player.classList.remove("locked");
+  releasePending();
   dismissAbove(player);
   now?.work.abort();
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -630,7 +628,7 @@ function goOn() {
 function swap() {
   if (!now?.play) return;
   const at = place();
-  void report("stopped");
+  if (now.begun) void report("stopped");
   video.pause();
   now.versions = 0;
   endWait();
@@ -663,6 +661,7 @@ export function close() {
  * @returns {Promise<{ finished: boolean }> | undefined}
  */
 function report(state) {
+  if (state === "stopped") releasePending();
   const shown = now?.outside ?? now?.play;
   if (!now || !shown || !now.begun) return undefined;
   now.reported = Date.now();
@@ -747,6 +746,7 @@ video.addEventListener("playing", () => {
     countdown = undefined;
     drawPlaying();
   }
+  pendingSession = undefined;
   worked.set(now.key, now.play.sourceId);
   now.begun = true;
   now.wanted = true;
