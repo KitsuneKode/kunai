@@ -1,4 +1,6 @@
+import { canonicalGenre, parseYearToken } from "./filter-catalog";
 import type {
+  AiringStatus,
   FilterState,
   ReleaseFilter,
   SearchIntentFilters,
@@ -52,6 +54,10 @@ export function parseSearchIntentText(text: string): ParsedSearchIntentText {
   const filters: {
     type?: SearchIntentTypeFilter;
     genres?: string[];
+    withoutGenres?: string[];
+    origin?: string;
+    maxMinutes?: number;
+    status?: AiringStatus;
     minRating?: number;
     provider?: string;
     downloaded?: boolean;
@@ -93,7 +99,35 @@ export function parseSearchIntentText(text: string): ParsedSearchIntentText {
     }
     if (key === "genre" || key === "genres") {
       const genres = parseGenreFilter(value);
-      if (genres.length > 0) filters.genres = [...(filters.genres ?? []), ...genres];
+      if (genres.length > 0) {
+        const without = genres.filter((genre) => genre.startsWith("-"));
+        const wanted = genres.filter((genre) => !genre.startsWith("-"));
+        if (wanted.length > 0) {
+          filters.genres = [...new Set([...(filters.genres ?? []), ...wanted.map(canonicalGenre)])];
+        }
+        if (without.length > 0) {
+          filters.withoutGenres = [
+            ...new Set([
+              ...(filters.withoutGenres ?? []),
+              ...without.map((genre) => canonicalGenre(genre.slice(1))),
+            ]),
+          ];
+        }
+      } else errors.push({ key, value, reason: "unsupported-value" });
+      continue;
+    }
+    if (key === "origin") {
+      if (/^[a-z]{2}$/.test(value)) filters.origin = value;
+      else errors.push({ key, value, reason: "unsupported-value" });
+      continue;
+    }
+    if (key === "length") {
+      if (/^[1-9]\d{0,2}$/.test(value)) filters.maxMinutes = Number(value);
+      else errors.push({ key, value, reason: "unsupported-value" });
+      continue;
+    }
+    if (key === "status") {
+      if (value === "airing" || value === "finished") filters.status = value;
       else errors.push({ key, value, reason: "unsupported-value" });
       continue;
     }
@@ -126,7 +160,7 @@ export function parseSearchIntentText(text: string): ParsedSearchIntentText {
       continue;
     }
     if (key === "year") {
-      const year = parseYearFilter(value);
+      const year = parseYearToken(value);
       if (year) filters.year = year;
       else errors.push({ key, value, reason: "unsupported-value" });
       continue;
@@ -150,6 +184,10 @@ export function parseSearchIntentText(text: string): ParsedSearchIntentText {
     mode,
     type: filters.type,
     genres: filters.genres,
+    withoutGenres: filters.withoutGenres,
+    origin: filters.origin,
+    maxMinutes: filters.maxMinutes,
+    status: filters.status,
     year: filters.year,
     minRating: filters.minRating,
     watched: filters.watched,
@@ -183,6 +221,10 @@ export function describeSearchIntentFilters(input: {
     input.mode ? `mode ${input.mode}` : null,
     filters.type && filters.type !== "all" ? `type ${filters.type}` : null,
     filters.genres?.length ? `genre ${filters.genres.join(",")}` : null,
+    filters.withoutGenres?.length ? `genre not ${filters.withoutGenres.join(",")}` : null,
+    filters.origin ? `origin ${filters.origin}` : null,
+    filters.maxMinutes ? `length ${filters.maxMinutes}` : null,
+    filters.status ? `status ${filters.status}` : null,
     typeof filters.minRating === "number" ? `rating >= ${filters.minRating}` : null,
     filters.provider ? `provider ${filters.provider}` : null,
     filters.audio ? `audio ${filters.audio}` : null,
@@ -209,24 +251,11 @@ function parseToken(token: string): { readonly key: string; readonly value: stri
   return key && value ? { key, value } : null;
 }
 
-function parseYearFilter(
-  value: string,
-): number | { readonly from?: number; readonly to?: number } | null {
-  if (/^\d{4}$/.test(value)) return Number.parseInt(value, 10);
-
-  const range = /^(\d{4})\.\.(\d{4})$/.exec(value);
-  if (!range) return null;
-  const from = Number.parseInt(range[1] ?? "", 10);
-  const to = Number.parseInt(range[2] ?? "", 10);
-  if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
-  return { from, to };
-}
-
 function parseGenreFilter(value: string): readonly string[] {
   return value
     .split(",")
     .map((genre) => genre.trim().toLowerCase())
-    .filter(Boolean);
+    .filter((genre) => genre.replace(/^-/, "").length > 0);
 }
 
 function parseRatingFilter(value: string): number | null {
@@ -238,10 +267,7 @@ function parseRatingFilter(value: string): number | null {
 function formatYear(year: SearchIntentFilters["year"]): string {
   if (typeof year === "number") return String(year);
   if (!year) return "";
-  if (typeof year.from === "number" && typeof year.to === "number") {
-    return `${year.from}..${year.to}`;
-  }
-  return String(year.from ?? year.to ?? "");
+  return `${year.from ?? ""}..${year.to ?? ""}`;
 }
 
 function isSearchMode(value: string): value is SearchIntentMode {

@@ -1,5 +1,6 @@
+import { filterWordsFor, yearToken } from "@/domain/search/filter-catalog";
 import type { FilterState, FilterStateKey } from "@/domain/search/SearchIntent";
-import { clearFilterStateKey, describeFilterStateChips } from "@/domain/search/SearchIntent";
+import { clearFilterStateKey } from "@/domain/search/SearchIntent";
 import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 
 export type BrowseEscFilterLayer = "loading" | "narrow" | "chips" | "query" | "cancel";
@@ -58,21 +59,13 @@ export function filterStateToQueryTokens(state: FilterState): string[] {
   const tokens: string[] = [];
   if (state.mode) tokens.push(`mode:${state.mode}`);
   if (state.type && state.type !== "all") tokens.push(`type:${state.type}`);
-  if (state.genres.length > 0) tokens.push(`genre:${state.genres.join(",")}`);
-  if (state.year !== undefined) {
-    if (typeof state.year === "number") {
-      tokens.push(`year:${state.year}`);
-    } else {
-      const { from, to } = state.year;
-      if (typeof from === "number" && typeof to === "number") {
-        tokens.push(`year:${from}..${to}`);
-      } else if (typeof from === "number") {
-        tokens.push(`year:${from}`);
-      } else if (typeof to === "number") {
-        tokens.push(`year:${to}`);
-      }
-    }
-  }
+  const genres = [...state.genres, ...(state.withoutGenres ?? []).map((genre) => `-${genre}`)];
+  if (genres.length > 0) tokens.push(`genre:${genres.join(",")}`);
+  const year = yearToken(state.year);
+  if (year) tokens.push(`year:${year}`);
+  if (state.origin) tokens.push(`origin:${state.origin}`);
+  if (state.maxMinutes) tokens.push(`length:${state.maxMinutes}`);
+  if (state.status) tokens.push(`status:${state.status}`);
   if (typeof state.minRating === "number") tokens.push(`rating:${state.minRating}`);
   if (typeof state.downloaded === "boolean") tokens.push(`downloaded:${state.downloaded}`);
   if (state.watched) tokens.push(`watched:${state.watched}`);
@@ -100,73 +93,9 @@ export function stripStructuredFiltersFromQuery(query: string): string {
 }
 
 export function getStructuredFilterChips(query: string): readonly StructuredFilterChip[] {
-  const state = parseSearchIntentText(query).filterState;
-  return buildStructuredFilterChips(state);
+  return filterWordsFor(parseSearchIntentText(query).filterState);
 }
 
 export function getLastFilterStateKey(state: FilterState): FilterStateKey | null {
-  const chips = buildStructuredFilterChips(state);
-  const last = chips.at(-1);
-  return last ? last.key : null;
-}
-
-function buildStructuredFilterChips(state: FilterState): StructuredFilterChip[] {
-  const labels = describeFilterStateChips(state);
-  const chips: StructuredFilterChip[] = [];
-  let genreIndex = 0;
-
-  for (const label of labels) {
-    if (label.startsWith("mode ")) {
-      chips.push({ key: "mode", label });
-      continue;
-    }
-    if (label.startsWith("type ")) {
-      chips.push({ key: "type", label });
-      continue;
-    }
-    if (label.startsWith("genre ")) {
-      chips.push({ key: "genres", label });
-      genreIndex += 1;
-      continue;
-    }
-    if (label.startsWith("year ")) {
-      chips.push({ key: "year", label });
-      continue;
-    }
-    if (label.startsWith("rating ")) {
-      chips.push({ key: "minRating", label });
-      continue;
-    }
-    if (label.startsWith("downloaded ")) {
-      chips.push({ key: "downloaded", label });
-      continue;
-    }
-    if (label.startsWith("watched ")) {
-      chips.push({ key: "watched", label });
-      continue;
-    }
-    if (label.startsWith("release ")) {
-      chips.push({ key: "release", label });
-      continue;
-    }
-    if (label.startsWith("audio ")) {
-      chips.push({ key: "audio", label });
-      continue;
-    }
-    if (label.startsWith("subtitles ")) {
-      chips.push({ key: "subtitles", label });
-      continue;
-    }
-    if (label.startsWith("provider ")) {
-      chips.push({ key: "provider", label });
-      continue;
-    }
-    if (label.startsWith("sort ")) {
-      chips.push({ key: "sort", label });
-      continue;
-    }
-    void genreIndex;
-  }
-
-  return chips;
+  return filterWordsFor(state).at(-1)?.key ?? null;
 }

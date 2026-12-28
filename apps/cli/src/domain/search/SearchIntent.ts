@@ -9,11 +9,18 @@ export type SearchIntentTypeFilter =
   | "channel";
 export type WatchFilter = "any" | "unwatched" | "watching" | "completed";
 export type ReleaseFilter = "today" | "this-week" | "upcoming";
+export type AiringStatus = "airing" | "finished";
 export type SearchSort = "relevance" | "progress" | "recent" | "popular" | "rating";
 
 export type SearchIntentFilters = {
   readonly type?: SearchIntentTypeFilter;
+  /** Every one of these must match. */
   readonly genres?: readonly string[];
+  readonly withoutGenres?: readonly string[];
+  /** The language a title was made in, not its audio track: `ko`. */
+  readonly origin?: string;
+  readonly maxMinutes?: number;
+  readonly status?: AiringStatus;
   readonly minRating?: number;
   readonly provider?: string;
   readonly downloaded?: boolean;
@@ -36,6 +43,10 @@ export type FilterState = {
   readonly mode?: SearchIntentMode;
   readonly type?: SearchIntentTypeFilter;
   readonly genres: readonly string[];
+  readonly withoutGenres?: readonly string[];
+  readonly origin?: string;
+  readonly maxMinutes?: number;
+  readonly status?: AiringStatus;
   readonly year?: SearchIntentFilters["year"];
   readonly minRating?: number;
   readonly watched?: WatchFilter;
@@ -51,6 +62,9 @@ export type FilterStateKey =
   | "mode"
   | "type"
   | "genres"
+  | "origin"
+  | "maxMinutes"
+  | "status"
   | "year"
   | "minRating"
   | "watched"
@@ -80,6 +94,10 @@ export function normalizeFilterState(input: Partial<FilterState>): FilterState {
   const normalizedFilters = normalizeFilters({
     type: input.type,
     genres: normalizedGenres,
+    withoutGenres: input.withoutGenres,
+    origin: input.origin,
+    maxMinutes: input.maxMinutes,
+    status: input.status,
     minRating: input.minRating,
     provider: input.provider,
     downloaded: input.downloaded,
@@ -95,6 +113,12 @@ export function normalizeFilterState(input: Partial<FilterState>): FilterState {
     ...(input.mode ? { mode: input.mode } : {}),
     ...(normalizedFilters.type ? { type: normalizedFilters.type } : {}),
     genres: normalizedFilters.genres ?? [],
+    ...(normalizedFilters.withoutGenres?.length
+      ? { withoutGenres: normalizedFilters.withoutGenres }
+      : {}),
+    ...(normalizedFilters.origin ? { origin: normalizedFilters.origin } : {}),
+    ...(normalizedFilters.maxMinutes ? { maxMinutes: normalizedFilters.maxMinutes } : {}),
+    ...(normalizedFilters.status ? { status: normalizedFilters.status } : {}),
     ...(normalizedFilters.year ? { year: normalizedFilters.year } : {}),
     ...(typeof normalizedFilters.minRating === "number"
       ? { minRating: normalizedFilters.minRating }
@@ -121,6 +145,10 @@ export function filterStateToSearchIntent(
     filters: {
       type: state.type,
       genres: state.genres,
+      withoutGenres: state.withoutGenres,
+      origin: state.origin,
+      maxMinutes: state.maxMinutes,
+      status: state.status,
       minRating: state.minRating,
       provider: state.provider,
       downloaded: state.downloaded,
@@ -136,7 +164,7 @@ export function filterStateToSearchIntent(
 
 export function clearFilterStateKey(state: FilterState, key: FilterStateKey): FilterState {
   if (key === "genres") {
-    return normalizeFilterState({ ...state, genres: [] });
+    return normalizeFilterState({ ...state, genres: [], withoutGenres: [] });
   }
   const next = { ...state } as Partial<Record<FilterStateKey, unknown>> & Partial<FilterState>;
   delete next[key];
@@ -148,6 +176,10 @@ export function describeFilterStateChips(state: FilterState): readonly string[] 
     state.mode ? `mode ${state.mode}` : null,
     state.type && state.type !== "all" ? `type ${state.type}` : null,
     state.genres.length ? `genre ${state.genres.join(",")}` : null,
+    state.withoutGenres?.length ? `genre not ${state.withoutGenres.join(",")}` : null,
+    state.origin ? `origin ${state.origin}` : null,
+    state.maxMinutes ? `length ${state.maxMinutes}` : null,
+    state.status ? `status ${state.status}` : null,
     state.year ? `year ${formatYear(state.year)}` : null,
     typeof state.minRating === "number" ? `rating >= ${state.minRating}` : null,
     typeof state.downloaded === "boolean" ? `downloaded ${state.downloaded}` : null,
@@ -164,6 +196,7 @@ function normalizeFilters(filters: SearchIntentFilters): SearchIntentFilters {
   const year = filters.year;
   const normalizedYear = typeof year === "object" && year ? normalizeYearRange(year) : year;
   const normalizedGenres = filters.genres?.map((genre) => genre.trim()).filter(Boolean);
+  const withoutGenres = filters.withoutGenres?.map((genre) => genre.trim()).filter(Boolean);
   const normalizedMinRating =
     typeof filters.minRating === "number" && Number.isFinite(filters.minRating)
       ? Math.min(10, Math.max(0, filters.minRating))
@@ -174,6 +207,7 @@ function normalizeFilters(filters: SearchIntentFilters): SearchIntentFilters {
   return {
     ...filters,
     ...(normalizedGenres && normalizedGenres.length > 0 ? { genres: normalizedGenres } : {}),
+    ...(withoutGenres ? { withoutGenres } : {}),
     ...(normalizedMinRating === undefined ? null : { minRating: normalizedMinRating }),
     ...(normalizedYear === undefined ? null : { year: normalizedYear }),
     ...(normalizedAudio ? { audio: normalizedAudio } : {}),
@@ -184,10 +218,7 @@ function normalizeFilters(filters: SearchIntentFilters): SearchIntentFilters {
 function formatYear(year: SearchIntentFilters["year"]): string {
   if (typeof year === "number") return String(year);
   if (!year) return "";
-  if (typeof year.from === "number" && typeof year.to === "number") {
-    return `${year.from}..${year.to}`;
-  }
-  return String(year.from ?? year.to ?? "");
+  return `${year.from ?? ""}..${year.to ?? ""}`;
 }
 
 function normalizeYearRange(range: { readonly from?: number; readonly to?: number }): {
