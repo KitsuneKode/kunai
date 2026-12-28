@@ -102,8 +102,13 @@ export class PlaybackResolveWorkService {
     } as const;
     // A retry must never inherit a reader that can still return a failed URL.
     // Use a private sequence number so signed URLs stay out of work keys.
+    // A manual request can only play its own provider. A switch must give
+    // that provider the first attempt, even when a prefetch is racing.
+    const selection =
+      input.recoveryMode === "manual" ? ":manual" : input.keepPrimaryFirst ? ":pinned" : "";
     const resolveWorkKey =
       buildResolveWorkKey(identity) +
+      selection +
       (input.blockedStreamUrls?.length || input.failedStartupProviders?.length
         ? ":retry:" + ++this.recoveryNumber
         : "");
