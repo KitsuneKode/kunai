@@ -58,6 +58,7 @@
     "test:unit": "bun run scripts/test-suite-run.ts unit",
     "test:future": "bun run scripts/test-suite-run.ts future",
     "test:integration": "bun run scripts/test-suite-run.ts integration",
+    "test:integration:set": "bun run scripts/test-suite-run.ts set",
     "test:binary:smoke": "KUNAI_BINARY_SMOKE=1 bun test test/integration/compiled-binary-smoke.test.ts",
     "test:npm-global-install": "KUNAI_NPM_GLOBAL_INSTALL=1 bun test test/integration/npm-global-install.test.ts",
     "test:installer:pwsh": "bash test/docker/pwsh/run-local.sh",

@@ -63,6 +63,6 @@ variants/gates fail validation.
 
 ## CI
 
-- PR: `.github/workflows/ci.yml` `installer-docker` matrix runs
-  `full-lifecycle/{glibc,musl}` and `checksum-rejection/glibc`.
+- PR: `.github/workflows/ci.yml` `installer-docker` runs every scenario
+  marked `pr` in `scenarios.tsv`, one job for glibc and one for musl.
 - Nightly: `.github/workflows/installer-matrix.yml` runs every registry cell.

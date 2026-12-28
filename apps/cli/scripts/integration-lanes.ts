@@ -22,6 +22,53 @@ export const SHARED_DIST_FILES: readonly string[] = [
   "release-build",
 ].map((name) => `test/integration/${name}.test.ts`);
 
+const integrationFile = (name: string) => `test/integration/${name}.test.ts`;
+
+/**
+ * Files CI runs in a job of their own instead of on every machine. `pwsh` tests
+ * install.ps1, `installer` tests install.sh, `mpv` needs a real player.
+ */
+export const INTEGRATION_SETS = {
+  pwsh: ["install-scripts-pwsh", "install-scripts-pwsh-lifecycle"].map(integrationFile),
+  // The two halves of `pwsh`: each is slow enough to need a machine of its own.
+  "pwsh-install": [integrationFile("install-scripts-pwsh")],
+  "pwsh-lifecycle": [integrationFile("install-scripts-pwsh-lifecycle")],
+  installer: ["install-scripts", "signed-installers", "installer-analytics-privacy"].map(
+    integrationFile,
+  ),
+  mpv: [
+    "mpv-ipc-endpoint-native",
+    "original-audio-native",
+    "persistent-mpv-local-transition-native",
+    "stream-recovery-native",
+    "video-decode-readiness-native",
+  ].map(integrationFile),
+} as const satisfies Record<string, readonly string[]>;
+
+/** The files of the named sets. An unknown or missing name throws, so a typo cannot skip tests. */
+export function integrationSetFiles(names: readonly string[]): readonly string[] {
+  if (names.length === 0) throw new Error("name at least one integration set");
+  return names.flatMap((name) => {
+    if (!Object.hasOwn(INTEGRATION_SETS, name)) {
+      const known = Object.keys(INTEGRATION_SETS).join("|");
+      throw new Error(`unknown integration set ${JSON.stringify(name)} (expected ${known})`);
+    }
+    return INTEGRATION_SETS[name as keyof typeof INTEGRATION_SETS];
+  });
+}
+
+/**
+ * What `KUNAI_INTEGRATION_SKIP` leaves to other CI jobs: `all`, or the files of
+ * its comma-separated sets. Unset runs everything.
+ */
+export function skippedIntegrationFiles(
+  env: NodeJS.ProcessEnv = process.env,
+): "all" | readonly string[] {
+  const value = env.KUNAI_INTEGRATION_SKIP;
+  if (value === "all") return value;
+  return value ? integrationSetFiles(value.split(",")) : [];
+}
+
 export type Shard = { readonly index: number; readonly count: number };
 
 /** One core stays free for the children the tests start. */
@@ -53,10 +100,14 @@ export function laneShards(shard: Shard, lanes: number): readonly Shard[] {
 }
 
 /** The arguments of every process one shard starts; shard 1 also owns the `dist/` files. */
-export function laneCommands(shard: Shard, lanes: number): readonly (readonly string[])[] {
+export function laneCommands(
+  shard: Shard,
+  lanes: number,
+  skipped: readonly string[] = [],
+): readonly (readonly string[])[] {
   const commands: (readonly string[])[] = laneShards(shard, lanes).map((lane) => [
     "test/integration",
-    ...SHARED_DIST_FILES.map((file) => `--path-ignore-patterns=${file}`),
+    ...[...SHARED_DIST_FILES, ...skipped].map((file) => `--path-ignore-patterns=${file}`),
     `--shard=${lane.index}/${lane.count}`,
     `--timings=${INTEGRATION_TIMINGS_FILE}`,
   ]);
