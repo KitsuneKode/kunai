@@ -418,3 +418,42 @@ test("all providers down leaves no result and no running connections", async () 
   expect(peak).toBe(3);
   expect(running).toBe(0);
 });
+
+test.each([
+  { presentation: "sub" as const },
+  { audioLanguages: ["ja"] },
+  { hardSubLanguage: "es" },
+])("a quick language mismatch %j cannot beat the requested version", async (mismatch) => {
+  const version = (id: string, change?: typeof mismatch): CoreProviderModule => {
+    const base = instantModule(id);
+    return {
+      ...base,
+      async resolve(input, context) {
+        const result = await base.resolve(input, context);
+        return {
+          ...result,
+          streams: result.streams.map((s) => ({
+            ...s,
+            presentation: "dub" as const,
+            audioLanguages: ["en"],
+            hardSubLanguage: "fr",
+            ...change,
+          })),
+        };
+      },
+    };
+  };
+  const engine = engineWith([version("wrong", mismatch), version("wanted")], { hedgeDelayMs: 100 });
+  const { value } = await runWithFakeTime(
+    engine.resolveWithFallback(
+      {
+        ...INPUT,
+        preferredPresentation: "dub",
+        preferredAudioLanguage: "en",
+        preferredSubtitleLanguage: "fr",
+      },
+      ["wrong", "wanted"],
+    ),
+  );
+  expect(value.providerId).toBe("wanted");
+});

@@ -5,6 +5,7 @@ import type {
   ProviderResolveInput,
   ProviderResolveResult,
   ProviderTraceEvent,
+  StreamCandidate,
 } from "@kunai/types";
 
 import { ProviderResolveAbortError, ProviderResolveFailureError } from "./resolver";
@@ -138,4 +139,34 @@ export function elapsedMs(startedAt: string, finishedAt: string): number {
   const finished = Date.parse(finishedAt);
   if (!Number.isFinite(started) || !Number.isFinite(finished)) return 0;
   return Math.max(0, finished - started);
+}
+
+/** Only explicit conflicts count. Missing track metadata is common on HLS. */
+export function conflictsWithLanguage(
+  input: ProviderResolveInput,
+  stream: StreamCandidate,
+): boolean {
+  const presentation = input.preferredPresentation;
+  if (
+    presentation &&
+    presentation !== "raw" &&
+    stream.presentation &&
+    stream.presentation !== presentation
+  )
+    return true;
+  const audio = input.preferredAudioLanguage;
+  const languages = stream.audioLanguages;
+  if (
+    audio &&
+    audio !== "original" &&
+    audio !== "dub" &&
+    languages?.length &&
+    !languages.some((language) => language.toLowerCase() === audio.toLowerCase())
+  )
+    return true;
+  return Boolean(
+    input.preferredSubtitleLanguage &&
+    stream.hardSubLanguage &&
+    stream.hardSubLanguage.toLowerCase() !== input.preferredSubtitleLanguage.toLowerCase(),
+  );
 }

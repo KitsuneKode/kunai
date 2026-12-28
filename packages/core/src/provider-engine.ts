@@ -20,6 +20,7 @@ import {
 } from "./provider-attempt-cancellation";
 import type { ProviderEngineObserver } from "./provider-engine-events";
 import {
+  conflictsWithLanguage,
   createAttemptTimeoutError,
   elapsedMs,
   failureFromResolveError,
@@ -73,7 +74,7 @@ export interface ProviderEngineOptions {
    * responder wins rather than the highest-ranked one.
    */
   readonly hedgeDelayMs?: number;
-  /** Providers allowed to resolve concurrently while hedging. Default 2. */
+  /** Providers allowed to resolve concurrently while hedging. Default 3. */
   readonly maxConcurrentCandidates?: number;
   /**
    * When every running provider is still silent after `STALLED_AFTER_HEDGES`
@@ -466,10 +467,8 @@ export class ProviderEngine {
    * Overlapping fallback. Sequential fallback gives a slow provider the whole
    * resolve budget before the next one is even contacted, so a 12s timeout with
    * 2 attempts burns 24s of a 45s budget on one candidate. Hedging starts the
-   * next candidate after `hedgeDelayMs` and takes whichever finishes first.
-   *
-   * Losing candidates are aborted as soon as a winner appears, so at most
-   * `maxConcurrentCandidates` providers are ever in flight.
+   * next candidate after `hedgeDelayMs`. A slow stream or language mismatch
+   * stays available for a bounded wait while a better match can still win.
    */
   private async resolveHedged(
     input: ProviderResolveInput,
@@ -483,6 +482,7 @@ export class ProviderEngine {
       | (SettlementBase & {
           readonly kind: "success";
           readonly result: ProviderResolveResult;
+          readonly mismatch: boolean;
           readonly slow: boolean;
         })
       | (SettlementBase & {
@@ -559,6 +559,7 @@ export class ProviderEngine {
             index,
             providerId,
             result,
+            mismatch: !!chosen && conflictsWithLanguage(input, chosen),
             slow: !!chosen?.url && slowUrls.has(chosen.url),
           };
         },
@@ -641,10 +642,9 @@ export class ProviderEngine {
         record(outcome);
         if (outcome.kind === "aborted") continue;
         if (outcome.kind === "success") {
-          if (outcome.slow) {
-            // Keep the first verified stream as a spare, as on the phone.
-            // Further slow replies must never restart this wait.
-            spare ??= outcome;
+          if (outcome.slow || outcome.mismatch) {
+            // Prefer the requested version, without restarting the wait.
+            if (!spare || (spare.mismatch && !outcome.mismatch)) spare = outcome;
             takeSpare ??= new Promise<"spare">((resolve) => {
               patience = setTimeout(() => resolve("spare"), 1_200);
             });
