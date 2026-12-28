@@ -8,9 +8,20 @@
  */
 
 import { leadCard, row } from "./cards.js";
+import { covered, sheet, reconcile, resetLayers } from "./layers.js";
+import { sources } from "./media.js";
 import { h, icon, message, need } from "./parts.js";
-import { addressOf, drawing, go, here, settle } from "./places.js";
-import { close, isOpen } from "./player.js";
+import {
+  addressOf,
+  arrived,
+  atCurrentPage,
+  drawing,
+  go,
+  here,
+  remember,
+  settle,
+  switchTab,
+} from "./places.js";
 import { showGenre, showSearch } from "./search.js";
 import { showSettings } from "./settings.js";
 import { showShelf } from "./shelf.js";
@@ -37,10 +48,7 @@ tabs.append(
         "data-tab": tab,
         click: (event) => {
           event.preventDefault();
-          // A second tap on a tab goes back to the start of it, as everywhere on a phone.
-          if (addressOf(here()) === addressOf({ view: tab }))
-            scrollTo({ top: 0, behavior: "smooth" });
-          else go({ view: tab });
+          switchTab(tab);
         },
       },
       icon(tab),
@@ -54,30 +62,55 @@ let loading = new AbortController();
 /** A title belongs to the tab it was opened from. @type {Tab} */
 let tab = "home";
 
-async function show() {
+async function show(place = here()) {
   loading.abort();
   loading = new AbortController();
   const { signal } = loading;
-  const place = here();
+  arrived(place);
+  if (place.view === "title" && place.key) {
+    history.replaceState(null, "", "/");
+    void show();
+    return drawing.title(place.key);
+  }
   if (place.view !== "title") tab = place.view;
   tabs.hidden = false;
   for (const link of tabs.children) {
     if (link.getAttribute("data-tab") === tab) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  if (place.view === "title" && place.key) await showTitle(view, place.key, signal);
-  else if (place.genre) await showGenre(view, place.genre, place.lane ?? "screen", signal);
+  if (place.genre) await showGenre(view, place.genre, place.lane ?? "screen", signal);
   else if (place.view === "search") await showSearch(view, place.query ?? "", signal);
   else if (place.view === "list") await showShelf(view, signal);
   else if (place.view === "settings") await showSettings(view, signal);
   else await showHome(signal);
-  if (!signal.aborted) app?.ready();
+  if (!signal.aborted && !covered()) app?.ready();
 }
 drawing.show = () => void show();
+
+/** @param {string} key @param {number} [restoreId] */
+function openTitle(key, restoreId) {
+  const controller = new AbortController();
+  const content = h("div");
+  const previous = document.title;
+  const root = sheet(
+    "Title",
+    content,
+    () => {
+      controller.abort();
+      document.title = previous;
+    },
+    addressOf({ view: "title", key }),
+    restoreId,
+  );
+  root.classList.add("details");
+  void showTitle(content, key, controller.signal);
+}
+drawing.title = openTitle;
 
 /* Home */
 
 const body = h("div", { class: "home" });
+
 /** @type {{ home: PhoneHome | null, rows: Node[] }} */
 let drawn = { home: null, rows: [] };
 
@@ -104,7 +137,13 @@ function drawRows(home) {
 /** @param {AbortSignal} signal */
 async function showHome(signal) {
   document.title = "Kunai";
-  view.replaceChildren(body);
+  const brand = h(
+    "header",
+    { class: "brand" },
+    h("strong", {}, h("span", { class: "kanna", "aria-hidden": "true" }), "Kunai"),
+    h("button", { class: "quiet", click: sources }, icon("server"), "Sources"),
+  );
+  view.replaceChildren(brand, body);
   const last = lastHome();
   if (last && last.rows.length > 0) {
     drawRows(last);
@@ -113,11 +152,17 @@ async function showHome(signal) {
   try {
     const home = await newHome();
     if (signal.aborted) return;
-    if (home.failed && last) {
-      body.prepend(notice("The newest titles did not load.", drawing.show));
+    if (home.failed && last?.rows.length) {
+      if (!body.querySelector(".notice"))
+        body.prepend(notice("The newest titles did not load.", drawing.show));
       return;
     }
-    if (home.rows.length > 0) drawRows(home);
+    if (home.rows.length > 0) {
+      const offsets = [...body.querySelectorAll(".strip")].map((strip) => strip.scrollLeft);
+      drawRows(home);
+      if (last)
+        body.querySelectorAll(".strip").forEach((strip, i) => (strip.scrollLeft = offsets[i] ?? 0));
+    }
     if (home.failed)
       return body[home.rows.length > 0 ? "append" : "replaceChildren"](
         problem("The popular titles did not load. Check your connection.", drawing.show),
@@ -133,18 +178,68 @@ async function showHome(signal) {
     if (!last) settle();
   } catch (error) {
     if (signal.aborted) return;
-    if (last) body.prepend(notice(message(error), drawing.show));
+    if (last && last.rows.length) body.prepend(notice(message(error), drawing.show));
     else body.replaceChildren(problem(message(error), drawing.show));
   }
 }
 
-addEventListener("popstate", async () => {
-  // The page behind the player shows your place, so it waits for it to be kept.
-  if (isOpen()) await Promise.race([close(), new Promise((done) => setTimeout(done, 1_000))]);
+// Reconcile the list after a successful save or progress acknowledgement. Never
+// remount a sheet, steal focus from a filter or lose the position of a rail.
+let changed = false;
+function refreshLibrary() {
+  if (!changed || covered() || tabs.hidden) return;
+  changed = false;
+  if (tab === "home") {
+    const signal = loading.signal;
+    void newHome()
+      .then((home) => {
+        if (signal.aborted || home.failed || !home.rows.length) return;
+        if (covered()) {
+          changed = true;
+          return;
+        }
+        const focused = document.activeElement;
+        const buttons = [...body.querySelectorAll("button")];
+        const index = buttons.findIndex((button) => button === focused);
+        remember();
+        drawRows(home);
+        settle();
+        if (index >= 0) body.querySelectorAll("button")[index]?.focus({ preventScroll: true });
+        return;
+      })
+      .catch(() => {});
+  }
+  if (tab === "list") {
+    remember();
+    void show();
+  }
+}
+addEventListener("librarychange", () => {
+  changed = true;
+  refreshLibrary();
+});
+/** @type {Promise<unknown>|undefined} */
+let pairing;
+addEventListener("popstate", () => {
+  if (pairing) return;
+  const wasOpen = covered();
+  if (!wasOpen) remember();
+  const restore = reconcile();
+  if (restore === null) return;
+  if (restore) {
+    const place = here();
+    const base = here(history.state.base);
+    if (!covered() && !atCurrentPage(base)) void show(base);
+    if (place.key) openTitle(place.key, history.state.layer);
+    return;
+  }
+  if (covered()) return;
+  if (wasOpen && atCurrentPage()) return refreshLibrary();
+  if (wasOpen) remember();
   void show();
 });
 addEventListener("online", () => {
-  if (view.querySelector(".note, .notice")) void show();
+  if (!covered() && view.querySelector(".note, .notice")) void show();
 });
 
 /* Connecting */
@@ -152,8 +247,8 @@ addEventListener("online", () => {
 /** @param {string} [words] */
 function showPairing(words) {
   loading.abort();
-  if (isOpen()) close();
   tabs.hidden = true;
+  pairing ??= resetLayers();
   const digits = h("input", {
     name: "code",
     inputmode: "numeric",
@@ -167,6 +262,7 @@ function showPairing(words) {
     h(
       "div",
       { class: "pair" },
+      h("span", { class: "kanna", "aria-hidden": "true" }),
       h("h1", {}, "Connect to Kunai"),
       h("p", { class: "dim" }, "The code is on the computer running Kunai."),
       h(
@@ -174,7 +270,11 @@ function showPairing(words) {
         {
           submit: (event) => {
             event.preventDefault();
-            void pair({ code: digits.value }, said);
+            if (!digits.disabled) {
+              digits.disabled = true;
+              said.textContent = "Connecting…";
+              void pair({ code: digits.value }, said).finally(() => (digits.disabled = false));
+            }
           },
         },
         h("label", {}, "Code", digits),
@@ -193,7 +293,11 @@ async function pair(attempt, said) {
   const answer = await fetch("/api/pair", { method: "POST", body: JSON.stringify(attempt) }).catch(
     () => null,
   );
-  if (answer?.ok) return show();
+  if (answer?.ok) {
+    await pairing;
+    pairing = undefined;
+    return show();
+  }
   /** @type {PhoneError} */
   const answered = (await answer?.json().catch(() => null)) ?? {
     error: "Kunai did not answer. Check that it is still running.",

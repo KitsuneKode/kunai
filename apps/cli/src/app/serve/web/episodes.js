@@ -113,6 +113,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
   let redraw = () => {};
   /** @param {number} season */
   const load = async (season) => {
+    redraw = () => {};
     newest += 1;
     const mine = newest;
     const stale = () => signal.aborted || mine !== newest;
@@ -160,7 +161,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
           h(
             "button",
             { type: "button", click: () => draw(part) },
-            `${first?.episode} to ${(last ?? episodes.at(-1))?.episode}`,
+            `${first?.episode} to ${(last ?? episodes[episodes.length - 1])?.episode}`,
           ),
         );
       }

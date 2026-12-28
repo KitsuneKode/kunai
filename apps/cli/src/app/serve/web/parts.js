@@ -56,7 +56,7 @@ export function meter(value) {
   if (!value) return null;
   const fill = h("i");
   fill.style.width = `${Math.round(value * 100)}%`;
-  return h("span", { class: "meter" }, fill);
+  return h("span", { class: value >= 1 ? "meter complete" : "meter" }, fill);
 }
 
 /**
@@ -75,6 +75,14 @@ export function picture(src, soon = false) {
 }
 
 const ICONS = {
+  server: "M3 5h18v6H3zM3 14h18v5H3zM7 8h.1M7 16.5h.1",
+  folder: "M3 6h7l2 2h9v12H3z",
+  pause: "M9 6v12m6-12v12",
+  mini: "M3 5h18v14H3zM12 11h6v5h-6z",
+  expand: "M4 10V5h5m6 0h5v5m0 4v5h-5m-6 0H4v-5",
+  lock: "M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3",
+  rewind: "M8 2 4 6l4 4M4 6h9a8 8 0 1 1-8 9",
+  advance: "M16 2l4 4-4 4m4-4h-9a8 8 0 1 0 8 9",
   back: "M15 5l-7 7 7 7",
   play: "M8 5.5v13l10.5-6.5z",
   done: "M5 12.5l4.5 4.5L19 7.5",
@@ -151,9 +159,12 @@ export function flips(button, on, show, change) {
     show(on);
     try {
       await change(on);
-    } catch {
+    } catch (error) {
       on = !on;
       show(on);
+      const notice = h("p", { class: "bad small", role: "alert" }, message(error));
+      button.after(notice);
+      setTimeout(() => notice.remove(), 6000);
     }
     busy = false;
   });

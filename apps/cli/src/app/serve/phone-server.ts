@@ -19,10 +19,16 @@ import pageScript from "./web/app.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageCards from "./web/cards.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pageControls from "./web/controls.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageElsewhere from "./web/elsewhere.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageEpisodes from "./web/episodes.js" with { type: "text" };
-import { pageHtml } from "./web/page";
+// oxlint-disable-next-line import/default -- imported as text
+import pageLayers from "./web/layers.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageMedia from "./web/media.js" with { type: "text" };
+import { pageHtml, phoneStyle } from "./web/page";
 // oxlint-disable-next-line import/default -- imported as text
 import pageParts from "./web/parts.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
@@ -72,6 +78,9 @@ const PAGE_HEADERS = { ...SAFE_HEADERS, "content-security-policy": PAGE_POLICY }
 
 const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/app.js", pageScript],
+  ["/media.js", pageMedia],
+  ["/layers.js", pageLayers],
+  ["/controls.js", pageControls],
   ["/parts.js", pageParts],
   ["/cards.js", pageCards],
   ["/elsewhere.js", pageElsewhere],
@@ -111,7 +120,7 @@ export function createPhoneHandler(
       const script = PAGE_SCRIPTS.get(pathname);
       if (script) return asset(script, "text/javascript");
       if (pathname === "/hls.js") return streamPlayerScript();
-      if (pathname === "/style.css") return asset(pageStyle, "text/css");
+      if (pathname === "/style.css") return asset(phoneStyle(pageStyle), "text/css");
       if (pathname.startsWith("/g/")) {
         // A source that answers with a web page must not get to run it as this one.
         const media = await playback.media(request);

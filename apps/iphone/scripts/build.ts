@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
-import { pageHtml } from "../../cli/src/app/serve/web/page.ts";
+import { pageHtml, phoneStyle } from "../../cli/src/app/serve/web/page.ts";
 
 const root = join(import.meta.dir, "..");
 const repo = join(root, "../..");
@@ -51,7 +51,7 @@ for (const log of built.logs) console.error(String(log));
 const script = built.outputs[0];
 if (!built.success || !script) throw new Error("the page did not build");
 
-const style = await Bun.file(join(repo, "apps/cli/src/app/serve/web/style.css")).text();
+const style = phoneStyle(await Bun.file(join(repo, "apps/cli/src/app/serve/web/style.css")).text());
 const sqlite = await Bun.file(Bun.resolveSync("sql.js/dist/sql-wasm.wasm", root)).bytes();
 /** A script inside a page ends at the first closing tag, wherever it stands. */
 const inline = (await script.text()).replaceAll("</script", "<\\/script");
@@ -61,12 +61,12 @@ const page = pageHtml
   .replace(
     '<script src="/app.js" type="module"></script>',
     () =>
-      `<script id="sqlite" type="application/octet-stream">${sqlite.toBase64()}</script>\n` +
+      `<script id="sqlite" type="application/octet-stream">${gzipSync(sqlite, { level: 9 }).toString("base64")}</script>\n` +
       `<script type="module">${inline}</script>`,
   )
   .replace(
     '<main id="view" tabindex="-1"></main>',
-    '<main id="view" tabindex="-1"><p class="dim">Starting Kunai</p></main>',
+    '<main id="view" tabindex="-1"><header class="brand" role="status"><strong><span class="kanna"></span>Kunai</strong><span class="dim">Starting…</span></header></main>',
   )
   .replace("<title>", '<meta name="referrer" content="no-referrer">\n<title>');
 

@@ -182,6 +182,7 @@ export type PhoneInside = {
     address: string,
     start: number,
     onTrouble: () => void,
+    signal: AbortSignal,
   ) => Promise<() => void>;
   /** Opens a trailer outside Kunai. */
   readonly openOutside: (address: string) => void;
