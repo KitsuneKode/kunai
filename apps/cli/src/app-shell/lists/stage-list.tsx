@@ -84,6 +84,7 @@ export type StageListProps<T> = {
 };
 
 type ListState = {
+  readonly expanded: boolean;
   readonly id: string | null;
   readonly index: number;
   readonly query: string;
@@ -99,20 +100,21 @@ export function StageList<T>(props: StageListProps<T>) {
   const viewport = useViewportPolicy("browse");
   const plain = plainModeEnabled();
   const canFold = props.queueSheet && !plain && viewport.columns >= 56 && viewport.rows >= 18;
-  const [expanded, setExpanded] = useState(items.length > 6);
-  const compact = canFold && !expanded && !host.commandMode;
   useStageMounted(true);
 
   // Keys can arrive faster than frames. The ref is what the next key reads.
   const { remember } = host;
   const place = `row:${props.name}`;
   const [state, setState] = useState<ListState>(() => ({
+    expanded: items.length > 6,
     id: host.recall(place) ?? null,
     index: 0,
     query: "",
     menu: null,
     confirm: null,
   }));
+  const { expanded } = state;
+  const compact = canFold && !expanded && !host.commandMode;
   const live = useRef(state);
   const patch = useCallback(
     (next: Partial<ListState>) => {
@@ -273,7 +275,7 @@ export function StageList<T>(props: StageListProps<T>) {
       }
       const row = current().item;
       if (canFold && !now.query && key.ctrl && input === "e") {
-        setExpanded((value) => !value);
+        patch({ expanded: !now.expanded });
         return;
       }
       if (props.queueSheet && key.ctrl && input === "n" && row) {
@@ -297,7 +299,7 @@ export function StageList<T>(props: StageListProps<T>) {
       }
       if (key.escape) {
         if (now.query) editor.setValue("");
-        else if (canFold && expanded) setExpanded(false);
+        else if (canFold && now.expanded) patch({ expanded: false });
         else close();
         return;
       }

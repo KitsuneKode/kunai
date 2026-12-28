@@ -794,6 +794,7 @@ setInterval(() => {
 }, 1_000);
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && now?.begun) void report(video.paused ? "paused" : "playing");
+  if (document.hidden && now?.begun && !now.outside && !video.paused && !video.ended)
+    void report("playing");
 });
 addEventListener("pagehide", () => void report("stopped"));

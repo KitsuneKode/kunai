@@ -122,11 +122,12 @@ module.exports = async function persistence(browser, html, clip) {
     video.playsInline = true;
     document.body.append(video);
     let menu;
+    let faults = 0;
     const release = await window.KunaiInside.playFile(
       video,
       "/dual.mp4",
       12,
-      () => {},
+      () => faults++,
       new AbortController().signal,
       (value) => (menu = value),
     );
@@ -141,10 +142,15 @@ module.exports = async function persistence(browser, html, clip) {
       await play();
       video.pause();
       const was = video.currentTime;
-      const ok = await menu.choose(1);
+      const back = await Promise.all([menu.choose(1), menu.choose(0)]);
+      const original = menu.selected;
+      const again = await Promise.all([menu.choose(1), menu.choose(1)]);
       await play();
       return {
-        ok,
+        faults,
+        back,
+        original,
+        again,
         selected: menu.selected,
         languages: menu.tracks.map((t) => t.language),
         before: was,
@@ -157,12 +163,15 @@ module.exports = async function persistence(browser, html, clip) {
     }
   }, clip.toString("base64"));
   assert.ok(
-    switched.ok &&
+    switched.faults === 0 &&
+      switched.original === 0 &&
       switched.selected === 1 &&
       switched.before >= 11 &&
       Math.abs(switched.after - switched.before) < 1,
     JSON.stringify(switched),
   );
+  assert.deepEqual(switched.back, [false, true]);
+  assert.deepEqual(switched.again, [false, true]);
   assert.deepEqual(switched.languages, ["jpn", "hin"]);
   console.log("Dual-track MP4 switched to Hindi and resumed at the same second");
   await reopened.close();

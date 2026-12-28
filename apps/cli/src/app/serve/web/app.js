@@ -184,9 +184,11 @@ async function showHome(signal) {
     if (!last) settle();
   } catch (error) {
     if (signal.aborted) return;
-    if (last?.rows.length || drawn.home?.rows.length)
+    if (drawn.home && drawn.rows.length) {
+      drawRows(drawn.home);
       body.prepend(notice(message(error), drawing.show));
-    else body.replaceChildren(problem(message(error), drawing.show));
+      settle();
+    } else body.replaceChildren(problem(message(error), drawing.show));
   }
 }
 

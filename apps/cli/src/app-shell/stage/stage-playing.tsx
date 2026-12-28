@@ -23,6 +23,7 @@ import {
   plainLanguages,
   plainQuality,
   plainSource,
+  plainSubtitle,
   skippablePart,
   splitEpisodeLabel,
 } from "./playback-facts";
@@ -235,9 +236,7 @@ export function StagePlaying({
             />
             <StageFact
               label="Subtitles"
-              value={
-                /^\d+\.(vtt|srt|ass)$/i.test(state.subtitleTrack ?? "") ? "On" : state.subtitleTrack
-              }
+              value={plainSubtitle(state.subtitleTrack)}
               width={textWidth}
               onPress={opens("subtitle")}
             />

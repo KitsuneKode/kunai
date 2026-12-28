@@ -42,6 +42,17 @@ async function exercise(page, width, height) {
   await until(() =>
     window.reports.some((r) => r.state === "seeked" && Math.abs(r.position - 33) < 0.1),
   );
+  await until(() => window.reports.some((r) => r.state === "paused"));
+  assert.equal(
+    await page.evaluate(() => {
+      const count = window.reports.length;
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete document.hidden;
+      return window.reports.length - count;
+    }),
+    0,
+  );
   await click('[aria-label="Watch sideways"]');
   const rotated = await page.locator("#video").boundingBox();
   assert.ok(
@@ -621,6 +632,18 @@ async function recoveryChecks(page) {
     await page.goto("https://kunai.invalid/");
     await page.waitForSelector(".lead .go");
   };
+  await page.evaluate(() => {
+    localStorage.removeItem("kunai-home");
+    sessionStorage.setItem("partial-home", "1");
+  });
+  await home();
+  await click(".home .note button");
+  await page.waitForSelector(".home .notice");
+  checks.retainedRows = await page.evaluate(() => {
+    sessionStorage.removeItem("partial-home");
+    return !!document.querySelector(".home .lead .go") && !document.querySelector(".home .bones");
+  });
+
   await home();
   await page.evaluate(() => {
     window.pendingFile = true;

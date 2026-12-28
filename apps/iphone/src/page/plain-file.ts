@@ -239,6 +239,9 @@ export async function playFile(
     const { type, picture, choices } = await playable(input, Source);
     const length = await input.computeDuration([picture]);
     let current = 0;
+    // Replacing video.src resets the element. A second choice during sourceopen
+    // must inherit the original playhead, rate and intent, even for a switch back.
+    let pending: { from: number; resume: boolean; rate: number } | undefined;
     // A remux contains a single audio stream. Open a fresh buffer at the
     // current playhead, retaining the file reader and its range cache.
     const attach = async (index: number, from: number) => {
@@ -273,17 +276,22 @@ export async function playFile(
       },
       async choose(index) {
         if (over.signal.aborted || !choices[index]) return false;
-        if (index === current) return true;
-        const resume = !video.paused;
-        const rate = video.playbackRate;
+        if (!pending && index === current) return true;
+        const choice = pending
+          ? { ...pending }
+          : { from: video.currentTime, resume: !video.paused, rate: video.playbackRate };
+        pending = choice;
         try {
-          await attach(index, video.currentTime);
-          video.playbackRate = rate;
-          if (resume) await video.play().catch(() => {});
-          return true;
+          await attach(index, choice.from);
+          if (pending !== choice || over.signal.aborted) return false;
+          video.playbackRate = choice.rate;
+          if (choice.resume) await video.play().catch(() => {});
+          return pending === choice && !over.signal.aborted;
         } catch {
-          if (!over.signal.aborted) onTrouble();
+          if (pending === choice && !over.signal.aborted) onTrouble();
           return false;
+        } finally {
+          if (pending === choice) pending = undefined;
         }
       },
     });

@@ -68,12 +68,13 @@ export class PlaybackHistoryLedger {
   }
 
   onPaused(positionSeconds: number, durationSeconds: number): void {
+    // A visibility change may repeat a pause after another screen has advanced.
+    if (this.paused && positionSeconds === this.lastPositionSeconds) return;
     this.paused = true;
     this.lastPositionSeconds = positionSeconds;
     this.durationSeconds = durationSeconds;
     this.recordEvent("pause", { positionSeconds, durationSeconds });
     this.checkpoint();
-    this.moved();
   }
 
   onResumed(positionSeconds: number, durationSeconds: number): void {

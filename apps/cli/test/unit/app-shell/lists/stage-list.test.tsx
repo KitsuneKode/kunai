@@ -114,6 +114,13 @@ test("a running action says Opening until it has words of its own", async () => 
   await act(async () => work.resolve());
 });
 
+test("Escape in the same input burst as expand folds Queue without closing", () => {
+  const { calls, press, ui } = open({ queueSheet: true, items: rows(3) });
+  press("\x05", KEYS.escape);
+  expect(ui.lastFrame()).toContain("expand");
+  expect(calls).toEqual([]);
+});
+
 test("Queue expands and folds without losing the selected row, and Ctrl+N removes it", () => {
   const { calls, press, ui } = open({ queueSheet: true, items: rows(3) });
   expect(ui.lastFrame()).toContain("expand");

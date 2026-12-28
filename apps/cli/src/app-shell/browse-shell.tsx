@@ -393,7 +393,7 @@ export function BrowseShell<T>({
 
   const page = useTitlePage<T>({
     mode,
-    shell: { detailsContextFor, openInlineTrailer, onPlayTrailer },
+    shell: { detailsContextFor, openInlineTrailer, onPlayTrailer, idleContext: activeIdleContext },
     // A page or the command list on top takes the place it plays in.
     covered: rootContentSuspended || commandMode,
     onOpen: useCallback(() => {
@@ -737,6 +737,7 @@ export function BrowseShell<T>({
   const opening = onHome && shelves.length === 0 && idleContextStatus !== "loading";
   const openArtwork = useOpenArtwork(mode, { wanted: opening && !offlineMode.active });
   const homeCard = onHome ? shelves[homeAt.shelf]?.cards[homeAt.card] : undefined;
+  const focusCard = details ? details.card : homeCard;
   const homeOption = useMemo(() => homeCard && cardOption<T>(homeCard), [homeCard]);
 
   /** The title a command or a chord acts on right now. */
@@ -790,8 +791,7 @@ export function BrowseShell<T>({
       case "menu": {
         // The lead card is the session's own resume target, which the search
         // phase already holds with its position and provider.
-        const card = details?.card ?? (onHome ? homeCard : undefined);
-        onResolve("menu", card?.id === "continue" ? undefined : value);
+        onResolve("menu", focusCard?.id === "continue" ? undefined : value);
         return true;
       }
       case "download":
@@ -800,10 +800,10 @@ export function BrowseShell<T>({
       case "playlist-add":
         if (!onQueueSelected) return false;
         if (onHome) setHomePosition(homeAt);
-        const queued = (details?.card ?? (onHome ? homeCard : undefined))?.run;
+        const queued = focusCard?.run;
         runMutationWithFeedback(
           () => onQueueSelected(value, queued?.kind === "queued" ? queued.entryId : undefined),
-          `Added ${name} to Up Next`,
+          queuedHere ? `Removed ${name} from Queue` : `Queued ${name}`,
           "Could not update Queue",
         );
         return true;
@@ -944,8 +944,7 @@ export function BrowseShell<T>({
   // Beside the words only where it cannot go behind them.
   const art = backdrop ? undefined : stageArtwork;
   const queuedHere =
-    (details?.card ?? (onHome ? homeCard : undefined))?.run.kind === "queued" ||
-    Boolean(focusOption && isQueued?.(focusOption.value));
+    focusCard?.run.kind === "queued" || Boolean(focusOption && isQueued?.(focusOption.value));
   const titlePage = useTitlePageView<T>(page, {
     can: {
       play: true,
