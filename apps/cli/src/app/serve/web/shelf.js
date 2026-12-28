@@ -208,11 +208,12 @@ export async function showShelf(view, signal) {
   );
   try {
     /** @type {PhoneShelf} */
-    const { saved, favorites = [], queue = [], watched } = await ask(
-      "/api/shelf",
-      undefined,
-      signal,
-    );
+    const {
+      saved,
+      favorites = [],
+      queue = [],
+      watched,
+    } = await ask("/api/shelf", undefined, signal);
     if (signal.aborted) return;
     const queueSection = h("section", { class: "row" });
     if (queue.length > 0) drawQueue([...queue], queueSection);

@@ -262,7 +262,10 @@ export async function playInPieces(
         .map(({ index, height, bitrate }) => {
           const base = height > 0 ? `${height}p` : `Level ${index + 1}`;
           const dup = (counts.get(height) ?? 0) > 1 && bitrate > 0;
-          return { index, label: dup ? `${base} (${(bitrate / 1_000_000).toFixed(1)} Mbps)` : base };
+          return {
+            index,
+            label: dup ? `${base} (${(bitrate / 1_000_000).toFixed(1)} Mbps)` : base,
+          };
         });
     },
     get selected() {

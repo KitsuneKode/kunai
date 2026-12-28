@@ -170,7 +170,11 @@ function renderChips(chips, ctx) {
           "button",
           {
             type: "button",
-            class: ["chip", chip.excluded ? "excluded" : "", chip.caveat ? "caveat" : ""]
+            class: [
+              "chip",
+              chip.excluded ? "excluded" : "",
+              chip.caveat === "ignored" ? "ignored" : chip.caveat ? "caveat" : "",
+            ]
               .filter(Boolean)
               .join(" "),
             "aria-label": chip.caveat
@@ -193,10 +197,17 @@ function renderChips(chips, ctx) {
               );
             },
           },
-          chip.label,
+          h("span", { class: "chip-text" }, chip.label),
+          chip.caveat === "partly ignored"
+            ? h("span", { class: "chip-caveat small" }, "partly")
+            : null,
           icon("failed"),
         ),
       ),
+    ),
+    h(
+      "div",
+      { class: "chips-actions" },
       h(
         "button",
         {

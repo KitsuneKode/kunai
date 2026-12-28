@@ -47,9 +47,11 @@ async function start(
     },
     writeString: (path: string, value: string) => kept.set(path, value),
     write: (path: string, value: Kept) => kept.set(path, value.toRawString()),
+    remove: (path: string) => kept.delete(path),
     move: (from: string, to: string) => {
       const found = kept.get(from);
       if (found === undefined) throw new Error(`missing ${from}`);
+      if (kept.has(to)) throw new Error(`exists ${to}`);
       kept.set(to, found);
       kept.delete(from);
     },
@@ -158,10 +160,12 @@ test("an interrupted update leaves the working files intact", async () => {
       if (path.endsWith("Kunai.js.new")) throw new Error("disk full");
       kept.set(path, value.toRawString());
     },
+    remove: (path: string) => kept.delete(path),
     move: (from: string, to: string) => {
       moved.push(`${from}->${to}`);
       const found = kept.get(from);
       if (found === undefined) throw new Error(`missing ${from}`);
+      if (kept.has(to)) throw new Error(`exists ${to}`);
       kept.set(to, found);
       kept.delete(from);
     },
@@ -221,7 +225,9 @@ test("iPhone allows supported trailer hosts and reports unsupported links", asyn
     },
     writeString: (path: string, value: string) => kept.set(path, value),
     write: (path: string, value: Kept) => kept.set(path, value.toRawString()),
+    remove: (path: string) => kept.delete(path),
     move: (from: string, to: string) => {
+      if (kept.has(to)) throw new Error(`exists ${to}`);
       kept.set(to, kept.get(from) ?? "");
       kept.delete(from);
     },
@@ -264,4 +270,64 @@ test("iPhone allows supported trailer hosts and reports unsupported links", asyn
     "https://m.youtube.com/watch?v=abc",
   ]);
   expect(replies.some((line) => line.includes("kunai.fail(4,"))).toBe(true);
+});
+
+test("stopping between removing the old file and moving .new still leaves a usable copy", async () => {
+  const first = await start(site(5, "five"));
+  const kept = new Map(first.kept);
+  const files = {
+    documentsDirectory: () => "/d",
+    joinPath: (a: string, b: string) => `${a}/${b}`,
+    fileExists: (path: string) => path === "/d/kunai" || kept.has(path),
+    readString: (path: string) => kept.get(path),
+    read: (path: string) => {
+      const found = kept.get(path);
+      return found === undefined ? undefined : data(text(found));
+    },
+    writeString: (path: string, value: string) => kept.set(path, value),
+    write: (path: string, value: Kept) => kept.set(path, value.toRawString()),
+    remove: (path: string) => kept.delete(path),
+    move: (from: string, to: string) => {
+      if (kept.has(to)) throw new Error(`exists ${to}`);
+      if (to === "/d/kunai/page.html") throw new Error("stopped midway");
+      const found = kept.get(from);
+      if (found === undefined) throw new Error(`missing ${from}`);
+      kept.set(to, found);
+      kept.delete(from);
+    },
+    isFileStoredIniCloud: () => false,
+  };
+  const served: Record<string, string> = site(6, "six");
+  const context = vm.createContext({
+    config: { runsInWidget: false },
+    module: { filename: "/d/Kunai.js" },
+    FileManager: { local: () => files },
+    Data: {
+      fromBase64String: (value: string) => data(Uint8Array.fromBase64(value)),
+      fromString: (value: string) => data(text(value)),
+    },
+    Request: class {
+      response = { statusCode: 200 };
+      constructor(readonly url: string) {}
+      load() {
+        const found = served[this.url.split("/").at(-1) ?? ""];
+        if (found === undefined) this.response.statusCode = 404;
+        return Promise.resolve(data(text(found ?? "")));
+      }
+    },
+    WebView: class {
+      loadHTML = () => Promise.resolve();
+      present = () => new Promise((done) => setImmediate(done));
+      evaluateJavaScript = (code: string) =>
+        code.includes("kunai.next") ? new Promise(() => {}) : Promise.reject(new Error("closed"));
+    },
+    Timer: { schedule: (_: number, __: boolean, done: () => void) => done() },
+    Script: { complete: () => {} },
+  });
+  await vm.runInContext(`(async () => {${script}\n})()`, context);
+  expect(kept.has("/d/kunai/page.html")).toBe(false);
+  expect(kept.get("/d/kunai/page.html.new")).toBe("six");
+  // Next start recovers directly from page.html.new without failing.
+  const next = await start({}, kept);
+  expect(next).toMatchObject({ failed: "", shown: ["six"] });
 });

@@ -7,9 +7,9 @@
 import { dismiss, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
 import { drawing, settle } from "./places.js";
-import { problem } from "./states.js";
 import { SLEEP_OPTIONS } from "./sleep.js";
 import { openSources } from "./sources.js";
+import { problem } from "./states.js";
 import { quality, soundtrack } from "./stream.js";
 import { ask, inside } from "./talk.js";
 
@@ -46,11 +46,12 @@ export const languageName = (language) => {
  * @param {string} chosen
  * @param {readonly (readonly [string, string])[]} options
  * @param {(value: string) => unknown} change Answers false when it was not kept.
+ * @param {string} [ariaLabel]
  */
-export function choice(label, chosen, options, change) {
+export function choice(label, chosen, options, change, ariaLabel = label) {
   const select = h(
     "select",
-    { "aria-label": label },
+    { "aria-label": ariaLabel },
     ...options.map(([value, name]) => h("option", { value }, name)),
   );
   select.value = chosen;
@@ -173,48 +174,84 @@ export async function showSettings(view, signal) {
       "Clear watch history",
     );
     body.replaceChildren(
-      h("h2", {}, "Quality"),
-      choice("Film quality", now.movieQuality, QUALITIES, (value) =>
-        save({ movieQuality: /** @type {PhoneSettings["movieQuality"]} */ (value) }),
-      ),
-      choice("Series quality", now.seriesQuality, QUALITIES, (value) =>
-        save({ seriesQuality: /** @type {PhoneSettings["seriesQuality"]} */ (value) }),
-      ),
-      choice("Anime quality", now.animeQuality, QUALITIES, (value) =>
-        save({ animeQuality: /** @type {PhoneSettings["animeQuality"]} */ (value) }),
-      ),
-      h("h2", {}, "Language"),
-      choice("Film audio", now.movieAudio, audioOptions(now.movieAudio), (movieAudio) =>
-        save({ movieAudio }),
-      ),
-      choice("Series audio", now.seriesAudio, audioOptions(now.seriesAudio), (seriesAudio) =>
-        save({ seriesAudio }),
+      h("h2", {}, "Films"),
+      choice(
+        "Quality",
+        now.movieQuality,
+        QUALITIES,
+        (value) => save({ movieQuality: /** @type {PhoneSettings["movieQuality"]} */ (value) }),
+        "Film quality",
       ),
       choice(
-        "Anime audio",
+        "Audio",
+        now.movieAudio,
+        audioOptions(now.movieAudio),
+        (movieAudio) => save({ movieAudio }),
+        "Film audio",
+      ),
+      choice(
+        "Subtitles",
+        now.movieSubtitles,
+        subtitleOptions(now.movieSubtitles),
+        (value) => save({ movieSubtitles: value }),
+        "Film subtitles",
+      ),
+      h("h2", {}, "Series"),
+      choice(
+        "Quality",
+        now.seriesQuality,
+        QUALITIES,
+        (value) => save({ seriesQuality: /** @type {PhoneSettings["seriesQuality"]} */ (value) }),
+        "Series quality",
+      ),
+      choice(
+        "Audio",
+        now.seriesAudio,
+        audioOptions(now.seriesAudio),
+        (seriesAudio) => save({ seriesAudio }),
+        "Series audio",
+      ),
+      choice(
+        "Subtitles",
+        now.seriesSubtitles,
+        subtitleOptions(now.seriesSubtitles),
+        (value) => save({ seriesSubtitles: value }),
+        "Series subtitles",
+      ),
+      h("h2", {}, "Anime"),
+      choice(
+        "Quality",
+        now.animeQuality,
+        QUALITIES,
+        (value) => save({ animeQuality: /** @type {PhoneSettings["animeQuality"]} */ (value) }),
+        "Anime quality",
+      ),
+      choice(
+        "Audio",
         now.animeAudio,
         [
           ["original", "Japanese"],
           ["dub", "English dub"],
         ],
         (audio) => save({ animeAudio: audio === "dub" ? "dub" : "original" }),
-      ),
-      choice("Film subtitles", now.movieSubtitles, subtitleOptions(now.movieSubtitles), (value) =>
-        save({ movieSubtitles: value }),
+        "Anime audio",
       ),
       choice(
-        "Series subtitles",
-        now.seriesSubtitles,
-        subtitleOptions(now.seriesSubtitles),
-        (value) => save({ seriesSubtitles: value }),
+        "Subtitles",
+        now.animeSubtitles,
+        subtitleOptions(now.animeSubtitles),
+        (value) => save({ animeSubtitles: value }),
+        "Anime subtitles",
       ),
-      choice("Anime subtitles", now.animeSubtitles, subtitleOptions(now.animeSubtitles), (value) =>
-        save({ animeSubtitles: value }),
-      ),
-      choice("Anime titles", now.animeTitlePreference, ANIME_TITLES, (value) =>
-        save({
-          animeTitlePreference: /** @type {PhoneSettings["animeTitlePreference"]} */ (value),
-        }),
+      choice(
+        "Titles",
+        now.animeTitlePreference,
+        ANIME_TITLES,
+        (value) =>
+          save({
+            animeTitlePreference: /** @type {PhoneSettings["animeTitlePreference"]} */ (value),
+          }),
+        "Anime titles",
       ),
       h("h2", {}, "Playback"),
       toggle("Play the next episode", "Starts by itself when one ends", now.autoNext, (autoNext) =>
@@ -251,11 +288,7 @@ export async function showSettings(view, signal) {
         (skipRecapEpisodes) => save({ skipRecapEpisodes }),
       ),
       h("h2", {}, "Sources"),
-      h(
-        "button",
-        { class: "quiet", type: "button", click: openSources },
-        "Manage sources",
-      ),
+      h("button", { class: "quiet", type: "button", click: openSources }, "Manage sources"),
       h("h2", {}, "History"),
       clearButton,
       said,

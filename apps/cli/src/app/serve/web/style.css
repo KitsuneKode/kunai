@@ -1617,6 +1617,10 @@ body.pairing {
   font-variant-numeric: tabular-nums;
 }
 .chips-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
   min-width: 0;
   margin-top: calc(-1 * var(--s1));
 }
@@ -1625,6 +1629,13 @@ body.pairing {
   flex-wrap: wrap;
   gap: var(--s2);
   align-items: center;
+  min-width: 0;
+}
+.chips-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  flex: none;
 }
 .chip {
   display: inline-flex;
@@ -1652,9 +1663,19 @@ body.pairing {
 .chip.excluded .icon {
   color: var(--bad);
 }
-.chip.caveat {
+.chip.caveat,
+.chip.ignored {
   border-style: dashed;
+  background: var(--ground);
   color: var(--dim);
+}
+.chip.ignored .chip-text {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+.chip-caveat {
+  color: var(--dim);
+  font-weight: 500;
 }
 .chip-action {
   display: inline-flex;
@@ -1949,6 +1970,14 @@ body.pairing {
     gap: var(--s2);
     padding-block: var(--s2);
   }
+  .chips-bar {
+    flex-wrap: nowrap;
+  }
+  .chips-bar .chips-list {
+    flex: 1;
+    min-width: 0;
+    mask-image: linear-gradient(90deg, black 92%, transparent);
+  }
   .chips-bar .chips-list,
   .sheet-chips {
     flex-wrap: nowrap;
@@ -2069,17 +2098,22 @@ body.pairing {
   align-items: center;
   justify-content: space-between;
   gap: var(--s2);
+  padding: 0 var(--edge);
   margin-bottom: var(--s2);
 }
 .section-head h2 {
   margin: 0;
+  padding: 0;
 }
 .queue-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0 var(--edge);
   display: grid;
   gap: var(--s2);
+}
+.queue-list + .bad {
+  padding: var(--s2) var(--edge) 0;
 }
 .queue-row {
   display: flex;
@@ -2113,26 +2147,17 @@ body.pairing {
 .queue-remove {
   color: var(--dim);
 }
-.episode {
-  flex-direction: column;
-  align-items: stretch;
-  padding-right: 0;
-}
-.episode-top {
-  display: flex;
-  align-items: center;
-  padding-right: calc(var(--edge) - var(--s2));
-}
-.episode-extra {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 var(--edge) var(--s2);
-}
 .episode-bulk {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
   margin: var(--s2) var(--edge);
+}
+.episode-bulk .quiet[disabled] {
+  opacity: 0.72;
+}
+.episode-bulk .quiet[aria-pressed="true"] .icon {
+  color: var(--ok);
 }
 .undo-bar {
   display: flex;
@@ -2145,8 +2170,16 @@ body.pairing {
   background: var(--raised);
   border: 1px solid var(--line);
 }
-.upto {
-  min-height: var(--target);
-  font-size: var(--caption);
-  padding-inline: var(--s3);
+.upto-list {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--edge) 0;
+}
+.upto-choice {
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+.upto-choice .icon {
+  color: var(--ok);
 }

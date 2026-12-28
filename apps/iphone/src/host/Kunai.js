@@ -25,10 +25,11 @@ const CLOSING_MS = 4_000;
 
 if (!files.fileExists(folder)) files.createDirectory(folder, true);
 
-/** Puts the new copy beside the old one first, so closing half-way never costs the file. */
+/** Writes the new copy beside the old one first; Scriptable's move refuses to overwrite. */
 function replace(manager, path, data) {
   const next = `${path}.new`;
   manager.write(next, data);
+  if (manager.fileExists(path)) manager.remove(path);
   manager.move(next, path);
 }
 
@@ -74,9 +75,10 @@ async function update() {
     (await download("kunai.signed")).toRawString(),
     check,
   );
+  const savedNumber = kept("number.txt");
   const have =
-    files.fileExists(at("page.html")) && files.fileExists(at("number.txt"))
-      ? Number(files.readString(at("number.txt")))
+    (files.fileExists(at("page.html")) || files.fileExists(at("page.html.new"))) && savedNumber
+      ? Number(savedNumber.toRawString())
       : 0;
   if (number <= have) return;
   const [page, script] = [await download("page.html"), await download("Kunai.js")];

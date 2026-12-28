@@ -37,11 +37,7 @@ async function load(body) {
  * @param {string} [notice]
  */
 function render(body, data, notice) {
-  const said = h(
-    "p",
-    { class: notice ? "ok small" : "bad small", role: "status" },
-    notice ?? "",
-  );
+  const said = h("p", { class: notice ? "ok small" : "bad small", role: "status" }, notice ?? "");
   /** @param {Record<string, unknown>} change @param {string} [okText] */
   const send = async (change, okText) => {
     said.className = "small";

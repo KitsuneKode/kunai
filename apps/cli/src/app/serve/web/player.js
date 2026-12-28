@@ -10,9 +10,9 @@ import { around, episodeList, marksOf } from "./episodes.js";
 import { present, sheet, dismissAbove } from "./layers.js";
 import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { playbackChoices } from "./settings.js";
+import { createSleepTimer } from "./sleep.js";
 import { askedList, playbackPanel } from "./states.js";
 import { steady } from "./steady.js";
-import { createSleepTimer } from "./sleep.js";
 import {
   canHelp,
   loadTrack,
@@ -765,16 +765,12 @@ async function offerNext() {
   const stopAfter = sleep.consumeStopAfterCurrent();
   const shouldAutoNext = !stopAfter && Boolean((mine.outside ?? mine.play)?.autoNext);
   const label = () => {
-    button.textContent = shouldAutoNext
-      ? `Play ${code(next)} (${left})`
-      : `Play ${code(next)}`;
+    button.textContent = shouldAutoNext ? `Play ${code(next)} (${left})` : `Play ${code(next)}`;
   };
   label();
   playing.prepend(button);
   if (stopAfter) {
-    playing.prepend(
-      h("p", { class: "small dim", role: "status" }, "Stopped after this episode."),
-    );
+    playing.prepend(h("p", { class: "small dim", role: "status" }, "Stopped after this episode."));
   }
   if (!shouldAutoNext) return;
   countdown = setInterval(() => {
