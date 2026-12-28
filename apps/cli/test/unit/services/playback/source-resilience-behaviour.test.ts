@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { orderFallbackProviders } from "@/app/playback/playback-provider-fallback";
 import type { EpisodeInfo, StreamInfo, TitleInfo } from "@/domain/types";
 import type { CacheStore } from "@/services/persistence/CacheStore";
+import { materializeHlsManifestForPlayback } from "@/services/playback/hls-manifest-materializer";
 import { PlaybackResolveService } from "@/services/playback/PlaybackResolveService";
 import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
 import {
@@ -12,7 +13,7 @@ import {
 } from "@/services/playback/published-check";
 import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
 import { createProviderEngine, defineProviderManifest, type CoreProviderModule } from "@kunai/core";
-import { resolveDirectStreamSource } from "@kunai/providers";
+import { inspectPlaybackPlaylist, resolveDirectStreamSource } from "@kunai/providers";
 import type { ProviderHealth, ProviderId } from "@kunai/types";
 
 const TITLE: TitleInfo = { id: "438631", name: "Dune", type: "movie", year: "2021" };
@@ -225,12 +226,13 @@ describe("source resilience behaviour (fake sites + real verifyCandidateStream)"
       providerHealth: health,
     });
 
-    // Play 1 & Play 2: Site A's API + probe pass, so resolve records success,
+    // Site A resolves on both the initial start and a deliberate retry,
     // then mpv rejects the clip (e.g. 15s placeholder notice) and records a
     // player-side stream failure.
     for (let play = 1; play <= 2; play += 1) {
       const out = await service.resolve({
         title: { ...TITLE, id: String(100 + play) },
+        keepPrimaryFirst: play === 2,
         episode: EPISODE,
         mode: "series",
         providerId: "site-a",
@@ -244,6 +246,20 @@ describe("source resilience behaviour (fake sites + real verifyCandidateStream)"
         survived: false,
         at: nowIso(),
       });
+      if (play === 1) {
+        const next = await service.resolve({
+          title: { ...TITLE, id: "101" },
+          episode: EPISODE,
+          mode: "series",
+          providerId: "site-a",
+          audioPreference: "original",
+          subtitlePreference: "none",
+          signal: new AbortController().signal,
+        });
+        // A fresh cached answer from the failed provider must not take the lead.
+        expect(next.providerId).toBe("site-b");
+        expect(next.stream?.url).toBe(sites["site-b"].streamUrl);
+      }
     }
 
     // Two player failures dropped streamSurvivalRate to 0.35 -> degraded, even
@@ -415,4 +431,91 @@ describe("source resilience behaviour (fake sites + real verifyCandidateStream)"
     });
     expect(resolveEffectiveProviderHealth(health.get("site-a"))?.effectiveStatus).toBe("healthy");
   });
+});
+
+test("playback consumes the exact playlist read for verification just once", async () => {
+  const site = { apiUrl: "https://a.invalid/api", streamUrl: "https://a.invalid/movie.m3u8" };
+  const { fetchImpl, hits } = createFakeSitesFetch({ site });
+  const first = createFakeSiteModule("a", site);
+  const engine = createProviderEngine({
+    modules: [
+      {
+        ...first,
+        async resolve(input, context) {
+          await inspectPlaybackPlaylist(context, {
+            masterUrl: site.streamUrl,
+            signal: context.signal,
+          });
+          return first.resolve(input, context);
+        },
+      },
+      createFakeSiteModule("b", site),
+    ],
+    fetch: { runtime: "direct-http", fetch: fetchImpl, probeFetch: fetchImpl },
+    hedgeDelayMs: 650,
+    maxAttempts: 1,
+  });
+  const service = new PlaybackResolveService({ engine, cacheStore: createMemoryCache() });
+  const resolve = (id: string) =>
+    service.resolve({
+      title: { ...TITLE, id },
+      episode: EPISODE,
+      mode: "series",
+      providerId: "a",
+      audioPreference: "original",
+      subtitlePreference: "none",
+      signal: new AbortController().signal,
+    });
+  const original = globalThis.fetch;
+  const reads: string[] = [];
+  globalThis.fetch = Object.assign(
+    async () => {
+      reads.push("refetch");
+      return new Response("refused", { status: 403 });
+    },
+    { preconnect: original.preconnect },
+  );
+  try {
+    const { stream } = await resolve("1");
+    if (!stream) throw new Error("no stream");
+    expect(hits.filter((url) => url === site.streamUrl)).toHaveLength(1);
+    expect(hits.some((url) => url.endsWith("seg0.ts"))).toBe(true);
+    const firstPlay = await materializeHlsManifestForPlayback(stream);
+    await firstPlay?.cleanup();
+    expect(firstPlay).not.toBeNull();
+    expect(reads).toHaveLength(0);
+    expect(await materializeHlsManifestForPlayback(stream)).toBeNull();
+    const next = await resolve("2");
+    if (!next.stream) throw new Error("no stream");
+    expect(
+      await materializeHlsManifestForPlayback({
+        ...next.stream,
+        headers: { Referer: "https://other.invalid/" },
+      }),
+    ).toBeNull();
+    expect(reads).toHaveLength(2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("recovery keeps the person's configured backups ahead of a faster one", () => {
+  const providerHealth = createHealthStore([
+    {
+      providerId: "second",
+      status: "healthy",
+      checkedAt: new Date().toISOString(),
+      medianResolveMs: 200,
+    },
+  ]);
+  const backups = [{ metadata: { id: "first" } }, { metadata: { id: "second" } }];
+  expect(
+    orderFallbackProviders(
+      {
+        providerHealth,
+        config: { providerPriority: ["first", "second"], animeProviderPriority: [] },
+      },
+      backups,
+    ),
+  ).toEqual(backups);
 });

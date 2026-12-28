@@ -33,7 +33,9 @@ const STATUS_RANK: Record<EffectiveProviderHealthStatus, number> = {
 export function orderProviderCandidates(
   candidates: readonly ProviderId[],
   health: Readonly<Record<string, EffectiveProviderHealth | undefined>>,
+  priority: readonly string[] = [],
 ): readonly ProviderId[] {
+  const ranked = new Set(priority);
   return [...candidates]
     .map((providerId, configuredIndex) => ({ providerId, configuredIndex }))
     .sort((left, right) => {
@@ -44,6 +46,14 @@ export function orderProviderCandidates(
       const rightRank = STATUS_RANK[rightHealth?.effectiveStatus ?? "unknown"];
       if (leftRank !== rightRank) return leftRank - rightRank;
 
+      // The caller already applied the configured order. Use speed only
+      // within the unlisted tail, such as newly installed sources.
+      if (ranked.has(left.providerId) || ranked.has(right.providerId)) {
+        return (
+          Number(ranked.has(right.providerId)) - Number(ranked.has(left.providerId)) ||
+          left.configuredIndex - right.configuredIndex
+        );
+      }
       // Unmeasured providers sort after measured ones rather than ahead of
       // them: an unknown latency is not evidence of speed.
       const leftMs = leftHealth?.stored?.medianResolveMs ?? Number.POSITIVE_INFINITY;

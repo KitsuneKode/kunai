@@ -17,7 +17,7 @@
   "apps/cli/src/services/diagnostics/diagnostics-insight.ts": 979,
   "apps/cli/src/services/download/DownloadService.ts": 2937,
   "apps/cli/src/services/persistence/ConfigServiceImpl.ts": 1376,
-  "apps/cli/src/services/playback/PlaybackResolveService.ts": 1187,
+  "apps/cli/src/services/playback/PlaybackResolveService.ts": 1179,
   "apps/cli/src/services/playback/PlaybackSourceInventoryProjection.ts": 1081,
   "apps/cli/src/services/presence/PresenceServiceImpl.ts": 906,
   "apps/cli/src/services/sync/SyncService.ts": 883,
@@ -27,9 +27,8 @@
   "packages/providers/src/miruro/direct.ts": 1935,
   "packages/providers/src/movy/direct.ts": 901,
   "packages/providers/src/rivestream/direct.ts": 1270,
-  "packages/providers/src/shared/stream-reachability.ts": 846,
   "packages/storage/src/migrations.ts": 1240,
   "packages/storage/src/repositories/download-jobs.ts": 1148,
   "packages/storage/src/repositories/history.ts": 1048,
-  "packages/types/src/index.ts": 870
+  "packages/types/src/index.ts": 869
 }

@@ -17,6 +17,7 @@ export type ProviderCandidatePlannerModule = {
 
 export type ProviderCandidatePlannerInput = {
   readonly primaryProviderId: ProviderId;
+  readonly configuredPriority?: readonly string[];
   readonly mediaKind: MediaKind;
   readonly recoveryMode: RecoveryMode;
   readonly modules: readonly ProviderCandidatePlannerModule[];
@@ -63,6 +64,17 @@ export type ProviderCandidatePlan = {
   readonly orderNote?: string;
 };
 
+// One failure changes the next start briefly without declaring a source down.
+const RECENT_FAILURE_MS = 5 * 60_000;
+export function justFailed(health: ProviderHealth | undefined, now = new Date()) {
+  if (!health) return false;
+  const recent = (at?: string) => now.getTime() - Date.parse(at ?? "") < RECENT_FAILURE_MS;
+  return (
+    ((health.consecutiveFailures ?? 0) > 0 && recent(health.checkedAt)) ||
+    (health.lastStreamFailed === true && recent(health.streamObservedAt))
+  );
+}
+
 /** How long what this machine saw outranks the published check. */
 const LOCAL_EVIDENCE_MS = 3 * 24 * 60 * 60 * 1_000;
 
@@ -80,6 +92,8 @@ export function resolveEffectiveHealthWithPublished(
   now: Date = new Date(),
 ): EffectiveProviderHealth | undefined {
   const effective = resolveEffectiveProviderHealth(stored, now);
+  if (effective?.effectiveStatus === "healthy" && justFailed(stored, now))
+    return { ...effective, effectiveStatus: "degraded" };
   if (!publishedCheck || publishedCheck.check.get(providerId) !== false) return effective;
   const localMs = stored?.checkedAt ? Date.parse(stored.checkedAt) : Number.NaN;
   if (now.getTime() - localMs < LOCAL_EVIDENCE_MS) return effective;
@@ -156,7 +170,11 @@ export function planProviderCandidates(
     };
   }
 
-  const fallbacks = orderProviderCandidates(compatibleFallbackIds, effectiveHealthById);
+  const fallbacks = orderProviderCandidates(
+    compatibleFallbackIds,
+    effectiveHealthById,
+    input.configuredPriority,
+  );
   const primary = input.primaryProviderId;
   const name = (id: ProviderId) => input.nameOf?.(id) ?? id;
   if (input.keepPrimaryFirst === true || fallbacks.length === 0) {
@@ -172,7 +190,8 @@ export function planProviderCandidates(
   const suggested =
     input.suggestion &&
     (input.suggestion.providerId ?? primary) === primary &&
-    fallbacks.includes(input.suggestion.suggestedProviderId)
+    fallbacks.includes(input.suggestion.suggestedProviderId) &&
+    !justFailed(effectiveHealthById[input.suggestion.suggestedProviderId]?.stored, nowDate)
       ? input.suggestion.suggestedProviderId
       : undefined;
   // The selected provider normally leads. While its health is `down` it goes

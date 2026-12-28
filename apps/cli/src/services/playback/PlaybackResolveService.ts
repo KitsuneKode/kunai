@@ -51,7 +51,7 @@ import type {
 import { resolveEffectiveProviderHealth } from "./provider-health-policy";
 import { orderAfterFailedStart } from "./provider-ordering";
 import { resolveProviderTotalDeadlineMs } from "./provider-resolve-budget-policy";
-import { planProviderCandidates } from "./ProviderCandidatePlanner";
+import { justFailed, planProviderCandidates } from "./ProviderCandidatePlanner";
 import type { ProviderEndpointHealthService } from "./ProviderEndpointHealthService";
 import { peekPublishedCheck } from "./published-check";
 import { recordSourceOutcome } from "./record-source-outcome";
@@ -329,7 +329,8 @@ export class PlaybackResolveService {
     const mayReplay = (id = input.providerId) =>
       isAdmitted(id) &&
       (automatic
-        ? !failedProducers.has(id)
+        ? !failedProducers.has(id) &&
+          (input.ignoreProviderHealth || !justFailed(this.deps.providerHealth?.get(id)))
         : resolveProviderId(id) === resolveProviderId(input.providerId));
 
     if (
@@ -557,11 +558,14 @@ export class PlaybackResolveService {
         : typeof this.deps.titleProviderHealth?.getSwitchSuggestion === "function"
           ? this.deps.titleProviderHealth.getSwitchSuggestion(input.title.id, input.providerId)
           : null;
+    const priority = this.deps.getProviderPriority?.();
     const candidatePlan = planProviderCandidates({
+      configuredPriority:
+        input.mode === "anime" ? priority?.animeProviderPriority : priority?.providerPriority,
       primaryProviderId: input.providerId,
       mediaKind: resolveInput.mediaKind,
       recoveryMode,
-      modules: this.getPriorityOrderedModules(input.excludeStremioAddons === true),
+      modules: orderedModules,
       getProviderHealth:
         input.ignoreProviderHealth === true
           ? undefined
@@ -569,7 +573,7 @@ export class PlaybackResolveService {
       publishedCheck: input.ignoreProviderHealth === true ? null : peekPublishedCheck(),
       ignoreProviderHealth: input.ignoreProviderHealth,
       suggestion: titleSuggestion,
-      keepPrimaryFirst: input.keepPrimaryFirst,
+      keepPrimaryFirst: Boolean(pinned),
       nameOf: (id) => this.deps.engine.getManifest(id)?.displayName ?? id,
     });
     const recoveryDecision = decideRecovery({
@@ -664,48 +668,44 @@ export class PlaybackResolveService {
             (s) => !isBlockedStreamUrl(s.url ?? s.deferredLocator, input.blockedStreamUrls),
           )
       : undefined;
-    let engineResult = await this.deps.engine.resolveWithFallback(
+    const engineResult = await this.deps.engine.resolveWithFallback(
       resolveInput,
       compatibleIds,
       resolveSignal,
       (event) => input.onEvent?.({ type: "provider-engine-event", event }),
       acceptResult,
+      Boolean(pinned),
     );
-    const emitAttempts = (
-      attempts: readonly ProviderEngineResolveAttempt[],
-      offset = 0,
-      maxAttempts = compatibleIds.length,
-    ) => {
-      attempts.forEach((attempt, index) => {
-        const attemptedName =
-          this.deps.engine.getManifest(attempt.providerId)?.displayName ?? attempt.providerId;
+    const maxAttempts = compatibleIds.length;
+    engineResult.attempts.forEach((attempt, index) => {
+      const attemptedName =
+        this.deps.engine.getManifest(attempt.providerId)?.displayName ?? attempt.providerId;
+      input.onEvent?.({
+        type: "attempt",
+        providerId: attempt.providerId,
+        providerName: attemptedName,
+        attempt: index + 1,
+        maxAttempts,
+      });
+      const failure = attempt.failure ?? attempt.result?.failures[0];
+      if (failure) {
         input.onEvent?.({
-          type: "attempt",
+          type: "failure",
           providerId: attempt.providerId,
           providerName: attemptedName,
-          attempt: offset + index + 1,
+          attempt: index + 1,
           maxAttempts,
+          issue: classifyProviderFailure(failure).failureClass,
+          retryable: failure.retryable,
         });
-        const failure = attempt.failure ?? attempt.result?.failures[0];
-        if (failure) {
-          input.onEvent?.({
-            type: "failure",
-            providerId: attempt.providerId,
-            providerName: attemptedName,
-            attempt: offset + index + 1,
-            maxAttempts,
-            issue: classifyProviderFailure(failure).failureClass,
-            retryable: failure.retryable,
-          });
-        }
-      });
-    };
-    emitAttempts(engineResult.attempts);
+      }
+    });
+
     let resolvedStream: StreamInfo | null = null;
     if (engineResult.result) {
       const resolvedProviderId = engineResult.providerId ?? input.providerId;
       const selection = providerScopedSelection(input, resolvedProviderId);
-      const candidateStream = providerResolveResultToStreamInfo({
+      resolvedStream = providerResolveResultToStreamInfo({
         result: engineResult.result,
         title: input.title.name,
         subtitlePreference: input.subtitlePreference,
@@ -713,14 +713,6 @@ export class PlaybackResolveService {
         selectedStreamId: selection.selectedStreamId,
         blockedStreamUrls: input.blockedStreamUrls,
       });
-
-      if (candidateStream) {
-        // Fresh provider results go straight to mpv. Immediate playback failure is
-        // already classified as a dead stream by PlaybackPhase, which records the
-        // URL in the episode/provider ledger, invalidates caches, and re-enters
-        // resolution with blockedStreamUrls so this candidate cannot loop.
-        resolvedStream = candidateStream;
-      }
     }
     const providerTimeline = buildProviderTimeline(
       engineResult,
