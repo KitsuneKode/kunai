@@ -18,6 +18,7 @@ import {
   sanitizeSavedFilterName,
   validateSavedFilterQuery,
 } from "./phone-filters";
+import type { createPhoneFollowing } from "./phone-following";
 import type { PhoneLibrary } from "./phone-library";
 import type { PhonePlayback, PhoneRequest } from "./phone-playback";
 import type { PhoneShelf } from "./phone-shelf";
@@ -31,8 +32,10 @@ import type {
   PhoneEpisode,
   PhoneError,
   PhoneFilters,
+  PhoneFollowState,
   PhoneHome,
   PhoneMarks,
+  PhoneNotifications,
   PhonePlay,
   PhoneProgress,
   PhoneQueueItem,
@@ -60,6 +63,7 @@ type Answer =
   | PhoneFilters
   | PhoneCategories
   | PhoneCalendar
+  | PhoneNotifications
   | PhoneTitle
   | PhonePlay
   | PhoneElsewhere
@@ -77,6 +81,7 @@ type Answer =
   | { readonly queue: readonly PhoneQueueItem[] }
   | { readonly skips: readonly PhoneSkip[] }
   | { readonly done: true; readonly undoId?: string; readonly count?: number }
+  | { readonly state: PhoneFollowState }
   | { readonly finished: boolean }
   | { readonly paired: true };
 
@@ -115,6 +120,7 @@ export const refuse = (error: string, status: number, extra: Partial<PhoneError>
 const CHANGES: ReadonlySet<string> = new Set([
   "/api/save",
   "/api/favorite",
+  "/api/follow",
   "/api/queue",
   "/api/watched",
   "/api/watched-bulk",
@@ -171,6 +177,7 @@ export type PhoneAnswersDeps = {
   };
   readonly savedFilters?: PhoneSavedFiltersStore;
   readonly calendar?: ReturnType<typeof createPhoneCalendar>;
+  readonly following?: ReturnType<typeof createPhoneFollowing>;
 };
 
 /**
@@ -226,6 +233,10 @@ export function createPhoneAnswers(
         if (!deps.calendar) return refuse("Not found.", 404);
         const tab = parseCalendarTab(url.searchParams.get("tab"));
         return json(await deps.calendar(tab, signal));
+      }
+      case "/api/notifications": {
+        if (!deps.following) return refuse("Not found.", 404);
+        return json(deps.following.list());
       }
       case "/api/saved-filters": {
         const rawLane = url.searchParams.get("lane");
@@ -367,7 +378,13 @@ export function createPhoneAnswers(
     const known = library.known(text(body.key) ?? "");
     if (!known) return refuse(NOT_FOUND, 404);
     if (pathname === "/api/forget") shelf.forget(known);
-    else if (pathname === "/api/watched-bulk") {
+    else if (pathname === "/api/follow") {
+      if (!deps.following) return refuse("Not found.", 404);
+      const state = body.state;
+      if (state !== "following" && state !== "muted" && state !== "implicit")
+        return refuse(BAD_REQUEST, 400);
+      return json({ state: deps.following.setFollow(known, state) });
+    } else if (pathname === "/api/watched-bulk") {
       const scope = body.scope;
       const season = whole(body.season, 0);
       if (season === undefined || !shelf.markBulk) return refuse(BAD_REQUEST, 400);
@@ -489,6 +506,13 @@ export function createPhoneAnswers(
         return json({ done: true });
       }
       if (pathname === "/api/ready") return ready(device, body, signal);
+      if (pathname === "/api/notifications/read") {
+        if (!deps.following) return refuse("Not found.", 404);
+        const all = body.all === true;
+        const dedupKey = text(body.dedupKey);
+        if (!all && !dedupKey) return refuse(BAD_REQUEST, 400);
+        return json(deps.following.markRead(all ? { all: true } : { dedupKey }));
+      }
       if (CHANGES.has(pathname)) return change(pathname, body, signal);
       const report = pathname === "/api/progress" ? readProgress(body) : null;
       if (pathname !== "/api/progress") return refuse("Not found.", 404);

@@ -143,6 +143,8 @@ export type PhoneTitle = {
   readonly saved: boolean;
   /** Whether it is marked as a favorite. */
   readonly favorite?: boolean;
+  /** In-app alert preference for this title. */
+  readonly following?: "following" | "muted";
   /** Whether the whole film was watched. */
   readonly finished?: true;
   readonly cast: readonly PhonePerson[];
@@ -379,6 +381,22 @@ export type PhoneCalendar = {
   readonly missing?: readonly ("anime" | "series" | "movie")[];
   readonly savedAt?: string;
   readonly stale?: true;
+};
+
+export type PhoneFollowState = "following" | "muted" | "implicit";
+
+export type PhoneNotification = {
+  readonly dedupKey: string;
+  readonly title: string;
+  readonly body: string;
+  readonly key?: string;
+  readonly read: boolean;
+  readonly createdAt: string;
+};
+
+export type PhoneNotifications = {
+  readonly unreadCount: number;
+  readonly items: readonly PhoneNotification[];
 };
 
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };

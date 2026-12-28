@@ -213,6 +213,49 @@ input::-webkit-search-cancel-button {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.shelf-heading {
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.notice-head {
+  display: flex;
+  justify-content: flex-end;
+}
+.notice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.notice-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--control);
+  background: var(--surface);
+}
+.notice-row.read {
+  opacity: 0.65;
+}
+.notice-open {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--target);
+  display: grid;
+  align-content: center;
+  gap: 2px;
+}
+.notice-mark {
+  flex: none;
+  min-height: var(--target);
+  padding-inline: var(--s3);
+}
+.notice-empty {
+  padding-block: var(--s4);
+}
 /* Where a thumb reaches, on every page but the player. */
 #tabs {
   position: fixed;

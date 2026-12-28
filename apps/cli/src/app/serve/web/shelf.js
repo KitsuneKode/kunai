@@ -5,6 +5,7 @@
  */
 
 import { cardButton, grid } from "./cards.js";
+import { openNotifications } from "./following.js";
 import { dismiss, sheet } from "./layers.js";
 import { h, icon, message } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
@@ -202,10 +203,31 @@ function drawQueue(items, section) {
 export async function showShelf(view, signal) {
   document.title = "My list | Kunai";
   const body = h("div", {}, searchBones());
+  const alertsBtn = h(
+    "button",
+    { class: "quiet", type: "button", click: openNotifications },
+    "New episodes",
+  );
+  const paintCount = (/** @type {number} */ count) => {
+    alertsBtn.textContent = count > 0 ? `New episodes (${count})` : "New episodes";
+  };
   view.replaceChildren(
-    h("header", { class: "heading" }, h("h1", { tabindex: "-1" }, "My list")),
+    h("header", { class: "heading shelf-heading" }, h("h1", { tabindex: "-1" }, "My list"), alertsBtn),
     body,
   );
+  addEventListener(
+    "notificationschange",
+    (event) => {
+      if (event instanceof CustomEvent && typeof event.detail === "number")
+        paintCount(event.detail);
+    },
+    { signal },
+  );
+  void ask("/api/notifications", undefined, signal)
+    .then((data) => {
+      if (!signal.aborted && typeof data?.unreadCount === "number") paintCount(data.unreadCount);
+    })
+    .catch(() => {});
   try {
     /** @type {PhoneShelf} */
     const {

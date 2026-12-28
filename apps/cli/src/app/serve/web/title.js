@@ -114,6 +114,7 @@ function draw(view, key, title, top, signal) {
     );
   }
   const series = seasons.length > 0;
+  const isEpisodic = series || card.kind === "series" || card.kind === "anime";
   const primary = h("button", {
     class: "go",
     type: "button",
@@ -129,6 +130,52 @@ function draw(view, key, title, top, signal) {
     "Play from the start",
   );
   // A series whose seasons did not load is still a series.
+  const followControl = isEpisodic
+    ? (() => {
+        const followBtn = h("button", { class: "quiet", type: "button" });
+        const muteBtn = h("button", { class: "quiet", type: "button" });
+        /** @type {"following" | "muted" | "implicit"} */
+        let state = title.following ?? "implicit";
+        let busy = false;
+        const paint = () => {
+          const following = state === "following";
+          const muted = state === "muted";
+          followBtn.setAttribute("aria-pressed", String(following));
+          followBtn.replaceChildren(
+            icon(following ? "done" : "add"),
+            following ? "Following" : "Follow",
+          );
+          muteBtn.setAttribute("aria-pressed", String(muted));
+          muteBtn.replaceChildren(muted ? "Muted" : "Mute");
+        };
+        /** @param {"following" | "muted" | "implicit"} target */
+        const update = async (target) => {
+          if (busy) return;
+          busy = true;
+          const previous = state;
+          state = target;
+          paint();
+          try {
+            await ask("/api/follow", { key, state: target });
+          } catch (error) {
+            state = previous;
+            paint();
+            const note = h("p", { class: "bad small", role: "alert" }, message(error));
+            muteBtn.after(note);
+            setTimeout(() => note.remove(), 6000);
+          }
+          busy = false;
+        };
+        followBtn.addEventListener("click", () =>
+          void update(state === "following" ? "implicit" : "following"),
+        );
+        muteBtn.addEventListener("click", () =>
+          void update(state === "muted" ? "implicit" : "muted"),
+        );
+        paint();
+        return [followBtn, muteBtn];
+      })()
+    : [];
   const watched =
     series || card.kind === "series"
       ? null
@@ -204,6 +251,7 @@ function draw(view, key, title, top, signal) {
         toggle(title.favorite === true, ["Favorite", "Favorited"], (on) =>
           ask("/api/favorite", { key, on }),
         ),
+        ...followControl,
         addQueue,
         watched,
         trailer

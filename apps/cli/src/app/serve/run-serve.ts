@@ -7,10 +7,12 @@ import {
   mirrorListMembershipChange,
   queueHistoryMirror,
 } from "@/services/media-actions/create-container-media-action-router";
+import type { parseNotificationMediaItem } from "@/services/notifications/notification-item";
 import { BACKGROUND_REFRESH_INTERVAL_MS } from "@/services/providers/provider-hotfix-manifest";
 
 import { homeAddresses, type HomeAddress } from "./home-network";
 import { createPhoneCalendar } from "./phone-calendar";
+import { createPhoneFollowing } from "./phone-following";
 import { createPhoneGate } from "./phone-gate";
 import { PhoneLibrary } from "./phone-library";
 import { PhonePlayback } from "./phone-playback";
@@ -139,6 +141,32 @@ export async function serve(
     onSaved: (titleId, saved) => queueHistoryMirror(container, titleId, saved),
   });
   const library = new PhoneLibrary(container);
+  const registerNotification = (
+    item: NonNullable<ReturnType<typeof parseNotificationMediaItem>>,
+  ) => {
+    const lane = item.mediaKind === "anime" ? "anime" : "screen";
+    return library.register(
+      {
+        id: item.titleId,
+        type: item.contentType ?? (item.mediaKind === "movie" ? "movie" : "series"),
+        title: item.title,
+        year: "",
+        overview: "",
+        posterPath: null,
+        metadataSource: "notifications",
+        externalIds: item.externalIds,
+        ...(item.mediaKind === "anime" ? { isAnime: true } : {}),
+      },
+      lane,
+    );
+  };
+  const following = createPhoneFollowing({
+    followedTitleRepository: container.followedTitleRepository,
+    notificationService: container.notificationService,
+    historyRepository: container.historyRepository,
+    updateService: container.updateService,
+    register: registerNotification,
+  });
   const shelf = new PhoneShelf(container, library, (item, present) => {
     void mirrorListMembershipChange(container, item, { list: "watchlist", present });
   });
@@ -152,6 +180,7 @@ export async function serve(
       container,
       register: (result, lane) => library.register(result, lane),
     }),
+    following,
     settings: {
       read: () => readSettings(container.config),
       change: (body) => changeSettings(container.config, body),

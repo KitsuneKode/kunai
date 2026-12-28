@@ -1,5 +1,6 @@
 import { bodyOf, createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
 import { createPhoneCalendar } from "@/app/serve/phone-calendar";
+import { createPhoneFollowing } from "@/app/serve/phone-following";
 import { PhoneLibrary } from "@/app/serve/phone-library";
 import { PhonePlayback } from "@/app/serve/phone-playback";
 import { changeSettings, readSettings } from "@/app/serve/phone-settings";
@@ -12,6 +13,7 @@ import { createCatalogScheduleService } from "@/services/catalog/CatalogSchedule
 import { createEpisodeMarksService } from "@/services/catalog/create-episode-marks-service";
 import { TimelineService } from "@/services/catalog/TimelineService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
+import { NotificationService } from "@/services/notifications/NotificationService";
 import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
 import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
@@ -102,6 +104,33 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     onSaved: mirror,
   });
   const library = new PhoneLibrary(container);
+  const notificationService = new NotificationService({
+    repo: persistence.notificationRepository,
+    getMutedTitleIds: () =>
+      new Set(
+        persistence.followedTitleRepository.listByPreference("muted").map((item) => item.titleId),
+      ),
+  });
+  const following = createPhoneFollowing({
+    followedTitleRepository: persistence.followedTitleRepository,
+    notificationService,
+    historyRepository: persistence.historyRepository,
+    register: (item) =>
+      library.register(
+        {
+          id: item.titleId,
+          type: item.contentType ?? (item.mediaKind === "movie" ? "movie" : "series"),
+          title: item.title,
+          year: "",
+          overview: "",
+          posterPath: null,
+          metadataSource: "notifications",
+          externalIds: item.externalIds,
+          ...(item.mediaKind === "anime" ? { isAnime: true } : {}),
+        },
+        item.mediaKind === "anime" ? "anime" : "screen",
+      ),
+  });
   const answers = createPhoneAnswers({
     library,
     playback,
@@ -110,6 +139,7 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       container,
       register: (result, lane) => library.register(result, lane),
     }),
+    following,
     settings: {
       read: () => readSettings(persistence.config),
       change: (body) => changeSettings(persistence.config, body),

@@ -50,6 +50,7 @@ import {
   preparePhoneSearch,
   reconcilePhoneEvidence,
 } from "./phone-filters";
+import { followStateOf } from "./phone-following";
 import type {
   PhoneAround,
   PhoneCard,
@@ -115,7 +116,8 @@ export class PhoneLibrary {
       | "listService"
       | "recommendationService"
       | "episodeMarks"
-    >,
+    > &
+      Partial<Pick<Container, "followedTitleRepository">>,
     private readonly catalog: PhoneCatalog = liveCatalog,
     private readonly now: () => number = Date.now,
   ) {}
@@ -337,6 +339,7 @@ export class PhoneLibrary {
       seasons,
       saved: this.container.listService.getWatchlist().some((item) => isListed(item, known)),
       favorite: this.container.listService.getFavorites().some((item) => isListed(item, known)),
+      following: followStateOf(this.container.followedTitleRepository, known),
       finished:
         title.type === "movie" && this.lastOf(known).some((row) => isFinished(row))
           ? true
