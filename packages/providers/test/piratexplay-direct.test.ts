@@ -153,8 +153,10 @@ describe("matching a title", () => {
 describe("piratexplayProviderModule", () => {
   test("resolves multi-audio 1080p HLS master with sniffed WEBVTT caption format", async () => {
     const requests: string[] = [];
-    const ctx = makeContext(async (url) => {
+    let captionRedirect: RequestRedirect | undefined;
+    const ctx = makeContext(async (url, init) => {
       requests.push(url);
+      if (url.endsWith("sub.jpg")) captionRedirect = init?.redirect;
       if (url.includes("/api/search.php/")) {
         return new Response(JSON.stringify(SEARCH_FIXTURE), { status: 200 });
       }
@@ -189,6 +191,7 @@ describe("piratexplayProviderModule", () => {
     });
 
     const result = await piratexplayProviderModule.resolve(BASE_INPUT, ctx);
+    expect(captionRedirect).toBe("manual");
     expect(requests.filter((url) => url.endsWith("master.m3u8"))).toHaveLength(1);
     expect(requests.some((url) => url.endsWith("seg0.ts"))).toBe(true);
     expect(result.status).toBe("resolved");

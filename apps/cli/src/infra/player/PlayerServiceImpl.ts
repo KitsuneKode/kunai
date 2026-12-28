@@ -1,10 +1,9 @@
+import { stat } from "node:fs/promises";
 // =============================================================================
 // Player Service Implementation
 //
 // Delegates to the existing mpv.ts for media playback.
 // =============================================================================
-
-import { stat } from "node:fs/promises";
 
 import { presentMedia } from "@/domain/media/media-presentation";
 import {
@@ -51,6 +50,7 @@ import {
 } from "./playback-failure-classifier";
 import type { PlayerPresentationPort } from "./player-presentation-port";
 import { nonInteractivePlayerPresentation } from "./player-presentation-port";
+import { preparationSignal, rejectedBeforeLaunch } from "./player-startup";
 import type { MpvRequestedAction, PlayerControlService } from "./PlayerControlService";
 import type {
   PlayerOptions,
@@ -221,10 +221,6 @@ export class PlayerServiceImpl implements PlayerService {
       null;
     const stremioAddon = isStremioPlayback(stream);
     const directYoutubeStream = toDirectYoutubePlaybackStream(stream);
-    const prepTimeout =
-      options.startupDeadline === undefined
-        ? undefined
-        : AbortSignal.timeout(Math.max(1, Math.ceil(options.startupDeadline - performance.now())));
     const materialized =
       stremioAddon || directYoutubeStream
         ? { stream: directYoutubeStream ?? stream, kind: "none" as const, cleanup: async () => {} }
@@ -257,11 +253,7 @@ export class PlayerServiceImpl implements PlayerService {
                 }),
               );
             },
-            prepTimeout
-              ? options.abortSignal
-                ? AbortSignal.any([options.abortSignal, prepTimeout])
-                : prepTimeout
-              : options.abortSignal,
+            preparationSignal(options),
             { audio: options.audioPreference, quality: options.qualityPreference },
           );
     const expired =
@@ -298,20 +290,7 @@ export class PlayerServiceImpl implements PlayerService {
       // Best-effort temp cleanup — a Windows indexer holding the playlist must
       // not turn a reported manifest rejection into a thrown play().
       await materialized.cleanup().catch(() => {});
-      return {
-        watchedSeconds: 0,
-        duration: 0,
-        endReason: "error",
-        resultSource: "unknown",
-        playerExitedCleanly: false,
-        playerExitCode: null,
-        playerExitSignal: null,
-        socketPathCleanedUp: true,
-        lastNonZeroPositionSeconds: 0,
-        lastNonZeroDurationSeconds: 0,
-        suspectedDeadStream: true,
-        streamRejectedBeforePlayerLaunch: true,
-      };
+      return rejectedBeforeLaunch();
     }
     let playbackStream = materialized.stream;
     if (materialized.kind === "dash-mpd") {

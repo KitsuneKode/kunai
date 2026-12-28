@@ -41,8 +41,10 @@ import {
   createVariantCandidateFromStream,
 } from "../shared/source-inventory";
 import { selectReadyStream } from "../shared/startup-selection";
+import { fetchGuardedStreamTarget } from "../shared/stream-reachability";
 import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { CHROME_137_USER_AGENT } from "../shared/user-agent";
+import { readPrefixBytes } from "../shared/verified-media-evidence";
 import { PIRATEXPLAY_PROVIDER_ID, piratexplayManifest } from "./manifest";
 import {
   buildPiratexplayCandidateUrls,
@@ -192,12 +194,20 @@ async function sniffCaptionFormat(
   const timeout = AbortSignal.timeout(2_000);
   const signal = context.signal ? combineAbortSignals([context.signal, timeout]) : timeout;
   try {
-    const response = await bound(url, {
-      headers: { ...STREAM_HEADERS, Range: "bytes=0-63" },
+    const outcome = await fetchGuardedStreamTarget({
+      url,
+      fetchImpl: bound,
+      resolvesLocally: context.fetch?.resolvesLocally,
+      init: { headers: { ...STREAM_HEADERS, Range: "bytes=0-63" } },
       signal,
     });
-    if (!response.ok && response.status !== 206) return "unknown";
-    const head = (await response.text()).trimStart();
+    if (outcome.kind !== "response") return "unknown";
+    const { response } = outcome;
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      return "unknown";
+    }
+    const head = new TextDecoder().decode(await readPrefixBytes(response.body, 64)).trimStart();
     if (head.startsWith("WEBVTT")) return "vtt";
     if (/^\d+\r?\n\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->/.test(head)) return "srt";
     return "unknown";

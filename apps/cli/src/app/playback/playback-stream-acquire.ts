@@ -54,7 +54,6 @@ import {
 import { planEpisodeIterationDirective } from "@/app/playback/run-playback-episode-iteration";
 import { showSourceAsked } from "@/app/playback/source-asking-feedback";
 import { applyPreferredStreamSelection } from "@/app/playback/source-quality";
-import { resolveSourceRefreshDecision } from "@/app/playback/source-refresh-policy";
 import { buildProviderResolveProblem } from "@/domain/playback/playback-problem";
 import {
   describeProviderResolveAttemptDetail,
@@ -71,6 +70,7 @@ import type { ResolveAttempt } from "@kunai/core";
 import { isStremioAddonProviderId } from "@kunai/providers";
 import type { ProviderFailure, ProviderId } from "@kunai/types";
 
+import { planEpisodeRefresh } from "./playback-source-refresh";
 import { startupWindow, remainingStartupMs } from "./startup-window";
 
 export type AcquiredEpisodeStream =
@@ -96,7 +96,6 @@ export async function acquireEpisodeStream(
     title,
     run,
     selectionCoordinator,
-    sourceRefreshCooldown,
     getPreferredStreamSelection,
     setPreferredStreamSelection,
     episodePrefetch,
@@ -175,56 +174,12 @@ export async function acquireEpisodeStream(
       sourceProviderId,
       currentEpisode,
     );
-    const sourceRefreshDecision = sourceRefreshAction
-      ? resolveSourceRefreshDecision(sourceRefreshCooldown, {
-          action: sourceRefreshAction,
-          scope: {
-            titleId: title.id,
-            season: currentEpisode.season,
-            episode: currentEpisode.episode,
-            providerId: sourceProviderId,
-            sourceId: currentPreferredStreamSelection.sourceId,
-            streamId: currentPreferredStreamSelection.streamId,
-          },
-          now: new Date(),
-          cooldownMs: 30_000,
-        })
-      : null;
-
-    if (sourceRefreshDecision?.kind === "cooldown") {
-      updatePlaybackFeedback(context, {
-        detail: sourceRefreshDecision.message,
-        note: "The stream is still good, so Kunai keeps it.",
-      });
-      diagnosticsService.record({
-        ...playbackCorrelation,
-        category: "playback",
-        operation: "playback.refresh.cooldown",
-        message: sourceRefreshDecision.message,
-        providerId: sourceProviderId,
-        titleId: title.id,
-        season: currentEpisode.season,
-        episode: currentEpisode.episode,
-        context: { remainingMs: sourceRefreshDecision.remainingMs },
-      });
-    } else if (sourceRefreshDecision) {
-      diagnosticsService.record({
-        ...playbackCorrelation,
-        category: "playback",
-        operation:
-          sourceRefreshDecision.kind === "recover"
-            ? "playback.recover.requested"
-            : "playback.refresh.requested",
-        message:
-          sourceRefreshDecision.kind === "recover"
-            ? "Reloading this source"
-            : "Reloading this source",
-        providerId: sourceProviderId,
-        titleId: title.id,
-        season: currentEpisode.season,
-        episode: currentEpisode.episode,
-      });
-    }
+    const sourceRefreshDecision = planEpisodeRefresh(
+      loop,
+      attempt,
+      sourceRefreshAction,
+      currentPreferredStreamSelection,
+    );
 
     // A user provider switch must not be answered by a bundle prefetched
     // for the provider they just left.

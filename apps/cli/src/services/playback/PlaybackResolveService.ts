@@ -60,6 +60,13 @@ import {
   type ResolveCancellationReason,
 } from "./ResolveResultCommitPolicy";
 import type { SourceInventoryCacheInput, SourceInventoryService } from "./SourceInventoryService";
+import {
+  providerScopedSelection,
+  inventoryMatchesSelection,
+  cachedStreamMatchesSelection,
+  providerResultHasDeferredStream,
+  isBlockedStreamUrl,
+} from "./stream-selection-match";
 import { StreamHealthService } from "./StreamHealthService";
 import type { TitlePlaybackSourceService } from "./TitlePlaybackSourceService";
 import type {
@@ -1030,63 +1037,6 @@ export class PlaybackResolveService {
       // Inventory persistence is a performance feature, never a playback gate.
     }
   }
-}
-
-function providerScopedSelection(
-  input: Pick<PlaybackResolveInput, "providerId" | "selectedSourceId" | "selectedStreamId">,
-  providerId: string,
-): Pick<PlaybackResolveInput, "selectedSourceId" | "selectedStreamId"> {
-  if (providerId !== input.providerId) return {};
-  return {
-    selectedSourceId: input.selectedSourceId,
-    selectedStreamId: input.selectedStreamId,
-  };
-}
-
-function inventoryMatchesSelection(
-  inventory: { readonly streams: readonly { readonly id: string; readonly sourceId?: string }[] },
-  input: Pick<PlaybackResolveInput, "selectedSourceId" | "selectedStreamId">,
-): boolean {
-  if (
-    input.selectedStreamId &&
-    !inventory.streams.some((stream) => stream.id === input.selectedStreamId)
-  ) {
-    return false;
-  }
-  if (
-    input.selectedSourceId &&
-    !inventory.streams.some((stream) => stream.sourceId === input.selectedSourceId)
-  ) {
-    return false;
-  }
-  return true;
-}
-
-function cachedStreamMatchesSelection(
-  stream: StreamInfo,
-  input: Pick<PlaybackResolveInput, "selectedSourceId" | "selectedStreamId">,
-): boolean {
-  const result = stream.providerResolveResult;
-  if (!result) return true;
-  if (input.selectedStreamId && result.selectedStreamId !== input.selectedStreamId) return false;
-  if (input.selectedSourceId) {
-    const selected = result.streams.find((candidate) => candidate.id === result.selectedStreamId);
-    if (selected?.sourceId !== input.selectedSourceId) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function providerResultHasDeferredStream(result: ProviderResolveResult): boolean {
-  return result.streams.some((stream) => Boolean(stream.deferredLocator));
-}
-
-function isBlockedStreamUrl(
-  url: string | undefined,
-  blockedStreamUrls?: readonly string[],
-): boolean {
-  return Boolean(url && blockedStreamUrls?.includes(url));
 }
 
 function emitSelectionDecision(
