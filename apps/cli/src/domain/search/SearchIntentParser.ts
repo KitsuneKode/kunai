@@ -15,6 +15,7 @@ export type SearchIntentParseError = {
   readonly key: string;
   readonly value: string;
   readonly reason: "unsupported-filter" | "unsupported-value";
+  readonly message?: string;
 };
 
 export type SearchIntentParseCorrection = {
@@ -39,7 +40,6 @@ const TYPE_FILTERS = new Set<SearchIntentTypeFilter>([
   "series",
   "all",
   "video",
-  "short",
   "playlist",
   "channel",
 ]);
@@ -90,6 +90,15 @@ export function parseSearchIntentText(text: string): ParsedSearchIntentText {
           from: "type:anime",
           to: "mode:anime",
           message: "Interpreted type:anime as mode:anime",
+        });
+        continue;
+      }
+      if (value === "short") {
+        errors.push({
+          key,
+          value,
+          reason: "unsupported-value",
+          message: "YouTube search cannot filter Shorts",
         });
         continue;
       }

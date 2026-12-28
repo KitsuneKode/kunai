@@ -333,7 +333,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               value: adoptHistoryEntry(container, { ...picked }),
             };
           }
-          return { status: "cancelled" };
+          return { status: container.config.offlineMode ? "quit" : "cancelled" };
         }
         if (
           pendingInitialRoute &&
@@ -610,7 +610,8 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               ? browseState.searchQuery.trim().length === 0
                 ? (routeSubtitle ?? `${browseState.searchResults.length} picks for you`)
                 : [
-                    countLabel(initialBrowse.options.length, "result"),
+                    completed?.offline?.subtitle ??
+                      countLabel(initialBrowse.options.length, "result"),
                     ...initialBrowse.activeBadges.filter((badge) => badge.endsWith(" ignored")),
                   ].join(", ")
               : undefined,

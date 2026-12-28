@@ -270,6 +270,36 @@ test("a numbered offline pick uses filtered downloads without an identity reques
   expect(s.queries).toEqual([]);
 });
 
+test("offline startup with a filter-only -S query searches titles on this device", async () => {
+  const s = session(true);
+  let seenResults: readonly string[] = [];
+  let seenSubtitle: string | undefined;
+  await s.run("genre:action", async (input) => {
+    seenResults = (input.initialResults ?? []).map((opt) => opt.label);
+    seenSubtitle = input.initialResultSubtitle;
+    return { type: "cancelled" };
+  });
+  expect(seenResults).toEqual(["Dune", "Dune"]);
+  expect(seenSubtitle).toContain("on this device");
+  expect(s.queries).toEqual([]);
+});
+
+test("closing Downloads in offline mode leaves instead of reopening the same list", async () => {
+  const s = session(true);
+  const phase = new SearchPhase({
+    searchTitles: s.answer,
+    openBrowseShell: async () => ({ type: "cancelled" }),
+  });
+  const pending = phase.execute(
+    {},
+    { container: s.container, signal: new AbortController().signal },
+  );
+  await Bun.sleep(0);
+  expect(s.state().activeModals.some((modal) => modal.type === "library")).toBe(true);
+  s.container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
+  expect(await pending).toEqual({ status: "quit" });
+});
+
 test("Popular completing after a filtered search cannot overwrite its session rows", async () => {
   const s = session();
   const request = new AbortController();

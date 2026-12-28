@@ -133,7 +133,17 @@ describe("SearchIntentParser Track B vocabulary", () => {
       errors: [],
     });
     expect(parseSearchIntentText("type:video").filters.type).toBe("video");
-    expect(parseSearchIntentText("type:short").filters.type).toBe("short");
     expect(parseSearchIntentText("type:channel").filters.type).toBe("channel");
+    const shorts = parseSearchIntentText("lofi type:short");
+    expect(shorts.query).toBe("lofi");
+    expect(shorts.filters.type).toBeUndefined();
+    expect(shorts.errors).toEqual([
+      {
+        key: "type",
+        value: "short",
+        reason: "unsupported-value",
+        message: "YouTube search cannot filter Shorts",
+      },
+    ]);
   });
 });

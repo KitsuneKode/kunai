@@ -142,7 +142,6 @@ const SCREEN_TYPES: readonly FilterChoice[] = [
 
 const YOUTUBE_TYPES: readonly FilterChoice[] = [
   { id: "video", label: "Videos" },
-  { id: "short", label: "Shorts" },
   { id: "playlist", label: "Playlists" },
   { id: "channel", label: "Channels" },
 ];
