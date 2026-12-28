@@ -101,6 +101,41 @@ export function genreExistsFor(genre: string, on: "movie" | "series" | "anime"):
   return GENRE_BY_WORD.get(canonicalGenre(genre))?.on.includes(on) ?? false;
 }
 
+export type TypeGenreConflict = {
+  readonly typeLabel: "Films" | "Series";
+  readonly genreLabel: string;
+  readonly onlyFor: "films" | "series";
+  readonly message: string;
+};
+
+/** When a film/series type and included genre cannot match anything together on TMDB. */
+export function findTypeGenreConflict(
+  state: FilterState,
+  lane: FilterLane = "screen",
+): TypeGenreConflict | null {
+  if (lane !== "screen") return null;
+  if (state.type !== "series" && state.type !== "movie") return null;
+  const target: "movie" | "series" = state.type;
+  const opposite: "movie" | "series" = target === "series" ? "movie" : "series";
+  const mismatched = state.genres.filter(
+    (genre) => !genreExistsFor(genre, target) && genreExistsFor(genre, opposite),
+  );
+  if (mismatched.length === 0) return null;
+  const labels = mismatched.map((genre) => genreLabel(genre));
+  const onlyFor = opposite === "movie" ? "films" : "series";
+  const joined =
+    labels.length === 1
+      ? (labels[0] ?? "")
+      : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+  const verb = labels.length === 1 ? "is" : "are";
+  return {
+    typeLabel: target === "series" ? "Series" : "Films",
+    genreLabel: labels[0] ?? "",
+    onlyFor,
+    message: `${joined} ${verb} for ${onlyFor} only`,
+  };
+}
+
 const LANGUAGES: readonly FilterChoice[] = [
   { id: "en", label: "English" },
   { id: "ko", label: "Korean", aliases: ["korea", "k-drama", "kdrama"] },

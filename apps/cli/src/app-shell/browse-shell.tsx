@@ -6,6 +6,7 @@ import { useDwellPrefetch } from "@/app-shell/hooks/use-dwell-prefetch";
 import { useSettledValue } from "@/app-shell/hooks/use-settled-value";
 import { useRootContentSuspended } from "@/app-shell/RootContentSuspension";
 import { requestAppShutdown } from "@/app/session/shutdown-request";
+import { findTypeGenreConflict } from "@/domain/search/filter-catalog";
 import type { ScoredSuggestion } from "@/domain/search/suggestion-engine";
 import type { SearchResult } from "@/domain/types";
 import { addSearchQuery } from "@/services/persistence/search-history";
@@ -81,6 +82,7 @@ import {
   failedSteps,
   filteredEmptySteps,
   noResultsSteps,
+  typeGenreConflictSteps,
   type BrowseNextStep,
 } from "./stage/browse-next-steps";
 import { isRowCommand, rowCommandForChord, withRowCommands } from "./stage/browse-row-command";
@@ -498,9 +500,7 @@ export function BrowseShell<T>({
       const hasFilters = hasBrowseResultFilters(parsedQuery.filters);
       if (rawQuery.length === 0 || (trimmed.length === 0 && !hasFilters)) return;
 
-      const { isCurrent, signal } = beginList(
-        trimmed ? `Searching for “${trimmed}”…` : "Finding matching titles…",
-      );
+      const { isCurrent, signal } = beginList(firstRun.formatSearchLoadingLabel(rawQuery));
       lastListRef.current = { query: rawQuery };
       setLastSearchedQuery(rawQuery);
       try {
@@ -569,9 +569,7 @@ export function BrowseShell<T>({
     setBrowseNotice(next.notice ?? null);
   };
   beginPendingLaneRef.current = (query) => {
-    const parsed = parseBrowseFilterQuery(query);
-    const trimmed = parsed.searchQuery.trim();
-    beginList(trimmed ? `Searching for “${trimmed}”…` : "Finding matching titles…");
+    beginList(firstRun.formatSearchLoadingLabel(query));
   };
   onNarrowAppliedRef.current = (text, focus) => {
     setResultFilter(text);
@@ -1099,11 +1097,14 @@ export function BrowseShell<T>({
   laneCarryRef.current = laneCarry;
   const noMatch =
     searchState === "ready" && displayOptions.length === 0 && lastSearchedQuery.length > 0;
+  const typeGenreConflict = findTypeGenreConflict(effectiveFilterState, filterLaneForMode(mode));
   const nextSteps = queryDirty
     ? NO_STEPS
     : noMatch && options.length === 0
       ? structuredFilterChips.length > 0 && !OUTAGE.test(emptyMessage)
-        ? filteredEmptySteps(structuredFilterChips.at(-1)?.label)
+        ? typeGenreConflict
+          ? typeGenreConflictSteps(typeGenreConflict)
+          : filteredEmptySteps(structuredFilterChips.at(-1)?.label)
         : noResultsSteps(mode, OUTAGE.test(emptyMessage))
       : searchState === "error"
         ? failedSteps(!offlineMode.active)
@@ -1120,8 +1121,8 @@ export function BrowseShell<T>({
     if (step?.id === "lane")
       onResolve(`${step.lane}-mode`, undefined, { query: lastSearchedQuery, run: true });
     if (step?.id === "remove-filter") {
-      const lastChip = structuredFilterChips.at(-1);
-      if (lastChip) removeFilterChip(lastChip);
+      const targetChip = step.chip ?? structuredFilterChips.at(-1);
+      if (targetChip) removeFilterChip(targetChip);
     }
     if (step?.id === "change-filters") openFilterPanel();
     if (step?.id === "clear-filters") clearAllActiveFilters();
@@ -1541,11 +1542,13 @@ export function BrowseShell<T>({
     <StageEmpty
       // The message names the cause when we know one: an outage is not a typo.
       {...(noMatch
-        ? firstRun.noMatchCopy(
-            sanitizeTerminalText(splitBrowseQuery(lastSearchedQuery).text),
-            mode,
-            emptyMessage,
-          )
+        ? typeGenreConflict && options.length === 0 && !OUTAGE.test(emptyMessage)
+          ? { title: typeGenreConflict.message }
+          : firstRun.noMatchCopy(
+              sanitizeTerminalText(splitBrowseQuery(lastSearchedQuery).text),
+              mode,
+              emptyMessage,
+            )
         : { title: emptyMessage, detail: firstRun.browseEmptyDetail(emptyMessage) })}
       steps={nextSteps}
       selected={safeNextStep}

@@ -1,5 +1,8 @@
 // What browse says while a list loads, and when one comes back empty
 
+import { filterWordsFor } from "@/domain/search/filter-catalog";
+import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
+import { truncateLine } from "@/domain/text-display";
 import { Box } from "ink";
 import React from "react";
 
@@ -9,6 +12,21 @@ import { searchLoaderSublabel } from "./kanna-voice";
 import { SakuraLoader } from "./SakuraLoader";
 
 export const COLD_START_LABEL = "Finding something to watch…";
+
+/** Plain-word loading label so raw filter tokens never flash during search or lane switch. */
+export function formatSearchLoadingLabel(rawQuery: string): string {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return "Searching…";
+  const parsed = parseSearchIntentText(trimmed);
+  const text = parsed.query.trim();
+  const words = filterWordsFor(parsed.filterState).map((word) => word.label);
+  if (text && words.length > 0) {
+    return `Searching for “${truncateLine(text, 32)}” (${truncateLine(words.join(", "), 36)})…`;
+  }
+  if (text) return `Searching for “${truncateLine(text, 60)}”…`;
+  if (words.length > 0) return `Finding ${truncateLine(words.join(", "), 60)}…`;
+  return "Finding matching titles…";
+}
 
 /**
  * Where focus lands when picks arrive. Picks the user asked for own the list;

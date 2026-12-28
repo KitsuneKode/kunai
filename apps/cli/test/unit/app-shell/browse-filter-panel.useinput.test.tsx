@@ -489,4 +489,58 @@ describe("BrowseShell filter panel and active filter line", () => {
       handle.unmount();
     }
   });
+
+  test("type:series genre:horror explains Horror is for films only and offers removing Series or Horror", async () => {
+    const searched: string[] = [];
+    const { handle, press, frame } = mountBrowse({
+      initialQuery: "type:series genre:horror",
+      onSearch: async (query) => {
+        searched.push(query);
+        if (query === "type:series genre:horror") {
+          return {
+            options: [],
+            subtitle: "0 results",
+            upstreamFilterBadges: ["type", "genres"],
+            localFilterBadges: [],
+            unsupportedFilterBadges: [],
+          };
+        }
+        return { options: [makeOption("h1", "Hereditary", "2018")], subtitle: "1 result" };
+      },
+    });
+    try {
+      await press(ENTER);
+      const empty = frame();
+      expect(empty).toContain("Horror is for films only");
+      expect(empty).not.toContain("Horror ignored");
+      expect(empty).toContain("Remove Series");
+      expect(empty).toContain("Remove Horror");
+
+      // Enter runs the first button: Remove Series, keeping Horror.
+      await press(ENTER);
+      expect(searched).toEqual(["type:series genre:horror", "genre:horror"]);
+      expect(frame()).toContain("Hereditary");
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  test("loading line uses plain filter words instead of raw filter tokens", async () => {
+    const pending = Promise.withResolvers<BrowseShellSearchResponse<SearchResult>>();
+    const { handle, press, flush, frame } = mountBrowse({
+      initialQuery: "type:movie genre:horror rating:8",
+      onSearch: () => pending.promise,
+    });
+    try {
+      await press(ENTER);
+      const loading = frame();
+      expect(loading).toContain("Finding Films, Horror, 8 and up");
+      expect(loading).not.toContain("type:movie");
+      expect(loading).not.toContain("genre:horror");
+      pending.resolve({ options: [], subtitle: "0 results" });
+      await flush();
+    } finally {
+      handle.unmount();
+    }
+  });
 });

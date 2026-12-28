@@ -271,12 +271,12 @@ export function tmdbGenrePlan(intent: SearchIntent) {
     ];
     return { type: kind, include: ids(wanted), exclude: ids(withoutGenres) };
   });
+  const typeConflict = !supported.length && wanted.length > 0;
   return {
     rules,
-    applied: rules.some((rule) => rule.include.length || rule.exclude.length),
+    applied: rules.some((rule) => rule.include.length || rule.exclude.length) || typeConflict,
     unsupported:
       genres.length !== wanted.length ||
-      !supported.length ||
       // A genre the catalog never files series under has none to leave out.
       withoutGenres.some((genre) => !known(genre)),
   };

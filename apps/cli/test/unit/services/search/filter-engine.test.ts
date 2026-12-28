@@ -542,3 +542,28 @@ test("a partial runtime outage keeps verified titles and explains gaps", async (
   expect(answer.results.map((row) => row.id)).toEqual(["881"]);
   expect(answer.warnings).toEqual(["Some film lengths could not be checked."]);
 });
+
+test("a single failed film-length lookup is retried once before warning", async () => {
+  let attempts882 = 0;
+  respond((url) => {
+    if (url.pathname.includes("/discover/")) return { results: [{ id: 881 }, { id: 882 }] };
+    if (url.pathname.endsWith("/881")) return { runtime: 75 };
+    attempts882 += 1;
+    if (attempts882 === 1) throw new Error("transient timeout");
+    return { runtime: 85 };
+  });
+  const answer = await searchTitles(
+    normalizeSearchIntent({ mode: "movie", query: "", filters: { maxMinutes: 90 } }),
+    context("series"),
+  );
+  expect(attempts882).toBe(2);
+  expect(answer.results.map((row) => row.id)).toEqual(["881", "882"]);
+  expect(answer.warnings ?? []).toEqual([]);
+});
+
+test("type:series genre:horror is applied rather than marked ignored", () => {
+  const result = plan("type:series genre:horror");
+  expect(result.urls).toEqual([]);
+  expect(result.evidence.upstream).toContain("genres");
+  expect(result.evidence.unsupported).not.toContain("genres");
+});
