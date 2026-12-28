@@ -102,32 +102,32 @@ describe("@kunai/config parse boundary", () => {
     );
   });
 
-  test("defaults put iMovies first in the series automatic lane", () => {
-    expect(DEFAULT_CONFIG.provider).toBe("imovies");
+  test("defaults put PunkFlix first in the series automatic lane", () => {
+    expect(DEFAULT_CONFIG.provider).toBe("punkflix");
     expect(DEFAULT_CONFIG.providerPriority).toEqual([
-      "vidrock",
       "kaizoku-films",
-      "punkflix",
-      "movy",
-      "cyneva",
       "rivestream",
-      "cineruv",
-      "vumeto",
+      "vidrock",
+      "cyneva",
       "modiplay",
+      "vumeto",
+      "cineruv",
+      "imovies",
+      "movy",
       "vidlink",
     ]);
   });
 
   test("anime lane leads with a provider that answers and keeps the rest of the order behind it", () => {
-    expect(DEFAULT_CONFIG.animeProvider).toBe("kaizoku");
+    expect(DEFAULT_CONFIG.animeProvider).toBe("anilight");
     // The array holds the rest of the order — `createProviderPrioritySnapshot`
     // prepends the lane default — so it must not repeat it.
     expect(DEFAULT_CONFIG.animeProviderPriority).toEqual([
+      "kaizoku",
       "hianime",
-      "koianime",
       "anizone",
-      "anilight",
       "kickassanime",
+      "koianime",
       "animegg",
       "piratexplay",
       "animesalt",
@@ -144,7 +144,7 @@ describe("@kunai/config parse boundary", () => {
     // Load migrates an inherited old default only when the on-disk revision is
     // behind this one. Changing a default without bumping it strands every user
     // who saved a setting on the previous default.
-    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(27);
+    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(28);
   });
 
   test("no providers are disabled by default", () => {

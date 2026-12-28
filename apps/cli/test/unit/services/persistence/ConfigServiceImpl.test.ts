@@ -678,9 +678,9 @@ describe("ConfigServiceImpl", () => {
         providerDefaultsRevision: 23,
       };
       const config = await ConfigServiceImpl.load(new MemoryConfigStore(shipped));
-      expect(config.animeProvider).toBe("kaizoku");
-      expect(config.animeProviderPriority[0]).toBe("hianime");
-      expect(config.providerPriority[0]).toBe("vidrock");
+      expect(config.animeProvider).toBe("anilight");
+      expect(config.animeProviderPriority[0]).toBe("kaizoku");
+      expect(config.providerPriority[0]).toBe("kaizoku-films");
       const custom = {
         ...shipped,
         providerPriority: ["movy", "vidrock"],
@@ -724,9 +724,9 @@ describe("ConfigServiceImpl", () => {
       const store = new MemoryConfigStore(shipped);
       const moved = await ConfigServiceImpl.load(store);
       expect(moved.getRaw()).toMatchObject({
-        provider: "imovies",
+        provider: "punkflix",
         providerPriority: DEFAULT_CONFIG.providerPriority,
-        animeProvider: "kaizoku",
+        animeProvider: "anilight",
         animeProviderPriority: DEFAULT_CONFIG.animeProviderPriority,
       });
 

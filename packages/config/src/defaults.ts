@@ -40,34 +40,30 @@ export const DEFAULT_YOUTUBE_EXTRACTOR_ARGS = "youtube:player_client=visionos,we
 
 export const DEFAULT_CONFIG: KitsuneConfig = {
   defaultMode: "series",
-  // iMovies and Kaizoku played on both the December 29 hosted and desktop
-  // networks. Keep the fast regional choices next when the first route stalls.
-  provider: "imovies",
-  animeProvider: "kaizoku",
+  // December 29 decoded starts. PunkFlix and AniLight answered quickly,
+  // and the two Kaizoku catalogs cover gaps on independent routes.
+  provider: "punkflix",
+  animeProvider: "anilight",
   youtubeProvider: "youtube",
-  // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
-  // holds the rest of the order.
+  // The priority snapshot prepends the lane lead. Keep only the rest here.
   providerPriority: [
-    "vidrock",
     "kaizoku-films",
-    "punkflix",
-    "movy",
-    "cyneva",
     "rivestream",
-    "cineruv",
-    "vumeto",
+    "vidrock",
+    "cyneva",
     "modiplay",
+    "vumeto",
+    "cineruv",
+    "imovies",
+    "movy",
     "vidlink",
   ],
-  // Ordering, not an allowlist: every registered anime module stays reachable.
-  // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
-  // holds the *rest* of the order and must not repeat the lane default.
   animeProviderPriority: [
+    "kaizoku",
     "hianime",
-    "koianime",
     "anizone",
-    "anilight",
     "kickassanime",
+    "koianime",
     "animegg",
     "piratexplay",
     "animesalt",
@@ -107,7 +103,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 25 prioritizes providers that reached decoded frames on multiple titles.
   // Revision 26 promotes backups with broad decoded playback and separates shared host failures.
   // Revision 27 promotes sources with decoded playback on both networks.
-  providerDefaultsRevision: 27,
+  // Revision 28 pairs a quick first choice with a broad fallback in both lanes.
+  providerDefaultsRevision: 28,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,
