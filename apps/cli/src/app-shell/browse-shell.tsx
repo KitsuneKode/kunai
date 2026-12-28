@@ -1681,6 +1681,7 @@ export function BrowseShell<T>({
         onSelect={(at) => setHomePosition(clampHomePosition(shelves, at))}
         onRun={runHomeCard}
         onOpen={(card) => openDetails(cardOption<T>(card), card)}
+        onCategories={offlineMode.active ? undefined : () => onResolve("categories")}
       />
       {opening ? <CompanionHost moment={emptyMoment("empty")} rows={4} /> : null}
       {showIdleLoadingHint ? <Text color={palette.muted}>Loading your titles…</Text> : null}

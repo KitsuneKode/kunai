@@ -81,9 +81,11 @@ async function meantWord(input: RescueInput): Promise<string | null> {
  */
 export async function searchWithRescue(input: RescueInput): Promise<RescuedSearch> {
   const { intent, context } = input;
+  const ordered = (query: string, answer: SearchRoutingResult) =>
+    intent.sort === "relevance" ? [...exactTitleFirst(query, answer.results)] : answer.results;
   const first = await input.searchTitles(intent, context);
   if (first.results.length > 0) {
-    return { ...first, results: [...exactTitleFirst(intent.query, first.results)] };
+    return { ...first, results: ordered(intent.query, first) };
   }
   const honestlyEmpty =
     !first.diagnosis && !first.providerSearchFailures?.length && first.strategy !== "unsupported";
@@ -92,5 +94,5 @@ export async function searchWithRescue(input: RescueInput): Promise<RescuedSearc
   if (!correctedTo) return first;
   const second = await input.searchTitles({ ...intent, query: correctedTo }, context);
   if (second.results.length === 0) return first;
-  return { ...second, results: [...exactTitleFirst(correctedTo, second.results)], correctedTo };
+  return { ...second, results: ordered(correctedTo, second), correctedTo };
 }

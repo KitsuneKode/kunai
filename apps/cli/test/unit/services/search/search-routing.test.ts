@@ -417,9 +417,9 @@ describe("searchTitles", () => {
     expect(received).toEqual(intent);
     expect(result.strategy).toBe("registry");
     expect(result.evidence).toEqual({
-      upstream: ["type series", "genre drama", "rating >= 8", "sort popular"],
+      upstream: ["type", "genres", "minRating", "sort"],
       local: [],
-      unsupported: ["watched watching"],
+      unsupported: ["watched"],
     });
   });
 
@@ -478,7 +478,7 @@ describe("searchTitles", () => {
     expect(result.strategy).toBe("registry");
     expect(result.sourceId).toBe("anilist");
     expect(result.results[0]?.id).toBe("anilist-1");
-    expect(result.evidence.upstream).toEqual(["genre action", "rating >= 7", "sort rating"]);
+    expect(result.evidence.upstream).toEqual(["genres", "minRating", "sort"]);
   });
 
   test("routes mode anime filters through the anime search service even from series mode", async () => {
@@ -540,7 +540,7 @@ describe("searchTitles", () => {
     expect(searchedProvider).toBe("allanime");
     expect(result.sourceId).toBe("anilist");
     expect(result.results[0]?.id).toBe("anilist-cross-mode");
-    expect(result.evidence.upstream).toEqual(["mode anime", "genre action", "sort popular"]);
+    expect(result.evidence.upstream).toEqual(["mode", "genres", "sort"]);
   });
 
   test("anime results retain the routed anime lane without isAnime", async () => {
@@ -722,11 +722,7 @@ describe("searchTitles", () => {
     expect(result.strategy).toBe("provider-native");
     expect(result.sourceId).toBe("youtube");
     expect(result.results[0]?.id).toBe("youtube:abc123");
-    expect(result.evidence.unsupported).toEqual([
-      "provider youtube",
-      "subtitles en",
-      "sort popular",
-    ]);
+    expect(result.evidence.unsupported).toEqual(["subtitles", "provider", "sort"]);
   });
 
   test("routes mode youtube filters through the youtube provider from series mode", async () => {
@@ -862,6 +858,7 @@ describe("searchTitles", () => {
       providerResults: [
         {
           id: "tmdb-low",
+          tmdbGenreIds: [35],
           type: "series",
           title: "Low Rated",
           year: "2024",
@@ -871,6 +868,7 @@ describe("searchTitles", () => {
         },
         {
           id: "tmdb-high",
+          tmdbGenreIds: [35],
           type: "series",
           title: "High Rated",
           year: "2024",
@@ -912,8 +910,8 @@ describe("searchTitles", () => {
     expect(result.results.map((r) => r.id)).toEqual(["tmdb-high"]);
     expect(result.evidence).toEqual({
       upstream: [],
-      local: ["type series", "rating >= 8", "sort rating"],
-      unsupported: ["genre comedy"],
+      local: ["type", "genres", "minRating", "sort"],
+      unsupported: [],
     });
   });
 
@@ -978,8 +976,8 @@ describe("searchTitles", () => {
     );
 
     expect(result.results.map((r) => r.id)).toEqual(["youtube:p1"]);
-    expect(result.evidence.local).toContain("type playlist");
-    expect(result.evidence.unsupported).not.toContain("type playlist");
+    expect(result.evidence.local).toContain("type");
+    expect(result.evidence.unsupported).not.toContain("type");
   });
 
   test("applies type:short locally against SearchResult.resultKind", async () => {
@@ -1049,7 +1047,7 @@ describe("searchTitles", () => {
     );
 
     expect(result.results.map((item) => item.id)).toEqual(["youtube:s1"]);
-    expect(result.evidence.local).toContain("type short");
+    expect(result.evidence.local).toContain("type");
   });
 
   test("does not apply YouTube content shapes on a TMDB catalog search", async () => {
@@ -1104,8 +1102,8 @@ describe("searchTitles", () => {
     // A YouTube-only shape cannot narrow a TMDB catalog — rows are kept and the
     // token is reported as unsupported instead of silently emptying the list.
     expect(result.results.map((r) => r.id)).toEqual(["tmdb-a", "tmdb-b"]);
-    expect(result.evidence.unsupported).toContain("type playlist");
-    expect(result.evidence.local).not.toContain("type playlist");
+    expect(result.evidence.unsupported).toContain("type");
+    expect(result.evidence.local).not.toContain("type");
   });
 
   test("bootstrap helper keeps structured filters on the intent path", () => {
@@ -1255,7 +1253,7 @@ describe("searchTitles", () => {
     expect(defaultCalls).toBe(0);
     expect(result.strategy).toBe("unsupported");
     expect(result.results).toEqual([]);
-    expect(result.evidence.unsupported).toEqual(["genre action", "sort popular"]);
+    expect(result.evidence.unsupported).toEqual(["genres", "sort"]);
     expect(result.diagnosis).toEqual({
       code: "compatible-catalog-unavailable",
       providerId: "native-without-catalog",

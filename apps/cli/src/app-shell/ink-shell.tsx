@@ -1293,6 +1293,7 @@ export {
 } from "./active-playback-episode-picker";
 
 export { openBrowseShell } from "./open-browse-shell";
+export { openCategoriesShell } from "./categories/open-categories-shell";
 
 export { openStatsShell } from "./stats-shell";
 export { openTextInputShell } from "./text-input-shell";

@@ -1,12 +1,14 @@
 import { providerMetadataMatchesLane, shellModeToProviderLane } from "@/domain/provider-lane";
+import { filterWordsFor } from "@/domain/search/filter-catalog";
 import {
   normalizeSearchIntent,
+  normalizeFilterState,
+  type FilterStateKey,
   type SearchIntent,
   type SearchIntentFilters,
 } from "@/domain/search/SearchIntent";
-import { describeSearchIntentFilters } from "@/domain/search/SearchIntentParser";
 import type { ProviderLane, SearchResult, ShellMode } from "@/domain/types";
-import { buildTmdbDiscoverPlan } from "@/search";
+import { buildTmdbDiscoverPlan, compareTmdbResults, tmdbGenrePlan } from "@/search";
 import {
   recordFallbackCatalogAnswer,
   recordPrimaryCatalogAnswer,
@@ -18,6 +20,8 @@ import { applyDeArrowTitles } from "@/services/youtube/dearrow";
 
 import { enrichAnimeSearchResultsWithAniList } from "./anime-metadata";
 import { askInTurn } from "./ask-in-turn";
+import { aniListGenres } from "./definitions/anilist";
+import type { CountMatches } from "./search-pages";
 import type { SearchRegistry } from "./SearchRegistry";
 
 export type SearchRoutingContext = {
@@ -30,6 +34,7 @@ export type SearchRoutingContext = {
   searchRegistry: Pick<SearchRegistry, "getDefault" | "getForProvider">;
   providerRegistry: ProviderRegistry;
   enrichAnimeMetadata?: boolean;
+  countLibraryMatches?: CountMatches;
   /** Test seam for the TMDB-outage search fallback. */
   searchWikidata?: typeof searchWikidataTmdbTitles;
 };
@@ -79,9 +84,9 @@ export type SearchRoutingResult = {
 };
 
 export type SearchFilterEvidence = {
-  upstream: string[];
-  local: string[];
-  unsupported: string[];
+  upstream: FilterStateKey[];
+  local: FilterStateKey[];
+  unsupported: FilterStateKey[];
 };
 
 export async function searchTitles(
@@ -101,19 +106,21 @@ export async function searchTitles(
       subtitle: "en",
       quality: "1080p",
     };
-    const evidence = classifySearchEvidence(intent, provider.metadata.id, context.mode);
+    const evidence = classifySearchEvidence(intent, "youtube", context.mode);
     const filteredResults = applyLocalSearchFilters(
-      (
-        await provider.search(
-          query,
-          {
-            audioPreference: youtubeProfile.audio,
-            subtitlePreference: youtubeProfile.subtitle,
-            ...(isResultKind(intent.filters.type) ? { resultKind: intent.filters.type } : {}),
-          },
-          context.signal,
-        )
-      )?.map(normalizeProviderSearchResult) ?? [],
+      query.trim()
+        ? ((
+            await provider.search(
+              query,
+              {
+                audioPreference: youtubeProfile.audio,
+                subtitlePreference: youtubeProfile.subtitle,
+                ...(isResultKind(intent.filters.type) ? { resultKind: intent.filters.type } : {}),
+              },
+              context.signal,
+            )
+          )?.map(normalizeProviderSearchResult) ?? [])
+        : [],
       intent,
       evidence,
     );
@@ -138,11 +145,18 @@ export async function searchTitles(
     );
     if (compatibleSearch) {
       const evidence = classifySearchEvidence(intent, compatibleSearch.metadata.id, context.mode);
-      const results = applyLocalSearchFilters(
-        await compatibleSearch.search(query, context.signal, intent),
-        intent,
-        evidence,
-      );
+      const local = (rows: SearchResult[]) => applyLocalSearchFilters(rows, intent, evidence);
+      const countMatches: CountMatches | undefined =
+        evidence.local.length || context.countLibraryMatches
+          ? async (rows) => {
+              const matches = local(rows);
+              return context.countLibraryMatches
+                ? context.countLibraryMatches(withResolvedSearchLane(matches, resolvedLane))
+                : matches.length;
+            }
+          : undefined;
+      const candidates = await compatibleSearch.search(query, context.signal, intent, countMatches);
+      const results = local(candidates);
       recordSearchAnswer(
         resolvedLane,
         compatibleSearch.metadata.id,
@@ -197,13 +211,7 @@ export async function searchTitles(
     // The ambient session mode is not a filter that failed to apply, so it is
     // only reported when the search deliberately crossed modes — matching how
     // classifySearchEvidence() treats the mode key on every other path.
-    const unsupported = [
-      ...describeSearchIntentFilters({
-        mode: intent.mode === "all" || intent.mode === context.mode ? undefined : intent.mode,
-        filters: intent.filters,
-        sort: intent.sort,
-      }),
-    ];
+    const unsupported = requestedKeys(intent, context.mode);
     return {
       results: [],
       resolvedLane,
@@ -530,21 +538,17 @@ function normalizeSearchInput(query: string, mode: ShellMode): SearchIntent {
 
 function hasAdvancedSearchFilters(intent: SearchIntent): boolean {
   return (
-    intent.query.trim().length === 0 ||
-    Boolean(
-      intent.filters.type ||
-      intent.filters.genres?.length ||
-      typeof intent.filters.minRating === "number" ||
-      intent.filters.year ||
-      intent.filters.provider ||
-      intent.filters.audio ||
-      intent.filters.subtitles ||
-      typeof intent.filters.downloaded === "boolean" ||
-      intent.filters.watched ||
-      intent.filters.release ||
-      intent.sort !== "relevance",
-    )
+    !intent.query.trim() || intent.mode === "movie" || requestedKeys(intent, intent.mode).length > 0
   );
+}
+
+function requestedKeys(intent: SearchIntent, sessionMode: SearchIntent["mode"]): FilterStateKey[] {
+  const state = normalizeFilterState({
+    ...intent.filters,
+    sort: intent.sort,
+    mode: intent.mode === sessionMode ? undefined : intent.mode,
+  });
+  return [...new Set(filterWordsFor(state).map((word) => word.key))];
 }
 
 function classifySearchEvidence(
@@ -552,99 +556,45 @@ function classifySearchEvidence(
   sourceId: string,
   sessionMode: ShellMode,
 ): SearchFilterEvidence {
-  const labels = describeSearchIntentFilters({
-    mode: intent.mode === "all" ? undefined : intent.mode,
-    filters: intent.filters,
-    sort: intent.sort,
-  });
-  if (labels.length === 0) return { upstream: [], local: [], unsupported: [] };
-
-  const upstreamKeys = getUpstreamFilterKeys(intent, sourceId, sessionMode);
-  const localKeys = getLocalFilterKeys(intent, sourceId);
-  const unsupportedKeys = getUnsupportedFilterKeys(intent, sourceId);
-
+  const keys = requestedKeys(intent, sessionMode);
+  const upstream = new Set<FilterStateKey>(["mode"]);
+  const local = new Set<FilterStateKey>();
+  const unsupported = new Set<FilterStateKey>();
+  const { filters, sort } = intent;
+  const screenType = filters.type === "movie" || filters.type === "series";
+  const sortable = sort === "popular" || sort === "rating" || sort === "recent";
+  if (sourceId === "tmdb" && !intent.query.trim()) {
+    const plan = buildTmdbDiscoverPlan(intent);
+    for (const key of plan.evidence.upstream) upstream.add(key);
+    for (const key of plan.evidence.unsupported) unsupported.add(key);
+  } else if (sourceId === "anilist") {
+    const genres = aniListGenres(intent);
+    if (genres.genres.length || genres.withoutGenres.length) upstream.add("genres");
+    if (genres.unsupported) unsupported.add("genres");
+    if (screenType) upstream.add("type");
+    upstream.add("status").add("year").add("minRating");
+    if (sortable) upstream.add("sort");
+  } else if (sourceId === "youtube") {
+    if (intent.query.trim() && isResultKind(filters.type)) local.add("type");
+  } else {
+    if (screenType) local.add("type");
+    local.add("year").add("minRating");
+    if (sourceId === "tmdb") {
+      local.add("origin");
+      const genres = tmdbGenrePlan(intent);
+      if (genres.applied || !genres.rules.length) local.add("genres");
+      if (genres.unsupported) unsupported.add("genres");
+      if (sortable) local.add("sort");
+      if (intent.mode === "movie" && !screenType) local.add("mode");
+    }
+  }
   return {
-    upstream: labels.filter((label) => matchesEvidenceKey(label, upstreamKeys)),
-    local: labels.filter((label) => matchesEvidenceKey(label, localKeys)),
-    unsupported: labels.filter((label) => matchesEvidenceKey(label, unsupportedKeys)),
+    upstream: keys.filter((key) => upstream.has(key) && !local.has(key)),
+    local: keys.filter((key) => local.has(key)),
+    unsupported: keys.filter(
+      (key) => unsupported.has(key) || (!upstream.has(key) && !local.has(key)),
+    ),
   };
-}
-
-function getUpstreamFilterKeys(
-  intent: SearchIntent,
-  sourceId: string,
-  sessionMode: ShellMode,
-): readonly string[] {
-  if (sourceId === "tmdb" && intent.query.trim().length > 0) return [];
-  if (sourceId !== "tmdb" && sourceId !== "anilist") return [];
-  const modeKey =
-    intent.mode !== "all" && intent.mode !== sessionMode && sourceIdSupportsMode(sourceId, intent)
-      ? "mode"
-      : null;
-  if (sourceId === "tmdb") {
-    return [modeKey, ...buildTmdbDiscoverPlan(intent).evidence.upstream].filter(
-      (value): value is string => Boolean(value),
-    );
-  }
-  return [
-    modeKey,
-    intent.filters.genres?.length ? "genre" : null,
-    typeof intent.filters.minRating === "number" ? "rating" : null,
-    intent.filters.year && typeof intent.filters.year === "number" ? "year" : null,
-    intent.sort !== "relevance" && intent.sort !== "progress" ? "sort" : null,
-  ].filter((value): value is string => Boolean(value));
-}
-
-function getLocalFilterKeys(intent: SearchIntent, sourceId: string): readonly string[] {
-  // YouTube content shapes (video/short/playlist/channel) only mean something on a
-  // YouTube catalog. On a TMDB/AniList catalog they cannot be applied, so they
-  // must never be claimed as local (that would empty the list dishonestly).
-  const catalogType =
-    sourceId === "tmdb" || sourceId === "anilist"
-      ? isResultKind(intent.filters.type)
-        ? undefined
-        : intent.filters.type
-      : intent.filters.type;
-  if (sourceId === "tmdb" && intent.query.trim().length > 0) {
-    return [
-      catalogType ? "type" : null,
-      typeof intent.filters.minRating === "number" ? "rating" : null,
-      intent.filters.year ? "year" : null,
-      intent.sort === "rating" || intent.sort === "popular" || intent.sort === "recent"
-        ? "sort"
-        : null,
-    ].filter((value): value is string => Boolean(value));
-  }
-  if (sourceId === "tmdb" || sourceId === "anilist") return [];
-  return [
-    intent.filters.type ? "type" : null,
-    typeof intent.filters.minRating === "number" ? "rating" : null,
-    intent.filters.year ? "year" : null,
-  ].filter((value): value is string => Boolean(value));
-}
-
-function getUnsupportedFilterKeys(intent: SearchIntent, sourceId: string): readonly string[] {
-  const { filters } = intent;
-  const tmdbUnsupported =
-    sourceId === "tmdb" && intent.query.trim().length === 0
-      ? buildTmdbDiscoverPlan(intent).evidence.unsupported
-      : [];
-  return [
-    ...tmdbUnsupported,
-    sourceId === "tmdb" && intent.query.trim().length > 0 && filters.genres?.length
-      ? "genre"
-      : null,
-    // A YouTube content shape typed against a TMDB/AniList catalog cannot be
-    // honored — report it as unsupported rather than silently emptying results.
-    (sourceId === "tmdb" || sourceId === "anilist") && isResultKind(filters.type) ? "type" : null,
-    filters.provider ? "provider" : null,
-    filters.audio ? "audio" : null,
-    filters.subtitles ? "subtitles" : null,
-    sourceId !== "tmdb" && sourceId !== "anilist" && intent.sort !== "relevance" ? "sort" : null,
-    typeof filters.downloaded === "boolean" ? "downloaded" : null,
-    filters.watched ? "watched" : null,
-    filters.release ? "release" : null,
-  ].filter((value): value is string => Boolean(value));
 }
 
 function applyLocalSearchFilters(
@@ -652,32 +602,38 @@ function applyLocalSearchFilters(
   intent: SearchIntent,
   evidence: SearchFilterEvidence,
 ): SearchResult[] {
-  const localKeys = new Set(evidence.local.map((badge) => badge.split(" ")[0]).filter(Boolean));
-  let filtered = results;
-  if (localKeys.has("type") && intent.filters.type && intent.filters.type !== "all") {
-    const type = intent.filters.type;
-    if (isResultKind(type)) {
-      // Only narrow by content shape when the result set actually carries shape
-      // facts; otherwise skip the dimension instead of emptying every row.
-      if (results.some((result) => typeof result.resultKind === "string")) {
-        filtered = filtered.filter((result) => result.resultKind === type);
-      }
-    } else {
-      filtered = filtered.filter((result) => result.type === type);
+  if (!evidence.local.length) return results;
+  const { filters, sort } = intent;
+  const local = new Set(evidence.local);
+  const rules = local.has("genres") ? tmdbGenrePlan(intent).rules : undefined;
+  const today = new Date().toISOString().slice(0, 10);
+  const filtered = results.filter((result) => {
+    if (local.has("mode") && intent.mode === "movie" && result.type !== "movie") return false;
+    if (
+      local.has("type") &&
+      (isResultKind(filters.type) ? result.resultKind : result.type) !== filters.type
+    )
+      return false;
+    if (local.has("minRating") && (result.rating ?? -1) < (filters.minRating ?? 0)) return false;
+    if (local.has("year") && !matchesYear(result.year, filters.year)) return false;
+    if (local.has("origin") && result.originalLanguage !== filters.origin) return false;
+    if (rules) {
+      const rule = rules.find(({ type }) => type === result.type);
+      const ids = result.tmdbGenreIds;
+      if (
+        !rule ||
+        !rule.include.every((id) => ids?.includes(id)) ||
+        rule.exclude.some((id) => !ids || ids.includes(id))
+      )
+        return false;
     }
-  }
-  if (localKeys.has("rating") && typeof intent.filters.minRating === "number") {
-    const minRating = intent.filters.minRating;
-    filtered = filtered.filter(
-      (result) => typeof result.rating === "number" && result.rating >= minRating,
-    );
-  }
-  if (localKeys.has("year") && intent.filters.year) {
-    filtered = filtered.filter((result) => matchesYear(result.year, intent.filters.year));
-  }
-  if (localKeys.has("sort")) {
-    filtered = [...filtered].sort((left, right) => compareResultsBySort(left, right, intent.sort));
-  }
+    if (local.has("sort") && sort === "recent") {
+      const date = result.release?.airDate;
+      if (!date || date > today) return false;
+    }
+    return true;
+  });
+  if (local.has("sort")) filtered.sort((a, b) => compareTmdbResults(a, b, sort));
   return filtered;
 }
 
@@ -694,33 +650,6 @@ function matchesYear(year: string, filter: SearchIntentFilters["year"]): boolean
   if (typeof filter.from === "number" && parsed < filter.from) return false;
   if (typeof filter.to === "number" && parsed > filter.to) return false;
   return true;
-}
-
-function compareResultsBySort(
-  left: SearchResult,
-  right: SearchResult,
-  sort: SearchIntent["sort"],
-): number {
-  if (sort === "rating") return (right.rating ?? -1) - (left.rating ?? -1);
-  if (sort === "popular") return (right.popularity ?? -1) - (left.popularity ?? -1);
-  if (sort === "recent") return Number.parseInt(right.year, 10) - Number.parseInt(left.year, 10);
-  return 0;
-}
-
-function matchesEvidenceKey(label: string, keys: readonly string[]): boolean {
-  return keys.some((key) => {
-    if (key.includes(":")) {
-      const [name, value] = key.split(":", 2);
-      return label === `${name} ${value}`;
-    }
-    return label === key || label.startsWith(`${key} `);
-  });
-}
-
-function sourceIdSupportsMode(sourceId: string, intent: SearchIntent): boolean {
-  if (sourceId === "anilist") return intent.mode === "anime";
-  if (sourceId === "tmdb") return intent.mode === "series" || intent.mode === "movie";
-  return false;
 }
 
 function normalizeProviderSearchResult(result: SearchResult): SearchResult {

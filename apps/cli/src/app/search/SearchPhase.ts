@@ -9,13 +9,14 @@ import { routeSearchShellAction } from "@/app-shell/command-router";
 import { resolveCommands } from "@/app-shell/commands";
 import { noteWhatsNew, tipHandlers } from "@/app-shell/contextual-tips";
 import { noteForExternalOpenFailure } from "@/app-shell/external-open-fallback";
-import { openBrowseShell } from "@/app-shell/ink-shell";
+import { openBrowseShell, openCategoriesShell } from "@/app-shell/ink-shell";
 import { pickQueuedTitle } from "@/app-shell/lists/launch-from-list";
 import {
   launchPaletteTitle,
   pickPaletteTitle,
   takePaletteTitleLaunch,
 } from "@/app-shell/palette-title-launch";
+import { chooseTextInputShell } from "@/app-shell/pickers";
 import { getRootContentSession, waitForRootContentSlot } from "@/app-shell/root-content-state";
 import type { BrowseIdleContext } from "@/app-shell/types";
 import {
@@ -57,10 +58,19 @@ import {
 import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/search-suggestions";
 import { syncSelectedResultIndex } from "@/app/search/sync-selected-result";
 import { spawnTrailerMpv } from "@/app/search/trailer-mpv";
+import { setSessionLane } from "@/app/session/mode-switch";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
 import { titleInfoFromQueueEntry } from "@/domain/media/media-item-adapters";
+import {
+  canSaveFilterQuery,
+  laneForMode,
+  modeForLane,
+  savedFilterDefaultName,
+} from "@/domain/search/categories";
+import { filterWordsFor } from "@/domain/search/filter-catalog";
 import { createSearchIntentEngine } from "@/domain/search/SearchIntentEngine";
+import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 import { ensureSessionProviderMatchesLane } from "@/domain/session/session-display";
 import { countLabel } from "@/domain/text-display";
 import type { SearchResult, TitleInfo } from "@/domain/types";
@@ -75,6 +85,7 @@ import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-ev
 import { seedCaughtUpReleaseProgressFromCatalogCount } from "@/services/history-metadata/history-catalog-seed";
 import { observeOnline } from "@/services/network/network-observation";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
+import { savedFilters } from "@/services/persistence/saved-filters";
 import { addSearchQuery } from "@/services/persistence/search-history";
 import {
   enqueueReleaseReconciliation,
@@ -119,6 +130,7 @@ const DEFAULT_SEARCH_PHASE_DEPENDENCIES: SearchPhaseDependencies = {
 
 export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
   name = "search";
+  private readonly evidenceByResults = new WeakMap<readonly SearchResult[], SearchFilterEvidence>();
   private hasQueuedStartupReleaseReconciliation = false;
   private hasHealedHistoryMetadata = false;
   /** Titles already warmed this session, so a search never re-fetches one. */
@@ -278,10 +290,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
       // "N picks for you" even on trending. Cleared on manual search.
       let routeSubtitle: string | undefined;
 
-      // Filter evidence + parser warnings from the most recent bootstrap/`-S`
-      // search, consumed once when the browse shell mounts so bootstrap results
-      // go through the same honest local-filter pipeline as interactive Enter.
-      let pendingSearchEvidence: SearchFilterEvidence | undefined;
       let pendingSearchWarnings: readonly string[] = [];
       let pendingSearchEmptyMessage: string | undefined;
       /** Source of the bootstrap search, shown in place of "previous search". */
@@ -407,7 +415,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // browse submit that records history — record here. Dedupe in
           // addSearchQuery makes a later interactive repeat idempotent.
           addSearchQuery(searchIntent.intent.query, searchMode);
-          pendingSearchEvidence = search.evidence;
+          this.evidenceByResults.set(results, search.evidence);
           pendingSearchWarnings = searchIntent.warnings;
           pendingSearchEmptyMessage =
             search.results.length === 0 ? buildSearchEmptyMessage(search) : undefined;
@@ -417,7 +425,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             count: results.length,
             strategy: search.strategy,
             source: search.sourceId,
-            filters: searchIntent.chips,
+            filters: search.evidence,
           });
           diagnosticsService.record(
             buildSearchDiagnosticEvent({
@@ -431,7 +439,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
                 count: results.length,
                 strategy: search.strategy,
                 source: search.sourceId,
-                filters: searchIntent.chips,
+                filters: search.evidence,
                 warnings: searchIntent.warnings,
               },
             }),
@@ -541,17 +549,15 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         // into the shell, so run them through the same local-filter pipeline that
         // interactive Enter uses — otherwise `-S "mob downloaded:true"` would show
         // an unfiltered list while Enter honestly narrows it.
-        const consumedSearchEvidence = pendingSearchEvidence;
         const initialBrowse = buildBrowseInitialResults({
           options: browseState.searchResults.map((r) =>
             mapBrowseResultOption(container, browseContext, r),
           ),
           query: browseState.searchQuery,
-          evidence: consumedSearchEvidence,
+          evidence: this.evidenceByResults.get(browseState.searchResults),
         });
         const initialWarnings = pendingSearchWarnings;
         const initialEmptyMessage = pendingSearchEmptyMessage;
-        pendingSearchEvidence = undefined;
         pendingSearchWarnings = [];
         pendingSearchEmptyMessage = undefined;
 
@@ -748,6 +754,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             searchAbort.dispose();
             initialSearchError = undefined;
             const results = search.results;
+            this.evidenceByResults.set(results, search.evidence);
             this.warmAnimeEpisodesForResults(context, results);
             // Follow-up programmatic searches resolve here rather than in the
             // browse submit — record so history reflects every completed query.
@@ -817,9 +824,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // launder it into a real Esc. Park until the slot frees, then
           // remount rather than reporting a cancel the user never made.
           if (outcome.displaced) {
-            // The evicted mount consumed the one-shot inputs, so the pending
-            // search evidence goes back for the remount.
-            pendingSearchEvidence = consumedSearchEvidence;
             pendingSearchWarnings = initialWarnings;
             pendingSearchEmptyMessage = initialEmptyMessage;
             await waitForRootContentSlot(context.signal);
@@ -840,6 +844,61 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         }
 
         if (outcome.type === "action") {
+          if (outcome.action === "categories") {
+            const picked = await openCategoriesShell({
+              initialMode: stateManager.getState().mode,
+              store: savedFilters,
+              sessionUndo: container.sessionUndo,
+            });
+            if (picked.kind === "open") {
+              const targetMode = modeForLane(picked.category.lane);
+              if (stateManager.getState().mode !== targetMode) {
+                setSessionLane(stateManager, targetMode, providerRegistry);
+              }
+              routeSubtitle = undefined;
+              stateManager.dispatch({ type: "RESET_SEARCH" });
+              stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: picked.category.query });
+              browseQueryDraft.value = picked.category.query;
+              browseQueryDraft.mode = targetMode;
+            }
+            continue;
+          }
+
+          if (outcome.action === "save-filter") {
+            const activeQuery = (
+              browseQueryDraft.value || stateManager.getState().searchQuery
+            ).trim();
+            if (!canSaveFilterQuery(activeQuery)) {
+              stateManager.dispatch({
+                type: "SET_PLAYBACK_FEEDBACK",
+                note: "Add a filter first.",
+              });
+              continue;
+            }
+            const defaultName = savedFilterDefaultName(activeQuery);
+            const subtitle = filterWordsFor(parseSearchIntentText(activeQuery).filterState)
+              .map((word) => word.label)
+              .join(", ");
+            const name = await chooseTextInputShell({
+              title: "Save filter",
+              subtitle,
+              initialValue: defaultName,
+              label: "Name",
+            });
+            if (name) {
+              savedFilters.add({
+                name,
+                query: activeQuery,
+                lane: laneForMode(stateManager.getState().mode),
+              });
+              stateManager.dispatch({
+                type: "SET_PLAYBACK_FEEDBACK",
+                note: `Saved filter "${name}"`,
+              });
+            }
+            continue;
+          }
+
           if (outcome.action === "filters") {
             openFiltersOnOpen = true;
             continue;

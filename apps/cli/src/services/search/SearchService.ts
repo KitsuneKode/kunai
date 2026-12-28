@@ -6,6 +6,7 @@ import type { ProviderCatalogIdentity } from "@kunai/core";
 
 import type { SearchIntent } from "../../domain/search/SearchIntent";
 import type { SearchResult, TitleInfo, SearchMetadata } from "../../domain/types";
+import type { CountMatches } from "./search-pages";
 
 export interface SearchDeps {
   logger: import("../../infra/logger/Logger").Logger;
@@ -26,7 +27,12 @@ export interface SearchService {
   readonly servesCatalog?: ServedCatalog;
   readonly compatibleProviders: string[]; // Advisory coupling — explicit overrides only
 
-  search(query: string, signal?: AbortSignal, intent?: SearchIntent): Promise<SearchResult[]>;
+  search(
+    query: string,
+    signal?: AbortSignal,
+    intent?: SearchIntent,
+    countMatches?: CountMatches,
+  ): Promise<SearchResult[]>;
   getTitleDetails(id: string, signal?: AbortSignal): Promise<TitleInfo | null>;
 }
 

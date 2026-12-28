@@ -201,6 +201,19 @@ never waits for the network. The picture behind it is
 `stage/stage-scrim.ts`, because a terminal has no layer between text and a
 picture. Terminals without Kitty graphics get the same layout on flat ground.
 
+### Categories
+
+`/categories` (aliases: `browse`, `genres`, `genre`, `category`) opens a calm
+multi-column grid of `Good places to start`, `Yours` (saved filters), `Genres`
+and `Decades` (both read straight from `filterGroupsFor`). On `YouTube`, it
+says plainly that categories are for films, series and anime and shows YouTube's
+catalog types. Picking any category runs the normal search with those filters —
+no second search path — so results, filter chips and `Esc` behave identically to
+a typed search. On filtered results, `/save-filter` asks for a name (offering
+the filter words) and stores the preset in `saved-filters.json` under the config
+directory; `Del` on `/categories` removes a saved filter at once with `Ctrl+Z`
+to undo.
+
 ### Session undo (`Ctrl+Z`)
 
 - `Ctrl+Z` undoes on every surface. The strip advertises it (`added to queue · Ctrl+Z undo`), so there is no standing footer entry. Surfaces without a text field also accept a bare `z`.
@@ -341,6 +354,28 @@ implementation:
   usable, and raises a bounded `AggregateError` when every real source failed.
   `ResultEnrichmentService.enrichResults()` takes the same signal and refuses to seed its cache
   from an abandoned attempt.
+
+### Catalog filters
+
+The films and series lane includes both kinds, including when someone types `mode:series`.
+With no explicit order, discovery alternates films and series. An explicit order ranks them
+together. Best rated starts at 1,000 votes for films and 300 for series. Narrower searches
+and a rating cutoff without rating order use lower thresholds.
+
+TMDB discovery can match a different runtime from the one shown on a film's page.
+Length searches check the detail record in batches of four and omit unverified runtimes.
+With title text, TMDB returns genre IDs and original language but no runtime, so the results
+line marks length as ignored.
+
+AniList years use the start date, including both ends of a range. A rating of 8 includes 80.
+Genre choices must all match. AniList returns matches for any requested genre, so Kunai
+checks the returned genres. When local checks leave fewer than 12 titles, the search can
+read up to three more pages in one round under the same cancellation signal.
+
+Search records applied and unsupported filters by `FilterStateKey`. Browse uses the same
+words as the panel, marks ignored or partly ignored keys, and trusts earlier decisions even
+when a preview lacks a year or rating. Library filters use local facts before a numbered pick.
+YouTube needs search text to use a content type.
 
 ### Search type-ahead suggestion band
 
