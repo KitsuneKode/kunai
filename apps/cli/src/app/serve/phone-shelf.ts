@@ -77,4 +77,9 @@ export class PhoneShelf {
     const rows = historyRepository.listByTitleIdentity(historyLookup(known));
     for (const id of new Set(rows.map(({ titleId }) => titleId))) historyRepository.deleteTitle(id);
   }
+
+  /** Clears the watch history. */
+  clearHistory(): void {
+    this.container.historyRepository.clear();
+  }
 }

@@ -4,11 +4,27 @@
  * @import { PhoneAudio, PhonePlay, PhoneSettings } from "../phone-types"
  */
 
+import { dismiss, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
 import { drawing, settle } from "./places.js";
 import { problem } from "./states.js";
-import { soundtrack } from "./stream.js";
+import { quality, soundtrack } from "./stream.js";
 import { ask, inside } from "./talk.js";
+
+const QUALITIES = /** @type {const} */ ([
+  ["best", "Best available"],
+  ["2160p", "2160p (4K)"],
+  ["1440p", "1440p"],
+  ["1080p", "1080p"],
+  ["720p", "720p"],
+  ["480p", "480p"],
+]);
+const ANIME_TITLES = /** @type {const} */ ([
+  ["english", "English"],
+  ["romaji", "Romaji"],
+  ["native", "Japanese"],
+  ["provider", "As source has it"],
+]);
 
 const LANGUAGES = "en es pt fr de it nl pl tr ru ar hi id vi th ja ko zh".split(" ");
 const names = new Intl.DisplayNames(["en"], { type: "language" });
@@ -102,9 +118,86 @@ export async function showSettings(view, signal) {
         ),
       ];
     };
+    const audioOptions = (/** @type {string} */ current) => {
+      const known = LANGUAGES.includes(current) || current === "original" || current === "dub";
+      return [
+        /** @type {const} */ (["original", "Original"]),
+        /** @type {const} */ (["dub", "Any dub"]),
+        ...(known ? LANGUAGES : [current, ...LANGUAGES]).map(
+          (language) => /** @type {const} */ ([language, languageName(language)]),
+        ),
+      ];
+    };
+    const clearButton = h(
+      "button",
+      {
+        class: "quiet",
+        type: "button",
+        click: () => {
+          const note = h(
+            "p",
+            { class: "small", role: "status" },
+            "Remove everything from your watch history and continue watching?",
+          );
+          const confirm = h(
+            "div",
+            { class: "source" },
+            note,
+            h(
+              "button",
+              {
+                class: "go",
+                type: "button",
+                click: async () => {
+                  try {
+                    await ask("/api/clear-history", { confirm: true });
+                    dispatchEvent(new Event("librarychange"));
+                    dismiss();
+                    said.className = "ok small";
+                    said.textContent = "Watch history cleared.";
+                  } catch (error) {
+                    note.classList.add("bad");
+                    note.textContent = message(error);
+                  }
+                },
+              },
+              "Clear history",
+            ),
+            h("button", { class: "quiet", type: "button", click: dismiss }, "Keep"),
+          );
+          sheet("Clear watch history?", confirm);
+        },
+      },
+      "Clear watch history",
+    );
     body.replaceChildren(
+      h("h2", {}, "Quality"),
+      choice("Film quality", now.movieQuality, QUALITIES, (value) =>
+        save({ movieQuality: /** @type {PhoneSettings["movieQuality"]} */ (value) }),
+      ),
+      choice("Series quality", now.seriesQuality, QUALITIES, (value) =>
+        save({ seriesQuality: /** @type {PhoneSettings["seriesQuality"]} */ (value) }),
+      ),
+      choice("Anime quality", now.animeQuality, QUALITIES, (value) =>
+        save({ animeQuality: /** @type {PhoneSettings["animeQuality"]} */ (value) }),
+      ),
       h("h2", {}, "Language"),
-      choice("Movie subtitles", now.movieSubtitles, subtitleOptions(now.movieSubtitles), (value) =>
+      choice("Film audio", now.movieAudio, audioOptions(now.movieAudio), (movieAudio) =>
+        save({ movieAudio }),
+      ),
+      choice("Series audio", now.seriesAudio, audioOptions(now.seriesAudio), (seriesAudio) =>
+        save({ seriesAudio }),
+      ),
+      choice(
+        "Anime audio",
+        now.animeAudio,
+        [
+          ["original", "Japanese"],
+          ["dub", "English dub"],
+        ],
+        (audio) => save({ animeAudio: audio === "dub" ? "dub" : "original" }),
+      ),
+      choice("Film subtitles", now.movieSubtitles, subtitleOptions(now.movieSubtitles), (value) =>
         save({ movieSubtitles: value }),
       ),
       choice(
@@ -116,14 +209,10 @@ export async function showSettings(view, signal) {
       choice("Anime subtitles", now.animeSubtitles, subtitleOptions(now.animeSubtitles), (value) =>
         save({ animeSubtitles: value }),
       ),
-      choice(
-        "Anime audio",
-        now.animeAudio,
-        [
-          ["original", "Japanese"],
-          ["dub", "English dub"],
-        ],
-        (audio) => save({ animeAudio: audio === "dub" ? "dub" : "original" }),
+      choice("Anime titles", now.animeTitlePreference, ANIME_TITLES, (value) =>
+        save({
+          animeTitlePreference: /** @type {PhoneSettings["animeTitlePreference"]} */ (value),
+        }),
       ),
       h("h2", {}, "Playback"),
       toggle("Play the next episode", "Starts by itself when one ends", now.autoNext, (autoNext) =>
@@ -134,6 +223,18 @@ export async function showSettings(view, signal) {
         "Where Kunai knows when they start and end",
         now.skipIntro,
         (skipIntro) => save({ skipIntro }),
+      ),
+      toggle(
+        "Skip recaps",
+        "Where Kunai knows when they start and end",
+        now.skipRecap,
+        (skipRecap) => save({ skipRecap }),
+      ),
+      toggle(
+        "Skip credits",
+        "Where Kunai knows when they start and end",
+        now.skipCredits,
+        (skipCredits) => save({ skipCredits }),
       ),
       toggle(
         "Skip filler episodes",
@@ -147,6 +248,8 @@ export async function showSettings(view, signal) {
         now.skipRecapEpisodes,
         (skipRecapEpisodes) => save({ skipRecapEpisodes }),
       ),
+      h("h2", {}, "History"),
+      clearButton,
       said,
       h(
         "p",
@@ -171,6 +274,7 @@ export async function showSettings(view, signal) {
  */
 export function playbackChoices(play, video, played, pick, swap) {
   const sound = soundtrack(video);
+  const picture = quality(video);
   const tracks = [...video.textTracks];
   const shown = tracks.findIndex(({ mode }) => mode === "showing");
   const chosen = video.readyState > 0 ? shown : play.showSubtitles ? 0 : -1;
@@ -195,6 +299,19 @@ export function playbackChoices(play, video, played, pick, swap) {
               track.mode = index === Number(value) ? "showing" : "disabled";
           }
         })
+      : null,
+    picture.levels.length > 1
+      ? choice(
+          "Quality",
+          String(picture.selected),
+          [
+            ["-1", "Auto"],
+            ...picture.levels.map(
+              ({ index, label }) => /** @type {const} */ ([String(index), label]),
+            ),
+          ],
+          (value) => picture.choose(Number(value)),
+        )
       : null,
     sound.tracks.length > 1
       ? choice(

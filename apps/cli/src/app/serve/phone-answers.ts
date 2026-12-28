@@ -92,6 +92,7 @@ const CHANGES: ReadonlySet<string> = new Set([
   "/api/save",
   "/api/watched",
   "/api/forget",
+  "/api/clear-history",
   "/api/settings",
 ]);
 
@@ -118,7 +119,7 @@ export type PhoneAnswersDeps = {
     PhonePlayback,
     "play" | "ready" | "elsewhere" | "subtitle" | "progress" | "asked" | "skips" | "release"
   >;
-  readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget">;
+  readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget" | "clearHistory">;
   readonly settings: {
     readonly read: () => PhoneSettings;
     readonly change: (body: JsonObject) => Promise<PhoneSettings | null>;
@@ -189,6 +190,11 @@ export function createPhoneAnswers(
     if (pathname === "/api/settings") {
       const changed = await settings.change(body);
       return changed ? json(changed) : refuse(BAD_REQUEST, 400);
+    }
+    if (pathname === "/api/clear-history") {
+      if (body.confirm !== true) return refuse(BAD_REQUEST, 400);
+      shelf.clearHistory();
+      return json({ done: true });
     }
     const known = library.known(text(body.key) ?? "");
     if (!known) return refuse(NOT_FOUND, 404);

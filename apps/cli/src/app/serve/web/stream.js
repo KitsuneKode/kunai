@@ -2,10 +2,23 @@
 // Android web views too old for streams cut into MP4 pieces, and an iPhone with
 // Kunai in the page.
 
-/** @import { PhoneInside, PhonePlay, PhoneTracks } from "../phone-types" */
+/** @import { PhoneInside, PhonePlay, PhoneQualityMenu, PhoneTracks } from "../phone-types" */
 
 /** @type {WeakMap<HTMLVideoElement, PhoneTracks>} */
 const audio = new WeakMap();
+/** @type {WeakMap<HTMLVideoElement, PhoneQualityMenu>} */
+const qualities = new WeakMap();
+
+/** @param {HTMLVideoElement} video */
+export function quality(video) {
+  return (
+    qualities.get(video) ?? {
+      levels: [],
+      selected: -1,
+      choose: () => false,
+    }
+  );
+}
 
 /** @param {HTMLVideoElement} video */
 export function soundtrack(video) {
@@ -208,11 +221,41 @@ export async function playInPieces(video, { media: address, kind }, start, onTro
       return true;
     },
   };
+  /** @type {PhoneQualityMenu} */
+  const levels = {
+    get levels() {
+      const rows = hls.levels.map((level, index) => ({
+        index,
+        height: level.height || 0,
+        bitrate: level.bitrate || 0,
+      }));
+      const counts = new Map();
+      for (const row of rows) counts.set(row.height, (counts.get(row.height) ?? 0) + 1);
+      return rows
+        .sort((a, b) => b.height - a.height || b.bitrate - a.bitrate)
+        .map(({ index, height, bitrate }) => {
+          const base = height > 0 ? `${height}p` : `Level ${index + 1}`;
+          const dup = (counts.get(height) ?? 0) > 1 && bitrate > 0;
+          return { index, label: dup ? `${base} (${(bitrate / 1_000_000).toFixed(1)} Mbps)` : base };
+        });
+    },
+    get selected() {
+      return hls.autoLevelEnabled ? -1 : hls.currentLevel;
+    },
+    choose(index) {
+      if (over || signal.aborted) return false;
+      if (index !== -1 && !hls.levels[index]) return false;
+      hls.currentLevel = index;
+      return true;
+    },
+  };
   audio.set(video, menu);
+  qualities.set(video, levels);
   hls.attachMedia(video);
   hls.loadSource(address);
   return () => {
     if (audio.get(video) === menu) audio.delete(video);
+    if (qualities.get(video) === levels) qualities.delete(video);
     if (hls.media) hls.destroy();
     over = true;
   };

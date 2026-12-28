@@ -63,14 +63,26 @@ export type PhoneShelf = {
   readonly watched: readonly PhoneCard[];
 };
 
+export type PhoneQuality = "best" | "2160p" | "1440p" | "1080p" | "720p" | "480p";
+export type PhoneAnimeTitle = "english" | "romaji" | "native" | "provider";
+
 export type PhoneSettings = {
   /** A language such as `en`, or `none`. */
   readonly movieSubtitles: string;
   readonly seriesSubtitles: string;
   readonly animeSubtitles: string;
+  /** `original`, `dub`, or a two-letter language code. */
+  readonly movieAudio: string;
+  readonly seriesAudio: string;
   readonly animeAudio: PhoneAudio;
+  readonly movieQuality: PhoneQuality;
+  readonly seriesQuality: PhoneQuality;
+  readonly animeQuality: PhoneQuality;
+  readonly animeTitlePreference: PhoneAnimeTitle;
   readonly autoNext: boolean;
   readonly skipIntro: boolean;
+  readonly skipRecap: boolean;
+  readonly skipCredits: boolean;
   readonly skipFillerEpisodes: boolean;
   readonly skipRecapEpisodes: boolean;
 };
@@ -176,6 +188,14 @@ export type PhoneTracks = {
   readonly tracks: readonly { readonly label: string; readonly language: string }[];
   readonly selected: number;
   choose(index: number): boolean | Promise<boolean>;
+};
+
+/** A quality selector for adaptive streams played by hls.js. */
+export type PhoneQualityMenu = {
+  readonly levels: readonly { readonly index: number; readonly label: string }[];
+  /** `-1` means automatic selection. */
+  readonly selected: number;
+  choose(index: number): boolean;
 };
 
 /**

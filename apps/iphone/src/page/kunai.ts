@@ -135,7 +135,12 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       if (!body) return refuse("The page sent something Kunai could not read.", 400);
       const answer = await answers(request, body, PHONE, signal);
       if (answer.ok && request.method === "POST") {
-        if (pathname === "/api/save" || pathname === "/api/watched" || pathname === "/api/forget") {
+        if (
+          pathname === "/api/save" ||
+          pathname === "/api/watched" ||
+          pathname === "/api/forget" ||
+          pathname === "/api/clear-history"
+        ) {
           settleLibrary();
           retryWrites();
           if (!(await librarySaved()))
