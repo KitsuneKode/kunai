@@ -160,7 +160,6 @@ export type PhonePlaybackOptions = {
 
 /** Sources asked at once, and how far apart they start, when the phone opens streams itself. */
 const RACE = { nextAfterMs: 650, patienceMs: 1_200, atOnce: 3 } as const;
-const MAX_RACING = 10;
 const READY_SOURCES = 2;
 
 /** A stream that was opened and answers with something this phone can play. */
@@ -454,8 +453,11 @@ export class PhonePlayback {
           signal.reason?.name === "TimeoutError" &&
           !request.signal.aborted &&
           this.newest.get(device) === request
-        )
+        ) {
+          asked.add(id);
+          failed.add(id);
           this.tell(device, id, "timeout");
+        }
       };
       signal.addEventListener("abort", timedOut, { once: true });
       let had: PhoneAsked["state"] = "nothing";
@@ -473,7 +475,8 @@ export class PhonePlayback {
           signal,
           AbortSignal.timeout(this.options.openingLimitMs ?? OPENING_LIMIT_MS),
         ]);
-        const opens = (at: Place) => opensAlone(at, limit, get).catch(() => null);
+        const opens = (at: Place, probes: AbortSignal) =>
+          opensAlone(at, AbortSignal.any([limit, probes]), get).catch(() => null);
         const [subtitled, { place, alone }] = await Promise.all([
           this.withSubtitles(bare, { ...request, signal }),
           quickestPlace(bare, blocked, opens),
@@ -505,7 +508,7 @@ export class PhonePlayback {
       }
     };
     return firstToPlay(
-      places.slice(0, MAX_RACING),
+      places,
       async (id, signal) => {
         const answer = await look(id, signal);
         if (answer && !signal.aborted && this.newest.get(device) === request)

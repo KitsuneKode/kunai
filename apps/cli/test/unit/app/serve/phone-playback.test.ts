@@ -529,6 +529,37 @@ describe("on the phone itself", () => {
     },
   );
 
+  test("an independent working source beyond the first ten still gets a turn", async () => {
+    const sources = [...Array.from({ length: 10 }, (_, i) => "unavailable-" + i), "open"];
+    const { play, asked } = harness({
+      sources,
+      streams: [{ ...stream(C), from: "open" }],
+      files: { [C]: MP4 },
+      race,
+      direct: { first: sources, get: site({ [C]: MP4 }) },
+    });
+    expect(await play({ providerId: sources[0] })).toMatchObject({ sourceId: "open", direct: C });
+    expect(asked).toHaveLength(11);
+  });
+
+  test("the first round covers independent players before repeating a shared host", async () => {
+    const sources = ["piratexplay", "animelok", "animesalt", "other"];
+    const { play, asked } = harness({
+      sources,
+      streams: [],
+      files: {},
+      race,
+      direct: { first: sources, get: site({}) },
+    });
+    await play({ providerId: "piratexplay" });
+    expect(asked.map((r) => r.providerId)).toEqual([
+      "piratexplay",
+      "other",
+      "animelok",
+      "animesalt",
+    ]);
+  });
+
   test("a stream its own player opens wins over one that needs Kunai", async () => {
     const { play, phone } = harness({
       sources: ["picky", "open"],
@@ -557,6 +588,10 @@ describe("on the phone itself", () => {
       cachePolicy: { ttlClass: "stream-manifest" as const, scope: "local" as const, keyParts: [] },
       ...more,
     });
+    const held = Promise.withResolvers<Response>();
+    const quick = site({ [A]: MP4, [C]: MP4 });
+    const stalled = "https://cdn.example/stalled.mp4";
+    const probes: string[] = [];
     const { play } = harness({
       sources: ["open"],
       streams: [
@@ -570,6 +605,7 @@ describe("on the phone itself", () => {
             streams: [
               listed("closed", B),
               listed("dubbed", A, { audioLanguages: ["en"] }),
+              listed("stalled", stalled),
               listed("quick", C),
             ],
             subtitles: [],
@@ -587,9 +623,31 @@ describe("on the phone itself", () => {
       ],
       files: { [A]: MP4, [B]: MP4, [C]: MP4 },
       race,
-      direct: { first: [], get: site({ [A]: MP4, [C]: MP4 }) },
+      direct: {
+        first: [],
+        get: Object.assign(
+          async (url: string | Request | URL, init?: RequestInit) => {
+            probes.push(String(url));
+            return String(url) === stalled ? held.promise : quick(url, init);
+          },
+          { preconnect: quick.preconnect },
+        ),
+      },
     });
-    expect(await play({ providerId: "open" })).toMatchObject({ source: "open", direct: C });
+    const result = play({ providerId: "open" });
+    try {
+      // The other probes use in-memory responses. No network or timer is needed.
+      const first = await Promise.race([
+        result,
+        new Promise<null>((done) => setImmediate(() => done(null))),
+      ]);
+      expect(first).toMatchObject({ source: "open", direct: C });
+      expect(probes).toContain(stalled);
+      expect(probes).not.toContain(A);
+    } finally {
+      held.resolve(new Response("", { status: 404 }));
+      await result;
+    }
   });
 
   test("one that needs Kunai is used when nothing better comes", async () => {
@@ -633,7 +691,7 @@ describe("on the phone itself", () => {
     });
     expect(await play({ providerId: "broken" })).toBeNull();
     expect(phone.asked("phone")).toEqual([
-      { source: "cut-off", state: "unreachable" },
+      { source: "cut-off", state: "timeout" },
       { source: "without", state: "nothing" },
       { source: "broken", state: "unplayable" },
     ]);
