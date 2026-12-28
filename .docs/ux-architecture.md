@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24"
+lastReviewed: "2026-12-28T22:20:00Z"
 ---
 
 # Kunai — UX Architecture
@@ -341,6 +341,23 @@ implementation:
   usable, and raises a bounded `AggregateError` when every real source failed.
   `ResultEnrichmentService.enrichResults()` takes the same signal and refuses to seed its cache
   from an abandoned attempt.
+
+### Catalog filters
+
+The films and series lane includes both kinds, including when someone types `mode:series`.
+With no explicit order, discovery alternates films and series. An explicit order ranks them
+together. TMDB discovery can limit film runtime. With title text, TMDB returns genre IDs
+and original language but no runtime, so the results line marks length as ignored.
+
+AniList years use the start date, including both ends of a range. A rating of 8 includes 80.
+Genre choices must all match. AniList returns matches for any requested genre, so Kunai
+checks the returned genres. When local checks leave fewer than 12 titles, the search can
+read up to three more pages in one round under the same cancellation signal.
+
+Search records applied and unsupported filters by `FilterStateKey`. Browse uses the same
+words as the panel, marks ignored or partly ignored keys, and trusts earlier decisions even
+when a preview lacks a year or rating. Library filters use local facts before a numbered pick.
+YouTube needs search text to use a content type.
 
 ### Search type-ahead suggestion band
 

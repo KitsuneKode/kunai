@@ -31,15 +31,15 @@ describe("library filter facts", () => {
     const processed = processBrowseSearchResults(
       {
         options: options as any,
-        upstreamFilterBadges: ["type series"],
+        upstreamFilterBadges: ["type"],
         localFilterBadges: [],
-        unsupportedFilterBadges: ["downloaded true"],
+        unsupportedFilterBadges: ["downloaded"],
       },
       parseBrowseFilterQuery("downloaded:true"),
     );
     expect(processed.options.map((o) => o.value)).toEqual(["b"]);
-    expect(processed.localFilterBadges).toContain("downloaded true");
-    expect(processed.unsupportedFilterBadges).not.toContain("downloaded true");
+    expect(processed.localFilterBadges).toContain("downloaded");
+    expect(processed.unsupportedFilterBadges).not.toContain("downloaded");
   });
 
   test("reconcileBrowseSearchFilterBadges promotes library keys when facts exist", () => {
@@ -55,10 +55,10 @@ describe("library filter facts", () => {
       {
         upstreamFilterBadges: [],
         localFilterBadges: [],
-        unsupportedFilterBadges: ["downloaded true"],
+        unsupportedFilterBadges: ["downloaded"],
       },
     );
-    expect(reconciled.localFilterBadges).toEqual(["downloaded true"]);
+    expect(reconciled.localFilterBadges).toEqual(["downloaded"]);
     expect(reconciled.unsupportedFilterBadges).toEqual([]);
   });
 

@@ -3,6 +3,7 @@ import {
   matchesLibraryReleaseFilter,
   matchesLibraryWatchedFilter,
 } from "@/app/search/browse-local-filter-facts";
+import { filterWordsFor } from "@/domain/search/filter-catalog";
 import type {
   FilterState,
   FilterStateKey,
@@ -74,48 +75,74 @@ export function applyBrowseResultFilters<T>(
   options: readonly BrowseShellOption<T>[],
   filters: BrowseResultFilters,
 ): readonly BrowseShellOption<T>[] {
-  // A local filter can only narrow honestly when the loaded rows actually carry
-  // the fact it needs. When none do, we skip that dimension and keep the rows
-  // (the badge stays "unsupported") instead of silently emptying the list.
-  const canApplyType = filters.type !== "all" && canApplyTypeFilterAtBrowse(options, filters.type);
-  const canApplyDownloaded =
-    typeof filters.downloaded === "boolean" &&
-    options.some((option) => option.localFilterFacts?.downloaded !== undefined);
-  const canApplyWatched =
-    Boolean(filters.watched) &&
-    options.some((option) => option.localFilterFacts?.watched !== undefined);
-  const canApplyRelease =
-    Boolean(filters.release) &&
-    options.some((option) => option.localFilterFacts?.release !== undefined);
+  const keys = browseKeys(options, filters);
+  return filterOptions(options, filters, keys);
+}
 
+function browseKeys<T>(
+  options: readonly BrowseShellOption<T>[],
+  filters: BrowseResultFilters,
+): Set<FilterStateKey> {
+  const keys = new Set<FilterStateKey>();
+  if (filters.type !== "all" && canApplyTypeFilterAtBrowse(options, filters.type)) keys.add("type");
+  if (filters.state.year && options.some((option) => getOptionYear(option) !== null))
+    keys.add("year");
+  if (
+    filters.minRating !== undefined &&
+    options.some((option) => parseOptionRating(option) !== null)
+  )
+    keys.add("minRating");
+  if (filters.provider) keys.add("provider");
+  for (const key of ["downloaded", "watched", "release"] as const) {
+    if (
+      filters[key] !== undefined &&
+      options.some((option) => option.localFilterFacts?.[key] !== undefined)
+    )
+      keys.add(key);
+  }
+  return keys;
+}
+
+function filterOptions<T>(
+  options: readonly BrowseShellOption<T>[],
+  filters: BrowseResultFilters,
+  keys: Set<FilterStateKey>,
+) {
+  if (!keys.size) return options;
   return options.filter((option) => {
-    if (canApplyType && !getOptionTypeFilterMatch(option, filters.type)) return false;
-    if (filters.state.year !== undefined && !matchesOptionYear(option, filters.state.year)) {
+    if (keys.has("type") && !getOptionTypeFilterMatch(option, filters.type)) return false;
+    if (keys.has("year") && filters.state.year && !matchesOptionYear(option, filters.state.year))
       return false;
-    }
-    if (filters.provider && !matchesProviderFilter(option, filters.provider)) return false;
     if (
-      canApplyDownloaded &&
-      !matchesLibraryDownloadedFilter(option.localFilterFacts, filters.downloaded as boolean)
-    ) {
+      keys.has("minRating") &&
+      filters.minRating !== undefined &&
+      (parseOptionRating(option) ?? -1) < filters.minRating
+    )
       return false;
-    }
     if (
-      canApplyWatched &&
-      !matchesLibraryWatchedFilter(option.localFilterFacts, filters.watched as WatchFilter)
-    ) {
+      keys.has("provider") &&
+      filters.provider &&
+      !matchesProviderFilter(option, filters.provider)
+    )
       return false;
-    }
     if (
-      canApplyRelease &&
-      !matchesLibraryReleaseFilter(option.localFilterFacts, filters.release as ReleaseFilter)
-    ) {
+      keys.has("downloaded") &&
+      filters.downloaded !== undefined &&
+      !matchesLibraryDownloadedFilter(option.localFilterFacts, filters.downloaded)
+    )
       return false;
-    }
-    if (typeof filters.minRating === "number") {
-      const rating = parseOptionRating(option);
-      if (rating === null || rating < filters.minRating) return false;
-    }
+    if (
+      keys.has("watched") &&
+      filters.watched &&
+      !matchesLibraryWatchedFilter(option.localFilterFacts, filters.watched)
+    )
+      return false;
+    if (
+      keys.has("release") &&
+      filters.release &&
+      !matchesLibraryReleaseFilter(option.localFilterFacts, filters.release)
+    )
+      return false;
     return true;
   });
 }
@@ -154,90 +181,58 @@ export function hasBrowseResultFilters(filters: BrowseResultFilters): boolean {
   return describeBrowseResultFilters(filters).length > 0;
 }
 
-const LIBRARY_FILTER_BADGE_KEYS = ["downloaded", "watched", "release"] as const;
-
-type LibraryFilterBadgeKey = (typeof LIBRARY_FILTER_BADGE_KEYS)[number];
-
 export type BrowseSearchFilterBadges = {
-  readonly upstreamFilterBadges: readonly string[];
-  readonly localFilterBadges: readonly string[];
-  readonly unsupportedFilterBadges: readonly string[];
+  readonly upstreamFilterBadges: readonly FilterStateKey[];
+  readonly localFilterBadges: readonly FilterStateKey[];
+  readonly unsupportedFilterBadges: readonly FilterStateKey[];
 };
 
 export type BrowseSearchPostProcessInput<T> = {
   readonly options: readonly BrowseShellOption<T>[];
-  readonly upstreamFilterBadges?: readonly string[];
-  readonly localFilterBadges?: readonly string[];
-  readonly unsupportedFilterBadges?: readonly string[];
-};
+} & Partial<BrowseSearchFilterBadges>;
 
 export function processBrowseSearchResults<T>(
   response: BrowseSearchPostProcessInput<T>,
   parsedQuery: ParsedBrowseFilterQuery,
-): {
-  readonly options: readonly BrowseShellOption<T>[];
-} & BrowseSearchFilterBadges {
-  const fallbackBadges = describeBrowseResultFilters(parsedQuery.filters);
-  const filteredOptions = applyBrowseResultFilters(response.options, parsedQuery.filters);
-  const reconciled = reconcileBrowseSearchFilterBadges(parsedQuery.filters, filteredOptions, {
-    upstreamFilterBadges: response.upstreamFilterBadges ?? fallbackBadges,
-    localFilterBadges: response.localFilterBadges ?? [],
-    unsupportedFilterBadges: response.unsupportedFilterBadges ?? [],
-  });
+) {
+  const { filters } = parsedQuery;
+  const badges = reconcileBrowseSearchFilterBadges(filters, response.options, response);
+  const newlyLocal = new Set(
+    badges.localFilterBadges.filter((key) => !response.localFilterBadges?.includes(key)),
+  );
   return {
-    options: filteredOptions,
-    ...reconciled,
+    options: filterOptions(response.options, filters, newlyLocal),
+    filters,
+    ...badges,
   };
 }
 
 export function reconcileBrowseSearchFilterBadges<T>(
   filters: BrowseResultFilters,
   options: readonly BrowseShellOption<T>[],
-  badges: BrowseSearchFilterBadges,
+  badges: Partial<BrowseSearchFilterBadges>,
 ): BrowseSearchFilterBadges {
-  let local = [...badges.localFilterBadges];
-  let unsupported = [...badges.unsupportedFilterBadges];
-  const localKeys = new Set(local.map(filterBadgeKey));
-
-  for (const key of LIBRARY_FILTER_BADGE_KEYS) {
-    if (!canApplyLibraryFilterAtBrowse(key, filters, options)) continue;
-    const promoted = unsupported.filter((badge) => filterBadgeKey(badge) === key);
-    if (promoted.length === 0) continue;
-    unsupported = unsupported.filter((badge) => filterBadgeKey(badge) !== key);
-    for (const badge of promoted) {
-      if (!localKeys.has(key)) {
-        local.push(badge);
-        localKeys.add(key);
-      }
-    }
+  const upstream = new Set(badges.upstreamFilterBadges);
+  const local = new Set(badges.localFilterBadges);
+  const unsupported = new Set(badges.unsupportedFilterBadges);
+  const available = browseKeys(options, filters);
+  for (const { key } of filterWordsFor(filters.state)) {
+    if (upstream.has(key) || local.has(key)) continue;
+    if (key === "mode" && badges.upstreamFilterBadges && !unsupported.has(key)) {
+      upstream.add(key);
+    } else if (
+      available.has(key) &&
+      (!unsupported.has(key) || key === "downloaded" || key === "watched" || key === "release")
+    ) {
+      local.add(key);
+      unsupported.delete(key);
+    } else unsupported.add(key);
   }
-
   return {
-    upstreamFilterBadges: badges.upstreamFilterBadges,
-    localFilterBadges: local,
-    unsupportedFilterBadges: unsupported,
+    upstreamFilterBadges: [...upstream],
+    localFilterBadges: [...local],
+    unsupportedFilterBadges: [...unsupported],
   };
-}
-
-function filterBadgeKey(badge: string): string {
-  return badge.split(" ")[0] ?? badge;
-}
-
-function canApplyLibraryFilterAtBrowse<T>(
-  key: LibraryFilterBadgeKey,
-  filters: BrowseResultFilters,
-  options: readonly BrowseShellOption<T>[],
-): boolean {
-  if (key === "downloaded") {
-    if (typeof filters.downloaded !== "boolean") return false;
-    return options.some((option) => option.localFilterFacts?.downloaded !== undefined);
-  }
-  if (key === "watched") {
-    if (!filters.watched) return false;
-    return options.some((option) => option.localFilterFacts?.watched !== undefined);
-  }
-  if (!filters.release) return false;
-  return options.some((option) => option.localFilterFacts?.release !== undefined);
 }
 
 function getOptionTypeFilterMatch<T>(
@@ -314,14 +309,16 @@ function getOptionSearchText<T>(option: BrowseShellOption<T>): string {
 }
 
 /** The filters in force, as the result line names them. One nobody could apply says so. */
-export function filterWords(processed: {
-  readonly upstreamFilterBadges: readonly string[];
-  readonly localFilterBadges: readonly string[];
-  readonly unsupportedFilterBadges: readonly string[];
-}): readonly string[] {
-  return [
-    ...processed.upstreamFilterBadges,
-    ...processed.localFilterBadges,
-    ...processed.unsupportedFilterBadges.map((badge) => `${badge} ignored`),
-  ];
+export function filterWords(
+  processed: BrowseSearchFilterBadges & { readonly filters: BrowseResultFilters },
+): readonly string[] {
+  const words = filterWordsFor(processed.filters.state).map(({ key, label }) => {
+    const applied =
+      processed.upstreamFilterBadges.includes(key) || processed.localFilterBadges.includes(key);
+    if (!applied) return label + " ignored";
+    return processed.unsupportedFilterBadges.includes(key) ? label + " partly ignored" : label;
+  });
+  if (processed.filters.ignoredFilterCount)
+    words.push(processed.filters.ignoredFilterCount + " ignored");
+  return words;
 }

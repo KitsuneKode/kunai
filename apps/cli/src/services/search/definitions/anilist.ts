@@ -1,16 +1,24 @@
 import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
 import { stripHtml } from "@/domain/catalog/strip-html";
 import { anilistCatalogStructure } from "@/domain/media/anilist-format";
+import { canonicalGenre, genreExistsFor } from "@/domain/search/filter-catalog";
 import type { SearchIntent } from "@/domain/search/SearchIntent";
 import { clipProse } from "@/domain/text-display";
 import type { SearchMetadata, SearchResult, TitleAlias, TitleInfo } from "@/domain/types";
 import { AniListRequestError, postAniListGraphql } from "@/services/catalog/anilist-client";
 import type { JsonObject, JsonValue } from "@kunai/types";
 
+import {
+  collectSearchPages,
+  distinctTitles,
+  type CountMatches,
+  type SearchPage,
+} from "../search-pages";
 import type { SearchDeps, SearchService } from "../SearchService";
 
 type AniListSearchMedia = {
   readonly id: number;
+  readonly genres?: readonly string[];
   readonly title?: {
     readonly romaji?: string | null;
     readonly english?: string | null;
@@ -47,6 +55,7 @@ export class AniListSearchService implements SearchService {
     query: string,
     signal?: AbortSignal,
     intent?: SearchIntent,
+    countMatches?: CountMatches,
   ): Promise<SearchResult[]> {
     const searchIntent = intent ?? {
       query,
@@ -61,37 +70,56 @@ export class AniListSearchService implements SearchService {
       sort: searchIntent.sort,
     });
 
-    let payload: JsonObject;
-    try {
-      payload = await postAniListGraphql(
-        { query: body.query, variables: body.variables },
-        { signal, timeoutMs: 8000 },
-      );
-    } catch (error) {
-      if (signal?.aborted) throw error;
-      // Transport failures surface as the original error so connectivity
-      // tracking still recognises "offline" (it reads the message).
-      if (
-        error instanceof AniListRequestError &&
-        error.kind === "network" &&
-        error.cause instanceof Error
-      ) {
-        throw error.cause;
+    const { genres } = aniListGenres(searchIntent);
+    const intersection = genres.length > 1;
+    const series = searchIntent.filters.type === "series";
+    const read = async (page: number): Promise<SearchPage> => {
+      let payload: JsonObject;
+      try {
+        payload = await postAniListGraphql(
+          { query: body.query, variables: { ...body.variables, page } },
+          { signal, timeoutMs: 8000 },
+        );
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        // Transport failures surface as the original error so connectivity
+        // tracking still recognises "offline" (it reads the message).
+        if (
+          error instanceof AniListRequestError &&
+          error.kind === "network" &&
+          error.cause instanceof Error
+        ) {
+          throw error.cause;
+        }
+        const detail =
+          error instanceof AniListRequestError ? (error.status ?? error.kind) : "request failed";
+        throw new Error(`AniList search failed: ${detail}`, { cause: error });
       }
-      const detail =
-        error instanceof AniListRequestError ? (error.status ?? error.kind) : "request failed";
-      throw new Error(`AniList search failed: ${detail}`, { cause: error });
-    }
 
-    // SAFETY: AniList's Page/media envelope for this query; fields are read optionally.
-    const data = payload as {
-      readonly data?: {
-        readonly Page?: {
-          readonly media?: readonly AniListSearchMedia[];
+      const data = payload as {
+        data?: {
+          Page?: {
+            pageInfo?: { hasNextPage?: boolean; lastPage?: number };
+            media?: readonly AniListSearchMedia[];
+          };
         };
       };
+      const answer = data.data?.Page;
+      if (!answer) throw new Error("AniList search failed: missing page");
+      const results = (answer.media ?? [])
+        .filter((row) => !intersection || genres.every((genre) => row.genres?.includes(genre)))
+        .map(anilistMediaToSearchResult)
+        .filter((row) => !series || row.type === "series");
+      const info = answer.pageInfo;
+      return {
+        results,
+        lastPage: info?.hasNextPage === false ? 1 : (info?.lastPage ?? (info?.hasNextPage ? 4 : 1)),
+      };
     };
-    const results = (data.data?.Page?.media ?? []).map(anilistMediaToSearchResult);
+    const count =
+      countMatches ??
+      (intersection || series ? async (rows: SearchResult[]) => rows.length : undefined);
+    const results = distinctTitles(await collectSearchPages([read], signal, count));
     this.deps.logger.info("AniList search complete", {
       query: searchIntent.query,
       count: results.length,
@@ -117,18 +145,32 @@ export function buildAniListSearchRequest(intent: SearchIntent): {
     sort: [toAniListSort(intent.sort, intent.query)],
   };
   if (intent.query.trim().length > 0) variables.search = intent.query.trim();
-  if (intent.filters.genres?.length) {
-    variables.genres = intent.filters.genres.map(toAniListGenre);
+  const { genres, withoutGenres } = aniListGenres(intent);
+  if (genres.length) variables.genres = genres;
+  if (withoutGenres.length) variables.withoutGenres = withoutGenres;
+  const { minRating, type, year, status } = intent.filters;
+  if (minRating !== undefined) variables.score = Math.ceil(minRating * 10) - 1;
+  if (type === "movie") variables.formats = ["MOVIE"];
+  if (type === "series") variables.formats = ["TV", "TV_SHORT", "ONA", "OVA", "SPECIAL", "MUSIC"];
+  if (status) variables.status = status === "airing" ? "RELEASING" : "FINISHED";
+  const range = typeof year === "number" ? { from: year, to: year } : year;
+  if (range?.from !== undefined) variables.after = (range.from - 1) * 10000 + 1231;
+  if (range?.to !== undefined) variables.before = (range.to + 1) * 10000 + 101;
+  if (intent.sort === "recent") {
+    const tomorrow = new Date(Date.now() + 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+      .replaceAll("-", "");
+    variables.before = Math.min(Number(tomorrow), Number(variables.before ?? Infinity));
   }
-  if (typeof intent.filters.minRating === "number") {
-    variables.score = Math.round(intent.filters.minRating * 10);
-  }
-  if (typeof intent.filters.year === "number") variables.seasonYear = intent.filters.year;
-
   return {
-    query: `query($page:Int,$search:String,$genres:[String],$seasonYear:Int,$score:Int,$sort:[MediaSort]){
-      Page(page:$page, perPage:20){
-        media(type:ANIME, search:$search, genre_in:$genres, seasonYear:$seasonYear, averageScore_greater:$score, sort:$sort, status_not:NOT_YET_RELEASED, isAdult:false){
+    query: `query($page:Int,$search:String,$genres:[String],$withoutGenres:[String],$after:FuzzyDateInt,$before:FuzzyDateInt,$score:Int,$sort:[MediaSort],$formats:[MediaFormat],$status:MediaStatus){
+      Page(page:$page, perPage:${genres.length > 1 ? 50 : 20}){
+        pageInfo{hasNextPage lastPage}
+        media(type:ANIME, search:$search, genre_in:$genres, genre_not_in:$withoutGenres,
+          startDate_greater:$after, startDate_lesser:$before, averageScore_greater:$score,
+          format_in:$formats, status:$status, sort:$sort, status_not:NOT_YET_RELEASED, isAdult:false){
+          genres
           id
           title{romaji english native}
           coverImage{extraLarge large}
@@ -155,12 +197,27 @@ function toAniListSort(sort: SearchIntent["sort"], query: string): string {
   return query.trim().length > 0 ? "SEARCH_MATCH" : "TRENDING_DESC";
 }
 
-function toAniListGenre(genre: string): string {
+export function aniListGenres({ filters }: SearchIntent) {
+  const supported = (names: readonly string[] = []) =>
+    names.filter((name) => genreExistsFor(name, "anime")).map(toAniListGenre);
+  const genres = supported(filters.genres);
+  const withoutGenres = supported(filters.withoutGenres);
+  return {
+    genres,
+    withoutGenres,
+    unsupported:
+      genres.length !== (filters.genres?.length ?? 0) ||
+      withoutGenres.length !== (filters.withoutGenres?.length ?? 0),
+  };
+}
+
+function toAniListGenre(name: string): string {
+  const genre = canonicalGenre(name);
+  if (genre === "science-fiction") return "Sci-Fi";
+  if (genre === "slice-of-life") return "Slice of Life";
   return genre
-    .trim()
-    .split(/[\s-]+/)
-    .filter(Boolean)
-    .map((part) => `${part[0]?.toUpperCase() ?? ""}${part.slice(1).toLowerCase()}`)
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
 }
 

@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-28T11:31:44Z"
+lastReviewed: "2026-12-28T22:20:00Z"
 ---
 
 # Feature Map
@@ -73,6 +73,7 @@ cli-args.ts → main.ts → container/ → app/bootstrap → app/session (Sessio
 | Feature                               | Owned by                                                                                                                                                                                                                 | Docs                                                                         |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | Completed query history               | `apps/cli/src/services/persistence/search-history.ts`                                                                                                                                                                    | [.docs/engineering-guide.md](./engineering-guide.md)                         |
+| Search filter evidence and paging     | `apps/cli/src/search.ts`, `apps/cli/src/services/search/SearchRoutingService.ts`, `apps/cli/src/services/search/search-pages.ts`, `apps/cli/src/app-shell/browse-filters.ts`                                             | [ux-architecture.md](./ux-architecture.md#catalog-filters)                   |
 | Search routing and backends           | `apps/cli/src/services/search/*`, `apps/cli/src/app/search/*`                                                                                                                                                            | [.plans/search-service.md](../.plans/search-service.md)                      |
 | Type-ahead suggestion band            | `apps/cli/src/domain/search/suggestion-engine.ts`, `apps/cli/src/services/search/suggest-titles.ts`, `app/search/search-suggestions.ts`, `app-shell/suggestion-band-ui.tsx`, `app-shell/hooks/use-search-suggestions.ts` | [ux-architecture.md](./ux-architecture.md#search-type-ahead-suggestion-band) |
 | Search intent parsing                 | `apps/cli/src/domain/search/*` — `SearchIntentParser` / `SearchIntentEngine` turn raw input into a typed intent                                                                                                          | [.plans/search-service.md](../.plans/search-service.md)                      |

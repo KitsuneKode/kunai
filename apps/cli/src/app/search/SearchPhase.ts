@@ -123,6 +123,7 @@ const DEFAULT_SEARCH_PHASE_DEPENDENCIES: SearchPhaseDependencies = {
 
 export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
   name = "search";
+  private readonly evidenceByResults = new WeakMap<readonly SearchResult[], SearchFilterEvidence>();
   private hasQueuedStartupReleaseReconciliation = false;
   private hasHealedHistoryMetadata = false;
   /** Titles already warmed this session, so a search never re-fetches one. */
@@ -281,10 +282,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
       // "N picks for you" even on trending. Cleared on manual search.
       let routeSubtitle: string | undefined;
 
-      // Filter evidence + parser warnings from the most recent bootstrap/`-S`
-      // search, consumed once when the browse shell mounts so bootstrap results
-      // go through the same honest local-filter pipeline as interactive Enter.
-      let pendingSearchEvidence: SearchFilterEvidence | undefined;
       let pendingSearchWarnings: readonly string[] = [];
       let pendingSearchEmptyMessage: string | undefined;
       /** Source of the bootstrap search, shown in place of "previous search". */
@@ -410,7 +407,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // browse submit that records history — record here. Dedupe in
           // addSearchQuery makes a later interactive repeat idempotent.
           addSearchQuery(searchIntent.intent.query, searchMode);
-          pendingSearchEvidence = search.evidence;
+          this.evidenceByResults.set(results, search.evidence);
           pendingSearchWarnings = searchIntent.warnings;
           pendingSearchEmptyMessage =
             search.results.length === 0 ? buildSearchEmptyMessage(search) : undefined;
@@ -420,7 +417,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             count: results.length,
             strategy: search.strategy,
             source: search.sourceId,
-            filters: searchIntent.chips,
+            filters: search.evidence,
           });
           diagnosticsService.record(
             buildSearchDiagnosticEvent({
@@ -434,7 +431,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
                 count: results.length,
                 strategy: search.strategy,
                 source: search.sourceId,
-                filters: searchIntent.chips,
+                filters: search.evidence,
                 warnings: searchIntent.warnings,
               },
             }),
@@ -542,17 +539,15 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         // into the shell, so run them through the same local-filter pipeline that
         // interactive Enter uses — otherwise `-S "mob downloaded:true"` would show
         // an unfiltered list while Enter honestly narrows it.
-        const consumedSearchEvidence = pendingSearchEvidence;
         const initialBrowse = buildBrowseInitialResults({
           options: browseState.searchResults.map((r) =>
             mapBrowseResultOption(container, browseContext, r),
           ),
           query: browseState.searchQuery,
-          evidence: consumedSearchEvidence,
+          evidence: this.evidenceByResults.get(browseState.searchResults),
         });
         const initialWarnings = pendingSearchWarnings;
         const initialEmptyMessage = pendingSearchEmptyMessage;
-        pendingSearchEvidence = undefined;
         pendingSearchWarnings = [];
         pendingSearchEmptyMessage = undefined;
 
@@ -729,6 +724,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             searchAbort.dispose();
             initialSearchError = undefined;
             const results = search.results;
+            this.evidenceByResults.set(results, search.evidence);
             this.warmAnimeEpisodesForResults(context, results);
             // Follow-up programmatic searches resolve here rather than in the
             // browse submit — record so history reflects every completed query.
@@ -798,9 +794,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // launder it into a real Esc. Park until the slot frees, then
           // remount rather than reporting a cancel the user never made.
           if (outcome.displaced) {
-            // The evicted mount consumed the one-shot inputs, so the pending
-            // search evidence goes back for the remount.
-            pendingSearchEvidence = consumedSearchEvidence;
             pendingSearchWarnings = initialWarnings;
             pendingSearchEmptyMessage = initialEmptyMessage;
             await waitForRootContentSlot(context.signal);

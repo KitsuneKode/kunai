@@ -11,6 +11,7 @@ import { lookupAnime } from "@/services/catalog/anime-lookup";
 import type { searchTitles } from "@/services/search/SearchRoutingService";
 import { lookupYoutubeLink } from "@/services/youtube/youtube-link";
 
+import { libraryFilterFor } from "./browse-initial-results";
 import { loadLocalSuggestionCorpus } from "./search-suggestions";
 import { searchWithRescue, type RescuedSearch } from "./search-with-rescue";
 
@@ -84,7 +85,8 @@ export async function runBrowseSearch(input: BrowseSearchInput): Promise<BrowseS
     }
     intent = { ...intent, query: words };
   }
-  return searchWithRescue({
+  const library = libraryFilterFor(container, intent.filters, signal);
+  const answer = await searchWithRescue({
     intent,
     mode,
     searchTitles: input.searchTitles,
@@ -99,6 +101,21 @@ export async function runBrowseSearch(input: BrowseSearchInput): Promise<BrowseS
       searchRegistry: container.searchRegistry,
       providerRegistry: container.providerRegistry,
       enrichAnimeMetadata: true,
+      countLibraryMatches: library
+        ? async (rows) => (await library(rows)).options.length
+        : undefined,
     },
   });
+  if (!library || !answer.results.length) return answer;
+  const filtered = await library(answer.results);
+  const applied = filtered.localFilterBadges;
+  return {
+    ...answer,
+    results: filtered.options.map((row) => row.value),
+    evidence: {
+      upstream: answer.evidence.upstream,
+      local: [...answer.evidence.local, ...applied],
+      unsupported: answer.evidence.unsupported.filter((key) => !applied.includes(key)),
+    },
+  };
 }

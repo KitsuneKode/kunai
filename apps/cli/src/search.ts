@@ -1,4 +1,11 @@
 import { catalogBackdropArtwork } from "@/domain/catalog/resolve-catalog-poster-url";
+import { canonicalGenre, genreExistsFor } from "@/domain/search/filter-catalog";
+import type {
+  FilterStateKey,
+  SearchIntent,
+  SearchIntentFilters,
+  SearchSort,
+} from "@/domain/search/SearchIntent";
 import { clipProse } from "@/domain/text-display";
 import { classifyRecordAnime } from "@/services/anime-classifier";
 // Search service registry
@@ -15,6 +22,12 @@ import {
   formatTmdbSearchError,
   TMDB_PROXY_BASE,
 } from "@/services/catalog/tmdb-proxy";
+import {
+  collectSearchPages,
+  distinctTitles,
+  type CountMatches,
+  type SearchPage,
+} from "@/services/search/search-pages";
 import { BoundedTtlCache } from "@kunai/core";
 import type { ProviderArtworkInfo } from "@kunai/types";
 
@@ -26,6 +39,8 @@ export type SearchResult = {
   overview: string;
   posterPath: string | null;
   artwork?: ProviderArtworkInfo;
+  tmdbGenreIds?: readonly number[];
+  originalLanguage?: string;
   rating?: number | null;
   popularity?: number | null;
   /** Deterministic anime detection (anime-classifier) for routing + badge. */
@@ -43,7 +58,7 @@ export type SearchResult = {
 // queries cannot grow it forever.
 const RESULT_CACHE_TTL_MS = 2 * 60 * 1_000;
 const RESULT_CACHE_MAX = 100;
-const cache = new BoundedTtlCache<string, SearchResult[]>({
+const cache = new BoundedTtlCache<string, SearchPage>({
   ttlMs: RESULT_CACHE_TTL_MS,
   maxEntries: RESULT_CACHE_MAX,
 });
@@ -60,30 +75,31 @@ export async function searchTmdbCatalog(
   query: string,
   signal?: AbortSignal,
 ): Promise<SearchResult[]> {
-  const key = query.toLowerCase().trim();
+  return (await readTextPage(query, 1, signal)).results.slice(0, 12);
+}
+
+async function readTextPage(
+  query: string,
+  page: number,
+  signal?: AbortSignal,
+): Promise<SearchPage> {
+  const key = page + ":" + query.toLowerCase().trim();
   const cached = cache.get(key);
   if (cached !== undefined) return cached;
-
-  let data: Record<string, unknown>;
-  try {
-    data = (await fetchTmdbSearchJson(
-      `/search/multi?language=en&page=1&query=${encodeURIComponent(query)}`,
+  const data = readSearchRecord(
+    await fetchTmdbSearchJson(
+      `/search/multi?language=en&page=${page}&query=${encodeURIComponent(query)}`,
       signal,
-    )) as Record<string, unknown>;
-  } catch (error) {
-    throw formatTmdbSearchError(error);
-  }
-  const rawResults = Array.isArray(data.results) ? data.results : [];
-  const results: SearchResult[] = rawResults
+    ),
+  );
+  const results = (Array.isArray(data.results) ? data.results : [])
     .map(readSearchRecord)
     .filter((r) => r.media_type === "movie" || r.media_type === "tv")
-    // Stubs nobody has voted on or drawn a poster for go last, not between real titles.
     .sort((left, right) => Number(isStub(left)) - Number(isStub(right)))
-    .slice(0, 12)
     .map((r) => tmdbRecordToSearchResult(r, r.media_type === "tv" ? "series" : "movie"));
-
-  cache.set(key, results);
-  return results;
+  const answer = { results, lastPage: Number(data.total_pages ?? 1) };
+  cache.set(key, answer);
+  return answer;
 }
 
 function isStub(r: ReturnType<typeof readSearchRecord>): boolean {
@@ -102,6 +118,10 @@ function tmdbRecordToSearchResult(
     overview: clipProse(readString(r.overview)),
     posterPath: readString(r.poster_path) || null,
     artwork: catalogBackdropArtwork(readString(r.backdrop_path)),
+    tmdbGenreIds: Array.isArray(r.genre_ids)
+      ? r.genre_ids.filter((id): id is number => typeof id === "number")
+      : undefined,
+    originalLanguage: readString(r.original_language) || undefined,
     rating: typeof r.vote_average === "number" ? r.vote_average : null,
     popularity: typeof r.popularity === "number" ? r.popularity : null,
     isAnime: classifyRecordAnime(r),
@@ -143,120 +163,155 @@ export async function lookupTmdbTitleByImdb(
   return [...read("movie_results", "movie"), ...read("tv_results", "series")];
 }
 
+type TmdbType = "movie" | "series";
 export type TmdbDiscoverPlan = {
-  readonly urls: readonly { readonly url: string; readonly type: "movie" | "series" }[];
+  readonly urls: readonly { readonly url: string; readonly type: TmdbType }[];
   readonly evidence: {
-    readonly upstream: readonly string[];
-    readonly unsupported: readonly string[];
+    readonly upstream: readonly FilterStateKey[];
+    readonly unsupported: readonly FilterStateKey[];
   };
 };
 
 export async function discoverTmdbCatalog(
-  intent: import("./domain/search/SearchIntent").SearchIntent,
+  intent: SearchIntent,
   signal?: AbortSignal,
+  countMatches?: CountMatches,
 ): Promise<SearchResult[]> {
-  const { urls } = buildTmdbDiscoverPlan(intent);
-  if (urls.length === 0) return searchTmdbCatalog(intent.query, signal);
-
-  const responses = await Promise.allSettled(
-    urls.map(async ({ url, type }) => {
-      const path = url.slice(TMDB_PROXY_BASE.length);
-      const data = (await fetchTmdbSearchJson(path, signal)) as Record<string, unknown>;
-      const rawResults = Array.isArray(data.results) ? data.results : [];
-      return rawResults
-        .map(readSearchRecord)
-        .filter((record) => record.id !== null && record.id !== undefined)
-        .map((record) => tmdbRecordToSearchResult(record, type));
-    }),
-  );
-
-  const fulfilled = responses
-    .filter((response): response is PromiseFulfilledResult<SearchResult[]> => {
-      return response.status === "fulfilled";
-    })
-    .flatMap((response) => response.value);
-  if (fulfilled.length > 0) {
-    const seen = new Set<string>();
-    const deduped: SearchResult[] = [];
-    for (const result of fulfilled) {
-      const key = `${result.type}:${result.id}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      deduped.push(result);
-      if (deduped.length >= 20) break;
-    }
-    return deduped;
+  if (intent.query.trim()) {
+    if (!countMatches) return searchTmdbCatalog(intent.query, signal);
+    return distinctTitles(
+      await collectSearchPages(
+        [(page) => readTextPage(intent.query, page, signal)],
+        signal,
+        countMatches,
+      ),
+    );
   }
-
-  const firstFailure = responses.find(
-    (response): response is PromiseRejectedResult => response.status === "rejected",
-  );
-  throw formatTmdbSearchError(
-    firstFailure?.reason instanceof Error
-      ? firstFailure.reason
-      : new Error("Search failed: all TMDB discover endpoints failed"),
-  );
+  const { urls } = buildTmdbDiscoverPlan(intent);
+  const sources = urls.map(({ url, type }) => async (page: number) => {
+    const request = new URL(url);
+    request.searchParams.set("page", String(page));
+    const data = readSearchRecord(
+      await fetchTmdbSearchJson(request.href.slice(TMDB_PROXY_BASE.length), signal),
+    );
+    const results = (Array.isArray(data.results) ? data.results : [])
+      .map(readSearchRecord)
+      .filter((record) => record.id !== null && record.id !== undefined)
+      .map((record) => tmdbRecordToSearchResult(record, type));
+    return { results, lastPage: Number(data.total_pages ?? 1) };
+  });
+  const rows = distinctTitles(await collectSearchPages(sources, signal, countMatches));
+  if (intent.sort === "relevance" || intent.sort === "progress") {
+    // Each endpoint already ranks its own titles. Share the first page equally.
+    const films = rows.filter((row) => row.type === "movie");
+    const series = rows.filter((row) => row.type === "series");
+    const mixed: SearchResult[] = [];
+    for (let i = 0; i < Math.max(films.length, series.length); i++) {
+      const film = films[i];
+      const show = series[i];
+      if (film) mixed.push(film);
+      if (show) mixed.push(show);
+    }
+    return countMatches ? mixed : mixed.slice(0, 20);
+  }
+  rows.sort((a, b) => compareTmdbResults(a, b, intent.sort));
+  return countMatches ? rows : rows.slice(0, 20);
 }
 
-export function buildTmdbDiscoverUrls(
-  intent: import("./domain/search/SearchIntent").SearchIntent,
-): readonly { readonly url: string; readonly type: "movie" | "series" }[] {
+export function compareTmdbResults(
+  left: SearchResult,
+  right: SearchResult,
+  sort: SearchSort,
+): number {
+  if (sort === "rating") return (right.rating ?? -1) - (left.rating ?? -1);
+  if (sort === "popular") return (right.popularity ?? -1) - (left.popularity ?? -1);
+  if (sort === "recent")
+    return (right.release?.airDate ?? right.year).localeCompare(left.release?.airDate ?? left.year);
+  return 0;
+}
+
+export function buildTmdbDiscoverUrls(intent: SearchIntent): TmdbDiscoverPlan["urls"] {
   return buildTmdbDiscoverPlan(intent).urls;
 }
 
-export function buildTmdbDiscoverPlan(
-  intent: import("./domain/search/SearchIntent").SearchIntent,
-): TmdbDiscoverPlan {
-  if (intent.query.trim().length > 0) {
-    return { urls: [], evidence: { upstream: [], unsupported: [] } };
-  }
-  const mediaTypes = resolveTmdbMediaTypes(intent);
-  if (mediaTypes.length === 0) {
-    return { urls: [], evidence: { upstream: [], unsupported: [] } };
-  }
-
-  const urls: TmdbDiscoverPlan["urls"] = mediaTypes.map((mediaType) => {
-    const params = new URLSearchParams({
-      language: "en-US",
-      page: "1",
-      sort_by: tmdbSortBy(intent.sort, mediaType),
-      "vote_count.gte": intent.sort === "rating" ? "150" : "20",
-    });
-
-    const genreId = resolveTmdbGenreId(intent.filters.genres?.[0], mediaType);
-    if (genreId) params.set("with_genres", genreId);
-    if (typeof intent.filters.minRating === "number") {
-      params.set("vote_average.gte", String(intent.filters.minRating));
-    }
-    applyTmdbYearParams(params, intent.filters.year, mediaType);
-
-    return {
-      type: mediaType === "tv" ? ("series" as const) : ("movie" as const),
-      url: `${TMDB_PROXY_BASE}/discover/${mediaType}?${params.toString()}`,
-    };
+export function tmdbGenrePlan(intent: SearchIntent) {
+  const { type, genres = [], withoutGenres = [] } = intent.filters;
+  const types: TmdbType[] =
+    type === "movie" || type === "series"
+      ? [type]
+      : intent.mode === "movie"
+        ? ["movie"]
+        : ["movie", "series"];
+  const known = (genre: string) =>
+    genreExistsFor(genre, "movie") || genreExistsFor(genre, "series");
+  const wanted = genres.filter(known);
+  const supported = types.filter((kind) => wanted.every((genre) => genreExistsFor(genre, kind)));
+  const active =
+    !intent.query.trim() && intent.filters.maxMinutes !== undefined && supported.includes("movie")
+      ? (["movie"] as const)
+      : supported;
+  const rules = active.map((kind) => {
+    const ids = (names: readonly string[]) => [
+      ...new Set(
+        names.flatMap((name) => {
+          const id = (kind === "movie" ? TMDB_MOVIE_GENRES : TMDB_TV_GENRES)[canonicalGenre(name)];
+          return genreExistsFor(name, kind) && id ? [Number(id)] : [];
+        }),
+      ),
+    ];
+    return { type: kind, include: ids(wanted), exclude: ids(withoutGenres) };
   });
-
   return {
-    urls,
-    evidence: {
-      upstream: buildTmdbUpstreamEvidence(intent, mediaTypes),
-      unsupported: buildTmdbUnsupportedEvidence(intent, mediaTypes),
-    },
+    rules,
+    applied: rules.some((rule) => rule.include.length || rule.exclude.length),
+    unsupported:
+      genres.length !== wanted.length ||
+      !supported.length ||
+      withoutGenres.some((genre) => active.some((kind) => !genreExistsFor(genre, kind))),
   };
 }
 
-function resolveTmdbMediaTypes(
-  intent: import("./domain/search/SearchIntent").SearchIntent,
-): readonly ("movie" | "tv")[] {
-  if (intent.filters.type === "movie" || intent.mode === "movie") return ["movie"];
-  if (intent.filters.type === "series" || intent.mode === "series") return ["tv"];
-  return ["movie", "tv"];
+export function buildTmdbDiscoverPlan(intent: SearchIntent): TmdbDiscoverPlan {
+  if (intent.query.trim()) return { urls: [], evidence: { upstream: [], unsupported: [] } };
+  const { filters, sort } = intent;
+  const { rules, applied, unsupported } = tmdbGenrePlan(intent);
+  const useLength = filters.maxMinutes !== undefined && rules.some((rule) => rule.type === "movie");
+  const urls = rules.map(({ type, include, exclude }) => {
+    const mediaType = type === "movie" ? "movie" : "tv";
+    const params = new URLSearchParams({
+      language: "en-US",
+      page: "1",
+      sort_by: tmdbSortBy(sort, mediaType),
+      "vote_count.gte": sort === "rating" ? "150" : "20",
+    });
+    if (include.length) params.set("with_genres", include.join(","));
+    if (exclude.length) params.set("without_genres", exclude.join(","));
+    if (filters.origin) params.set("with_original_language", filters.origin);
+    if (useLength) {
+      params.set("with_runtime.gte", "1");
+      params.set("with_runtime.lte", String(filters.maxMinutes));
+    }
+    if (filters.minRating !== undefined) params.set("vote_average.gte", String(filters.minRating));
+    applyTmdbYearParams(params, filters.year, mediaType);
+    if (sort === "recent") {
+      const key = type === "movie" ? "primary_release_date.lte" : "first_air_date.lte";
+      const today = new Date().toISOString().slice(0, 10);
+      if ((params.get(key) ?? "") > today || !params.has(key)) params.set(key, today);
+    }
+    return { type, url: `${TMDB_PROXY_BASE}/discover/${mediaType}?${params}` };
+  });
+  const upstream: FilterStateKey[] = [];
+  if (filters.type === "movie" || filters.type === "series") upstream.push("type");
+  if (applied) upstream.push("genres");
+  if (filters.origin) upstream.push("origin");
+  if (useLength) upstream.push("maxMinutes");
+  if (filters.minRating !== undefined) upstream.push("minRating");
+  if (filters.year) upstream.push("year");
+  if (sort !== "relevance" && sort !== "progress") upstream.push("sort");
+  return { urls, evidence: { upstream, unsupported: unsupported ? ["genres"] : [] } };
 }
 
-function tmdbSortBy(
-  sort: import("./domain/search/SearchIntent").SearchSort,
-  mediaType: "movie" | "tv",
-): string {
+function tmdbSortBy(sort: SearchSort, mediaType: "movie" | "tv"): string {
   if (sort === "rating") return "vote_average.desc";
   if (sort === "recent")
     return mediaType === "movie" ? "primary_release_date.desc" : "first_air_date.desc";
@@ -265,7 +320,7 @@ function tmdbSortBy(
 
 function applyTmdbYearParams(
   params: URLSearchParams,
-  year: import("./domain/search/SearchIntent").SearchIntentFilters["year"],
+  year: SearchIntentFilters["year"],
   mediaType: "movie" | "tv",
 ): void {
   if (!year) return;
@@ -293,11 +348,10 @@ const TMDB_MOVIE_GENRES: Readonly<Record<string, string>> = {
   fantasy: "14",
   history: "36",
   horror: "27",
+  music: "10402",
   mystery: "9648",
   romance: "10749",
   "science-fiction": "878",
-  "sci-fi": "878",
-  scifi: "878",
   thriller: "53",
   war: "10752",
   western: "37",
@@ -314,63 +368,12 @@ const TMDB_TV_GENRES: Readonly<Record<string, string>> = {
   family: "10751",
   kids: "10762",
   mystery: "9648",
-  news: "10763",
   reality: "10764",
-  romance: "10749",
   "science-fiction": "10765",
-  "sci-fi": "10765",
-  scifi: "10765",
   fantasy: "10765",
-  soap: "10766",
-  talk: "10767",
-  politics: "10768",
+  war: "10768",
   western: "37",
 };
-
-function resolveTmdbGenreId(genre: string | undefined, mediaType: "movie" | "tv"): string | null {
-  if (!genre) return null;
-  const normalized = genre.trim().toLowerCase().replace(/\s+/g, "-");
-  return (mediaType === "movie" ? TMDB_MOVIE_GENRES : TMDB_TV_GENRES)[normalized] ?? null;
-}
-
-function buildTmdbUpstreamEvidence(
-  intent: import("./domain/search/SearchIntent").SearchIntent,
-  mediaTypes: readonly ("movie" | "tv")[],
-): readonly string[] {
-  return [
-    intent.filters.type || intent.mode === "movie" || intent.mode === "series" ? "type" : null,
-    getSupportedTmdbGenreEvidence(intent.filters.genres?.[0], mediaTypes),
-    typeof intent.filters.minRating === "number" ? "rating" : null,
-    intent.filters.year ? "year" : null,
-    intent.sort !== "relevance" && intent.sort !== "progress" ? "sort" : null,
-  ].filter((value): value is string => Boolean(value));
-}
-
-function buildTmdbUnsupportedEvidence(
-  intent: import("./domain/search/SearchIntent").SearchIntent,
-  mediaTypes: readonly ("movie" | "tv")[],
-): readonly string[] {
-  const genres = intent.filters.genres ?? [];
-  return genres
-    .filter((genre, index) => index > 0 || !isTmdbGenreSupported(genre, mediaTypes))
-    .map((genre) => `genre:${normalizeTmdbGenreKey(genre)}`);
-}
-
-function getSupportedTmdbGenreEvidence(
-  genre: string | undefined,
-  mediaTypes: readonly ("movie" | "tv")[],
-): string | null {
-  if (!genre || !isTmdbGenreSupported(genre, mediaTypes)) return null;
-  return `genre:${normalizeTmdbGenreKey(genre)}`;
-}
-
-function isTmdbGenreSupported(genre: string, mediaTypes: readonly ("movie" | "tv")[]): boolean {
-  return mediaTypes.some((mediaType) => resolveTmdbGenreId(genre, mediaType));
-}
-
-function normalizeTmdbGenreKey(genre: string): string {
-  return genre.trim().toLowerCase().replace(/\s+/g, "-");
-}
 
 function readSearchRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
