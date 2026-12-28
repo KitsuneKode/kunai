@@ -2,6 +2,7 @@ import { episodeInfoFromAnimePickerOption } from "@/app/bootstrap/episode-info-f
 import { searchResultFromTitleInfo, titleInfoFromSearchResult } from "@/app/bootstrap/title-info";
 import { mapAnimeDiscoveryResultToProviderNative } from "@/app/discover/anime-provider-mapping";
 import { describeTrending, loadDiscoverySection } from "@/app/discover/discovery-lists";
+import { pickSurpriseCandidate } from "@/app/discover/random-results";
 import { getAnimeEpisodeOptions } from "@/app/playback/playback-episode-catalog";
 import { playbackEpisodeCatalogLanguages } from "@/app/playback/playback-profile-context";
 import { resumeSecondsFromHistoryForEpisode } from "@/app/playback/playback-resume-from-history";
@@ -12,12 +13,14 @@ import {
 import { enrichSelectedTitleIdentity } from "@/app/search/enrich-selected-title";
 import { resolveShellModeForSearchResult } from "@/app/search/search-selection-routing";
 import type { Container } from "@/container";
+import { titleKeys } from "@/domain/catalog/title-keys";
 import { resolveProvenNumericTmdbId } from "@/domain/catalog/tmdb-identity";
 import type { SearchIntent } from "@/domain/search/SearchIntent";
 import type { EpisodeInfo, EpisodePickerOption, SearchResult, TitleInfo } from "@/domain/types";
 import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 import { fetchTitlePage } from "@/services/catalog/title-page";
 import { isFinished } from "@/services/continuation/history-progress";
+import { hiddenTitles as defaultHiddenTitles } from "@/services/persistence/hidden-titles";
 import { searchTitles } from "@/services/search/SearchRoutingService";
 import { fetchEpisodes, fetchSeasons } from "@/tmdb";
 import type { HistoryProgress, ListItem } from "@kunai/storage";
@@ -38,6 +41,7 @@ import {
   poster,
   queueItems,
   ROW_LIMIT,
+  shareUrlOf,
   tonightFirst,
   WATCHED_LIMIT,
   watchedCards,
@@ -120,6 +124,8 @@ export class PhoneLibrary {
       Partial<Pick<Container, "followedTitleRepository">>,
     private readonly catalog: PhoneCatalog = liveCatalog,
     private readonly now: () => number = Date.now,
+    private readonly hidden: Pick<typeof defaultHiddenTitles, "has" | "set"> = defaultHiddenTitles,
+    private readonly random: () => number = Math.random,
   ) {}
 
   known(key: string): KnownTitle | undefined {
@@ -186,6 +192,41 @@ export class PhoneLibrary {
     };
   }
 
+  private keysOfKnown({ title, lane }: KnownTitle): readonly string[] {
+    return titleKeys(
+      {
+        id: title.id,
+        type: title.type,
+        title: title.name,
+        externalIds: title.externalIds,
+      },
+      modeOf(lane),
+    );
+  }
+
+  private isResultHidden(result: SearchResult, lane: PhoneLane): boolean {
+    return this.hidden.has(titleKeys(result, modeOf(lane)));
+  }
+
+  isHidden(known: KnownTitle): boolean {
+    return this.hidden.has(this.keysOfKnown(known));
+  }
+
+  setHidden(known: KnownTitle, hidden: boolean): boolean {
+    this.hidden.set(known.title.name, this.keysOfKnown(known), hidden);
+    return hidden;
+  }
+
+  async surprise(lane: PhoneLane | undefined, signal: AbortSignal): Promise<PhoneCard | null> {
+    const chosenLane: PhoneLane =
+      lane ?? (this.container.config.defaultMode === "anime" ? "anime" : "screen");
+    const found = await this.catalog.trending(modeOf(chosenLane), signal).catch(() => null);
+    if (!found) return null;
+    const pool = found.results.filter((result) => !this.isResultHidden(result, chosenLane));
+    const pick = pickSurpriseCandidate(pool, this.random);
+    return pick ? this.card(pick, chosenLane) : null;
+  }
+
   private async popularRow(lane: PhoneLane, signal: AbortSignal) {
     const found = await this.catalog.trending(modeOf(lane), signal).catch(() => null);
     if (!found) return null;
@@ -203,7 +244,10 @@ export class PhoneLibrary {
         what,
       ),
       cards: tonightFirst(
-        found.results.slice(0, ROW_LIMIT).map((result) => this.card(result, lane)),
+        found.results
+          .filter((result) => !this.isResultHidden(result, lane))
+          .slice(0, ROW_LIMIT)
+          .map((result) => this.card(result, lane)),
       ),
     };
   }
@@ -237,7 +281,9 @@ export class PhoneLibrary {
       title.type,
       signal,
     );
-    return items.map((item) => this.card(item, lane));
+    return items
+      .filter((item) => !this.isResultHidden(item, lane))
+      .map((item) => this.card(item, lane));
   }
 
   async search(
@@ -340,6 +386,8 @@ export class PhoneLibrary {
       saved: this.container.listService.getWatchlist().some((item) => isListed(item, known)),
       favorite: this.container.listService.getFavorites().some((item) => isListed(item, known)),
       following: followStateOf(this.container.followedTitleRepository, known),
+      hidden: this.isHidden(known) || undefined,
+      shareUrl: shareUrlOf(known),
       finished:
         title.type === "movie" && this.lastOf(known).some((row) => isFinished(row))
           ? true

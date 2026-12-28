@@ -52,6 +52,27 @@ export const tonightFirst = (cards: readonly PhoneCard[]) =>
 export const catalogId = (title: TitleInfo) =>
   resolveProvenNumericTmdbId(title, "series") ?? title.id;
 
+/** Public catalog link suitable for sharing a title out of Kunai. */
+export function shareUrlOf({ title, lane }: KnownTitle): string | undefined {
+  const anilistId = title.externalIds?.anilistId?.replace(/^anilist:/, "");
+  if (lane === "anime" && anilistId && /^\d+$/.test(anilistId)) {
+    return `https://anilist.co/anime/${anilistId}`;
+  }
+  const imdbId = title.externalIds?.imdbId;
+  if (imdbId && /^tt\d+$/.test(imdbId)) {
+    return `https://www.imdb.com/title/${imdbId}/`;
+  }
+  const tmdbId = resolveProvenNumericTmdbId(title, modeOf(lane));
+  if (tmdbId && /^\d+$/.test(tmdbId)) {
+    const kind = title.type === "movie" ? "movie" : "tv";
+    return `https://www.themoviedb.org/${kind}/${tmdbId}`;
+  }
+  if (lane === "anime" && /^\d+$/.test(title.id)) {
+    return `https://anilist.co/anime/${title.id}`;
+  }
+  return undefined;
+}
+
 /** How the history knows a title: under the kind it was saved as, or by an id both catalogs share. */
 export function historyLookup({ title, lane }: KnownTitle): HistoryTitleLookup {
   return {

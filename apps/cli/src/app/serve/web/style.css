@@ -289,6 +289,11 @@ input::-webkit-search-cancel-button {
   align-items: center;
   gap: var(--s2);
 }
+.brand-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
 .stat-body {
   display: grid;
   gap: var(--s4);

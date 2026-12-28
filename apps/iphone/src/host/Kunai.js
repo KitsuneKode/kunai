@@ -15,6 +15,7 @@ const at = (name) => files.joinPath(folder, name);
 const KEPT = new Set([
   "settings.json",
   "saved-filters.json",
+  "hidden-titles.json",
   "library.sqlite",
   "cache.sqlite",
   "next.json",

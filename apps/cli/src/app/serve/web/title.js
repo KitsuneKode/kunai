@@ -184,6 +184,61 @@ function draw(view, key, title, top, signal) {
         );
   const trailerNote = h("p", { class: "bad small", role: "alert", hidden: true });
   const queueNote = h("p", { class: "small", role: "status", hidden: true });
+  const shareUrl = title.shareUrl;
+  const shareBtn = shareUrl
+    ? h(
+        "button",
+        {
+          class: "quiet",
+          type: "button",
+          click: async () => {
+            queueNote.hidden = true;
+            try {
+              if (navigator.share) {
+                await navigator.share({ title: card.title, url: shareUrl });
+                return;
+              }
+              await navigator.clipboard.writeText(shareUrl);
+              queueNote.className = "ok small";
+              queueNote.textContent = "Link copied.";
+              queueNote.hidden = false;
+            } catch (error) {
+              if (error instanceof DOMException && error.name === "AbortError") return;
+              queueNote.className = "small dim";
+              queueNote.textContent = shareUrl;
+              queueNote.hidden = false;
+            }
+          },
+        },
+        "Share",
+      )
+    : null;
+  const notInterestedBtn = h("button", { class: "quiet", type: "button" });
+  let hidden = title.hidden === true;
+  let hiding = false;
+  const paintHidden = () => {
+    notInterestedBtn.setAttribute("aria-pressed", String(hidden));
+    notInterestedBtn.textContent = hidden ? "Hidden from picks" : "Not interested";
+  };
+  notInterestedBtn.addEventListener("click", async () => {
+    if (hiding) return;
+    hiding = true;
+    const prev = hidden;
+    hidden = !hidden;
+    paintHidden();
+    try {
+      await ask("/api/not-interested", { key, hidden });
+      dispatchEvent(new Event("librarychange"));
+    } catch (error) {
+      hidden = prev;
+      paintHidden();
+      queueNote.className = "bad small";
+      queueNote.textContent = message(error);
+      queueNote.hidden = false;
+    }
+    hiding = false;
+  });
+  paintHidden();
   const addQueue = h(
     "button",
     {
@@ -254,6 +309,8 @@ function draw(view, key, title, top, signal) {
         ...followControl,
         addQueue,
         watched,
+        shareBtn,
+        notInterestedBtn,
         trailer
           ? h(
               "button",

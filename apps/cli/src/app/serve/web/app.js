@@ -28,7 +28,7 @@ import { cancelTyping, showSearch } from "./search.js";
 import { showSettings } from "./settings.js";
 import { showShelf } from "./shelf.js";
 import { homeBones, notice, problem } from "./states.js";
-import { app, lastHome, newHome, unpaired } from "./talk.js";
+import { ask, app, lastHome, newHome, unpaired } from "./talk.js";
 import { showTitle } from "./title.js";
 import { updatedNotice } from "./updates.js";
 
@@ -144,14 +144,44 @@ function drawRows(home) {
 /** @param {AbortSignal} signal */
 async function showHome(signal) {
   document.title = "Kunai";
+  const surpriseNote = h("p", { class: "bad small", role: "alert", hidden: true });
+  const surpriseBtn = h(
+    "button",
+    {
+      class: "quiet",
+      type: "button",
+      click: async () => {
+        surpriseNote.hidden = true;
+        surpriseBtn.disabled = true;
+        try {
+          /** @type {{ card: import("../phone-types").PhoneCard }} */
+          const found = await ask("/api/surprise", undefined, signal);
+          if (!signal.aborted && found?.card) go({ view: "title", key: found.card.key });
+        } catch (error) {
+          if (!signal.aborted) {
+            surpriseNote.textContent = message(error);
+            surpriseNote.hidden = false;
+          }
+        } finally {
+          surpriseBtn.disabled = false;
+        }
+      },
+    },
+    "Surprise me",
+  );
   const brand = h(
     "header",
     { class: "brand" },
     h("strong", {}, h("span", { class: "kanna", "aria-hidden": "true" }), "Kunai"),
-    h("button", { class: "quiet", click: sources }, icon("server"), "Sources"),
+    h(
+      "div",
+      { class: "brand-tools" },
+      surpriseBtn,
+      h("button", { class: "quiet", click: sources }, icon("server"), "Sources"),
+    ),
   );
   const updated = updatedNotice();
-  view.replaceChildren(brand, ...(updated ? [updated] : []), body);
+  view.replaceChildren(brand, surpriseNote, ...(updated ? [updated] : []), body);
   const last = lastHome();
   if (last && last.rows.length > 0) {
     drawRows(last);

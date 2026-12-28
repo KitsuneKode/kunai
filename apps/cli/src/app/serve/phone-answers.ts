@@ -89,6 +89,8 @@ type Answer =
   | PhoneBackupSummary
   | PhoneBackupResult
   | { readonly cards: readonly PhoneCard[] }
+  | { readonly card: PhoneCard }
+  | { readonly hidden: boolean }
   | { readonly queue: readonly PhoneQueueItem[] }
   | { readonly skips: readonly PhoneSkip[] }
   | { readonly done: true; readonly undoId?: string; readonly count?: number }
@@ -132,6 +134,7 @@ const CHANGES: ReadonlySet<string> = new Set([
   "/api/save",
   "/api/favorite",
   "/api/follow",
+  "/api/not-interested",
   "/api/queue",
   "/api/watched",
   "/api/watched-bulk",
@@ -163,7 +166,11 @@ export type PhoneAnswersDeps = {
     | "playable"
     | "providerFor"
     | "resumeAt"
-  > & { readonly currentYear?: () => number };
+  > & {
+    readonly currentYear?: () => number;
+    readonly surprise?: PhoneLibrary["surprise"];
+    readonly setHidden?: PhoneLibrary["setHidden"];
+  };
   readonly playback: Pick<
     PhonePlayback,
     "play" | "ready" | "elsewhere" | "subtitle" | "progress" | "asked" | "skips" | "release"
@@ -211,6 +218,14 @@ export function createPhoneAnswers(
     switch (url.pathname) {
       case "/api/home":
         return json(await library.home(signal));
+      case "/api/surprise": {
+        if (!library.surprise) return refuse("Not found.", 404);
+        const rawLane = url.searchParams.get("lane");
+        const lane = rawLane ? parsePhoneLane(rawLane) : undefined;
+        if (rawLane && !lane) return refuse(BAD_REQUEST, 400);
+        const card = await library.surprise(lane ?? undefined, signal);
+        return card ? json({ card }) : refuse("Nothing to surprise you with right now.", 404);
+      }
       case "/api/search": {
         const lane = parsePhoneLane(url.searchParams.get("lane"));
         const page = parsePhonePage(url.searchParams.get("page"));
@@ -411,7 +426,11 @@ export function createPhoneAnswers(
     const known = library.known(text(body.key) ?? "");
     if (!known) return refuse(NOT_FOUND, 404);
     if (pathname === "/api/forget") shelf.forget(known);
-    else if (pathname === "/api/follow") {
+    else if (pathname === "/api/not-interested") {
+      if (!library.setHidden) return refuse("Not found.", 404);
+      if (body.hidden !== true && body.hidden !== false) return refuse(BAD_REQUEST, 400);
+      return json({ hidden: library.setHidden(known, body.hidden) });
+    } else if (pathname === "/api/follow") {
       if (!deps.following) return refuse("Not found.", 404);
       const state = body.state;
       if (state !== "following" && state !== "muted" && state !== "implicit")

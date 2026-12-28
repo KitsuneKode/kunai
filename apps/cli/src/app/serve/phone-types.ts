@@ -145,6 +145,10 @@ export type PhoneTitle = {
   readonly favorite?: boolean;
   /** In-app alert preference for this title. */
   readonly following?: "following" | "muted";
+  /** Whether this title is hidden from picks. */
+  readonly hidden?: boolean;
+  /** Public catalog link for sharing this title out. */
+  readonly shareUrl?: string;
   /** Whether the whole film was watched. */
   readonly finished?: true;
   readonly cast: readonly PhonePerson[];
