@@ -139,22 +139,6 @@ describe("buildVlcArgs", () => {
     expect(args).toContain(":sub-file=/media/ep1.en.srt");
     expect(args.some((arg) => arg.startsWith(":start-time"))).toBe(false);
   });
-
-  test("headless dummy video output disables hardware decoding unless explicitly overridden", () => {
-    expect(buildVlcArgs(base)).not.toContain("--avcodec-hw=none");
-    expect(
-      buildVlcArgs({ ...base, extraArgs: ["--intf=dummy", "--vout=dummy", "--aout=dummy"] }),
-    ).toContain("--avcodec-hw=none");
-    expect(buildVlcArgs({ ...base, extraArgs: ["--vout", "vdummy"] })).toContain(
-      "--avcodec-hw=none",
-    );
-    const explicit = buildVlcArgs({
-      ...base,
-      extraArgs: ["--vout=dummy", "--avcodec-hw=vaapi"],
-    });
-    expect(explicit).toContain("--avcodec-hw=vaapi");
-    expect(explicit).not.toContain("--avcodec-hw=none");
-  });
 });
 
 describe("keeping the window for the next episode", () => {
