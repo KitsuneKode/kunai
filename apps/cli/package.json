@@ -118,6 +118,7 @@
     "build:npm-platform": "bun run scripts/build-npm-platform-packages.ts",
     "test:live:analytics": "bun -e \"await import('./test/live/analytics-endpoint.smoke.ts')\"",
     "test:live:allmanga-crypto": "bun test/live/allmanga-crypto-freshness.smoke.ts",
+    "test:live:filters": "bun test/live/filters.smoke.ts",
     "test:live:mpv": "bun test/live/mpv-playback.smoke.ts",
     "test:live:cineruv": "bun test/live/provider-batch1.smoke.ts cineruv",
     "test:live:modiplay": "bun test/live/provider-batch1.smoke.ts modiplay",
