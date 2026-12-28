@@ -1,5 +1,5 @@
-// Another site's player, for a title no source has a playable stream for. It sits in a
-// closed box: it can open no window, leave no page and read nothing of Kunai.
+// External destinations. The embedded player cannot open a window, leave the
+// page or read Kunai. YouTube searches and links open outside Kunai.
 
 /**
  * @typedef {{ event: "play" | "pause" | "seeked" | "ended" | "timeupdate", at: number, duration: number }} Heard
@@ -63,3 +63,64 @@ export const asksOutside = ({ key, ref, at, audio }) => ({
   start: at || undefined,
   audio,
 });
+
+/**
+ * Build a known YouTube destination. Never forward an arbitrary path or query
+ * from a pasted URL to the browser, Android intent or Scriptable bridge.
+ * @param {string} input
+ */
+export function youtubeTarget(input) {
+  const text = input.trim();
+  if (!text) return null;
+  const search = (/** @type {string} */ words) =>
+    "https://www.youtube.com/results?search_query=" + encodeURIComponent(words);
+  const bare = /^(?:(?:www\.|m\.|music\.)?youtube\.com|youtu\.be)\//i.test(text);
+  if (!bare && !/^[a-z][a-z\d+.-]*:\S|^\/\//i.test(text)) return search(text);
+
+  let url;
+  try {
+    url = new URL(bare ? "https://" + text : text);
+  } catch {
+    return null;
+  }
+  if (!["https:", "http:"].includes(url.protocol) || url.port) return null;
+  if (url.username || url.password) return null;
+  const short = url.hostname === "youtu.be";
+  if (
+    !short &&
+    !["www.youtube.com", "youtube.com", "m.youtube.com", "music.youtube.com"].includes(url.hostname)
+  )
+    return null;
+
+  const path = url.pathname.split("/").filter(Boolean);
+  const [route, value] = path;
+  if (!route) return null;
+  const params = url.searchParams;
+  let id;
+  if (short && path.length === 1) id = route;
+  else if (short) return null;
+  else if (route === "watch" && path.length === 1) id = params.get("v");
+  else if (path.length === 2 && ["shorts", "embed", "live"].includes(route)) id = value;
+  else if (route === "playlist" && path.length === 1) {
+    const list = params.get("list");
+    return list && /^[\w-]{10,64}$/.test(list)
+      ? "https://www.youtube.com/playlist?list=" + encodeURIComponent(list)
+      : null;
+  } else if (route === "results" && path.length === 1) {
+    const query = params.get("search_query")?.trim();
+    return query ? search(query) : null;
+  } else if (route === "channel" && path.length === 2 && value && /^UC[\w-]{22}$/.test(value)) {
+    return "https://www.youtube.com/channel/" + encodeURIComponent(value);
+  } else if (path.length === 1) {
+    try {
+      const handle = decodeURIComponent(route);
+      if (/^@[\p{L}\p{M}\p{N}_.·-]{2,64}$/u.test(handle))
+        return "https://www.youtube.com/@" + encodeURIComponent(handle.slice(1));
+    } catch {
+      return null;
+    }
+  }
+  return id && /^[\w-]{11}$/.test(id)
+    ? "https://www.youtube.com/watch?v=" + encodeURIComponent(id)
+    : null;
+}

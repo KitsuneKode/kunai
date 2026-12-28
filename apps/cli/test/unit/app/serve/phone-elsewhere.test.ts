@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { elsewhere } from "@/app/serve/phone-elsewhere";
-import { heardFrom } from "@/app/serve/web/elsewhere.js";
+import { heardFrom, youtubeTarget } from "@/app/serve/web/elsewhere.js";
 import type { TitleInfo } from "@/domain/types";
 
 const at = { season: 2, episode: 5 };
@@ -47,4 +47,35 @@ test("only messages the page knows count, and nonsense numbers are zero", () => 
   expect(says({ event: "navigate" })).toBeNull();
   expect(heardFrom("PLAYER_EVENT")).toBeNull();
   expect(heardFrom({ type: "MEDIA_DATA", data: {} })).toBeNull();
+});
+
+test.each([
+  ["https://m.youtube.com/watch?v=jNQXAC9IVRw&si=extra", "watch?v=jNQXAC9IVRw"],
+  ["youtu.be/jNQXAC9IVRw", "watch?v=jNQXAC9IVRw"],
+  ["https://youtube.com/shorts/jNQXAC9IVRw", "watch?v=jNQXAC9IVRw"],
+  ["https://youtube.com/live/jNQXAC9IVRw", "watch?v=jNQXAC9IVRw"],
+  ["https://youtube.com/playlist?list=PL_12345678&extra=x", "playlist?list=PL_12345678"],
+  ["https://youtube.com/@café", "@caf%C3%A9"],
+  ["https://www.youtube.com/results?search_query=A%26B&next=x", "results?search_query=A%26B"],
+  [" Dune: Part Two & <more> ", "results?search_query=Dune%3A%20Part%20Two%20%26%20%3Cmore%3E"],
+])("YouTube rebuilds %s on its fixed HTTPS origin", (input, suffix) => {
+  expect(youtubeTarget(input)).toBe("https://www.youtube.com/" + suffix);
+});
+
+test.each([
+  " ",
+  "https://youtube.com/",
+  "https://youtube.com/redirect?q=https://example.invalid/",
+  "https://www.youtube.com/watch?v=invalid%26next",
+  "https://youtu.be/jNQXAC9IVRw/extra",
+  "https://youtube.com.evil.invalid/watch?v=jNQXAC9IVRw",
+  "https://user@youtube.com/watch?v=jNQXAC9IVRw",
+  "https://youtube.com:8080/watch?v=jNQXAC9IVRw",
+  "https://youtu.be:8080/jNQXAC9IVRw",
+  "https://youtube.com/@%ZZ",
+  "https://youtube.com/playlist?list=abcd%3Cdefghij",
+  "file:///watch?v=jNQXAC9IVRw",
+  "//example.invalid/",
+])("YouTube refuses unsupported input %s", (input) => {
+  expect(youtubeTarget(input)).toBeNull();
 });

@@ -1,5 +1,6 @@
 /** Personal media stays in this web view. Never send a local file or a private URL
  * to the paired computer, add it to history or load code from an add-on. */
+import { youtubeTarget } from "./elsewhere.js";
 import { sheet } from "./layers.js";
 import { h, icon } from "./parts.js";
 import { app, inside, openOutside } from "./talk.js";
@@ -53,6 +54,7 @@ function files() {
 }
 
 function youtube() {
+  const error = h("p", { role: "alert", class: "bad" });
   const input = h("input", {
     type: "search",
     placeholder: "Title or YouTube link",
@@ -68,28 +70,20 @@ function youtube() {
         class: "source",
         submit: (e) => {
           e.preventDefault();
-          const text = input.value.trim();
-          if (!text) return;
-          let target = "https://www.youtube.com/results?search_query=" + encodeURIComponent(text);
-          try {
-            const url = new URL(text);
-            if (
-              ["www.youtube.com", "youtube.com", "m.youtube.com", "youtu.be"].includes(url.hostname)
-            ) {
-              const id =
-                url.hostname === "youtu.be" ? url.pathname.slice(1) : url.searchParams.get("v");
-              if (id) target = "https://www.youtube.com/watch?v=" + encodeURIComponent(id);
-              else target = "https://www.youtube.com" + url.pathname + url.search;
-            }
-          } catch {
-            /* A search term. */
+          const target = youtubeTarget(input.value);
+          if (!target) {
+            error.textContent = "Enter a title or a YouTube video, playlist or channel link.";
+            input.focus();
+            return;
           }
+          error.textContent = "";
           if (app) location.assign(target);
           else openOutside(target);
         },
       },
       h("p", {}, "Search or open a video in YouTube. Playback and history stay there."),
       input,
+      error,
       h("button", { class: "go" }, "Open YouTube"),
     ),
   );

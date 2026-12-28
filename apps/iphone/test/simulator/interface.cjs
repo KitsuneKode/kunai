@@ -143,6 +143,31 @@ async function regressions(page, clip, width, height) {
 
   await home();
   await page.evaluate(() => {
+    window.youtubeTargets = [];
+    window.KunaiInside.openOutside = (address) => window.youtubeTargets.push(address);
+  });
+  await click(".brand button");
+  await click(".source button:first-child");
+  const youtube = page.getByRole("searchbox", { name: "Search YouTube" });
+  await youtube.fill("https://www.youtube.com/redirect?q=https://example.invalid/");
+  await youtube.press("Enter");
+  assert.deepEqual(await page.evaluate(() => window.youtubeTargets), []);
+  assert.ok(await page.locator("form.source [role=alert]").innerText());
+  await youtube.fill("A & B <live>");
+  await youtube.press("Enter");
+  await youtube.fill("https://youtu.be/jNQXAC9IVRw?si=test");
+  await youtube.press("Enter");
+  assert.deepEqual(await page.evaluate(() => window.youtubeTargets), [
+    "https://www.youtube.com/results?search_query=A%20%26%20B%20%3Clive%3E",
+    "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+  ]);
+  check(
+    "YouTube clears the warning after a valid handoff",
+    (await page.locator("form.source [role=alert]").textContent()) === "",
+  );
+
+  await home();
+  await page.evaluate(() => {
     window.noSource = true;
     Object.defineProperty(navigator, "clipboard", { value: undefined });
   });
