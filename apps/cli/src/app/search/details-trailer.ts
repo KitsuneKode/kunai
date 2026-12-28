@@ -1,3 +1,9 @@
+import { discoverMpvInvocation } from "@/infra/player/mpv-discovery";
+import { isAllowedMpvUrl } from "@/infra/player/mpv-playback-url";
+import { openExternalUrl, type ExternalOpenResult } from "@/infra/shell/open-external-url";
+
+import { spawnTrailerMpv } from "./trailer-mpv";
+
 export type TrailerPlaybackPort = {
   /** Play a URL in mpv (yt-dlp). Returns false if it could not start. */
   readonly playUrl: (url: string) => Promise<boolean>;
@@ -17,4 +23,34 @@ export async function playTrailer(
     played = false;
   }
   if (!played) await port.openInBrowser(url);
+}
+
+export function createBrowseExternalHandlers(
+  onFailure: (result: Extract<ExternalOpenResult, { ok: false }>) => void,
+): {
+  readonly onPlayTrailer: (url: string) => void;
+  readonly onOpenLink: (url: string) => void;
+} {
+  const openInBrowser = async (target: string) => {
+    const opened = await openExternalUrl(target);
+    if (!opened.ok) onFailure(opened);
+  };
+  return {
+    onPlayTrailer: (url) => {
+      void playTrailer(
+        {
+          playUrl: async (target) => {
+            const mpvInvocation = discoverMpvInvocation();
+            if (!mpvInvocation || !isAllowedMpvUrl(target, "remote")) return false;
+            return spawnTrailerMpv(mpvInvocation.argv, target);
+          },
+          openInBrowser,
+        },
+        url,
+      );
+    },
+    onOpenLink: (url) => {
+      void openInBrowser(url);
+    },
+  };
 }

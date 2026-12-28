@@ -54,6 +54,8 @@ import { CompanionHost } from "./CompanionHost";
 import { ActiveFiltersStrip, FilterPanel, filterLaneForMode } from "./filter-panel";
 import { useBrowseCommandPalette, type BrowsePaletteRow } from "./hooks/use-browse-command-palette";
 import { useBrowseFilterState } from "./hooks/use-browse-filter-state";
+import { useBrowseLaneSwitch, type BrowseLaneSwitchResult } from "./hooks/use-browse-lane-switch";
+import { createBrowseRowActionHandlers } from "./hooks/use-browse-row-actions";
 import { useFlashMessage } from "./hooks/use-flash-message";
 import { useHiddenTitles } from "./hooks/use-hidden-titles";
 import { useHomeRequest } from "./hooks/use-home-request";
@@ -81,13 +83,7 @@ import {
   noResultsSteps,
   type BrowseNextStep,
 } from "./stage/browse-next-steps";
-import {
-  ACTION_COMMANDS,
-  isRowCommand,
-  rowCommandForChord,
-  withRowCommands,
-  type RowCommand,
-} from "./stage/browse-row-command";
+import { isRowCommand, rowCommandForChord, withRowCommands } from "./stage/browse-row-command";
 import {
   buildHomeShelves,
   clampHomePosition,
@@ -96,7 +92,6 @@ import {
 } from "./stage/home-shelves";
 import { StageBackdrop, supportsStageBackdrop } from "./stage/stage-backdrop";
 import { browseStageKeys, LANES, type BrowseStage } from "./stage/stage-browse-keys";
-import type { DetailsActionId } from "./stage/stage-details";
 import { StageEmpty } from "./stage/stage-empty";
 import { homeCardOption, homeUsesPosters, StageHome } from "./stage/stage-home";
 import { OPEN_EXAMPLES, StageOpen, useOpenArtwork } from "./stage/stage-open";
@@ -104,7 +99,7 @@ import { StageKeyRow, stageMargin, StageTabs } from "./stage/stage-parts";
 import { resultRowHeight, StageResults } from "./stage/stage-results";
 import { useStageMounted } from "./stage/stage-store";
 import { useStageArtwork } from "./stage/use-stage-artwork";
-import { useTitlePage, useTitlePageView, type TitlePageTarget } from "./stage/use-title-page";
+import { useTitlePage, useTitlePageView } from "./stage/use-title-page";
 import { getSuggestionBandRowCount, SearchSuggestionBand } from "./suggestion-band-ui";
 import {
   toShellAction,
@@ -125,8 +120,8 @@ const OUTAGE = /not answer/u;
 const cardOption = <T,>(card: HomeCard) => homeCardOption(card) as BrowseShellOption<T> | undefined;
 
 export function BrowseShell<T>({
-  mode,
-  provider,
+  mode: initialMode,
+  provider: initialProvider,
   initialQuery,
   queryDraft,
   initialResults,
@@ -141,8 +136,8 @@ export function BrowseShell<T>({
   initialFiltersOpen,
   initialNotice,
   onFiltersEvent,
-  placeholder,
-  commands: baseCommands,
+  placeholder: initialPlaceholder,
+  commands: initialCommands,
   onSearch,
   onLoadDiscovery,
   onLoadRecommendations,
@@ -159,6 +154,7 @@ export function BrowseShell<T>({
   openInlineTrailer,
   onOpenLink,
   onResolve,
+  onSwitchLane,
   onTitlePick,
   onQueuedPick,
   onSubmit,
@@ -176,23 +172,41 @@ export function BrowseShell<T>({
   localTitles,
 }: BrowseShellProps<T>) {
   recordRender("browse");
+  const runSearchRef = useRef<
+    (queryOverride?: string, warnings?: readonly string[]) => Promise<void>
+  >(async () => {});
+  const clearResultsRef = useRef<() => void>(() => {});
+  const laneCarryRef = useRef<() => BrowseLaneCarry | undefined>(() => undefined);
+  const applyLaneRef = useRef<(next: BrowseLaneSwitchResult) => void>(() => {});
+  const beginPendingLaneRef = useRef<(query: string) => void>(() => {});
+  const {
+    mode,
+    provider,
+    placeholder,
+    commands: baseCommands,
+    switchToLane,
+    cancelPendingLaneSearch,
+  } = useBrowseLaneSwitch({
+    initialMode,
+    initialProvider,
+    initialPlaceholder,
+    initialCommands,
+    onSwitchLane,
+    onResolve: (action, _value, carry) => onResolve(action, undefined, carry),
+    getCarry: () => laneCarryRef.current(),
+    onApplyLane: (next) => applyLaneRef.current(next),
+    onBeginPendingSearch: (query) => beginPendingLaneRef.current(query),
+    onRunSearch: (query) => runSearchRef.current(query),
+  });
   const {
     commands: offlineCommands,
     catalogSearchOptions,
     offlineMode,
   } = useOfflineBrowseCommands(baseCommands);
-  const viewport = useDebouncedViewportPolicy("browse", {
-    zen: settings?.zenMode,
-  });
-  const runSearchRef = useRef<
-    (queryOverride?: string, warnings?: readonly string[]) => Promise<void>
-  >(async () => {});
-  const clearResultsRef = useRef<() => void>(() => {});
+  const viewport = useDebouncedViewportPolicy("browse", { zen: settings?.zenMode });
   const onNarrowAppliedRef = useRef<(text: string, focus: "list" | "query") => void>(() => {});
   const commandsRef = useRef(offlineCommands);
   const activatePaletteRowRef = useRef<(row: BrowsePaletteRow) => void>(() => {});
-  // A favourite toggle changes a row Browse only reads through `isFavorite`, so
-  // it has to ask for the frame itself.
   const [, setFavoriteTick] = useState(0);
   const [actionFeedback, flashActionFeedback] = useFlashMessage();
   const {
@@ -337,6 +351,7 @@ export function BrowseShell<T>({
     [openOptions, resultFilter],
   );
   const clearResults = useCallback(() => {
+    cancelPendingLaneSearch();
     searchRequests.invalidate();
     setOptions([]);
     setSelectedIndex(0);
@@ -349,7 +364,7 @@ export function BrowseShell<T>({
     setResultFilter("");
     setFilterModeOpen(false);
     setFocusZone("query");
-  }, [searchRequests]);
+  }, [cancelPendingLaneSearch, searchRequests]);
   const {
     textDraft,
     textDraftRef,
@@ -475,6 +490,7 @@ export function BrowseShell<T>({
 
   const runSearch = useCallback(
     async (queryOverride?: string, warnings: readonly string[] = []) => {
+      cancelPendingLaneSearch();
       const activeQuery = queryOverride ?? fullQuery;
       const parsedQuery = parseBrowseFilterQuery(activeQuery);
       const trimmed = parsedQuery.searchQuery.trim();
@@ -523,10 +539,40 @@ export function BrowseShell<T>({
         if (isCurrent()) failList(error instanceof Error ? error : new Error(String(error)));
       }
     },
-    [activeFiltersRef, mode, fullQuery, onSearch, beginList, showList, failList, setTextDraft],
+    [
+      activeFiltersRef,
+      cancelPendingLaneSearch,
+      mode,
+      fullQuery,
+      onSearch,
+      beginList,
+      showList,
+      failList,
+      setTextDraft,
+    ],
   );
   runSearchRef.current = runSearch;
   clearResultsRef.current = clearResults;
+  applyLaneRef.current = (next) => {
+    searchRequests.invalidate();
+    setOptions([]);
+    setSelectedIndex(0);
+    setSearchState("idle");
+    setLastSearchedQuery("");
+    setErrorMessage(null);
+    setResultSubtitle("");
+    setSearchWarnings([]);
+    setResultFilter("");
+    setFilterModeOpen(false);
+    setFocusZone("query");
+    setSplitQuery(next.query);
+    setBrowseNotice(next.notice ?? null);
+  };
+  beginPendingLaneRef.current = (query) => {
+    const parsed = parseBrowseFilterQuery(query);
+    const trimmed = parsed.searchQuery.trim();
+    beginList(trimmed ? `Searching for “${trimmed}”…` : "Finding matching titles…");
+  };
   onNarrowAppliedRef.current = (text, focus) => {
     setResultFilter(text);
     setFilterModeOpen(true);
@@ -770,81 +816,32 @@ export function BrowseShell<T>({
     if (!handleLocalAction(action)) onResolve(action);
   };
 
-  const runRowCommand = (command: RowCommand, target: BrowseShellOption<T>): boolean => {
-    const { value } = target;
-    const name = target.previewTitle ?? target.label;
-    switch (command) {
-      case "details":
-        openDetails(target, onHome ? homeCard : undefined);
-        return true;
-      case "menu": {
-        // The lead card is the session's own resume target, which the search
-        // phase already holds with its position and provider.
-        onResolve("menu", focusCard?.id === "continue" ? undefined : value);
-        return true;
-      }
-      case "download":
-        onResolve("download", value);
-        return true;
-      case "playlist-add":
-        if (!onQueueSelected) return false;
-        if (onHome) setHomePosition(homeAt);
-        const queued = focusCard?.run;
-        runMutationWithFeedback(
-          () => onQueueSelected(value, queued?.kind === "queued" ? queued.entryId : undefined),
-          queuedHere ? `Removed ${name} from Queue` : `Queued ${name}`,
-          "Could not update Queue",
-        );
-        return true;
-      case "bookmark":
-        if (!onWatchlistSelected) return false;
-        runMutationWithFeedback(
-          () => onWatchlistSelected(value),
-          `Saved ${name}`,
-          "Could not save",
-        );
-        onTipMoment?.("title-saved");
-        return true;
-      case "favorite":
-        if (!onFavoriteSelected) return false;
-        runMutationWithFeedback(
-          async () => {
-            // The handler reports which way the toggle went and whether a
-            // tracker can carry it; a fixed string here could only guess.
-            const note = await onFavoriteSelected(value);
-            setFavoriteTick((tick) => tick + 1);
-            return note;
-          },
-          `Updated favorites for ${name}`,
-          "Could not update favorites",
-        );
-        return true;
-      case "not-interested":
-        if (!hiddenTitles) return false;
-        if (details) closeDetails();
-        flashActionFeedback(hiddenTitles.toggle(value));
-        return true;
-      case "follow":
-        if (!onFollowSelected) return false;
-        runMutationWithFeedback(
-          () => onFollowSelected(value),
-          `Following ${name}`,
-          "Could not follow",
-        );
-        return true;
-    }
-  };
-
-  const runDetailsAction = (id: DetailsActionId, { option, card, sheet }: TitlePageTarget<T>) => {
-    if (id === "play") {
-      if (card) runHomeCard(card);
-      else onSubmit(option.value);
-    } else if (id === "page") {
-      sheet.links.items.slice(0, 1).forEach((link) => onOpenLink?.(link.url));
-    } else if (id !== "trailer") {
-      runRowCommand(ACTION_COMMANDS[id], option);
-    }
-  };
+  const queuedHere =
+    focusCard?.run.kind === "queued" || Boolean(focusOption && isQueued?.(focusOption.value));
+  const { runRowCommand, runDetailsAction } = createBrowseRowActionHandlers<T>({
+    onHome,
+    homeAt,
+    homeCard,
+    focusCard,
+    queuedHere,
+    detailsOpen: details !== null,
+    setHomePosition,
+    openDetails,
+    closeDetails,
+    onResolve,
+    onSubmit,
+    onOpenLink,
+    onQueueSelected,
+    onWatchlistSelected,
+    onFavoriteSelected,
+    onFollowSelected,
+    hiddenTitles,
+    onTipMoment,
+    runMutationWithFeedback,
+    flashActionFeedback,
+    bumpFavoriteTick: () => setFavoriteTick((tick) => tick + 1),
+    runHomeCard,
+  });
 
   // Shown when narrowed from the filter panel's "Only titles with …" row.
   const showResultFilterBar =
@@ -931,8 +928,6 @@ export function BrowseShell<T>({
   );
   // Beside the words only where it cannot go behind them.
   const art = backdrop ? undefined : stageArtwork;
-  const queuedHere =
-    focusCard?.run.kind === "queued" || Boolean(focusOption && isQueued?.(focusOption.value));
   const titlePage = useTitlePageView<T>(page, {
     can: {
       play: true,
@@ -1097,11 +1092,11 @@ export function BrowseShell<T>({
     setFocusZone("query");
     updateQuery(typedBeforePaint.current);
   };
-  /** Tab takes the words along: a miss in one lane is often a hit in the next. */
   const laneCarry = (): BrowseLaneCarry | undefined => {
     const words = fullQuery.trim();
     return words ? { query: words, run: !queryDirty && searchState !== "idle" } : undefined;
   };
+  laneCarryRef.current = laneCarry;
   const noMatch =
     searchState === "ready" && displayOptions.length === 0 && lastSearchedQuery.length > 0;
   const nextSteps = queryDirty
@@ -1171,6 +1166,11 @@ export function BrowseShell<T>({
         return;
       }
       startTyping(input);
+      return;
+    }
+    if (listFocused && ((input === "u" && key.ctrl) || input === "\x15")) {
+      setFocusZone("query");
+      updateQuery("");
       return;
     }
     if (listFocused && (key.backspace || key.delete)) {
@@ -1284,9 +1284,7 @@ export function BrowseShell<T>({
     }
 
     if (key.tab) {
-      // Tab forward, Shift+Tab back, so a three-mode cycle never has to be
-      // walked the long way round.
-      onResolve(key.shift ? "toggle-mode-reverse" : "toggle-mode", undefined, laneCarry());
+      switchToLane(key.shift ? -1 : 1);
       return;
     }
 
@@ -1455,9 +1453,7 @@ export function BrowseShell<T>({
       selected={mode}
       active={pointerActive}
       width={onHome ? Math.max(16, stageWidth - 36) : undefined}
-      onSelect={(lane) => {
-        if (lane !== mode) onResolve(`${lane}-mode`, undefined, laneCarry());
-      }}
+      onSelect={(lane) => switchToLane(lane)}
     />
   );
   const lanes = (

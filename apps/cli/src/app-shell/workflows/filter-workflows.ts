@@ -12,8 +12,11 @@ import { savedFilters } from "@/services/persistence/saved-filters";
 
 import type { BrowseQueryDraft } from "../browse-shell-props";
 import { adaptFiltersForLane } from "../filter-panel";
+import type { BrowseLaneSwitchResult } from "../hooks/use-browse-lane-switch";
 import { openCategoriesShell } from "../ink-shell";
 import { chooseTextInputShell } from "../pickers";
+import { SEARCH_BROWSE_COMMAND_IDS } from "../search-browse-command-ids";
+import { resolveCommands } from "../shell-command-model";
 import type { BrowseLaneCarry, BrowseNotice } from "../types";
 
 export async function runCategoriesPhaseAction(
@@ -87,6 +90,40 @@ export function applyLaneSwitchCarry(input: {
   return {
     searchOnOpen,
     notice: adapted.notice ? { text: adapted.notice, tone: "warn" } : null,
+  };
+}
+
+export function switchBrowseLaneInPlace(input: {
+  readonly container: Container;
+  readonly targetMode: ShellMode;
+  readonly carry?: BrowseLaneCarry;
+  readonly browseQueryDraft: BrowseQueryDraft;
+  readonly cancelRequests: () => void;
+}): BrowseLaneSwitchResult {
+  const { container, targetMode, carry, browseQueryDraft, cancelRequests } = input;
+  const { stateManager, providerRegistry } = container;
+  cancelRequests();
+  setSessionLane(stateManager, targetMode, providerRegistry);
+  let searchOnOpen = false;
+  let notice: BrowseNotice | undefined;
+  if (carry) {
+    const applied = applyLaneSwitchCarry({ container, carry, targetMode, browseQueryDraft });
+    searchOnOpen = applied.searchOnOpen;
+    notice = applied.notice ?? undefined;
+  } else {
+    browseQueryDraft.value = "";
+    browseQueryDraft.mode = targetMode;
+    stateManager.dispatch({ type: "RESET_SEARCH" });
+  }
+  const nextState = stateManager.getState();
+  return {
+    mode: nextState.mode,
+    provider: nextState.provider,
+    placeholder: nextState.mode === "youtube" ? "Type a video or channel" : "Type a title",
+    commands: resolveCommands(nextState, SEARCH_BROWSE_COMMAND_IDS, { shortList: true }),
+    query: browseQueryDraft.value,
+    searchOnOpen,
+    notice,
   };
 }
 

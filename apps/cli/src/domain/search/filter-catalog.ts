@@ -84,6 +84,18 @@ export function canonicalGenre(word: string): string {
   return GENRE_BY_WORD.get(slug)?.id ?? slug;
 }
 
+/** Whether a typed word names a known genre (canonical id, label, or alias). */
+export function isKnownGenre(word: string): boolean {
+  const slug = word.trim().toLowerCase().replace(/\s+/g, "-");
+  return GENRE_BY_WORD.has(slug);
+}
+
+/** Display label for a known genre id or alias. */
+export function genreLabel(word: string): string {
+  const slug = word.trim().toLowerCase().replace(/\s+/g, "-");
+  return GENRE_BY_WORD.get(slug)?.label ?? word;
+}
+
 /** Whether the catalog files anything of this type under the genre. */
 export function genreExistsFor(genre: string, on: "movie" | "series" | "anime"): boolean {
   return GENRE_BY_WORD.get(canonicalGenre(genre))?.on.includes(on) ?? false;
@@ -333,10 +345,6 @@ const RELEASE_WORDS = {
   "this-week": "Out this week",
   upcoming: "Not out yet",
 } as const;
-
-function genreLabel(genre: string): string {
-  return GENRE_BY_WORD.get(canonicalGenre(genre))?.label ?? genre;
-}
 
 function yearWords(year: FilterState["year"]): string | undefined {
   if (year === undefined || typeof year === "number") return year?.toString();

@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { BrowseShell, type BrowseQueryDraft } from "@/app-shell/browse-shell";
 import type { ResolvedAppCommand } from "@/app-shell/commands";
+import type { BrowseLaneSwitcher } from "@/app-shell/hooks/use-browse-lane-switch";
 import type {
   BrowseNotice,
   BrowseShellOption,
@@ -70,11 +71,15 @@ function makeOption(id: string, title: string, year = "2024"): BrowseShellOption
 
 function mountBrowse(
   props: {
+    readonly mode?: "series" | "anime" | "youtube";
     readonly initialQuery?: string;
+    readonly initialResults?: readonly BrowseShellOption<SearchResult>[];
+    readonly initialSearchComplete?: boolean;
     readonly initialNotice?: BrowseNotice;
     readonly queryDraft?: BrowseQueryDraft;
     readonly onSearch?: (query: string) => Promise<BrowseShellSearchResponse<SearchResult>>;
     readonly onResolve?: (action: ShellAction) => void;
+    readonly onSwitchLane?: BrowseLaneSwitcher;
     readonly commands?: readonly ResolvedAppCommand[];
     readonly columns?: number;
     readonly rows?: number;
@@ -84,10 +89,12 @@ function mountBrowse(
   const actions: ShellAction[] = [];
   const handle = renderWithPointer(
     <BrowseShell<SearchResult>
-      mode="series"
+      mode={props.mode ?? "series"}
       provider="movy"
       placeholder="Type a title"
       initialQuery={props.initialQuery}
+      initialResults={props.initialResults}
+      initialSearchComplete={props.initialSearchComplete}
       initialNotice={props.initialNotice}
       queryDraft={props.queryDraft}
       commands={props.commands ?? [FILTERS_COMMAND]}
@@ -103,11 +110,19 @@ function mountBrowse(
         actions.push(action);
         props.onResolve?.(action);
       }}
+      onSwitchLane={props.onSwitchLane}
       onSubmit={() => {}}
       onCancel={() => {}}
     />,
     { columns: props.columns ?? 100, rows: props.rows ?? 34 },
   );
+  const flush = async () => {
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
+    });
+  };
   const press = async (...keys: readonly string[]) => {
     for (const key of keys) {
       await act(async () => {
@@ -119,7 +134,7 @@ function mountBrowse(
     }
   };
   const frame = () => stripAnsi(handle.lastFrame() ?? "");
-  return { handle, press, frame, searched, actions };
+  return { handle, press, flush, frame, searched, actions };
 }
 
 describe("BrowseShell filter panel and active filter line", () => {
@@ -348,6 +363,128 @@ describe("BrowseShell filter panel and active filter line", () => {
       const after = frame();
       expect(after).toContain("1 result");
       expect(after).toContain("+2 more");
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  test("six quick Tab presses count every press and only load the final lane", async () => {
+    const switchedTo: string[] = [];
+    const searched: Array<{ mode: string; query: string }> = [];
+    let currentMode: "series" | "anime" | "youtube" = "series";
+    let scheduledSearch: (() => void) | undefined;
+    const origSetTimeout = globalThis.setTimeout;
+    const origClearTimeout = globalThis.clearTimeout;
+    const scheduled = new Map<number, () => void>();
+    let nextId = 900_000;
+    // Intercept only the 60ms lane-switch debounce so the test stays deterministic with zero sleep.
+    globalThis.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => {
+      if (ms === 60) {
+        const id = ++nextId;
+        scheduled.set(id, fn);
+        scheduledSearch = fn;
+        return id as unknown as ReturnType<typeof setTimeout>;
+      }
+      return origSetTimeout(fn, ms, ...rest);
+    }) as typeof setTimeout;
+    globalThis.clearTimeout = ((id?: ReturnType<typeof setTimeout>) => {
+      if (typeof id === "number" && scheduled.has(id)) {
+        scheduled.delete(id);
+        return;
+      }
+      return origClearTimeout(id);
+    }) as typeof clearTimeout;
+
+    const { handle, flush, frame } = mountBrowse({
+      mode: "series",
+      initialQuery: "dune",
+      initialResults: [makeOption("1", "Dune", "2021")],
+      initialSearchComplete: true,
+      onSwitchLane: (targetMode, carry) => {
+        currentMode = targetMode;
+        switchedTo.push(targetMode);
+        return {
+          mode: targetMode,
+          provider: targetMode === "youtube" ? "youtube" : "vidking",
+          placeholder: targetMode === "youtube" ? "Type a video or channel" : "Type a title",
+          commands: [FILTERS_COMMAND],
+          query: carry?.query ?? "",
+          searchOnOpen: Boolean(carry?.run && carry.query.trim()),
+        };
+      },
+      onSearch: async (query) => {
+        searched.push({ mode: currentMode, query });
+        return { options: [makeOption("2", "Dune", "2021")], subtitle: "1 result" };
+      },
+    });
+    try {
+      await act(async () => {
+        for (let i = 0; i < 6; i++) {
+          handle.stdin.enqueue("\t");
+        }
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
+      });
+
+      expect(switchedTo).toEqual(["anime", "youtube", "series", "anime", "youtube", "series"]);
+      expect(searched).toEqual([]);
+      expect(scheduled.size).toBe(1);
+
+      await act(async () => {
+        scheduledSearch?.();
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
+      });
+      await flush();
+      expect(searched).toEqual([{ mode: "series", query: "dune" }]);
+      expect(frame()).toContain("Dune");
+    } finally {
+      globalThis.setTimeout = origSetTimeout;
+      globalThis.clearTimeout = origClearTimeout;
+      handle.unmount();
+    }
+  });
+
+  test("Ctrl+U clears the typed text on YouTube even from results so retyping never doubles it", async () => {
+    const searched: string[] = [];
+    const { handle, press, frame } = mountBrowse({
+      mode: "youtube",
+      initialQuery: "lofi",
+      initialResults: [makeOption("yt1", "Lofi Girl", "2024")],
+      initialSearchComplete: true,
+      onSearch: async (query) => {
+        searched.push(query);
+        return { options: [makeOption("yt2", "Lofi Beats", "2024")], subtitle: "1 result" };
+      },
+    });
+    try {
+      await press("\x15");
+      for (const ch of "lofi") await press(ch);
+      await press(ENTER);
+      expect(searched).toEqual(["lofi"]);
+      expect(frame()).not.toContain("lofilofi");
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  test("genre:notareal warns once and does not search or show as an active filter", async () => {
+    const searched: string[] = [];
+    const { handle, press, frame } = mountBrowse({
+      onSearch: async (query) => {
+        searched.push(query);
+        return { options: [], subtitle: "" };
+      },
+    });
+    try {
+      for (const ch of "genre:notareal") await press(ch);
+      await press(ENTER);
+      expect(searched).toEqual([]);
+      const out = frame();
+      expect(out).toContain('Genre "notareal" is not recognised');
+      expect(out).not.toContain("notareal ignored");
     } finally {
       handle.unmount();
     }

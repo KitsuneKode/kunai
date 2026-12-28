@@ -3,6 +3,7 @@ import type {
   DetailsSheetAvailability,
   DetailsSheetHistory,
 } from "@/app-shell/details-sheet.model";
+import type { BrowseLaneSwitcher } from "@/app-shell/hooks/use-browse-lane-switch";
 import type { OpenInlineTrailer } from "@/app-shell/stage/stage-trailer";
 import type {
   BrowseIdleContextLoader,
@@ -83,6 +84,8 @@ export type BrowseShellProps<T> = {
   openInlineTrailer?: OpenInlineTrailer;
   onOpenLink?: (url: string) => void;
   onResolve: (action: ShellAction, value?: T, carry?: BrowseLaneCarry) => void;
+  /** Switches lanes without unmounting Browse so rapid Tab presses never drop. */
+  onSwitchLane?: BrowseLaneSwitcher;
   /** Enter landed on a JUMP TO title row. */
   onTitlePick?: (entry: LocalTitleEntry) => void;
   /** Start this Up Next row. */

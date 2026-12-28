@@ -18,6 +18,7 @@ export {
   recordFilterPanelEvent,
   runCategoriesPhaseAction,
   runSaveFilterPhaseAction,
+  switchBrowseLaneInPlace,
 } from "./filter-workflows";
 export {
   buildPickerActionContext,
