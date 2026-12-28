@@ -61,7 +61,12 @@ export async function ask(path, body, signal) {
   const value = await answer
     .json()
     .catch(() => ({ error: "Kunai sent something this page could not read." }));
-  if (answer.ok) return value;
+  if (answer.ok) {
+    if (path === "/api/save") dispatchEvent(new Event("librarychange"));
+    if (path === "/api/watched" && body && "key" in body)
+      dispatchEvent(new CustomEvent("librarychange", { detail: body.key }));
+    return value;
+  }
   if (value.pair) unpaired.show();
   throw new Refused(value);
 }

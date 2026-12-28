@@ -222,6 +222,7 @@ export function createPhoneAnswers(
       providerId: library.providerFor(known.lane),
       start: count(body.start, 0) ?? library.resumeAt(known, { season, episode }),
       failed: text(body.failed),
+      avoid: text(body.avoid),
       source: text(body.source),
       audio: body.audio === "dub" || body.audio === "original" ? body.audio : undefined,
       signal,

@@ -107,7 +107,15 @@ describe("before a phone connects", () => {
   test("it gets the empty page and nothing else", async () => {
     const { ask, played } = harness();
     expect((await ask("/")).status).toBe(200);
-    for (const script of ["/app.js", "/parts.js", "/stream.js", "/hls.js"])
+    for (const script of [
+      "/app.js",
+      "/media.js",
+      "/layers.js",
+      "/controls.js",
+      "/parts.js",
+      "/stream.js",
+      "/hls.js",
+    ])
       expect((await ask(script)).headers.get("content-type")).toStartWith("text/javascript");
     for (const path of ["/api/home", "/api/title?key=film", "/s/x/0", "/api/anything"])
       expect((await ask(path)).status).toBe(401);
@@ -145,7 +153,8 @@ describe("after it connects", () => {
     const { ask, connect, played } = harness();
     await connect();
     await ask("/api/play", { key: "film" });
-    await ask("/api/play", { key: "film", start: 0 });
+    await ask("/api/play", { key: "film", start: 0, avoid: "slow" });
+    expect(played[1]?.avoid).toBe("slow");
     expect(played.map(({ start }) => start)).toEqual([321, 0]);
     expect((await ask("/api/play", { key: "../../etc/passwd" })).status).toBe(404);
   });

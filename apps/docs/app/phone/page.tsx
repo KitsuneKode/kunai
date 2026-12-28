@@ -128,7 +128,17 @@ export default function PhonePage() {
               <h2 id="android" className="big big--2 sub">
                 On Android
               </h2>
-              <p>You need Android 9 or newer and a 64-bit ARM phone.</p>
+              <p>
+                <b>Watch without an APK.</b> Run <code>kunai serve --wifi</code> on your computer.
+                Scan the terminal’s QR code with your phone on the same Wi-Fi. Leave the computer
+                running while you watch.
+              </p>
+              <Link href="/docs/users/phone" className="link">
+                Connect in your browser
+              </Link>
+              <p>
+                To watch without a computer, install the app on Android 9 or newer with 64-bit ARM.
+              </p>
               <Steps steps={ANDROID} />
             </div>
           </div>
