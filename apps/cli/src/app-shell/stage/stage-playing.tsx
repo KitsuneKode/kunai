@@ -23,6 +23,7 @@ import {
   plainLanguages,
   plainQuality,
   plainSource,
+  plainSubtitle,
   skippablePart,
   splitEpisodeLabel,
 } from "./playback-facts";
@@ -222,7 +223,7 @@ export function StagePlaying({
               <Text color={palette.muted}>{notes.arrivedPast}</Text>
             ) : null}
             <StageFact
-              label="Up Next"
+              label="Queue"
               value={state.queueLabel}
               width={textWidth}
               onPress={opens("up-next")}
@@ -235,7 +236,7 @@ export function StagePlaying({
             />
             <StageFact
               label="Subtitles"
-              value={state.subtitleTrack}
+              value={plainSubtitle(state.subtitleTrack)}
               width={textWidth}
               onPress={opens("subtitle")}
             />

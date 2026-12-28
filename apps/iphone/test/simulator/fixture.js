@@ -89,6 +89,11 @@
           asked: [{ source: window.updated ? "Archive" : "Studio", state: "asking" }],
         });
       case "/api/home":
+        if (sessionStorage.getItem("partial-home")) {
+          if (window.partialShown) throw new Error("Offline during retry");
+          window.partialShown = true;
+          return reply({ rows, failed: true });
+        }
         await new Promise((r) => setTimeout(r, 140));
         return reply({ rows });
       case "/api/search":
@@ -177,6 +182,7 @@
           ),
         );
       case "/api/play":
+        performance.mark("fixture-play");
         window.plays.push(b);
         if (window.expired)
           return Response.json({ pair: true, error: "Pair again" }, { status: 401 });

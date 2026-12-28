@@ -5,14 +5,14 @@ import { createPhoneGate } from "@/app/serve/phone-gate";
 import type { PhoneRequest } from "@/app/serve/phone-playback";
 import { createPhoneHandler, listenForPhones } from "@/app/serve/phone-server";
 import { changeSettings, readSettings } from "@/app/serve/phone-settings";
-import type { PhoneProgress } from "@/app/serve/phone-types";
+import type { PhoneAsked, PhoneProgress } from "@/app/serve/phone-types";
 import type { TitleInfo } from "@/domain/types";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 
 const HOST = "192.168.1.20:8486";
 const FILM: TitleInfo = { id: "tmdb:9", type: "movie", name: "Demo Film" };
 
-function harness() {
+function harness(sourceResults: readonly PhoneAsked[] = []) {
   const gate = createPhoneGate({ port: () => 8486 });
   let raw = structuredClone(DEFAULT_CONFIG);
   const config = {
@@ -56,7 +56,7 @@ function harness() {
       elsewhere: () => null,
       media: async () => new Response("video"),
       subtitle: async () => new Response("WEBVTT"),
-      asked: () => [],
+      asked: () => sourceResults,
       skips: async () => [],
       release: (_device, session) => {
         changed.push(["release", session]);
@@ -150,6 +150,17 @@ describe("after it connects", () => {
     await connect();
     expect((await ask("/api/home")).status).toBe(200);
     expect((await ask("/api/home", undefined, "81.2.69.142")).status).toBe(403);
+  });
+
+  test("a source timeout does not report that the requested title is missing", async () => {
+    const { ask, connect } = harness([{ source: "demo", state: "timeout" }]);
+    await connect();
+    const timedOut = await ask("/api/play", { key: "film" });
+    expect(timedOut.status).toBe(503);
+    expect(await timedOut.text()).toContain("didn’t respond");
+    const missing = harness([{ source: "demo", state: "nothing" }]);
+    await missing.connect();
+    expect((await missing.ask("/api/play", { key: "film" })).status).toBe(404);
   });
 
   test("Play goes on from the saved place unless the page asks for another", async () => {

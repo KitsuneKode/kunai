@@ -5,6 +5,7 @@ import {
   plainLanguages,
   plainQuality,
   plainSource,
+  plainSubtitle,
   skippablePart,
   sourceRows,
   splitEpisodeLabel,
@@ -141,4 +142,12 @@ test.each([
   ["subtitle playing · English", "subtitle playing · English"],
 ])("subtitles: %s is %s", (status, words) => {
   expect(compactPlaybackSubtitleStatus(status)).toBe(words);
+});
+
+test("numbered subtitles stay distinct while named tracks keep their labels", () => {
+  expect(plainSubtitle("1.srt")).toBe("Track 1");
+  expect(plainSubtitle("2.srt")).toBe("Track 2");
+  expect(plainSubtitle("0.vtt")).toBe("Track 0");
+  expect(plainSubtitle("English (CC)")).toBe("English (CC)");
+  expect(plainSubtitle(undefined)).toBeUndefined();
 });

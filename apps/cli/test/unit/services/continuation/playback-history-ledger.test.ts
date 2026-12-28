@@ -83,7 +83,15 @@ describe("one episode on two screens", () => {
   test("closing the player that was left paused keeps the newer place", () => {
     const { ledger, place } = finishedElsewhere((left) => left.onPaused(600, 1400));
     ledger.onProgress(600, 1400);
+    ledger.onPaused(600, 1400); // A second pause when the abandoned screen goes into the background.
     ledger.checkpoint();
+    ledger.finalize(end(600));
+    expect(place()).toMatchObject({ positionSeconds: 1400, completed: true });
+  });
+
+  test("a delayed first pause cannot displace progress saved elsewhere", () => {
+    const { ledger, place } = finishedElsewhere(() => {});
+    ledger.onPaused(600, 1400);
     ledger.finalize(end(600));
     expect(place()).toMatchObject({ positionSeconds: 1400, completed: true });
   });

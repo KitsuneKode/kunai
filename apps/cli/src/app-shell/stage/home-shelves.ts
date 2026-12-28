@@ -122,7 +122,7 @@ function upNextCards({ upNext }: BrowseIdleContext): HomeCard[] {
     ...cards,
     {
       id: "up-next",
-      title: "Up Next",
+      title: "Queue",
       line: `${upNext.total} titles`,
       verb: "Change the order",
       run: act("up-next"),
@@ -235,7 +235,7 @@ export function buildHomeShelves(
     shelf("continue", "Continue", continueCards(context).filter(belongs)),
     shelf(
       "up-next",
-      context.upNext && context.upNext.total > 1 ? `Up Next (${context.upNext.total})` : "Up Next",
+      context.upNext && context.upNext.total > 1 ? `Queue (${context.upNext.total})` : "Queue",
       upNextCards(context).filter(belongs),
     ),
     shelf("new", "New", newCards(context, options.nowMs).filter(belongs)),

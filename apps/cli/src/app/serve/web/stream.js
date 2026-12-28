@@ -2,7 +2,33 @@
 // Android web views too old for streams cut into MP4 pieces, and an iPhone with
 // Kunai in the page.
 
-/** @import { PhoneInside, PhonePlay } from "../phone-types" */
+/** @import { PhoneInside, PhonePlay, PhoneTracks } from "../phone-types" */
+
+/** @type {WeakMap<HTMLVideoElement, PhoneTracks>} */
+const audio = new WeakMap();
+
+/** @param {HTMLVideoElement} video */
+export function soundtrack(video) {
+  const stream = audio.get(video);
+  if (stream && stream.tracks.length > 1) return stream;
+  const native =
+    /** @type {{audioTracks?: ArrayLike<{label:string,language:string,enabled:boolean}>}} */ (
+      video
+    );
+  const tracks = Array.from(native.audioTracks ?? []);
+  return {
+    tracks,
+    selected: tracks.findIndex((track) => track.enabled),
+    /** @param {number} index */
+    choose(index) {
+      const target = tracks[index];
+      if (!target) return false;
+      target.enabled = true;
+      for (const track of tracks) if (track !== target) track.enabled = false;
+      return target.enabled;
+    },
+  };
+}
 
 /** Kept small on purpose: a phone has little memory, and the stream comes from this home. */
 const BUFFER = {
@@ -103,7 +129,18 @@ export async function loadTrack(track, address) {
  * @returns {Promise<() => void>} Lets go of the video and its memory.
  */
 export async function playInPieces(video, { media: address, kind }, start, onTrouble, signal) {
-  if (inside && kind === "file") return inside.playFile(video, address, start, onTrouble, signal);
+  if (inside && kind === "file") {
+    /** @type {PhoneTracks | undefined} */
+    let current;
+    const release = await inside.playFile(video, address, start, onTrouble, signal, (menu) => {
+      current = menu;
+      audio.set(video, menu);
+    });
+    return () => {
+      if (audio.get(video) === current) audio.delete(video);
+      release();
+    };
+  }
   /** @type {typeof import("hls.js")} */
   const player = await (inside ? inside.player() : import(STREAM_PLAYER));
   if (signal.aborted) return () => {};
@@ -136,9 +173,25 @@ export async function playInPieces(video, { media: address, kind }, start, onTro
     over = true;
     onTrouble();
   });
+  /** @type {PhoneTracks} */
+  const menu = {
+    get tracks() {
+      return hls.audioTracks.map((track) => ({ label: track.name, language: track.lang ?? "" }));
+    },
+    get selected() {
+      return hls.audioTrack;
+    },
+    choose(index) {
+      if (over || signal.aborted || !hls.audioTracks[index]) return false;
+      hls.audioTrack = index;
+      return true;
+    },
+  };
+  audio.set(video, menu);
   hls.attachMedia(video);
   hls.loadSource(address);
   return () => {
+    if (audio.get(video) === menu) audio.delete(video);
     if (hls.media) hls.destroy();
     over = true;
   };

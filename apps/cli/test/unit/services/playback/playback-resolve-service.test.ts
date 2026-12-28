@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { beforeEach, expect, test } from "bun:test";
 
 import { MAX_IN_MEMORY_STREAM_REPLAY_AGE_MS } from "@/domain/playback/in-memory-stream-replay-policy";
 import { bindNetworkObserver } from "@/services/network/network-observation";
@@ -14,6 +14,9 @@ import type {
   ProviderResolveInput,
   ProviderResolveResult,
 } from "@kunai/types";
+
+// The serial future-clock suite can inherit an offline observer from an earlier app.
+beforeEach(() => bindNetworkObserver(undefined));
 
 const title = {
   id: "12345",

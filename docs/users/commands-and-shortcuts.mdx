@@ -14,7 +14,7 @@ Type `/` in Kunai to see every command for the screen you are on. Press `?` for 
 | Play the title you highlighted   | `Enter`        |
 | See its details                  | `→` or `Space` |
 | Save it for later                | `Ctrl+S`       |
-| Add it to Up Next                | `Ctrl+N`       |
+| Add or remove from Queue         | `Ctrl+N`       |
 | Get a fresh stream               | `r`            |
 | Try the next source              | `Shift+F`      |
 | Choose a source                  | `o`            |
@@ -38,7 +38,7 @@ While a video plays in mpv or VLC, Kunai is its remote:
 | Jump one minute                         | `Shift+←` or `Shift+→` |
 | Turn the sound up or down               | `↑` or `↓`             |
 | Play slower, faster or normally         | `[`, `]` or `=`        |
-| Open Up Next                            | `w`                    |
+| Open Queue                              | `w`                    |
 | Set a sleep timer                       | `z`                    |
 | Watch together                          | `t`                    |
 | Stay on this episode, or leave the room | `y`                    |
@@ -67,9 +67,9 @@ When the sleep timer runs out, the sound fades and the video stops. Kunai keeps 
 - `/watchlist` opens the built-in watch-later list.
 - `/playlists` opens your playlists. Enter plays one from where you are in it;
   `→` shuffles it, opens it to change, renames, saves it to a file or deletes it.
-- `/up-next` opens what plays next. A queue from the last two weeks is still there
+- `/queue` (also `/up-next`) shows what plays next. A queue from the last two weeks is still there
   when you come back.
-- `/add-to-up-next` puts the selected or active title in Up Next.
+- `/add-to-up-next` adds or removes the selected title or episode.
 - `/queue-season` queues the rest of the current season after the selected episode.
 - `/image` toggles the image and details companion pane when the terminal supports it.
 - `/library` opens what you downloaded. It plays without a connection.
@@ -127,10 +127,10 @@ The pointer highlights the title under it, and a click plays that title.
 Click the search field to resume typing. Scrolling over results stops at the
 first and last title. Keyboard arrows keep their usual navigation behavior.
 
-In the calendar, history, Up Next, playlists, saved titles, downloads and
+In the calendar, history, Queue, playlists, saved titles, downloads and
 notifications, pointing at a row puts it in focus, a click selects it and a
 second click does what Enter does. A right click shows everything else you can
-do with it. In Up Next and playlists you can drag a row to move it.
+do with it. In Queue and playlists you can drag a row to move it.
 
 `/guide`, Tracks, Settings, and the season, episode, subtitle, provider and
 recommendation pickers select on the first click and act on the second. In a
@@ -144,7 +144,7 @@ never deletes a file or clears the queue: that takes the row's menu and a yes.
 
 ## Your lists
 
-The calendar, history, Up Next, playlists, saved titles, downloads and
+The calendar, history, Queue, playlists, saved titles, downloads and
 notifications share one set of keys:
 
 | Key                   | Action                                 |
@@ -153,13 +153,12 @@ notifications share one set of keys:
 | `Enter`               | Play, resume or open                   |
 | `→` or `Space`        | Everything else you can do with it     |
 | `Tab` / `Shift+Tab`   | Next / previous tab                    |
-| `Shift+↑` / `Shift+↓` | Move it, in Up Next and playlists      |
+| `Shift+↑` / `Shift+↓` | Move it, in Queue and playlists        |
 | `Del`                 | Remove it (deleting a file asks first) |
 | `Ctrl+Z`              | Undo                                   |
 | `Esc`                 | Clear what you typed, then close       |
 
-What you started keeps going, then Up Next. A series plays to its end before the
-queue takes over, and Up Next shows it standing in its place. Drag a title above
+A series continues until it ends, then Queue takes over. Drag a title above
 it, or choose "Play next", to have it play first.
 
 Elsewhere, click a key hint in the footer, or an action row, to press that key.

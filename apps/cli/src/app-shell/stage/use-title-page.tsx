@@ -79,7 +79,7 @@ export function useTitlePage<T>({
   readonly mode: ShellMode;
   readonly shell: Pick<
     BrowseShellProps<T>,
-    "detailsContextFor" | "openInlineTrailer" | "onPlayTrailer"
+    "detailsContextFor" | "openInlineTrailer" | "onPlayTrailer" | "idleContext"
   >;
   /** Something on top takes the place the trailer plays in. */
   readonly covered: boolean;
@@ -141,7 +141,16 @@ export function useTitlePage<T>({
   const choose = useCallback((action: number) => {
     setTarget((now) => (now ? { ...now, action } : now));
   }, []);
-  return { target, trailer, open, close, choose };
+  // Keep the title open when its Queue card disappears. Play and Queue
+  // must now address the title itself, never the removed entry or its neighbor.
+  const queue = shell.idleContext?.upNext?.titles;
+  const current = useMemo(() => {
+    const run = target?.card?.run;
+    if (target && run?.kind === "queued" && !queue?.some((row) => row.entryId === run.entryId))
+      return { ...target, card: undefined };
+    return target;
+  }, [target, queue]);
+  return { target: current, trailer, open, close, choose };
 }
 
 type TitlePageView = {

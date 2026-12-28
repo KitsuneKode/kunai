@@ -22,7 +22,7 @@ import { DownloadJobsRepository, RecommendationCacheRepository } from "@kunai/st
 import type { JsonObject } from "@kunai/types";
 
 import { createAgentSession, type AgentSession } from "./agent-driver";
-import { keyRow, onBrowse, onPlaying } from "./frame-match";
+import { bootSurface, keyRow, onBrowse, onPlaying } from "./frame-match";
 import { K } from "./keys";
 import { onboardedConfig } from "./seed";
 
@@ -177,8 +177,8 @@ async function withSession(
 }
 
 /** The results page marks the same title, so the top of the page has to be there too. */
-const onUpNext = (frame: string): boolean =>
-  /Up Next .*\d waiting/.test(frame) && frame.includes("▌ Smoke Movie");
+const onQueue = (frame: string): boolean =>
+  bootSurface(frame) === "Queue" && frame.includes("1 waiting") && frame.includes("▌ Smoke Movie");
 
 /** Letters search, so every command goes through the palette. */
 async function runCommand(s: AgentSession, command: string): Promise<void> {
@@ -347,7 +347,7 @@ describe("agent wiring · remove and undo", () => {
     [54, 25],
     [40, 20],
   ]) {
-    it(`Up Next and History remove with Delete and give it back with Ctrl+Z at ${columns}x${rows}`, async () => {
+    it(`Queue and History remove with Delete and give it back with Ctrl+Z at ${columns}x${rows}`, async () => {
       await withSession(
         `wiring-remove-undo-${columns}x${rows}`,
         { columns, rows, beforeMount: seedHistoryRows },
@@ -358,8 +358,8 @@ describe("agent wiring · remove and undo", () => {
           await s.waitForFrame((f) => f.includes("Smoke Movie"), "fixture results");
           await runCommand(s, "queue-add");
           await s.waitForBackend((i) => i.queue().length === 1, "queued");
-          await runCommand(s, "up-next");
-          await s.waitForFrame(onUpNext, "up-next surface");
+          await runCommand(s, "queue");
+          await s.waitForFrame(onQueue, "Queue surface");
           await s.waitSettled();
           s.press(K.delete);
           await s.waitForBackend((i) => i.queue().length === 0, "removed from the queue");
@@ -429,7 +429,7 @@ describe("agent wiring · session undo", () => {
     });
   }, 30_000);
 
-  it("Delete inside Up Next is a removal that Ctrl+Z reverses", async () => {
+  it("Delete inside Queue is a removal that Ctrl+Z reverses", async () => {
     await withSession("wiring-undo-remove", {}, async (s) => {
       await s.waitForFrame(onBrowse, "browse shell");
 
@@ -444,7 +444,7 @@ describe("agent wiring · session undo", () => {
       await s.waitForBackend((i) => i.queue().length === 1, "queued again");
 
       await runCommand(s, "up-next");
-      await s.waitForFrame(onUpNext, "up-next surface");
+      await s.waitForFrame(onQueue, "Queue surface");
       await s.waitSettled();
       s.press(K.delete);
       await s.waitForBackend((i) => i.queue().length === 0, "Delete removed the row");
@@ -492,6 +492,7 @@ describe("agent wiring · post-play shell v4 state", () => {
 
         const frame = s.frame();
         expect(frame).not.toContain("Up Next");
+        expect(frame).not.toContain("Queue");
         expect(keyRow(frame)).toContain("Enter resume");
         expect(frame).not.toContain("x cancel");
         expect(frame).not.toContain("▶ RESUME");
@@ -1451,7 +1452,11 @@ describe("agent wiring · history row actions", () => {
         await s.waitForFrame((frame) => frame.includes("▌ Fleetest One"), "history list");
         await s.waitSettled();
         s.press(K.right);
-        await s.waitForFrame((frame) => keyRow(frame).includes("Enter do it"), "row actions");
+        await s.waitForFrame(
+          (frame) =>
+            keyRow(frame).includes("Enter choose") && frame.includes("Mark S1 E2 as watched"),
+          "row actions",
+        );
         const lines = s.frame().split("\n");
         const rowOf = (label: string) => lines.findIndex((line) => line.includes(label));
         const steps = rowOf("Mark S1 E2 as watched") - rowOf("Resume S1 E2");

@@ -793,7 +793,7 @@ body::before {
   font-size: var(--fact);
   color: var(--dim);
 }
-.asked :is(.nothing, .unreachable, .unplayable) {
+.asked :is(.nothing, .unreachable, .timeout, .unplayable) {
   color: var(--dim);
 }
 .report {
@@ -1552,5 +1552,37 @@ body.pairing {
   }
   #playing.recovery .go {
     flex-basis: auto;
+  }
+}
+
+/* Inside a portrait-only host the user can turn the whole player, including
+   the timeline and touch targets. Native fullscreen stays a separate action. */
+@media (orientation: portrait) {
+  #player.sideways {
+    padding: 0;
+    background: black;
+  }
+  #player.sideways #screen:not(.failed):not(.external) {
+    position: absolute;
+    inset: 0 auto auto 100%;
+    width: 100dvh;
+    height: 100dvw;
+    padding: 0;
+    transform-origin: 0 0;
+    transform: rotate(90deg);
+    --player-bottom: env(safe-area-inset-left);
+  }
+  #player.sideways #screen:not(.failed):not(.external) video {
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+  }
+  #player.sideways #screen:not(.failed):not(.external) .transport {
+    inset: 0;
+    padding-inline: max(var(--s2), env(safe-area-inset-top))
+      max(var(--s2), env(safe-area-inset-bottom));
+  }
+  #player.sideways #screen:not(.failed):not(.external) ~ :is(#playing, #episodes) {
+    display: none;
   }
 }

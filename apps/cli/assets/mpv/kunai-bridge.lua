@@ -318,6 +318,18 @@ mp.add_hook("on_preloaded", 50, function()
 	end
 end)
 
+-- The argv URL can fail before Bun connects. Keep just that first open
+-- result for the IPC bootstrap. Normal playback and replacements use events.
+mp.set_property_native("user-data/kunai-open-error", "")
+local function initial_open(event)
+	mp.unregister_event(initial_open)
+	if event.event == "end-file" and event.reason == "error" then
+		mp.set_property_native("user-data/kunai-open-error", event.file_error or "loading failed")
+	end
+end
+mp.register_event("end-file", initial_open)
+mp.register_event("file-loaded", initial_open)
+
 mp.register_event("file-loaded", function()
 	mp.set_property("user-data/kunai-loading", "")
 	mp.set_property("user-data/kunai-resume-at", 0)
