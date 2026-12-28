@@ -1,5 +1,7 @@
 # Kunai 0.7.0
 
+Released 2026-12-28
+
 Use `kunai update` or `kunai upgrade` to get the latest release. Kunai shows progress while it checks, downloads and installs. Failed automatic checks retry after half an hour while Kunai is open.
 
 iMovies is a new source for films and series, up to 4K when its own server has the title.
