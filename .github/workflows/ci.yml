@@ -274,7 +274,7 @@ jobs:
     timeout-minutes: 15
     env:
       KUNAI_TEST_TIMEOUT_MS: "60000"
-      # `installer-scripts` runs both when an installer changed.
+      # The dedicated PowerShell and shell jobs run alongside this job.
       KUNAI_INTEGRATION_SKIP: pwsh,installer
 
     steps:
@@ -435,7 +435,9 @@ jobs:
   installer-pwsh:
     name: install.ps1 (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
-    if: needs.changes.outputs.installer == 'true'
+    if: >-
+      needs.changes.outputs.cli == 'true' ||
+      needs.changes.outputs.installer == 'true'
     runs-on: ${{ matrix.os }}-latest
     timeout-minutes: 15
     strategy:
@@ -696,7 +698,9 @@ jobs:
   installer-scripts:
     name: Installer script lint and tests
     needs: changes
-    if: needs.changes.outputs.installer == 'true'
+    if: >-
+      needs.changes.outputs.cli == 'true' ||
+      needs.changes.outputs.installer == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

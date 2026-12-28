@@ -237,9 +237,9 @@ The invariant is enforced two ways:
 | `static`            | formatting, lint, types, feature-map coverage, cited doc paths       | always           |
 | `test`              | unit tests of every package                                          | always           |
 | `cli-integration`   | CLI integration tests without the installers, then the agent loop    | CLI or installer |
-| `installer-scripts` | shellcheck, shfmt, PSScriptAnalyzer, and `install.sh` tests on Linux | installer        |
+| `installer-scripts` | shellcheck, shfmt, PSScriptAnalyzer, and `install.sh` tests on Linux | CLI or installer |
 | `windows-cli`       | CLI tests in three parts, real mpv, storage suite                    | CLI or installer |
-| `installer-pwsh`    | `install.ps1` tests on Linux and Windows, one file per machine       | installer        |
+| `installer-pwsh`    | `install.ps1` tests on Linux and Windows, one file per machine       | CLI or installer |
 | `windows-binary`    | compiled binary through the Node npm launcher                        | CLI or installer |
 | `macos-cli`         | CLI tests in two halves, `install.sh` on BSD tools, storage suite    | CLI or installer |
 | `macos-mpv`         | the native mpv tests; the only Mac job that installs mpv             | CLI or installer |

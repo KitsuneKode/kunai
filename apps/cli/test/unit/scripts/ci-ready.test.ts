@@ -91,6 +91,19 @@ test("rejects an unexpected skip after CLI changes", () => {
   expect(result.stderr.toString()).toContain("windows-cli");
 });
 
+test.each(["installer-pwsh", "installer-scripts"])(
+  "CLI changes require the dedicated %s job even when the installer filter is false",
+  (id) => {
+    const needs = fixture();
+    needs.changes!.outputs.cli = "true";
+    for (const job of ids) needs[job]!.result = "success";
+    needs[id]!.result = "skipped";
+    const result = check(needs);
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain(id);
+  },
+);
+
 test("does not forgive failures in an optional job", () => {
   const needs = fixture();
   needs["installer-docker"]!.result = "failure";
@@ -113,6 +126,8 @@ test("main honors path filters for docs-only pushes and requires agent-real-mpv 
   for (const id of [
     "cli-integration",
     "agent-real-mpv",
+    "installer-pwsh",
+    "installer-scripts",
     "windows-cli",
     "windows-binary",
     "macos-cli",
@@ -136,11 +151,19 @@ test("aggregate waits for every job and evaluates failures without running after
       .filter((id) => id !== "ci-ready")
       .sort(),
   );
+  // Every job replacing a set omitted by CLI integration must run alongside it.
+  const integration = workflow.jobs["cli-integration"]?.if;
+  expect(integration).toBe(
+    "needs.changes.outputs.cli == 'true' || needs.changes.outputs.installer == 'true'",
+  );
+  for (const id of ["installer-scripts", "installer-pwsh"])
+    expect(workflow.jobs[id]?.if).toBe(integration);
   expect(workflow.jobs["ci-ready"]?.if).toBe("${{ !cancelled() }}");
 });
 
 for (const [path, expected] of [
   ["apps/cli/src/main.ts", ["cli"]],
+  ["bun.lock", ["cli", "docs"]],
   ["docs/users/quickstart.mdx", ["docs"]],
   ["packages/providers/src/roster.ts", ["cli", "docs"]],
   ["install.sh", ["installer"]],
