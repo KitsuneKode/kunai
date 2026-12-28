@@ -13,6 +13,8 @@ export type Pace = {
   readonly patienceMs: number;
   /** Asked together. As many again join them when these say nothing. */
   readonly atOnce: number;
+  /** Release stalled slots while there are still sources waiting for a turn. */
+  readonly attemptMs?: number;
 };
 
 /**
@@ -25,7 +27,7 @@ export function firstToPlay<P, T>(
   look: (place: P, signal: AbortSignal) => Promise<Look<T> | null>,
   drop: (unused: T) => void,
   signal: AbortSignal,
-  { nextAfterMs, patienceMs, atOnce }: Pace,
+  { nextAfterMs, patienceMs, atOnce, attemptMs = 12_000 }: Pace,
 ): Promise<T | null> {
   const left = [...places];
   const stop = new AbortController();
@@ -88,7 +90,25 @@ export function firstToPlay<P, T>(
       const [place] = left.splice(0, 1);
       if (place === undefined) return;
       running += 1;
-      look(place, stop.signal).then(heard, () => heard(null));
+      // Some lookups ignore cancellation. Free the slot immediately and dispose
+      // of any stream they return later without decrementing running twice.
+      const slot = new AbortController();
+      const expired = () => {
+        if (over || !left.length) return;
+        slot.abort(new DOMException("Source timed out", "TimeoutError"));
+        heard(null);
+      };
+      const timer = setTimeout(expired, attemptMs);
+      const clear = () => clearTimeout(timer);
+      stop.signal.addEventListener("abort", clear, { once: true });
+      const finish = (answer: Look<T> | null) => {
+        clear();
+        stop.signal.removeEventListener("abort", clear);
+        if (!slot.signal.aborted) heard(answer);
+        else if (answer) drop(answer.found);
+      };
+      const combined = AbortSignal.any([stop.signal, slot.signal]);
+      look(place, combined).then(finish, () => finish(null));
       soon = setTimeout(() => ask(), nextAfterMs);
     };
 

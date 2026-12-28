@@ -153,7 +153,8 @@ describe("after it connects", () => {
     const { ask, connect, played } = harness();
     await connect();
     await ask("/api/play", { key: "film" });
-    await ask("/api/play", { key: "film", start: 0 });
+    await ask("/api/play", { key: "film", start: 0, avoid: "slow" });
+    expect(played[1]?.avoid).toBe("slow");
     expect(played.map(({ start }) => start)).toEqual([321, 0]);
     expect((await ask("/api/play", { key: "../../etc/passwd" })).status).toBe(404);
   });

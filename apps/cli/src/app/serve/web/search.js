@@ -46,7 +46,7 @@ const LANES = { screen: "Films and series", anime: "Anime" };
 const input = h("input", {
   type: "search",
   name: "q",
-  placeholder: "Films, series and anime",
+  placeholder: "Search titles",
   "aria-label": "Search",
   enterkeyhint: "search",
   autocomplete: "off",

@@ -99,8 +99,19 @@ function draw(view, key, title, top, signal) {
   document.title = `${card.title} | Kunai`;
   cards.set(key, card);
   if (title.backdrop && !art.has(key)) {
-    art.set(key, title.backdrop);
-    top.replaceChildren(picture(title.backdrop, true) ?? "");
+    const backdrop = title.backdrop;
+    const wide = picture(backdrop, true);
+    // Keep the poster until the backdrop is usable. A failed image must not
+    // leave an empty rectangle above the title or poison the player artwork.
+    wide?.addEventListener(
+      "load",
+      () => {
+        if (signal.aborted) return;
+        art.set(key, backdrop);
+        top.replaceChildren(wide);
+      },
+      { once: true },
+    );
   }
   const series = seasons.length > 0;
   const resuming = next.resumeSeconds > 0;

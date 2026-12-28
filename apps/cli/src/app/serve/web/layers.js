@@ -5,7 +5,7 @@ import { h, icon, need } from "./parts.js";
 
 const main = need("view", HTMLElement);
 const tabs = need("tabs", HTMLElement);
-/** @type {{root: HTMLElement, opener: Element|null, end: () => void, id: number}[]} */
+/** @type {{root: HTMLElement, opener: Element|null, end: () => void, id: number, previous?: string | undefined}[]} */
 const stack = [];
 // A reload can keep the same URL and history state but none of its modal DOM.
 // Never match a freshly allocated ID to a transient sheet from the old document.
@@ -40,6 +40,7 @@ function sync() {
 /** @param {HTMLElement} root @param {()=>void} end @param {string} [address] @param {number} [restoreId] */
 export function present(root, end, address, restoreId) {
   const id = restoreId ?? ++serial;
+  const before = location.search;
   if (!restoreId)
     history.pushState(
       {
@@ -52,7 +53,10 @@ export function present(root, end, address, restoreId) {
       "",
       address,
     );
-  stack.push({ root, end, id, opener: trigger ?? document.activeElement });
+  // Some WebKit views loaded from an HTML string change the URL but keep
+  // neither the state nor a Back entry. Never wait for popstate in that case.
+  const previous = history.state?.layer === id ? undefined : before;
+  stack.push({ root, end, id, previous, opener: trigger ?? document.activeElement });
   root.style.setProperty("--level", String(5 + stack.length));
   root.hidden = false;
   root.tabIndex = -1;
@@ -67,6 +71,7 @@ export function present(root, end, address, restoreId) {
 export function dismissAbove(owner) {
   const index = stack.findIndex((item) => item.root === owner);
   if (index < 0 || index === stack.length - 1 || closing) return;
+  if (top()?.previous !== undefined) return unwind(stack[index]?.id);
   closing = true;
   history.go(index + 1 - stack.length);
 }
@@ -74,7 +79,7 @@ export function dismissAbove(owner) {
 /** Pairing invalidates every modal in the previous session, including Forward entries. */
 export function resetLayers() {
   discarded = serial;
-  const depth = stack.length;
+  const depth = stack.filter((entry) => entry.previous === undefined).length;
   const pending = closing;
   unwind();
   if (!depth) return Promise.resolve();
@@ -110,6 +115,11 @@ export function reconcile() {
 
 export function dismiss() {
   if (top() && !closing) {
+    if (top()?.previous !== undefined) {
+      unwind(stack.at(-2)?.id);
+      if (!covered()) dispatchEvent(new Event("layersclosed"));
+      return;
+    }
     closing = true;
     history.back();
   }
@@ -122,6 +132,7 @@ export function unwind(id) {
   while (stack.length && top()?.id !== id) {
     const item = stack.pop();
     if (!item) break;
+    if (item.previous !== undefined) history.replaceState(null, "", "/" + item.previous);
     item.end();
     sync();
     const target = item.opener;

@@ -73,6 +73,7 @@ async function show(place = here()) {
     return drawing.title(place.key);
   }
   if (place.view !== "title") tab = place.view;
+  document.body.classList.remove("pairing");
   tabs.hidden = false;
   for (const link of tabs.children) {
     if (link.getAttribute("data-tab") === tab) link.setAttribute("aria-current", "page");
@@ -214,6 +215,7 @@ function refreshLibrary() {
     void show();
   }
 }
+addEventListener("layersclosed", refreshLibrary);
 addEventListener("librarychange", () => {
   changed = true;
   refreshLibrary();
@@ -247,42 +249,79 @@ addEventListener("online", () => {
 /** @param {string} [words] */
 function showPairing(words) {
   loading.abort();
+  document.body.classList.add("pairing");
   tabs.hidden = true;
   pairing ??= resetLayers();
   const digits = h("input", {
     name: "code",
     inputmode: "numeric",
     autocomplete: "one-time-code",
-    maxlength: "7",
+    enterkeyhint: "go",
+    placeholder: "000 000",
+    maxlength: "12",
     required: true,
     "aria-describedby": "said",
   });
   const said = h("p", { id: "said", class: "bad", role: "alert" }, words ?? "");
+  const connect = h("button", { class: "go", type: "submit" }, "Connect");
+  const submit = async () => {
+    if (digits.disabled) return;
+    const code = digits.value.replace(/[\s-]/g, "");
+    if (!/^\d{6}$/.test(code)) {
+      said.textContent = "Enter the six digits shown on your computer.";
+      digits.setAttribute("aria-invalid", "true");
+      digits.focus();
+      return;
+    }
+    digits.removeAttribute("aria-invalid");
+    digits.disabled = connect.disabled = true;
+    connect.textContent = "Connecting…";
+    said.textContent = "";
+    const locked = await pair({ code }, said);
+    if (!digits.isConnected) return;
+    if (locked) {
+      connect.textContent = "Code locked";
+      return;
+    }
+    digits.disabled = connect.disabled = false;
+    connect.textContent = "Connect";
+    digits.focus();
+    digits.select();
+  };
+  digits.addEventListener("paste", (event) => {
+    const text = event.clipboardData?.getData("text")?.trim();
+    if (!text || !/^\d{3}[ -]?\d{3}$/.test(text)) return;
+    event.preventDefault();
+    digits.value = text;
+    void submit();
+  });
   view.replaceChildren(
     h(
       "div",
       { class: "pair" },
       h("span", { class: "kanna", "aria-hidden": "true" }),
       h("h1", {}, "Connect to Kunai"),
-      h("p", { class: "dim" }, "The code is on the computer running Kunai."),
+      h(
+        "p",
+        { class: "dim" },
+        "On the same Wi-Fi, scan the QR code on your computer or enter its six digits.",
+      ),
       h(
         "form",
         {
           submit: (event) => {
             event.preventDefault();
-            if (!digits.disabled) {
-              digits.disabled = true;
-              said.textContent = "Connecting…";
-              void pair({ code: digits.value }, said).finally(() => (digits.disabled = false));
-            }
+            void submit();
           },
         },
-        h("label", {}, "Code", digits),
-        h("button", { class: "go", type: "submit" }, "Connect"),
+        h("label", {}, "Connection code", digits),
+        connect,
       ),
       said,
     ),
   );
+  scrollTo(0, 0);
+  view.focus({ preventScroll: true });
 }
 
 /**
@@ -290,10 +329,15 @@ function showPairing(words) {
  * @param {HTMLElement} [said]
  */
 async function pair(attempt, said) {
-  const answer = await fetch("/api/pair", { method: "POST", body: JSON.stringify(attempt) }).catch(
-    () => null,
-  );
+  const controller = new AbortController();
+  const limit = setTimeout(() => controller.abort(), 8000);
+  const answer = await fetch("/api/pair", {
+    method: "POST",
+    body: JSON.stringify(attempt),
+    signal: controller.signal,
+  }).catch(() => null);
   if (answer?.ok) {
+    clearTimeout(limit);
     await pairing;
     pairing = undefined;
     return show();
@@ -302,8 +346,10 @@ async function pair(attempt, said) {
   const answered = (await answer?.json().catch(() => null)) ?? {
     error: "Kunai did not answer. Check that it is still running.",
   };
+  clearTimeout(limit);
   if (said) said.textContent = answered.error;
   else showPairing(answered.error);
+  return answered.locked;
 }
 
 unpaired.show = () => showPairing();

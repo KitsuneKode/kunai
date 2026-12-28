@@ -214,7 +214,12 @@ async function regressions(page, clip, width, height) {
     window.stallSource = true;
     const schedule = window.setTimeout;
     window.setTimeout = (fn, ms, ...args) => {
-      if (ms === 45000) {
+      if (ms === 30000) {
+        window.budgets = (window.budgets ?? 0) + 1;
+        window.expireBudget = fn;
+        return 0;
+      }
+      if (ms === 7000) {
         window.expire = fn;
         return 0;
       }
@@ -231,9 +236,28 @@ async function regressions(page, clip, width, height) {
   );
   check(
     "cached source timeout falls back once",
-    await page.evaluate(() => window.plays.length === 3 && !window.plays[2].source),
+    await page.evaluate(
+      () =>
+        window.plays.length === 3 && !window.plays[2].source && window.plays[2].avoid === "Studio",
+    ),
   );
   await page.waitForFunction(() => document.querySelector("#video").currentTime > 12);
+  assert.equal(await page.evaluate(() => window.budgets), 1);
+  await page.goBack();
+  await page.waitForSelector("#player", { state: "hidden" });
+  await page.evaluate(() => (window.waiting = true));
+  await click(".lead .go");
+  await page.waitForFunction(() => window.plays.length === 4);
+  await page.evaluate(() => window.expire());
+  await page.waitForFunction(() => window.plays.length === 5);
+  await page.evaluate(() => window.expireBudget());
+  await page.waitForSelector("#playing [role=alert]");
+  assert.equal(await page.evaluate(() => window.budgets), 2);
+  assert.match(await page.locator("#playing [role=alert]").innerText(), /30 seconds/);
+  await page.evaluate(() => (window.waiting = false));
+  await click("#playing .go");
+  await page.waitForFunction(() => document.querySelector("#video").currentTime > 12);
+  console.log(width, "one deadline covers remembered and automatic sources, retry plays");
 }
 
 // Transitions that originate outside the currently focused sheet.
@@ -449,6 +473,96 @@ async function playerEdges(page, width, height) {
   assert.ok(Object.values(checks).every(Boolean));
 }
 
+// A WebView loaded from an HTML string can accept the URL but discard history.state.
+async function withoutHistory(page) {
+  const click = (selector) => page.locator(selector).first().click();
+  await page.goto("https://kunai.invalid/");
+  await page.waitForSelector(".lead .go");
+  await page.evaluate(() => {
+    history.pushState = (_, title, url) => history.replaceState(null, title, url);
+  });
+  await click('[data-tab="search"]');
+  await page.fill('input[type="search"]', "Sintel");
+  await click(".found .card");
+  await click(".episode-link button");
+  await click('[aria-label="Close Episodes"]');
+  await page.waitForSelector(".title .go");
+  assert.equal(await page.evaluate(() => location.search), "?title=sintel");
+  await click(".details .handle button");
+  await page.waitForSelector(".details", { state: "detached" });
+  assert.equal(await page.evaluate(() => location.search), "?q=Sintel");
+  await click(".found .card");
+  await page.evaluate(() => (window.expired = true));
+  await click(".title .go");
+  await page.fill("[name=code]", "123456");
+  await click(".pair .go");
+  await page.waitForSelector(".found .card");
+  assert.equal(await page.evaluate(() => location.search), "?q=Sintel");
+  console.log("Nested dismissal and re-pairing without browser history passed");
+}
+
+async function compactPhone(page) {
+  const click = (selector) => page.locator(selector).first().click();
+  const fits = async (selector) => {
+    const fitsWidth = await page
+      .locator(selector)
+      .first()
+      .evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return (
+          rect.left >= 0 && rect.right <= innerWidth && node.scrollWidth <= node.clientWidth + 1
+        );
+      });
+    assert.ok(fitsWidth, selector + " fits on the phone");
+  };
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("https://kunai.invalid/");
+  await page.waitForSelector(".lead .go");
+  await page.evaluate(() => (document.documentElement.style.fontSize = "22px"));
+  await fits("#view");
+  await click('[data-tab="search"]');
+  await fits("input[type=search]");
+  await fits("#view");
+  await page.fill('input[type="search"]', "Sintel");
+  await click(".found .card");
+  await page.waitForSelector(".title .go");
+  await fits(".title");
+  await page.evaluate(() => (window.noSource = true));
+  await click(".title .go");
+  await page.waitForSelector("#playing [role=alert]");
+  await fits("#playing");
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.waitForFunction(() => innerWidth > innerHeight);
+  await page.waitForFunction(
+    () => document.querySelector("#playing .go").getBoundingClientRect().bottom <= innerHeight,
+  );
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => (window.expired = true));
+  await click("#playing .go");
+  await page.waitForSelector(".pair");
+  await fits(".pair");
+  await page.fill("[name=code]", "123");
+  await click(".pair .go");
+  assert.match(await page.locator("#said").textContent(), /six digits/);
+  assert.equal(await page.evaluate(() => window.pairCodes), undefined);
+  await page.fill("[name=code]", "000000");
+  await click(".pair .go");
+  await page.waitForSelector(".pair input:enabled");
+  assert.match(await page.locator("#said").textContent(), /wrong code/i);
+  await page.locator("[name=code]").evaluate((input) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "123 456");
+    input.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true }));
+    input.form.requestSubmit();
+  });
+  await page.waitForSelector(".found .card");
+  assert.deepEqual(await page.evaluate(() => window.pairCodes), ["000000", "123456"]);
+  assert.equal(await page.evaluate(() => location.search), "?q=Sintel");
+  console.log(
+    "320px large text, landscape recovery, validated one-shot paste and restored search passed",
+  );
+}
+
 async function main() {
   const html = readFileSync(join(__dirname, "../../dist/page.html"));
   const dir = mkdtempSync(join(tmpdir(), "kunai-clip-"));
@@ -522,6 +636,8 @@ async function main() {
       await regressions(page, clip, width, height);
       await transitions(page, width);
       await playerEdges(page, width, height);
+      if (width === 390) await compactPhone(page);
+      else await withoutHistory(page);
       assert.deepEqual(errors, []);
       await page.close();
     }

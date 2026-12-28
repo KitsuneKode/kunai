@@ -73,6 +73,8 @@
     const reply = (data) => Response.json(data);
     switch (url.pathname) {
       case "/api/pair":
+        (window.pairCodes ??= []).push(b.code);
+        if (b.code !== "123456") return Response.json({ error: "Wrong code" }, { status: 403 });
         window.expired = false;
         return reply({});
       case "/api/watched":

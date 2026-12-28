@@ -483,6 +483,25 @@ describe("on the phone itself", () => {
     }) as typeof fetch;
   const race = { nextAfterMs: 5, patienceMs: 40, atOnce: 3 };
 
+  test.each([true, false])(
+    "a pinned timeout yields to another provider (direct %s)",
+    async (direct) => {
+      const { play, asked } = harness({
+        sources: ["demo", "other"],
+        streams: [
+          { ...stream(B), from: "demo" },
+          { ...stream(C), from: "other" },
+        ],
+        files: { [B]: MP4, [C]: MP4 },
+        direct: direct ? { first: ["demo"], get: site({ [B]: MP4, [C]: MP4 }) } : undefined,
+        race,
+      });
+      const answer = await play({ avoid: "demo", start: 123 });
+      expect(asked[0]?.providerId).toBe("other");
+      expect(answer).toMatchObject({ sourceId: "other", start: 123 });
+    },
+  );
+
   test("a stream its own player opens wins over one that needs Kunai", async () => {
     const { play, phone } = harness({
       sources: ["picky", "open"],

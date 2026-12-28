@@ -4,6 +4,7 @@ import { link, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { unpackPage } from "@/app/serve/phone-server";
 import { RELEASE_BINARY_TARGETS } from "@/services/update/platform-assets";
 import releaseKey from "@/services/update/release-key.json";
 
@@ -99,13 +100,19 @@ test("the program carries a small phone page that stands on its own", async () =
   const built = await Bun.build({
     entrypoints: ["/entry.ts"],
     files: {
-      "/entry.ts": `import page from ${JSON.stringify(join(page, "app.js"))} with { type: "text" }; export default page;`,
+      "/entry.ts": `import page from ${JSON.stringify(join(page, "app.js"))} with { type: "text" }; import style from ${JSON.stringify(join(page, "style.css"))} with { type: "text" }; export default [page, style];`,
     },
     plugins: [phonePagePlugin(cli)],
   });
   const program = (await built.outputs[0]?.text()) ?? "";
-  expect(program).toContain("/api/progress");
-  expect(program).not.toMatch(/from\s*"\.\//);
+  const packed = program.match(/gzip:[\w+/=]+/g) ?? [];
+  expect(packed).toHaveLength(2);
+  const unpacked = packed.map(unpackPage);
+  const script = unpacked.find((value) => value.includes("/api/progress"));
+  expect(script).toBeDefined();
+  expect(script).not.toMatch(/from\s*"\.\//);
+  expect(unpacked.some((value) => value.includes("#player{"))).toBe(true);
+  expect(unpackPage("plain text")).toBe("plain text");
   const written = await Array.fromAsync(new Bun.Glob("*.js").scan({ cwd: page, absolute: true }));
   const sizes = await Promise.all(written.map((path) => Bun.file(path).text()));
   expect(program.length).toBeLessThan(sizes.join("").length * 0.7);

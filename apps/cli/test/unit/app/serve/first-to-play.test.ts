@@ -46,3 +46,45 @@ test("places that hang do not hold up the ones behind them", async () => {
   );
   expect(await found).toBe("answers");
 });
+
+test("a full set of stalled lookups cannot starve the next source or keep late streams", async () => {
+  const late = Promise.withResolvers<Look<string>>();
+  const dropped: string[] = [];
+  const signals: AbortSignal[] = [];
+  const found = firstToPlay(
+    ["first", "second", "third"],
+    async (place, signal) => {
+      signals.push(signal);
+      return place === "third" ? { found: place, best: true } : late.promise;
+    },
+    (value) => dropped.push(value),
+    AbortSignal.timeout(1000),
+    { ...pace, atOnce: 1, attemptMs: 20 },
+  );
+  expect(await found).toBe("third");
+  expect(signals[0]?.aborted).toBe(true);
+  late.resolve({ found: "late", best: true });
+  await Bun.sleep(0);
+  expect(dropped).toEqual(["late", "late"]);
+});
+
+test("cancelling a lookup releases its spare and never starts a queued provider", async () => {
+  const cancel = new AbortController();
+  const asked: string[] = [];
+  const dropped: string[] = [];
+  const found = firstToPlay(
+    ["spare", "hang", "never"],
+    async (place) => {
+      asked.push(place);
+      if (place === "spare") return slow;
+      queueMicrotask(() => cancel.abort(new Error("closed")));
+      return new Promise<null>(() => {});
+    },
+    (value) => dropped.push(value),
+    cancel.signal,
+    { ...pace, attemptMs: 5 },
+  );
+  await expect(found).rejects.toThrow("closed");
+  expect(asked).toEqual(["spare", "hang"]);
+  expect(dropped).toEqual(["slow"]);
+});
