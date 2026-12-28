@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24"
+lastReviewed: "2026-12-29"
 ---
 
 # Kunai — UX Architecture
@@ -200,6 +200,19 @@ never waits for the network. The picture behind it is
 `stage/stage-backdrop.tsx`; its shade is baked into the pixels by
 `stage/stage-scrim.ts`, because a terminal has no layer between text and a
 picture. Terminals without Kitty graphics get the same layout on flat ground.
+
+### Categories
+
+`/categories` (aliases: `browse`, `genres`, `genre`, `category`) opens a calm
+multi-column grid of `Good places to start`, `Yours` (saved filters), `Genres`
+and `Decades` (both read straight from `filterGroupsFor`). On `YouTube`, it
+says plainly that categories are for films, series and anime and shows YouTube's
+catalog types. Picking any category runs the normal search with those filters —
+no second search path — so results, filter chips and `Esc` behave identically to
+a typed search. On filtered results, `/save-filter` asks for a name (offering
+the filter words) and stores the preset in `saved-filters.json` under the config
+directory; `Del` on `/categories` removes a saved filter at once with `Ctrl+Z`
+to undo.
 
 ### Session undo (`Ctrl+Z`)
 

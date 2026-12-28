@@ -46,7 +46,12 @@ export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly S
   const lane: StageKey = { key: "Tab", label: nextLane(mode), press: PRESS.tab };
   switch (stage.kind) {
     case "open":
-      return [{ key: "↓", label: "popular now", press: PRESS.down }, lane, COMMANDS];
+      return [
+        { key: "↓", label: "popular now", press: PRESS.down },
+        { key: "/browse", label: "categories", press: "/browse" },
+        lane,
+        COMMANDS,
+      ];
     case "home":
       return [
         ...(stage.verb ? [enter(stage.verb.toLowerCase())] : []),

@@ -83,6 +83,8 @@ describe("command registry — full surface coverage", () => {
     // Anything else missing is a real gap.
     const KNOWN_HANDLER_ONLY = new Set([
       "filters",
+      "categories",
+      "save-filter",
       "trending",
       "anime-calendar",
       "series-calendar",

@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-26T01:53:02Z"
+lastReviewed: "2026-12-29T00:00:00Z"
 ---
 
 # Kunai CLI Keybindings
@@ -88,6 +88,12 @@ this is the touch model too. The checklist (multi-select) is the one exception:
 a tap toggles its row at once, because a check is undone by another tap and
 nothing runs until confirm; its footer's confirm, all-in-view, toggle and back
 are tappable too. Headings are never targets.
+
+On `/categories` (aliases: `browse`, `genres`, `genre`, `category`), typing
+filters the grid, arrows move between items, `Enter` runs the selected category
+as a normal search, `Tab`/`Shift+Tab` switches lanes (`Series & films`, `Anime`,
+`YouTube`), `Ctrl+R` opens a random category, `Del` removes a highlighted saved
+filter (`Ctrl+Z` undoes it), and `Esc` clears typed text before going back.
 
 Shared frame footers (including loading, playback and post-play) accept a left
 press and release on the same stationary control. A held press shows `▾` and a
