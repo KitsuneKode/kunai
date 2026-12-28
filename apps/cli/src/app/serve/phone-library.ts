@@ -43,6 +43,9 @@ import type {
 const MAX_TITLES = 2_000;
 const ROW_LIMIT = 20;
 const WATCHED_LIMIT = 60;
+/** Must match the allowlist in `apps/iphone/src/host/Kunai.js`. */
+export const ALLOWED_TRAILER_URL =
+  /^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/|youtu\.be\/|(?:www\.)?dailymotion\.com\/|dai\.ly\/|(?:www\.)?vimeo\.com\/)/;
 const CAST_LIMIT = 12;
 const STALE_MS = 24 * 60 * 60_000;
 /** A film is in cinemas for about this long before it can be watched at home. */
@@ -340,7 +343,10 @@ export class PhoneLibrary {
         role: role || undefined,
         photo: poster(photoUrl, "w185"),
       })),
-      trailer: detail?.trailerUrl?.startsWith("https://") ? detail.trailerUrl : undefined,
+      trailer:
+        detail?.trailerUrl && ALLOWED_TRAILER_URL.test(detail.trailerUrl)
+          ? detail.trailerUrl
+          : undefined,
       next: {
         ...next,
         resumeSeconds: this.resumeAt(known, next),

@@ -189,17 +189,23 @@ describe("after it connects", () => {
     ]);
   });
 
-  test("a setting is kept for every kind of title, and nonsense changes nothing", async () => {
+  test("a subtitle setting changes only its own kind, and nonsense changes nothing", async () => {
     const { ask, connect, settings } = harness();
     await connect();
-    const answer = await ask("/api/settings", { subtitles: "fr", animeAudio: "dub" });
-    expect(await answer.json()).toMatchObject({ subtitles: "fr", animeAudio: "dub" });
+    const answer = await ask("/api/settings", { movieSubtitles: "fr", animeAudio: "dub" });
+    expect(await answer.json()).toMatchObject({
+      movieSubtitles: "fr",
+      seriesSubtitles: DEFAULT_CONFIG.seriesLanguageProfile.subtitle,
+      animeSubtitles: DEFAULT_CONFIG.animeLanguageProfile.subtitle,
+      animeAudio: "dub",
+    });
     const { movieLanguageProfile, seriesLanguageProfile, animeLanguageProfile } = settings();
-    expect([movieLanguageProfile, seriesLanguageProfile].map(({ subtitle }) => subtitle)).toEqual([
-      "fr",
-      "fr",
-    ]);
-    expect(animeLanguageProfile).toMatchObject({ subtitle: "fr", audio: "dub" });
+    expect(movieLanguageProfile.subtitle).toBe("fr");
+    expect(seriesLanguageProfile.subtitle).toBe(DEFAULT_CONFIG.seriesLanguageProfile.subtitle);
+    expect(animeLanguageProfile).toMatchObject({
+      subtitle: DEFAULT_CONFIG.animeLanguageProfile.subtitle,
+      audio: "dub",
+    });
     for (const on of [true, false]) {
       const change = { skipFillerEpisodes: on, skipRecapEpisodes: on };
       expect(await (await ask("/api/settings", change)).json()).toMatchObject(change);
@@ -207,7 +213,10 @@ describe("after it connects", () => {
     }
     const before = settings();
     for (const [name, value] of [
-      ["subtitles", "../x"],
+      ["subtitles", "fr"],
+      ["movieSubtitles", "../x"],
+      ["seriesSubtitles", "123"],
+      ["animeSubtitles", "english"],
       ["animeAudio", "loud"],
       ["autoNext", "on"],
       ["skipFillerEpisodes", 1],

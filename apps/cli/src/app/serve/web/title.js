@@ -132,9 +132,10 @@ function draw(view, key, title, top, signal) {
   const watched =
     series || card.kind === "series"
       ? null
-      : toggle(title.finished === true, ["Watched", "Watched"], (on) =>
+      : toggle(title.finished === true, ["Mark watched", "Watched"], (on) =>
           ask("/api/watched", { key, on }),
         );
+  const trailerNote = h("p", { class: "bad small", role: "alert", hidden: true });
   /** @param {PhoneTitle} latest */
   const updateActions = (latest) => {
     next = latest.next;
@@ -177,12 +178,24 @@ function draw(view, key, title, top, signal) {
         trailer
           ? h(
               "button",
-              { class: "quiet", type: "button", click: () => openOutside(trailer) },
+              {
+                class: "quiet",
+                type: "button",
+                click: async () => {
+                  trailerNote.hidden = true;
+                  const failed = await openOutside(trailer);
+                  if (failed) {
+                    trailerNote.textContent = failed;
+                    trailerNote.hidden = false;
+                  }
+                },
+              },
               "Trailer",
             )
           : null,
         restart,
       ),
+      trailerNote,
       overview,
     ),
     ...(episodes

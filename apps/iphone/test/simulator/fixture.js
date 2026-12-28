@@ -45,7 +45,9 @@
   const progress = new Map();
   const saved = new Set(["sintel", "tears", "wing"]);
   const settings = {
-    subtitles: "en",
+    movieSubtitles: "en",
+    seriesSubtitles: "en",
+    animeSubtitles: "en",
     animeAudio: "original",
     autoNext: true,
     skipIntro: false,

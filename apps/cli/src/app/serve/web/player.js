@@ -12,7 +12,7 @@ import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { playbackChoices } from "./settings.js";
 import { askedList, playbackPanel } from "./states.js";
 import { steady } from "./steady.js";
-import { canHelp, loadTrack, playInPieces, wantsPieces } from "./stream.js";
+import { canHelp, loadTrack, playInPieces, releaseTracks, wantsPieces } from "./stream.js";
 import { app, art, ask, begin, cards, inside, listed, releaseSession, took } from "./talk.js";
 
 const REPORT_EVERY_MS = 10_000;
@@ -469,6 +469,7 @@ function unload() {
   screen.classList.remove("external");
   letGo();
   letGo = () => {};
+  releaseTracks();
   video.removeAttribute("src");
   video.replaceChildren();
   video.load();

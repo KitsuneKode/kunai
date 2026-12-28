@@ -13,11 +13,21 @@ export const inside = "KunaiInside" in globalThis;
 export const app = /** @type {{ KunaiApp?: PhoneApp }} */ (/** @type {unknown} */ (window))
   .KunaiApp;
 
-/** A trailer is on another site, so it opens there. @param {string} address */
-export function openOutside(address) {
+/** A trailer is on another site, so it opens there. @param {string} address @returns {Promise<string | null>} */
+export async function openOutside(address) {
   const { KunaiInside } = /** @type {{ KunaiInside?: PhoneInside }} */ (globalThis);
-  if (KunaiInside) KunaiInside.openOutside(address);
-  else open(address, "_blank", "noopener");
+  if (!KunaiInside) {
+    open(address, "_blank", "noopener");
+    return null;
+  }
+  try {
+    await KunaiInside.openOutside(address);
+    return null;
+  } catch (error) {
+    return error instanceof Error && error.message
+      ? error.message
+      : "Could not open that link outside Kunai.";
+  }
 }
 
 const HOME = "kunai-home";

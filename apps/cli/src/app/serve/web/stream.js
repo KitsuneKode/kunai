@@ -102,6 +102,16 @@ const chosen = ({ track }, all) =>
     look();
   });
 
+/** Blob addresses created for subtitle tracks, revoked when tracks are unloaded. @type {Set<string>} */
+const trackUrls = new Set();
+/** @type {WeakMap<HTMLTrackElement, string>} */
+const trackUrlOf = new WeakMap();
+
+export function releaseTracks() {
+  for (const url of trackUrls) URL.revokeObjectURL(url);
+  trackUrls.clear();
+}
+
 /**
  * @param {HTMLTrackElement} track
  * @param {string} address
@@ -117,7 +127,18 @@ export async function loadTrack(track, address) {
     await chosen(track, film.textTracks);
   if (!track.isConnected) return;
   const answer = await fetch(address);
-  if (answer.ok && track.isConnected) track.src = URL.createObjectURL(await answer.blob());
+  if (!answer.ok || !track.isConnected) return;
+  const blob = await answer.blob();
+  if (!track.isConnected) return;
+  const previous = trackUrlOf.get(track);
+  if (previous) {
+    URL.revokeObjectURL(previous);
+    trackUrls.delete(previous);
+  }
+  const url = URL.createObjectURL(blob);
+  trackUrls.add(url);
+  trackUrlOf.set(track, url);
+  track.src = url;
 }
 
 /**

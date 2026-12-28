@@ -12,6 +12,7 @@ import { ContinueWatchingService } from "@/services/continuation/ContinueWatchin
 import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
 import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
+import { reconcileSyncMutations } from "@/services/sync/reconcile-sync-mutations";
 
 import { ask, scriptSide, scriptStopped, toBase64 } from "./bridge";
 import { written, librarySaved, retryWrites } from "./disk";
@@ -74,12 +75,33 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       cache: persistence.catalogCrosswalk,
     }),
   };
-  const playback = new PhonePlayback(container, { direct: { first: OPENS_ALONE } });
+  const mirror = () => {
+    void reconcileSyncMutations(container, {
+      scheduleContinuation: (task, delayMs = 0) => {
+        setTimeout(() => void task(), delayMs);
+      },
+    })
+      .then((result) => {
+        if (result.queued > 0) persistence.syncService.deliverSoon();
+        return undefined;
+      })
+      .catch((error) => {
+        persistence.diagnosticsService.record({
+          category: "sync",
+          message: "Change was saved locally but could not be reconciled for tracker sync",
+          context: { error: error instanceof Error ? error.name : "unknown" },
+        });
+      });
+  };
+  const playback = new PhonePlayback(container, {
+    direct: { first: OPENS_ALONE },
+    onSaved: mirror,
+  });
   const library = new PhoneLibrary(container);
   const answers = createPhoneAnswers({
     library,
     playback,
-    shelf: new PhoneShelf(container, library),
+    shelf: new PhoneShelf(container, library, mirror),
     settings: {
       read: () => readSettings(persistence.config),
       change: (body) => changeSettings(persistence.config, body),

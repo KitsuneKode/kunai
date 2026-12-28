@@ -233,6 +233,11 @@ export function controls(video, player, screen, options, next) {
   };
 }
 
+/** @type {{ before: (() => void) | null, after: (() => void) | null }} */
+const trackButtons = { before: null, after: null };
+document.addEventListener("kunai:previous", () => trackButtons.before?.());
+document.addEventListener("kunai:next", () => trackButtons.after?.());
+
 /**
  * What the phone's own previous and next buttons do. Left alone, they would
  * still lead to the series that played before this film.
@@ -241,6 +246,8 @@ export function controls(video, player, screen, options, next) {
  * @param {(() => void) | null} after
  */
 export function neighbours(before, after) {
+  trackButtons.before = before;
+  trackButtons.after = after;
   if (!("mediaSession" in navigator)) return;
   navigator.mediaSession.setActionHandler("previoustrack", before);
   navigator.mediaSession.setActionHandler("nexttrack", after);

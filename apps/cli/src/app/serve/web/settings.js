@@ -93,19 +93,28 @@ export async function showSettings(view, signal) {
     /** @type {PhoneSettings} */
     const now = await ask("/api/settings", undefined, signal);
     if (signal.aborted) return;
-    const known = LANGUAGES.includes(now.subtitles) || now.subtitles === "none";
+    const subtitleOptions = (/** @type {string} */ current) => {
+      const known = LANGUAGES.includes(current) || current === "none";
+      return [
+        /** @type {const} */ (["none", "Off"]),
+        ...(known ? LANGUAGES : [current, ...LANGUAGES]).map(
+          (language) => /** @type {const} */ ([language, languageName(language)]),
+        ),
+      ];
+    };
     body.replaceChildren(
       h("h2", {}, "Language"),
+      choice("Movie subtitles", now.movieSubtitles, subtitleOptions(now.movieSubtitles), (value) =>
+        save({ movieSubtitles: value }),
+      ),
       choice(
-        "Subtitles",
-        now.subtitles,
-        [
-          ["none", "Off"],
-          ...(known ? LANGUAGES : [now.subtitles, ...LANGUAGES]).map(
-            (language) => /** @type {const} */ ([language, languageName(language)]),
-          ),
-        ],
-        (subtitles) => save({ subtitles }),
+        "Series subtitles",
+        now.seriesSubtitles,
+        subtitleOptions(now.seriesSubtitles),
+        (value) => save({ seriesSubtitles: value }),
+      ),
+      choice("Anime subtitles", now.animeSubtitles, subtitleOptions(now.animeSubtitles), (value) =>
+        save({ animeSubtitles: value }),
       ),
       choice(
         "Anime audio",

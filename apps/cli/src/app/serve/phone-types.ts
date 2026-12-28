@@ -65,7 +65,9 @@ export type PhoneShelf = {
 
 export type PhoneSettings = {
   /** A language such as `en`, or `none`. */
-  readonly subtitles: string;
+  readonly movieSubtitles: string;
+  readonly seriesSubtitles: string;
+  readonly animeSubtitles: string;
   readonly animeAudio: PhoneAudio;
   readonly autoNext: boolean;
   readonly skipIntro: boolean;
@@ -193,7 +195,7 @@ export type PhoneInside = {
     register: (menu: PhoneTracks) => void,
   ) => Promise<() => void>;
   /** Opens a trailer outside Kunai. */
-  readonly openOutside: (address: string) => void;
+  readonly openOutside: (address: string) => void | Promise<void>;
 };
 
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };

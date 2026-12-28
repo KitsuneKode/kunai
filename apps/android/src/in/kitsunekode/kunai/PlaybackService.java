@@ -96,6 +96,16 @@ public final class PlaybackService extends Service {
           public void onFastForward() {
             run("video.currentTime += 10");
           }
+
+          @Override
+          public void onSkipToPrevious() {
+            run("document.dispatchEvent(new Event('kunai:previous'))");
+          }
+
+          @Override
+          public void onSkipToNext() {
+            run("document.dispatchEvent(new Event('kunai:next'))");
+          }
         });
     session.setActive(true);
   }
@@ -142,7 +152,9 @@ public final class PlaybackService extends Service {
                     | PlaybackState.ACTION_STOP
                     | PlaybackState.ACTION_SEEK_TO
                     | PlaybackState.ACTION_REWIND
-                    | PlaybackState.ACTION_FAST_FORWARD)
+                    | PlaybackState.ACTION_FAST_FORWARD
+                    | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                    | PlaybackState.ACTION_SKIP_TO_NEXT)
             .setState(
                 playing.paused ? PlaybackState.STATE_PAUSED : PlaybackState.STATE_PLAYING,
                 playing.position,
