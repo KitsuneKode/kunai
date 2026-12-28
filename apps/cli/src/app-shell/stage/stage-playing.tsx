@@ -222,7 +222,7 @@ export function StagePlaying({
               <Text color={palette.muted}>{notes.arrivedPast}</Text>
             ) : null}
             <StageFact
-              label="Up Next"
+              label="Queue"
               value={state.queueLabel}
               width={textWidth}
               onPress={opens("up-next")}
@@ -235,7 +235,9 @@ export function StagePlaying({
             />
             <StageFact
               label="Subtitles"
-              value={state.subtitleTrack}
+              value={
+                /^\d+\.(vtt|srt|ass)$/i.test(state.subtitleTrack ?? "") ? "On" : state.subtitleTrack
+              }
               width={textWidth}
               onPress={opens("subtitle")}
             />

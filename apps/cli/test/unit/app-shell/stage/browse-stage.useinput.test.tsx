@@ -225,11 +225,11 @@ describe("suggestions", () => {
   });
 });
 
-describe("Up Next", () => {
+describe("Queue", () => {
   test("one key adds the title in focus from results, from its page and from home", async () => {
     using shell = mount(results);
     await shell.press(DOWN);
-    expect(shell.frame()).toContain("Ctrl+N up next");
+    expect(shell.frame()).toContain("Ctrl+N queue");
     await shell.press(CTRL_N, DOWN, RIGHT, CTRL_N);
     expect(shell.calls).toEqual(["queue:Dune", "queue:Dune: Prophecy"]);
 
@@ -246,7 +246,7 @@ describe("Up Next", () => {
       idleContext: { upNext: { total: 2, titles: [waiting("1", "Dune"), waiting("2", "Heat")] } },
       onQueuedPick: (id) => started.push(id),
     });
-    expect(shell.frame()).toContain("Up Next (2)");
+    expect(shell.frame()).toContain("Queue (2)");
     expect(shell.frame()).toContain("Plays next");
     await shell.press(DOWN, ENTER);
     expect(started).toEqual(["2"]);

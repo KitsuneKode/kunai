@@ -5,6 +5,14 @@
 // person is looking at, not whatever the session last played.
 
 import type { AppCommandId, ResolvedAppCommand } from "../commands";
+import type { DetailsActionId } from "./stage-details";
+
+/** The buttons on a title's page that do what a key does on its row. */
+export const ACTION_COMMANDS = {
+  watchlist: "bookmark",
+  queue: "playlist-add",
+  download: "download",
+} as const satisfies Partial<Record<DetailsActionId, RowCommand>>;
 
 export type RowCommand =
   | "details"

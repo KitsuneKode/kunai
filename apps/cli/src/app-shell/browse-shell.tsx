@@ -89,6 +89,7 @@ import { getWindowStart, sanitizeTerminalText, truncateLine } from "./shell-text
 import { palette } from "./shell-theme";
 import { failedSteps, noResultsSteps, type BrowseNextStep } from "./stage/browse-next-steps";
 import {
+  ACTION_COMMANDS,
   isRowCommand,
   rowCommandForChord,
   withRowCommands,
@@ -128,13 +129,6 @@ const EMPTY_TITLE_ENTRIES: readonly LocalTitleEntry[] = [];
 const UNKNOWN_CAUSE = "Try fewer words.";
 const OUTAGE = /not answer/u;
 
-/** The buttons on a title's page that do what a key does on its row. */
-const ACTION_COMMANDS = {
-  watchlist: "bookmark",
-  queue: "playlist-add",
-  download: "download",
-} as const satisfies Partial<Record<DetailsActionId, RowCommand>>;
-
 // SAFETY: a home card is a catalog title; Browse only ever holds SearchResult rows beside it.
 const cardOption = <T,>(card: HomeCard) => homeCardOption(card) as BrowseShellOption<T> | undefined;
 
@@ -158,6 +152,7 @@ export function BrowseShell<T>({
   onLoadRecommendations,
   settings,
   onQueueSelected,
+  isQueued,
   onWatchlistSelected,
   onFavoriteSelected,
   isFavorite,
@@ -805,10 +800,11 @@ export function BrowseShell<T>({
       case "playlist-add":
         if (!onQueueSelected) return false;
         if (onHome) setHomePosition(homeAt);
+        const queued = (details?.card ?? (onHome ? homeCard : undefined))?.run;
         runMutationWithFeedback(
-          () => onQueueSelected(value),
+          () => onQueueSelected(value, queued?.kind === "queued" ? queued.entryId : undefined),
           `Added ${name} to Up Next`,
-          "Could not add it",
+          "Could not update Queue",
         );
         return true;
       case "bookmark":
@@ -947,11 +943,15 @@ export function BrowseShell<T>({
   );
   // Beside the words only where it cannot go behind them.
   const art = backdrop ? undefined : stageArtwork;
+  const queuedHere =
+    (details?.card ?? (onHome ? homeCard : undefined))?.run.kind === "queued" ||
+    Boolean(focusOption && isQueued?.(focusOption.value));
   const titlePage = useTitlePageView<T>(page, {
     can: {
       play: true,
       watchlist: Boolean(onWatchlistSelected),
       queue: Boolean(onQueueSelected),
+      queued: queuedHere,
       download: true,
       trailer: Boolean(onPlayTrailer),
       page: Boolean(onOpenLink),
@@ -1480,7 +1480,7 @@ export function BrowseShell<T>({
       catalogSearch
       catalogSearchOffline={offlineMode.active}
       titleMatches={titleMatches}
-      maxVisible={Math.max(3, Math.min(18, stageRows - 12))}
+      maxVisible={Math.max(3, stageRows - 12)}
       width={stageWidth}
     />
   ) : null;
@@ -1489,7 +1489,7 @@ export function BrowseShell<T>({
   ) : null;
   const keyRow = commandMode ? null : (
     <StageKeyRow
-      keys={browseStageKeys(stage, mode)}
+      keys={browseStageKeys(stage, mode, queuedHere)}
       width={stageWidth}
       active={!rootContentSuspended}
     />

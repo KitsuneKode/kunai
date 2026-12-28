@@ -97,9 +97,8 @@ export function getCommandAutocompleteTarget(
 }
 
 export function getPlaybackCommandPaletteMaxVisible(rows: number): number {
-  const playbackChromeRows = 14;
-  const availableRows = rows - 4 - playbackChromeRows - 4 - 5 - 3;
-  return Math.max(1, Math.min(18, availableRows));
+  // The palette replaces playback. Reserve room for search, groups, overflow and keys.
+  return Math.max(1, rows - 12);
 }
 
 export function resolveCommandPaletteWidth(shellWidth: number): number {

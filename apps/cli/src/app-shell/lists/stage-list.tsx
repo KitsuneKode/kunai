@@ -56,6 +56,7 @@ const ROW_COMMAND_ACTIONS: Readonly<Partial<Record<RowCommand, string>>> = {
 
 export type StageListProps<T> = {
   readonly name: string;
+  readonly queueSheet?: boolean;
   /** One fact about the whole list, top right. */
   readonly aside?: string;
   readonly tabs?: readonly StageTab[];
@@ -97,6 +98,9 @@ export function StageList<T>(props: StageListProps<T>) {
   const host = useListHost();
   const viewport = useViewportPolicy("browse");
   const plain = plainModeEnabled();
+  const canFold = props.queueSheet && !plain && viewport.columns >= 56 && viewport.rows >= 18;
+  const [expanded, setExpanded] = useState(items.length > 6);
+  const compact = canFold && !expanded && !host.commandMode;
   useStageMounted(true);
 
   // Keys can arrive faster than frames. The ref is what the next key reads.
@@ -268,6 +272,14 @@ export function StageList<T>(props: StageListProps<T>) {
         return;
       }
       const row = current().item;
+      if (canFold && !now.query && key.ctrl && input === "e") {
+        setExpanded((value) => !value);
+        return;
+      }
+      if (props.queueSheet && key.ctrl && input === "n" && row) {
+        run(actionsFor(row).find((action) => action.id === REMOVE_ACTION));
+        return;
+      }
       const alone = row === undefined && now.query === "" && (tools?.length ?? 0) > 0;
       if ((now.menu !== null || alone) && !key.tab) {
         const at = now.menu ?? 0;
@@ -285,6 +297,7 @@ export function StageList<T>(props: StageListProps<T>) {
       }
       if (key.escape) {
         if (now.query) editor.setValue("");
+        else if (canFold && expanded) setExpanded(false);
         else close();
         return;
       }
@@ -331,12 +344,15 @@ export function StageList<T>(props: StageListProps<T>) {
 
   // -- layout ----------------------------------------------------------------
   const margin = plain ? 0 : stageMargin(viewport.columns);
-  const width = Math.max(24, viewport.columns - 2 - margin * 2);
-  const surfaceRows = viewport.rows - 2;
+  const available = Math.max(24, viewport.columns - 2 - margin * 2);
+  const width = compact ? Math.min(84, available - 4) : available;
+  const surfaceRows = compact
+    ? Math.min(viewport.rows - 4, Math.max(12, 7 + items.length * 3), 24)
+    : viewport.rows - 2;
   const roomy = surfaceRows >= 20;
   const hasTabs = Boolean(tabs && tabs.length > 1);
   const bodyRows = Math.max(2, surfaceRows - 1 - (hasTabs ? (roomy ? 2 : 1) : 0) - 1 - 2);
-  const split = !plain && !viewport.zen && width >= SPLIT_FROM;
+  const split = !compact && !plain && !viewport.zen && width >= SPLIT_FROM;
   const listWidth = split ? Math.floor(width * 0.54) : width;
   const sideWidth = width - listWidth - 4;
   const gap = bodyRows >= 24 ? 1 : 0;
@@ -365,7 +381,7 @@ export function StageList<T>(props: StageListProps<T>) {
 
   const pointer = useRef<string | null>(null);
   const pointerActive = !host.commandMode && !state.confirm;
-  const artwork = useStageArtwork(selectedRow?.art, { online: host.online });
+  const artwork = useStageArtwork(compact ? undefined : selectedRow?.art, { online: host.online });
   const backdrop = supportsStageBackdrop() && !viewport.zen;
   const menuOpen = state.menu !== null;
   const below = shown.length - 1 - window.last;
@@ -455,6 +471,10 @@ export function StageList<T>(props: StageListProps<T>) {
     />
   ) : null;
 
+  const sizeKey =
+    canFold && !state.query
+      ? [{ key: "Ctrl+E", label: expanded ? "compact" : "expand", press: "\x05" }]
+      : [];
   const keys: readonly StageKey[] = state.confirm
     ? [
         { key: "Enter", label: "yes", press: PRESS.enter },
@@ -462,7 +482,8 @@ export function StageList<T>(props: StageListProps<T>) {
       ]
     : menuOpen || toolsOnly
       ? [
-          { key: "Enter", label: "do it", press: PRESS.enter },
+          { key: "Enter", label: "choose", press: PRESS.enter },
+          ...sizeKey,
           ...(toolsOnly && hasTabs ? [{ key: "Tab", label: "next list", press: PRESS.tab }] : []),
           { key: "Esc", label: menuOpen || props.onBack ? "back" : "close", press: PRESS.escape },
         ]
@@ -470,13 +491,23 @@ export function StageList<T>(props: StageListProps<T>) {
           ...(actions[0]
             ? [{ key: "Enter", label: lowerFirst(actions[0].label), press: PRESS.enter }]
             : []),
+          ...(props.queueSheet && actions.some((action) => action.id === REMOVE_ACTION)
+            ? [{ key: "Del", label: "remove", press: "\x1b[3~" }]
+            : []),
+          ...sizeKey,
           ...(actions.length > 1 ? [{ key: "→", label: "more", press: "\x1b[C" }] : []),
           ...(canReorder && shown.length > 1 ? [{ key: "Shift+↑↓", label: "move" }] : []),
           ...(hasTabs ? [{ key: "Tab", label: "next list", press: PRESS.tab }] : []),
           { key: "/", label: "commands", press: PRESS.slash },
           {
             key: "Esc",
-            label: state.query ? "clear" : props.onBack ? "back" : "close",
+            label: state.query
+              ? "clear"
+              : canFold && expanded
+                ? "compact"
+                : props.onBack
+                  ? "back"
+                  : "close",
             press: PRESS.escape,
           },
         ];
@@ -489,98 +520,115 @@ export function StageList<T>(props: StageListProps<T>) {
   const nothing = shown.length === 0;
 
   return (
-    <Box flexDirection="column" flexGrow={1} paddingX={margin} overflow="hidden">
-      <StageBackdrop
-        url={artwork}
-        look={host.commandMode || nothing ? "heavy" : "results"}
-        columns={viewport.columns}
-        rows={viewport.rows}
-        active={!viewport.zen}
-      />
-      {host.commandMode ? null : (
-        <Box justifyContent="space-between" flexShrink={0}>
-          <Box flexShrink={0}>
-            <Text bold color={palette.text}>
-              {`${props.name}   `}
-            </Text>
-            {items.length > 0 ? (
-              <LineEditorText
-                value={state.query}
-                cursor={editor.cursor}
-                focused={!menuOpen && !state.confirm}
-                placeholder="Type to find"
-                maxWidth={Math.max(8, Math.floor(width / 2))}
-              />
+    <Box
+      flexDirection="column"
+      flexGrow={1}
+      justifyContent={compact ? "flex-end" : "flex-start"}
+      paddingX={margin}
+      overflow="hidden"
+    >
+      <Box
+        flexDirection="column"
+        flexGrow={compact ? 0 : 1}
+        height={compact ? surfaceRows + 2 : undefined}
+        width={compact ? width + 4 : undefined}
+        borderStyle={compact ? "round" : undefined}
+        borderColor={palette.muted}
+        paddingX={compact ? 1 : 0}
+        overflow="hidden"
+      >
+        <StageBackdrop
+          url={artwork}
+          look={host.commandMode || nothing ? "heavy" : "results"}
+          columns={viewport.columns}
+          rows={viewport.rows}
+          active={!compact && !viewport.zen}
+        />
+        {host.commandMode ? null : (
+          <Box justifyContent="space-between" flexShrink={0}>
+            <Box flexShrink={0}>
+              <Text bold color={palette.text}>
+                {`${props.name}   `}
+              </Text>
+              {items.length > 0 ? (
+                <LineEditorText
+                  value={state.query}
+                  cursor={editor.cursor}
+                  focused={!menuOpen && !state.confirm}
+                  placeholder="Type to find"
+                  maxWidth={Math.max(8, Math.floor(width / 2))}
+                />
+              ) : null}
+            </Box>
+            {props.aside ? (
+              <Text wrap="truncate" color={palette.muted}>
+                {props.aside}
+              </Text>
             ) : null}
           </Box>
-          {props.aside ? (
-            <Text wrap="truncate" color={palette.muted}>
-              {props.aside}
+        )}
+        {hasTabs && tabs && !host.commandMode ? (
+          <Box marginTop={roomy ? 1 : 0} flexShrink={0}>
+            <StageTabs
+              tabs={tabs}
+              selected={tab ?? ""}
+              active={pointerActive}
+              onSelect={(id) => onTab?.(id)}
+            />
+          </Box>
+        ) : null}
+        <Box marginTop={1} flexGrow={1} flexShrink={1} overflow="hidden">
+          {host.commandMode ? (
+            host.palettePanel
+          ) : nothing && props.loading ? (
+            <Text color={palette.muted}>{props.loading}</Text>
+          ) : nothing ? (
+            <Box flexDirection="column">
+              <ListEmpty
+                state={
+                  state.query
+                    ? { title: `Nothing here called ${state.query.trim()}`, line: "Esc clears it." }
+                    : props.empty
+                }
+                width={width}
+                roomy={roomy}
+              />
+              {toolsOnly ? (
+                <ListActions
+                  actions={actions}
+                  focus={focus}
+                  width={width}
+                  visible={actions.length}
+                  start={0}
+                  active={pointerActive}
+                  onRun={(index) => run(actions[index])}
+                />
+              ) : null}
+            </Box>
+          ) : !split && menuOpen ? (
+            side
+          ) : (
+            <Box flexGrow={1} justifyContent="space-between" overflow="hidden">
+              <Box flexDirection="column" width={listWidth} flexShrink={0}>
+                {plain ? (
+                  <Text>{`${props.name} list, ${selectedIndex + 1} of ${shown.length}`}</Text>
+                ) : null}
+                {rows}
+                {more ? <Text color={palette.muted}>{`  ${more}`}</Text> : null}
+              </Box>
+              {split ? side : null}
+            </Box>
+          )}
+        </Box>
+        <Box height={1} flexShrink={0}>
+          {notice && !host.commandMode ? (
+            <Text wrap="truncate" color={noticeColor}>
+              {wrapText(notice, width, 1)[0] ?? ""}
             </Text>
           ) : null}
         </Box>
-      )}
-      {hasTabs && tabs && !host.commandMode ? (
-        <Box marginTop={roomy ? 1 : 0} flexShrink={0}>
-          <StageTabs
-            tabs={tabs}
-            selected={tab ?? ""}
-            active={pointerActive}
-            onSelect={(id) => onTab?.(id)}
-          />
-        </Box>
-      ) : null}
-      <Box marginTop={1} flexGrow={1} flexShrink={1} overflow="hidden">
-        {host.commandMode ? (
-          host.palettePanel
-        ) : nothing && props.loading ? (
-          <Text color={palette.muted}>{props.loading}</Text>
-        ) : nothing ? (
-          <Box flexDirection="column">
-            <ListEmpty
-              state={
-                state.query
-                  ? { title: `Nothing here called ${state.query.trim()}`, line: "Esc clears it." }
-                  : props.empty
-              }
-              width={width}
-              roomy={roomy}
-            />
-            {toolsOnly ? (
-              <ListActions
-                actions={actions}
-                focus={focus}
-                width={width}
-                visible={actions.length}
-                start={0}
-                active={pointerActive}
-                onRun={(index) => run(actions[index])}
-              />
-            ) : null}
-          </Box>
-        ) : !split && menuOpen ? (
-          side
-        ) : (
-          <Box flexGrow={1} justifyContent="space-between" overflow="hidden">
-            <Box flexDirection="column" width={listWidth} flexShrink={0}>
-              {plain ? (
-                <Text>{`${props.name} list, ${selectedIndex + 1} of ${shown.length}`}</Text>
-              ) : null}
-              {rows}
-              {more ? <Text color={palette.muted}>{`  ${more}`}</Text> : null}
-            </Box>
-            {split ? side : null}
-          </Box>
-        )}
+        {host.commandMode ? null : <StageKeyRow keys={keys} width={width} active={!busy} />}
       </Box>
-      <Box height={1} flexShrink={0}>
-        {notice && !host.commandMode ? (
-          <Text wrap="truncate" color={noticeColor}>
-            {wrapText(notice, width, 1)[0] ?? ""}
-          </Text>
-        ) : null}
-      </Box>
-      {host.commandMode ? null : <StageKeyRow keys={keys} width={width} active={!busy} />}
     </Box>
   );
 }

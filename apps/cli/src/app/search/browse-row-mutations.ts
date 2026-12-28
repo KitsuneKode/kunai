@@ -14,6 +14,7 @@ import { chooseSearchResultTitle } from "./browse-option-mappers";
 type RowMutations = Pick<
   BrowseShellProps<SearchResult>,
   | "onQueueSelected"
+  | "isQueued"
   | "onWatchlistSelected"
   | "isSaved"
   | "isFavorite"
@@ -29,17 +30,30 @@ export function browseRowMutations(
   onListsChanged: () => void,
 ): RowMutations {
   return {
-    onQueueSelected: async (result) => {
+    isQueued: (result) =>
+      container.queueService
+        .getQueuedEpisodeKeys()
+        .has(getEpisodeIdentityKey(mediaItemFromSearchResult(result))),
+    onQueueSelected: async (result, entryId) => {
       const item = mediaItemFromSearchResult(result);
-      // Pressed twice, it would play twice.
-      if (container.queueService.getQueuedEpisodeKeys().has(getEpisodeIdentityKey(item))) {
-        return `${chooseSearchResultTitle(result, container.config.animeTitlePreference)} is already in Up Next`;
+      const key = getEpisodeIdentityKey(item);
+      const waiting = container.queueService
+        .getUnplayed()
+        .find((entry) => (entryId ? entry.id === entryId : getEpisodeIdentityKey(entry) === key));
+      if (waiting) {
+        if (waiting.status === "in-flight") return "Already starting";
+        const remove = () => container.queueService.remove(waiting.id);
+        const note = "Removed " + waiting.title + " from Queue";
+        if (container.sessionUndo) container.sessionUndo.withQueueChange(note, "remove", remove);
+        else remove();
+        onListsChanged();
+        return container.sessionUndo ? "" : note;
       }
+      if (entryId) return "No longer queued";
       const router = createContainerMediaActionRouter(container);
       await router.run({ actionId: "add-to-up-next", item, source: "search" });
       onListsChanged();
-      // The undo line already says it, with the way back.
-      return "";
+      return container.sessionUndo ? "" : "Queued " + item.title;
     },
     isSaved: (result) =>
       container.listService.isInWatchlist(mediaItemFromSearchResult(result).titleId),
