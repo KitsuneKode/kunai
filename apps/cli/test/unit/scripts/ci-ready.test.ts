@@ -258,3 +258,18 @@ test("release guard emits a check for docs-only PRs", async () => {
   ) as { on: { pull_request: unknown } };
   expect(workflow.on.pull_request).toBeNull();
 });
+
+test("the main playback job opts into real mpv through Turbo strict mode", async () => {
+  // SAFETY: read only the job steps from the checked-in workflow.
+  const { jobs } = Bun.YAML.parse(
+    await Bun.file(resolve(root, ".github/workflows/ci.yml")).text(),
+  ) as { jobs: Record<string, { steps: { run?: string }[] }> };
+  // SAFETY: the root Turbo configuration uses JSON with comments.
+  const { tasks } = Bun.JSON5.parse(await Bun.file(resolve(root, "turbo.json")).text()) as {
+    tasks: Record<string, { env?: string[]; passThroughEnv?: string[] }>;
+  };
+  const runs = jobs["agent-real-mpv"]?.steps.map((step) => step.run).join("\n");
+  expect(runs).toContain("KUNAI_REAL_MPV=1 bun run test:agent");
+  const task = tasks["test:agent"];
+  expect([...(task?.env ?? []), ...(task?.passThroughEnv ?? [])]).toContain("KUNAI_REAL_MPV");
+});

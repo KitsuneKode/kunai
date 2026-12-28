@@ -1,5 +1,5 @@
 /**
- * Real-mpv playback proof (L3, opt-in).
+ * Real-mpv playback proof (L4, opt-in).
  *
  * Gated by KUNAI_REAL_MPV=1 + mpv/ffmpeg/tmux on PATH. When the gate is off
  * this file lands in the skip line — the house rule ("a skip is not a pass")
@@ -17,6 +17,7 @@ import { onBrowse } from "./frame-match";
 import { realMpvStatus, startRealMpvSession } from "./real-mpv";
 
 const status = realMpvStatus();
+if (!status.ok && process.env.KUNAI_REAL_MPV === "1") throw new Error(status.reason);
 if (!status.ok) {
   // Loud skip — printed so the skip line carries the reason, not silence.
   console.log(`real-mpv tier skipped: ${status.reason}`);
@@ -40,8 +41,8 @@ describe("agent driver · real mpv tier", () => {
         await s.waitFor((f) => f.includes("Smoke Movie"), "fixture results");
         await s.send("\r");
 
-        // Witness 1: mpv's IPC socket reports playback progress. The fixture
-        // is 8s; poll fast enough to catch it before EOF releases the socket.
+        // Witness 1: mpv's IPC socket reports playback progress. Poll before
+        // accelerated playback reaches EOF and releases the socket.
         let pos: number | null = null;
         const deadline = Date.now() + 15_000;
         while (Date.now() < deadline) {
@@ -55,9 +56,10 @@ describe("agent driver · real mpv tier", () => {
         );
 
         // Witness 2: Kunai's own watch-progress/history write lands in SQLite.
-        // The post-play footer label is the stable marker — the body varies
-        // with outcome (completed vs stopped early vs resume offer).
-        await s.waitFor((f) => f.includes("Post-play"), "post-play surface");
+        await s.waitFor(
+          (f) => /you finished/i.test(f) && f.includes("Smoke Movie"),
+          "completed movie",
+        );
         const history = s.inspect().history();
         expect(
           history.some((row) => row.title_id === "tmdb:smoke-movie-1"),
