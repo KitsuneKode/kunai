@@ -212,17 +212,28 @@ export function pruneIncompatibleFilters(
   };
 }
 
+function caveatReason(key: string, hasTextQuery: boolean, lane: PhoneLane): string | undefined {
+  if (key === "maxMinutes") {
+    return hasTextQuery ? "Title search cannot filter by length." : "Length only filters films.";
+  }
+  if (key === "genres") return "Some genres are not in this catalog.";
+  if (key === "status" && lane !== "anime") return "Status only filters anime.";
+  if (key === "origin" && lane === "anime") return "Language only filters films and series.";
+  return undefined;
+}
+
 /** Builds removable chips from `filterWordsFor`, attaching caveats when a source could not honor a filter. */
 export function buildPhoneChips(input: {
   readonly state: FilterState;
   readonly lane: PhoneLane;
   readonly year: number;
   readonly evidence?: SearchFilterEvidence;
+  readonly hasTextQuery?: boolean;
   readonly ignoredErrors?: number;
 }): { readonly chips: readonly PhoneFilterChip[]; readonly note?: string } {
-  const { state, lane, year, evidence, ignoredErrors = 0 } = input;
+  const { state, lane, year, evidence, hasTextQuery = false, ignoredErrors = 0 } = input;
   const words = filterWordsFor(state);
-  const caveats: string[] = [];
+  const reasons = new Set<string>();
 
   const chips: PhoneFilterChip[] = words.map((word) => {
     let withoutState = removeFilterWordFromState(state, word);
@@ -234,7 +245,10 @@ export function buildPhoneChips(input: {
       const applied = evidence.upstream.includes(word.key) || evidence.local.includes(word.key);
       if (!applied) caveat = "ignored";
       else if (evidence.unsupported.includes(word.key)) caveat = "partly ignored";
-      if (caveat) caveats.push(`${word.label} ${caveat}`);
+      if (caveat) {
+        const why = caveatReason(word.key, hasTextQuery, lane);
+        if (why) reasons.add(why);
+      }
     }
     return {
       key: word.key,
@@ -247,8 +261,12 @@ export function buildPhoneChips(input: {
     };
   });
 
-  if (ignoredErrors > 0) caveats.push(`${ignoredErrors} ignored`);
-  const note = caveats.length > 0 ? caveats.join(", ") : undefined;
+  if (ignoredErrors > 0) {
+    reasons.add(
+      `${ignoredErrors === 1 ? "1 unrecognized filter" : `${ignoredErrors} unrecognized filters`} ignored.`,
+    );
+  }
+  const note = reasons.size > 0 ? [...reasons].join(" ") : undefined;
   return { chips, note };
 }
 

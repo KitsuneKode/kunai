@@ -107,7 +107,7 @@ describe("phone filters from the shared model", () => {
     expect("error" in bad).toBe(true);
   });
 
-  test("chips report ignored and partly ignored filters honestly", () => {
+  test("chips report ignored and partly ignored filters and explain why without repeating the chip", () => {
     const state = normalizeFilterState({
       query: "",
       genres: ["action", "horror"],
@@ -123,6 +123,7 @@ describe("phone filters from the shared model", () => {
         local: ["genres"],
         unsupported: ["genres", "maxMinutes"],
       },
+      hasTextQuery: true,
       ignoredErrors: 1,
     });
     expect(chips.map((c) => [c.label, c.caveat])).toEqual([
@@ -132,8 +133,17 @@ describe("phone filters from the shared model", () => {
       ["Under 90 minutes", "ignored"],
     ]);
     expect(note).toBe(
-      "Action partly ignored, Horror partly ignored, Under 90 minutes ignored, 1 ignored",
+      "Some genres are not in this catalog. Title search cannot filter by length. 1 unrecognized filter ignored.",
     );
+
+    const noReason = buildPhoneChips({
+      state: normalizeFilterState({ query: "", provider: "demo" }),
+      lane: "screen",
+      year: YEAR,
+      evidence: { upstream: [], local: [], unsupported: ["provider"] },
+    });
+    expect(noReason.chips[0]?.caveat).toBe("ignored");
+    expect(noReason.note).toBeUndefined();
   });
 });
 

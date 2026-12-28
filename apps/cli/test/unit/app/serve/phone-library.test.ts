@@ -347,7 +347,7 @@ test("filtered search passes structured intent, honors explicit sort and reports
   });
   expect(popular.cards.map(({ title }) => title)).toEqual(["Been Out", "Not Yet"]);
   expect(popular.nextPage).toBe(2);
-  expect(popular.note).toBe("Under 90 minutes ignored");
+  expect(popular.note).toBe("Length only filters films.");
   expect(popular.chips?.find((chip) => chip.key === "maxMinutes")?.caveat).toBe("ignored");
   expect(asked[0]).toMatchObject({
     page: 1,

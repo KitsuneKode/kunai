@@ -339,6 +339,7 @@ export class PhoneLibrary {
             lane,
             year: this.currentYear(),
             evidence: reconcilePhoneEvidence(found.evidence, Boolean(watchedFilter)),
+            hasTextQuery: Boolean(textQuery),
             ignoredErrors: errors,
           })
         : { chips: undefined, note: undefined };
