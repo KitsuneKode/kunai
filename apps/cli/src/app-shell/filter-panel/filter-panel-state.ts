@@ -37,6 +37,7 @@ export type FilterPanelState = {
   /** In narrow mode, `groupIndex === groups.length` focuses the "Show results" row. */
   readonly groupIndex: number;
   readonly choiceIndex: number;
+  /** `-1` while focus stays in the typing box; `>= 0` once arrows enter the match list. */
   readonly matchIndex: number;
   readonly typed: string;
   readonly notice: string | null;
@@ -114,7 +115,7 @@ export function createFilterPanelState(
     pane: wide && groups.length === 1 ? "choices" : "groups",
     groupIndex: 0,
     choiceIndex: 0,
-    matchIndex: 0,
+    matchIndex: -1,
     typed: "",
     notice: null,
   };
@@ -258,7 +259,10 @@ export function clampFilterPanelState(
   const choiceCount = activeGroup?.choices.length ?? 0;
   const choiceIndex = Math.max(0, Math.min(state.choiceIndex, Math.max(0, choiceCount - 1)));
   const matches = searchFilterMatches(state.typed, state.draft, context);
-  const matchIndex = Math.max(0, Math.min(state.matchIndex, Math.max(0, matches.length - 1)));
+  const matchIndex =
+    state.matchIndex < 0 || matches.length === 0
+      ? -1
+      : Math.min(state.matchIndex, matches.length - 1);
   const pane =
     wide && groups.length === 1
       ? "choices"
@@ -552,20 +556,71 @@ export function moveGroupIndex(current: number, count: number, direction: "up" |
   return (current + (direction === "down" ? 1 : -1) + count) % count;
 }
 
+export function submitTypedMatch(
+  state: FilterPanelState,
+  context: FilterPanelContext,
+):
+  | { readonly kind: "outcome"; readonly outcome: FilterPanelOutcome }
+  | { readonly kind: "stay"; readonly state: FilterPanelState } {
+  const trimmed = state.typed.trim();
+  const matches = searchFilterMatches(trimmed, state.draft, context);
+  const target = state.matchIndex >= 0 ? matches[state.matchIndex] : matches[0];
+  if (!target) {
+    return {
+      kind: "stay",
+      state: { ...state, notice: `No filter matches "${trimmed}" — Esc clears` },
+    };
+  }
+  if (target.kind === "narrow") {
+    return { kind: "outcome", outcome: { kind: "narrow", text: target.text } };
+  }
+  const current = filterChoiceState(state.draft, target.group.key, target.choice.id);
+  if (current === "off") {
+    const toggled = toggleFilterPanelChoice(state.draft, target.group, target.choice.id, context);
+    return { kind: "outcome", outcome: { kind: "apply", filterState: toggled.draft } };
+  }
+  return { kind: "outcome", outcome: { kind: "apply", filterState: state.draft } };
+}
+
 export function filterPanelKeys(input: {
   readonly state: FilterPanelState;
   readonly context: FilterPanelContext;
   readonly wide: boolean;
   readonly matches: readonly FilterPanelMatch[];
   readonly canSave?: boolean;
+  readonly plain?: boolean;
 }): readonly StageKey[] {
-  const { state, context, wide, matches, canSave = false } = input;
+  const { state, context, wide, matches, canSave = false, plain = false } = input;
   const hasAnyFilter = filterWordsFor(state.draft).length > 0;
   const saveHint: readonly StageKey[] =
     canSave && hasAnyFilter ? [{ key: "Ctrl+S", label: "save", press: "\x13" }] : [];
   const groups = groupsForPanel(state.draft, context);
+  const leftKey = plain ? "Left" : "←";
+  const rightKey = plain ? "Right" : "→";
+  const downKey = plain ? "Down" : "↓";
 
   if (state.typed.trim().length > 0) {
+    if (state.matchIndex < 0) {
+      const first = matches[0];
+      if (!first) return [{ key: "Esc", label: "clear", press: PRESS.escape }];
+      if (first.kind === "narrow") {
+        return [
+          { key: "Enter", label: "narrow results", press: PRESS.enter },
+          { key: "Esc", label: "clear", press: PRESS.escape },
+        ];
+      }
+      const firstState = filterChoiceState(state.draft, first.group.key, first.choice.id);
+      return [
+        {
+          key: "Enter",
+          label: firstState === "off" ? `pick ${first.choice.label}` : "show results",
+          press: PRESS.enter,
+        },
+        { key: downKey, label: "matches" },
+        { key: "Esc", label: "clear", press: PRESS.escape },
+      ];
+    }
+
     const focused = matches[state.matchIndex];
     if (!focused) return [{ key: "Esc", label: "clear", press: PRESS.escape }];
     if (focused.kind === "narrow") {
@@ -595,6 +650,7 @@ export function filterPanelKeys(input: {
       { key: "Enter", label: onShowResults ? "show results" : "open", press: PRESS.enter },
       ...(!onShowResults && groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
       ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
+      ...saveHint,
       { key: "Esc", label: "close", press: PRESS.escape },
     ];
   }
@@ -613,7 +669,7 @@ export function filterPanelKeys(input: {
           ]
         : []),
       { key: "Enter", label: "show results", press: PRESS.enter },
-      ...(groups.length > 1 ? [{ key: "←", label: wide ? "groups" : "back" }] : []),
+      ...(groups.length > 1 ? [{ key: leftKey, label: wide ? "groups" : "back" }] : []),
       ...(groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
       ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
       ...saveHint,
@@ -623,7 +679,7 @@ export function filterPanelKeys(input: {
 
   return [
     { key: "Enter", label: "show results", press: PRESS.enter },
-    ...(group ? [{ key: "→", label: "choices" }] : []),
+    ...(group ? [{ key: rightKey, label: "choices" }] : []),
     ...(groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
     ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
     ...saveHint,

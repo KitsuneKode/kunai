@@ -1,6 +1,15 @@
 import type { SearchResult } from "@/domain/types";
 
-export type CountMatches = (rows: SearchResult[]) => Promise<number>;
+export type NarrowMatches = (rows: SearchResult[]) => Promise<SearchResult[]>;
+export type SearchPagePolicy = {
+  narrow?: NarrowMatches;
+  warn?: (message: string) => void;
+  startPage?: number;
+  onNextPage?: (nextPage: number | undefined) => void;
+};
+
+const PAGE_TARGET = 12;
+const MAX_PAGES = 4;
 
 export type SearchPage = {
   results: SearchResult[];
@@ -8,63 +17,63 @@ export type SearchPage = {
 };
 export type ReadPage = (page: number) => Promise<SearchPage>;
 
-export type SearchPageOptions = {
-  readonly startPage?: number;
-  readonly onNextPage?: (nextPage: number | undefined) => void;
-};
-
 /** One refill shared by all endpoints. A failed extra page cannot erase good rows. */
 export async function collectSearchPages(
   sources: readonly ReadPage[],
   signal?: AbortSignal,
-  countMatches?: CountMatches,
-  verify?: (rows: SearchResult[]) => Promise<SearchResult[]>,
-  options?: SearchPageOptions,
+  policy?: SearchPagePolicy,
 ): Promise<SearchResult[]> {
   signal?.throwIfAborted();
-  const startPage = Math.max(1, options?.startPage ?? 1);
+  const startPage = Math.max(1, policy?.startPage ?? 1);
   const first = await Promise.allSettled(sources.map((read) => read(startPage)));
   signal?.throwIfAborted();
   const firstFailure = first.find((page) => page.status === "rejected");
   if (firstFailure && first.every((page) => page.status === "rejected")) throw firstFailure.reason;
   const hasMoreAfter = (pageNumber: number) =>
     first.some((page) => page.status === "fulfilled" && page.value.lastPage > pageNumber);
-  const rowsFrom = async (pages: PromiseSettledResult<SearchPage>[]) => {
-    const rows = distinctTitles(
+  const rowsFrom = (pages: PromiseSettledResult<SearchPage>[]) =>
+    distinctTitles(
       pages.flatMap((page) => (page.status === "fulfilled" ? page.value.results : [])),
     );
-    return verify ? verify(rows) : rows;
-  };
-  const results = await rowsFrom(first);
-  if (!countMatches && !verify) {
-    options?.onNextPage?.(hasMoreAfter(startPage) ? startPage + 1 : undefined);
+  const results = rowsFrom(first);
+  if (!policy?.narrow) {
+    policy?.onNextPage?.(hasMoreAfter(startPage) ? startPage + 1 : undefined);
     return results;
   }
   const more: (() => Promise<SearchPage>)[] = [];
   let lastRead = startPage;
-  for (let next = startPage + 1; next <= startPage + 3; next++) {
-    for (const [index, page] of first.entries()) {
+  for (let next = startPage + 1; next < startPage + MAX_PAGES; next++) {
+    const round = first.flatMap((page, index) => {
       const read = sources[index];
-      if (read && page.status === "fulfilled" && page.value.lastPage >= next && more.length < 3) {
-        more.push(() => read(next));
-        lastRead = Math.max(lastRead, next);
-      }
+      return read && page.status === "fulfilled" && page.value.lastPage >= next
+        ? [() => read(next)]
+        : [];
+    });
+    if (!round.length) break;
+    // Paginated callers advance by whole pages across every active source so scrolling
+    // never repeats a title from one source or skips a page from another.
+    if (policy.onNextPage && more.length + round.length > MAX_PAGES - 1) break;
+    for (const read of round) {
+      if (more.length >= MAX_PAGES - 1) break;
+      more.push(read);
     }
+    lastRead = next;
+    if (more.length >= MAX_PAGES - 1) break;
   }
   if (!more.length) {
-    options?.onNextPage?.(undefined);
+    policy.onNextPage?.(hasMoreAfter(startPage) ? startPage + 1 : undefined);
     return results;
   }
-  const matches = countMatches ? await countMatches(results) : results.length;
+  const matches = await policy.narrow(results);
   signal?.throwIfAborted();
-  if (matches >= 12) {
-    options?.onNextPage?.(hasMoreAfter(startPage) ? startPage + 1 : undefined);
+  if (matches.length >= PAGE_TARGET) {
+    policy.onNextPage?.(hasMoreAfter(startPage) ? startPage + 1 : undefined);
     return results;
   }
   const refill = await Promise.allSettled(more.map((read) => read()));
   signal?.throwIfAborted();
-  options?.onNextPage?.(hasMoreAfter(lastRead) ? lastRead + 1 : undefined);
-  return distinctTitles([...results, ...(await rowsFrom(refill))]);
+  policy.onNextPage?.(hasMoreAfter(lastRead) ? lastRead + 1 : undefined);
+  return distinctTitles([...results, ...rowsFrom(refill)]);
 }
 
 function distinctTitles(rows: SearchResult[]): SearchResult[] {
@@ -75,4 +84,75 @@ function distinctTitles(rows: SearchResult[]): SearchResult[] {
     seen.add(key);
     return true;
   });
+}
+
+/** Discovery can match a shorter cut. Check the film's own runtime only after
+ * library filtering, one page at a time so a full page stops all further IO. */
+export async function collectShortFilms(
+  read: ReadPage,
+  signal: AbortSignal | undefined,
+  policy: SearchPagePolicy | undefined,
+  withinLimit: (row: SearchResult) => Promise<boolean>,
+): Promise<SearchResult[]> {
+  const verified: SearchResult[] = [];
+  const seen = new Set<string>();
+  let incomplete = false;
+  const startPage = Math.max(1, policy?.startPage ?? 1);
+  let lastRead = startPage;
+  let catalogLastPage = startPage;
+  let reachedEnd = false;
+  for (let page = startPage; page < startPage + MAX_PAGES; page++) {
+    signal?.throwIfAborted();
+    let answer: SearchPage;
+    try {
+      answer = await read(page);
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (!verified.length) throw error;
+      incomplete = true;
+      break;
+    }
+    signal?.throwIfAborted();
+    lastRead = page;
+    catalogLastPage = answer.lastPage;
+    const fresh = answer.results.filter((row) => {
+      if (seen.has(row.id)) return false;
+      seen.add(row.id);
+      return true;
+    });
+    const rows = policy?.narrow ? await policy.narrow(fresh) : fresh;
+    signal?.throwIfAborted();
+    let answered = 0;
+    let failure: unknown;
+    let index = 0;
+    while (index < rows.length && verified.length < PAGE_TARGET) {
+      const size = Math.min(4, PAGE_TARGET - verified.length);
+      const batch = await Promise.allSettled(
+        rows.slice(index, index + size).map(async (row) => ((await withinLimit(row)) ? row : null)),
+      );
+      index += size;
+      signal?.throwIfAborted();
+      for (const item of batch) {
+        if (item.status === "rejected") {
+          incomplete = true;
+          failure = item.reason;
+        } else {
+          answered++;
+          if (item.value) verified.push(item.value);
+        }
+      }
+    }
+    if (rows.length && !answered) {
+      if (!verified.length) throw failure;
+      break;
+    }
+    if (!answer.results.length || page >= answer.lastPage) {
+      reachedEnd = true;
+      break;
+    }
+    if (verified.length >= PAGE_TARGET) break;
+  }
+  if (incomplete) policy?.warn?.("Some film lengths could not be checked.");
+  policy?.onNextPage?.(!reachedEnd && catalogLastPage > lastRead ? lastRead + 1 : undefined);
+  return verified;
 }

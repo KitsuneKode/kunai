@@ -45,6 +45,21 @@ export function browseEmptyDetail(message: string): string | undefined {
   return "Type a title to search. If you are offline, reconnect and run /discover.";
 }
 
+export const NO_FILTER_MATCH = "No results matched those filters.";
+
+/** One statement of the miss: with no words typed, the title already names the filters. */
+export function noMatchCopy(
+  query: string,
+  mode: keyof typeof LANE_NOUN,
+  message: string,
+): { readonly title: string; readonly detail?: string } {
+  if (query) return { title: noResultsTitle(query, mode), detail: message };
+  return {
+    title: "No titles match these filters",
+    detail: message === NO_FILTER_MATCH ? undefined : message,
+  };
+}
+
 const LANE_NOUN = { series: "series & films", anime: "anime", youtube: "YouTube" } as const;
 
 /** Names the lane, which is the commonest reason for a miss. */

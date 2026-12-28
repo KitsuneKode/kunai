@@ -173,7 +173,7 @@ describe("FilterPanel interaction", () => {
     }
   });
 
-  test("typing accepts a custom year range and offers Only titles with text when opened over results", async () => {
+  test("typing accepts a custom year range and Enter picks it directly without losing what was typed", async () => {
     const { handle, press, frame, outcomes } = mountPanel({
       context: { ...SCREEN_CTX, hasResults: true },
       columns: 100,
@@ -184,9 +184,11 @@ describe("FilterPanel interaction", () => {
       const rangeFrame = frame();
       expect(rangeFrame).toContain("1994 to 1999");
       expect(rangeFrame).toContain('Only titles with "1994-1999"');
+      expect(rangeFrame).toContain("Enter pick 1994 to 1999");
+      expect(rangeFrame).toContain("↓ matches");
 
-      // Space turns on 1994 to 1999, Enter applies it
-      await press(" ", ENTER);
+      // Enter directly applies 1994 to 1999 — never drops what was typed
+      await press(ENTER);
       expect(outcomes[0]).toEqual({
         kind: "apply",
         filterState: normalizeFilterState({ year: { from: 1994, to: 1999 } }),
@@ -196,17 +198,55 @@ describe("FilterPanel interaction", () => {
     }
   });
 
-  test("choosing Only titles with multi-word text over results returns narrow outcome", async () => {
+  test("typing Space stays in the input for multi-word phrases, Down enters matches for Space toggle, and unmatched Enter warns", async () => {
     const { handle, press, frame, outcomes } = mountPanel({
       context: { ...SCREEN_CTX, hasResults: true },
       columns: 100,
       rows: 30,
     });
     try {
-      await press("s", "m", "o", "k", "e", " ", "m", "o", "v", "i", "e");
-      expect(frame()).toContain('Only titles with "smoke movie"');
+      // "science fiction" keeps its space and finds Science fiction
+      await press("s", "c", "i", "e", "n", "c", "e", " ", "f", "i", "c", "t", "i", "o", "n");
+      expect(frame()).toContain("Science fiction");
+      // Down focuses the match row, then Space turns it on and second Space rules it out
+      await press(DOWN, " ", " ");
+      expect(frame()).toContain("✕ not Science fiction");
+
+      // Esc clears text; typing "love story" does NOT toggle Romance!
+      await press(ESC);
+      await press("l", "o", "v", "e", " ", "s", "t", "o", "r", "y");
+      const loveFrame = frame();
+      expect(loveFrame).not.toContain("✓ Romance");
+      expect(loveFrame).toContain('Only titles with "love story"');
       await press(ENTER);
-      expect(outcomes).toEqual([{ kind: "narrow", text: "smoke movie" }]);
+      expect(outcomes).toEqual([{ kind: "narrow", text: "love story" }]);
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  test("unmatched typed text on Home does not silently close on Enter", async () => {
+    const { handle, press, frame, outcomes } = mountPanel({ columns: 100, rows: 30 });
+    try {
+      await press("z", "z", "z", "z", "z", ENTER);
+      expect(outcomes).toHaveLength(0);
+      expect(frame()).toContain('No filter matches "zzzzz"');
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  test("rapid arrow presses in a single tick advance all steps without stale state", async () => {
+    const { handle, frame } = mountPanel({ columns: 100, rows: 30 });
+    try {
+      await act(async () => {
+        handle.stdin.enqueue([DOWN, DOWN, DOWN]);
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
+      });
+      // Group 0 (Type) + 3 = Group 3 (Rating)
+      expect(frame()).toContain("▌ Rating");
     } finally {
       handle.unmount();
     }
@@ -261,19 +301,31 @@ describe("FilterPanel interaction", () => {
     }
   });
 
-  test("plain mode renders linearly without box-drawing dividers", async () => {
+  test("plain mode renders Home in top bar and uses words instead of check, cross, or arrow glyphs", async () => {
     const prev = process.env.KUNAI_PLAIN;
     process.env.KUNAI_PLAIN = "1";
-    const { handle, frame } = mountPanel({
-      initial: normalizeFilterState({ genres: ["horror"] }),
+    const { handle, press, frame } = mountPanel({
+      initial: normalizeFilterState({ genres: ["action"], withoutGenres: ["horror"] }),
       columns: 120,
       rows: 30,
     });
     try {
-      const output = frame();
-      expect(output).toContain("Active filters: Horror");
-      expect(output).not.toContain("│");
-      expect(output).not.toContain("▌");
+      const topOutput = frame();
+      expect(topOutput).toContain("Home  /  Filters");
+      expect(topOutput).toContain("Active filters: Action, not Horror");
+      expect(topOutput).not.toContain("│");
+      expect(topOutput).not.toContain("▌");
+
+      // Open Genre group and verify no ✓, ✕, ←, → glyphs appear
+      await press(DOWN, ENTER);
+      const genreOutput = frame();
+      expect(genreOutput).toContain("Action (on)");
+      expect(genreOutput).toContain("not Horror");
+      expect(genreOutput).toContain("Left back");
+      expect(genreOutput).not.toContain("✓");
+      expect(genreOutput).not.toContain("✕");
+      expect(genreOutput).not.toContain("←");
+      expect(genreOutput).not.toContain("→");
     } finally {
       if (prev === undefined) delete process.env.KUNAI_PLAIN;
       else process.env.KUNAI_PLAIN = prev;

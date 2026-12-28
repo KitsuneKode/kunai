@@ -5,6 +5,8 @@ import { dirname, join } from "node:path";
 
 import { parseSavedFilters, type SavedFilter } from "@/domain/search/categories";
 import type { FilterLane } from "@/domain/search/filter-catalog";
+import { serializeFilterStateQuery } from "@/domain/search/filter-query";
+import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 import { writeAtomicJson } from "@/infra/fs/atomic-write";
 import { errorCode } from "@/infra/fs/errno";
 import {
@@ -24,12 +26,32 @@ function readSavedFiltersText(raw: string): readonly SavedFilter[] {
   }
 }
 
+function canonicalSavedQuery(query: string): string {
+  const parsed = parseSearchIntentText(query);
+  if (parsed.errors.length > 0) return query.trim();
+  const state = parsed.filterState;
+  return JSON.stringify({
+    ...state,
+    genres: [...state.genres].sort(),
+    ...(state.withoutGenres ? { withoutGenres: [...state.withoutGenres].sort() } : {}),
+  });
+}
+
+function sameSavedFilter(left: SavedFilter, right: SavedFilter): boolean {
+  return (
+    left.id === right.id ||
+    (left.lane === right.lane &&
+      canonicalSavedQuery(left.query) === canonicalSavedQuery(right.query))
+  );
+}
+
 /** User-saved filter presets shown in `/categories` under Yours. */
 export function createSavedFiltersStore(
   resolveFile: () => string = () => join(kunaiConfigDir(), "saved-filters.json"),
 ) {
   let loaded: { file: string; entries: readonly SavedFilter[] } | undefined;
   let queue: Promise<void> = Promise.resolve();
+  let lastAttempt = queue;
   const listeners = new Set<() => void>();
 
   const current = () => {
@@ -67,7 +89,12 @@ export function createSavedFiltersStore(
         },
       );
     };
-    queue = queue.then(persist).catch((error) => {
+    lastAttempt = queue.then(persist);
+    queue = lastAttempt.catch((error) => {
+      if (loaded?.file === file) {
+        loaded = undefined;
+        for (const listener of listeners) listener();
+      }
       dbgErr("SavedFilters", "persist failed", error);
     });
     return next;
@@ -90,15 +117,16 @@ export function createSavedFiltersStore(
       readonly id?: string;
       readonly createdAt?: string;
     }): SavedFilter {
+      const parsed = parseSearchIntentText(input.query);
       const entry: SavedFilter = {
         id: input.id ?? randomUUID(),
         name: input.name.trim(),
-        query: input.query.trim(),
+        query: serializeFilterStateQuery(parsed.filterState),
         lane: input.lane,
         createdAt: input.createdAt ?? new Date().toISOString(),
       };
       commit((entries) =>
-        [entry, ...entries.filter((existing) => existing.id !== entry.id)].slice(
+        [entry, ...entries.filter((existing) => !sameSavedFilter(existing, entry))].slice(
           0,
           MAX_SAVED_FILTERS,
         ),
@@ -133,7 +161,7 @@ export function createSavedFiltersStore(
         return copy.slice(0, MAX_SAVED_FILTERS);
       });
     },
-    flush: (): Promise<void> => queue,
+    flush: (): Promise<void> => lastAttempt,
   };
 }
 

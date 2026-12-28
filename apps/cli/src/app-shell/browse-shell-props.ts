@@ -7,6 +7,7 @@ import type { OpenInlineTrailer } from "@/app-shell/stage/stage-trailer";
 import type {
   BrowseIdleContextLoader,
   BrowseLaneCarry,
+  BrowseNotice,
   BrowseShellOption,
   BrowseShellSearchResponse,
   HiddenTitlesControl,
@@ -24,6 +25,7 @@ import type {
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 
 export type BrowseQueryDraft = { value: string; mode: ShellMode };
+export type { BrowseNotice };
 
 export type DetailsSheetLocalContext = {
   readonly history: DetailsSheetHistory | null;
@@ -39,6 +41,7 @@ export type BrowseShellProps<T> = {
   provider: string;
   initialQuery?: string;
   queryDraft?: BrowseQueryDraft;
+  initialSearchComplete?: boolean;
   initialResults?: readonly BrowseShellOption<T>[];
   initialResultSubtitle?: string;
   initialErrorMessage?: string;
@@ -51,11 +54,13 @@ export type BrowseShellProps<T> = {
   searchOnOpen?: boolean;
   /** Open the filter panel as soon as the shell mounts (e.g. from /guide). */
   initialFiltersOpen?: boolean;
+  /** One-line note shown on open (e.g. saved filter confirmation or dropped lane filters). */
+  initialNotice?: BrowseNotice;
   /** Reports when the filter panel closes so the phase can record diagnostics. */
   onFiltersEvent?: (event: { readonly applied: boolean; readonly query: string }) => void;
   placeholder: string;
   commands: readonly ResolvedAppCommand[];
-  onSearch: (query: string) => Promise<BrowseShellSearchResponse<T>>;
+  onSearch: (query: string, signal?: AbortSignal) => Promise<BrowseShellSearchResponse<T>>;
   onLoadDiscovery?: () => Promise<BrowseShellSearchResponse<T>>;
   onLoadRecommendations?: (isCurrent: () => boolean) => Promise<BrowseShellSearchResponse<T>>;
   settings?: KitsuneConfig;

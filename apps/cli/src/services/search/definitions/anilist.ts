@@ -8,12 +8,7 @@ import type { SearchMetadata, SearchResult, TitleAlias, TitleInfo } from "@/doma
 import { AniListRequestError, postAniListGraphql } from "@/services/catalog/anilist-client";
 import type { JsonObject, JsonValue } from "@kunai/types";
 
-import {
-  collectSearchPages,
-  type CountMatches,
-  type SearchPage,
-  type SearchPageOptions,
-} from "../search-pages";
+import { collectSearchPages, type SearchPagePolicy, type SearchPage } from "../search-pages";
 import type { SearchDeps, SearchService } from "../SearchService";
 
 type AniListSearchMedia = {
@@ -55,8 +50,7 @@ export class AniListSearchService implements SearchService {
     query: string,
     signal?: AbortSignal,
     intent?: SearchIntent,
-    countMatches?: CountMatches,
-    pageOptions?: SearchPageOptions,
+    policy?: SearchPagePolicy,
   ): Promise<SearchResult[]> {
     const searchIntent = intent ?? {
       query,
@@ -130,12 +124,16 @@ export class AniListSearchService implements SearchService {
             : (info?.lastPage ?? (info?.hasNextPage ? page + 1 : page)),
       };
     };
-    const count =
-      countMatches ??
+    const narrow =
+      policy?.narrow ??
       (intersection || series || recent || minimum !== undefined
-        ? async (rows: SearchResult[]) => rows.length
+        ? async (rows: SearchResult[]) => rows
         : undefined);
-    const results = await collectSearchPages([read], signal, count, undefined, pageOptions);
+    const results = await collectSearchPages(
+      [read],
+      signal,
+      narrow || policy ? { ...policy, narrow } : undefined,
+    );
     this.deps.logger.info("AniList search complete", {
       query: searchIntent.query,
       count: results.length,

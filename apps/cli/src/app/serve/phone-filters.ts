@@ -11,11 +11,10 @@ import {
   filterWordsFor,
   genreExistsFor,
   parseYearToken,
-  removeFilterWordFromState,
-  serializeFilterStateQuery,
   setFilterChoice,
   yearToken,
 } from "@/domain/search/filter-catalog";
+import { removeFilterWordFromState, serializeFilterStateQuery } from "@/domain/search/filter-query";
 import {
   clearFilterStateKey,
   filterStateToSearchIntent,

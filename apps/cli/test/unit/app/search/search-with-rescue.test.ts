@@ -27,7 +27,6 @@ function rescue(input: {
   const mode = input.mode ?? "series";
   const answer = searchWithRescue({
     intent: { query: input.query, mode: "all", filters: {}, sort: "relevance" },
-    mode,
     // SAFETY: only `signal` is read by the code under test; the search is a double.
     context: {} as Parameters<typeof searchWithRescue>[0]["context"],
     knownTitles: () => (input.known ?? []).map((title) => ({ title })),
@@ -41,7 +40,7 @@ function rescue(input: {
       asked.push(query);
       return {
         results: query === "Severance" ? [severance] : [...(input.catalog?.[query] ?? [])],
-        resolvedLane: "series",
+        resolvedLane: mode,
         sourceId: "tmdb",
         sourceName: "TMDB",
         strategy: "registry",
@@ -118,7 +117,6 @@ test("an exact title never displaces a higher rated result when the user asks fo
   const exact = { ...severance, title: "Other Title", rating: 7 };
   const answer = await searchWithRescue({
     intent: { query: "Other Title", mode: "series", filters: {}, sort: "rating" },
-    mode: "series",
     knownTitles: () => [],
     context: {} as Parameters<typeof searchWithRescue>[0]["context"],
     searchTitles: async () => ({
@@ -131,4 +129,14 @@ test("an exact title never displaces a higher rated result when the user asks fo
     }),
   });
   expect(answer.results).toEqual([higher, exact]);
+});
+
+test("explicit YouTube mode never sends a miss for movie spelling correction", async () => {
+  const { answer, lanes, asked } = rescue({
+    query: "my private search",
+    first: { resolvedLane: "youtube" },
+  });
+  await answer;
+  expect(lanes).toEqual([]);
+  expect(asked).toEqual(["my private search"]);
 });

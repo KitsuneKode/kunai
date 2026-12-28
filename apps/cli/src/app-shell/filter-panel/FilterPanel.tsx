@@ -1,12 +1,5 @@
 import { requestAppShutdown } from "@/app/session/shutdown-request";
-import {
-  filterChoiceState,
-  filterWordsFor,
-  type FilterChoice,
-  type FilterChoiceState,
-  type FilterGroup,
-  type FilterWord,
-} from "@/domain/search/filter-catalog";
+import { filterWordsFor, type FilterGroup, type FilterWord } from "@/domain/search/filter-catalog";
 import type { FilterState } from "@/domain/search/SearchIntent";
 import { Box, Text, useInput } from "ink";
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -17,14 +10,13 @@ import { plainModeEnabled } from "../plain-mode";
 import { mountRootContent } from "../root-content-state";
 import { useRootContentSuspended } from "../RootContentSuspension";
 import { ResizeBlocker } from "../shell-primitives";
-import { measureColumns, sanitizeTerminalText, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
 import { StagePage, useStagePageSpace } from "../stage/stage-page";
 import { StageMore, StageRow } from "../stage/stage-row";
 import { stageWindow } from "../stage/stage-window";
 import { useDebouncedViewportPolicy } from "../use-viewport-policy";
+import { ActiveFiltersStrip } from "./ActiveFiltersStrip";
 import {
-  choiceDisplayLabel,
   choiceGridColumns,
   clampFilterPanelState,
   clearAllFilters,
@@ -39,11 +31,13 @@ import {
   moveGroupIndex,
   removeActiveWord,
   searchFilterMatches,
+  submitTypedMatch,
   toggleFilterPanelChoice,
   type FilterPanelContext,
   type FilterPanelOutcome,
   type FilterPanelState,
 } from "./filter-panel-state";
+import { FilterChoiceGrid, FilterMatchList } from "./FilterPanelViews";
 
 export type FilterPanelProps = {
   readonly initial: FilterState;
@@ -51,139 +45,6 @@ export type FilterPanelProps = {
   readonly canSave?: boolean;
   readonly onClose: (outcome: FilterPanelOutcome) => void;
 };
-
-function choiceMark(state: FilterChoiceState): { readonly glyph: string; readonly color?: string } {
-  if (state === "on") return { glyph: "✓ ", color: palette.ok };
-  if (state === "not") return { glyph: "✕ ", color: palette.dangerText };
-  return { glyph: "  " };
-}
-
-function ChoiceCell({
-  choice,
-  state,
-  selected,
-  width,
-  plain,
-}: {
-  readonly choice: FilterChoice;
-  readonly state: FilterChoiceState;
-  readonly selected: boolean;
-  readonly width: number;
-  readonly plain: boolean;
-}) {
-  const label = sanitizeTerminalText(choiceDisplayLabel(choice, state));
-  const mark = choiceMark(state);
-  if (plain) {
-    const prefix = selected ? "> " : "  ";
-    return (
-      <Text bold={selected} wrap="truncate">
-        {truncateLine(`${prefix}${mark.glyph}${label}`, width)}
-      </Text>
-    );
-  }
-  // 2 cols for focus marker + 2 cols for state mark + 1 trailing pad.
-  const labelRoom = Math.max(1, width - 5);
-  const cut = truncateLine(label, labelRoom);
-  const pad = " ".repeat(Math.max(0, width - 4 - measureColumns(cut)));
-  const labelColor = state === "not" ? palette.dangerText : palette.text;
-  return (
-    <Box
-      width={width}
-      flexShrink={0}
-      backgroundColor={selected ? palette.surfaceActive : undefined}
-    >
-      <Text wrap="truncate">
-        <Text color={palette.accent}>{selected ? "▌ " : "  "}</Text>
-        <Text color={mark.color}>{mark.glyph}</Text>
-        <Text bold={selected || state !== "off"} color={labelColor}>
-          {cut}
-        </Text>
-        {pad}
-      </Text>
-    </Box>
-  );
-}
-
-function ActiveFiltersStrip({
-  words,
-  width,
-  plain,
-  active,
-  onRemove,
-}: {
-  readonly words: readonly FilterWord[];
-  readonly width: number;
-  readonly plain: boolean;
-  readonly active: boolean;
-  readonly onRemove: (word: FilterWord) => void;
-}) {
-  if (words.length === 0) {
-    return (
-      <Box height={1} flexShrink={0}>
-        <Text color={palette.muted} wrap="truncate">
-          {plain ? "Active filters: none" : "No filters"}
-        </Text>
-      </Box>
-    );
-  }
-  if (plain) {
-    return (
-      <Box height={1} flexShrink={0}>
-        <Text wrap="truncate">
-          {truncateLine(`Active filters: ${words.map((word) => word.label).join(", ")}`, width)}
-        </Text>
-      </Box>
-    );
-  }
-  let used = 0;
-  const shown: { readonly word: FilterWord; readonly gap: string }[] = [];
-  let hidden = 0;
-  for (let index = 0; index < words.length; index++) {
-    const word = words[index];
-    if (!word) continue;
-    const gap = index === 0 ? "" : "   ";
-    const need = measureColumns(gap) + measureColumns(word.label);
-    const reserve = index < words.length - 1 ? 10 : 0;
-    if (used + need + reserve > width && shown.length > 0) {
-      hidden = words.length - index;
-      break;
-    }
-    shown.push({ word, gap });
-    used += need;
-  }
-
-  return (
-    <Box height={1} flexShrink={0} overflow="hidden">
-      {shown.map(({ word, gap }) => {
-        const excluded = word.label.startsWith("not ");
-        return (
-          <MouseTarget
-            key={`${word.key}:${word.label}`}
-            id={`filter-panel:active:${word.key}:${word.label}`}
-            active={active}
-            flexShrink={0}
-            onClick={() => onRemove(word)}
-            render={(hover) => (
-              <Text>
-                {gap}
-                <Text
-                  bold={hover !== "idle"}
-                  underline={hover !== "idle"}
-                  color={
-                    hover !== "idle" ? palette.accent : excluded ? palette.dangerText : palette.ok
-                  }
-                >
-                  {truncateLine(sanitizeTerminalText(word.label), Math.max(8, width))}
-                </Text>
-              </Text>
-            )}
-          />
-        );
-      })}
-      {hidden > 0 ? <Text color={palette.muted}>{`   +${hidden} more`}</Text> : null}
-    </Box>
-  );
-}
 
 export function FilterPanel({ initial, context, canSave = false, onClose }: FilterPanelProps) {
   const rootContentSuspended = useRootContentSuspended();
@@ -232,7 +93,7 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
       setState((prev) => ({
         ...prev,
         typed: nextTyped,
-        matchIndex: 0,
+        matchIndex: -1,
         notice: null,
       }));
     },
@@ -322,36 +183,42 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
 
       if (typing) {
         const liveMatches = searchFilterMatches(liveTyped, liveState.draft, context);
-        const focused = liveMatches[liveState.matchIndex];
 
-        if (key.upArrow && liveMatches.length > 0) {
-          setState((prev) => ({
-            ...prev,
-            matchIndex: (prev.matchIndex - 1 + liveMatches.length) % liveMatches.length,
-          }));
-          return;
-        }
         if (key.downArrow && liveMatches.length > 0) {
           setState((prev) => ({
             ...prev,
-            matchIndex: (prev.matchIndex + 1) % liveMatches.length,
+            matchIndex: prev.matchIndex < 0 ? 0 : (prev.matchIndex + 1) % liveMatches.length,
+            notice: null,
+          }));
+          return;
+        }
+        if (key.upArrow && liveMatches.length > 0) {
+          setState((prev) => ({
+            ...prev,
+            matchIndex:
+              prev.matchIndex < 0
+                ? liveMatches.length - 1
+                : prev.matchIndex === 0
+                  ? -1
+                  : prev.matchIndex - 1,
+            notice: null,
           }));
           return;
         }
         if (key.return) {
-          if (focused?.kind === "narrow") {
-            onClose({ kind: "narrow", text: focused.text });
-            return;
-          }
-          onClose({ kind: "apply", filterState: liveState.draft });
+          const decision = submitTypedMatch({ ...liveState, typed: liveTyped }, context);
+          if (decision.kind === "outcome") onClose(decision.outcome);
+          else setState(decision.state);
           return;
         }
-        if (input === " " && !key.ctrl && !key.meta) {
+        if (input === " " && !key.ctrl && !key.meta && liveState.matchIndex >= 0) {
+          const focused = liveMatches[liveState.matchIndex];
           if (focused?.kind === "choice") {
             toggleChoice(focused.group, focused.choice.id);
             return;
           }
-          // On the narrow row (or no matches), Space stays part of the text.
+          // On the narrow row, Space continues typing the phrase.
+          setState((prev) => ({ ...prev, matchIndex: -1 }));
           editor.handleInput(input, key);
           return;
         }
@@ -407,13 +274,15 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
           return;
         }
         if (liveGroup) {
-          const moved = moveChoiceIndex(
-            liveState.choiceIndex,
-            liveGroup.choices.length,
-            liveCols,
-            direction,
-          );
-          setState((prev) => ({ ...prev, choiceIndex: moved.index }));
+          setState((prev) => {
+            const moved = moveChoiceIndex(
+              prev.choiceIndex,
+              liveGroup.choices.length,
+              liveCols,
+              direction,
+            );
+            return { ...prev, choiceIndex: moved.index };
+          });
         }
         return;
       }
@@ -424,30 +293,33 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
           return;
         }
         if (liveState.pane === "choices" && liveGroup) {
-          const moved = moveChoiceIndex(
-            liveState.choiceIndex,
-            liveGroup.choices.length,
-            liveCols,
-            "right",
-          );
-          setState((prev) => ({ ...prev, choiceIndex: moved.index }));
+          setState((prev) => {
+            const moved = moveChoiceIndex(
+              prev.choiceIndex,
+              liveGroup.choices.length,
+              liveCols,
+              "right",
+            );
+            return { ...prev, choiceIndex: moved.index };
+          });
         }
         return;
       }
 
       if (key.leftArrow) {
         if (liveState.pane === "choices" && liveGroup) {
-          const moved = moveChoiceIndex(
-            liveState.choiceIndex,
-            liveGroup.choices.length,
-            liveCols,
-            "left",
-          );
-          if (moved.exitLeft && (!wide || liveGroups.length > 1)) {
-            setState((prev) => ({ ...prev, pane: "groups" }));
-          } else {
-            setState((prev) => ({ ...prev, choiceIndex: moved.index }));
-          }
+          setState((prev) => {
+            const moved = moveChoiceIndex(
+              prev.choiceIndex,
+              liveGroup.choices.length,
+              liveCols,
+              "left",
+            );
+            if (moved.exitLeft && (!wide || liveGroups.length > 1)) {
+              return { ...prev, pane: "groups" };
+            }
+            return { ...prev, choiceIndex: moved.index };
+          });
         }
         return;
       }
@@ -480,190 +352,15 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
     wide,
     matches,
     canSave,
+    plain,
   });
 
-  const renderMatches = () => {
-    if (matches.length === 0) {
-      return (
-        <Text color={palette.muted} wrap="truncate">
-          {truncateLine(`No filter matches "${clamped.typed.trim()}"`, space.width)}
-        </Text>
-      );
-    }
-    const listBudget = matches.length > bodyRows ? Math.max(1, bodyRows - 1) : bodyRows;
-    const { start, end } = stageWindow(
-      matches.map(() => 1),
-      clamped.matchIndex,
-      listBudget,
-    );
-    return (
-      <Box flexDirection="column" flexGrow={1}>
-        {matches.slice(start, end).map((match, offset) => {
-          const at = start + offset;
-          const selected = at === clamped.matchIndex;
-          if (match.kind === "narrow") {
-            return (
-              <MouseTarget
-                key="narrow"
-                id="filter-panel:match:narrow"
-                lift
-                active={pointerActive}
-                flexShrink={0}
-                onClick={() => onClose({ kind: "narrow", text: match.text })}
-                onWheel={(direction) =>
-                  setState((prev) => ({
-                    ...prev,
-                    matchIndex: Math.max(
-                      0,
-                      Math.min(matches.length - 1, prev.matchIndex + (direction === "up" ? -1 : 1)),
-                    ),
-                  }))
-                }
-              >
-                <StageRow
-                  selected={selected}
-                  width={space.width}
-                  label={match.label}
-                  end="this list"
-                  endColor={palette.muted}
-                />
-              </MouseTarget>
-            );
-          }
-
-          const choiceState = filterChoiceState(clamped.draft, match.group.key, match.choice.id);
-          const displayLabel = choiceDisplayLabel(match.choice, choiceState);
-          const mark = choiceMark(choiceState);
-          const shift = choiceState === "not" ? 4 : 0;
-          const shiftedMarks = match.marks?.map(
-            ([from, to]) => [from + shift + 2, to + shift + 2] as const,
-          );
-          return (
-            <MouseTarget
-              key={`${match.group.key}:${match.choice.id}`}
-              id={`filter-panel:match:${match.group.key}:${match.choice.id}`}
-              lift
-              active={pointerActive}
-              flexShrink={0}
-              onClick={() => {
-                setState((prev) => ({ ...prev, matchIndex: at }));
-                toggleChoice(match.group, match.choice.id);
-              }}
-              onWheel={(direction) =>
-                setState((prev) => ({
-                  ...prev,
-                  matchIndex: Math.max(
-                    0,
-                    Math.min(matches.length - 1, prev.matchIndex + (direction === "up" ? -1 : 1)),
-                  ),
-                }))
-              }
-            >
-              <StageRow
-                selected={selected}
-                width={space.width}
-                label={`${mark.glyph}${displayLabel}`}
-                labelColor={
-                  choiceState === "not"
-                    ? palette.dangerText
-                    : choiceState === "on"
-                      ? palette.ok
-                      : undefined
-                }
-                marks={choiceState === "off" ? shiftedMarks : undefined}
-                end={match.group.label}
-                endColor={palette.muted}
-              />
-            </MouseTarget>
-          );
-        })}
-        <StageMore above={start} below={matches.length - end} />
-      </Box>
-    );
-  };
-
-  const renderChoiceGrid = (
-    group: FilterGroup,
-    paneWidth: number,
-    gridCols: number,
-    maxRows: number,
-  ) => {
-    const totalRows = Math.ceil(group.choices.length / gridCols);
-    const selectedRow = Math.floor(clamped.choiceIndex / gridCols);
-    const listBudget = totalRows > maxRows ? Math.max(1, maxRows - 1) : maxRows;
-    const { start, end } = stageWindow(
-      Array.from({ length: totalRows }, () => 1),
-      selectedRow,
-      listBudget,
-    );
-    const cellWidth =
-      gridCols > 1
-        ? Math.max(12, Math.floor((paneWidth - (gridCols - 1) * 2) / gridCols))
-        : wide
-          ? Math.min(paneWidth, 44)
-          : paneWidth;
-
-    return (
-      <Box flexDirection="column" width={paneWidth} flexShrink={0}>
-        {Array.from({ length: end - start }, (_row, rowOffset) => {
-          const rowIndex = start + rowOffset;
-          return (
-            <Box key={rowIndex} flexDirection="row" flexShrink={0}>
-              {Array.from({ length: gridCols }, (_col, colIndex) => {
-                const index = rowIndex * gridCols + colIndex;
-                const choice = group.choices[index];
-                if (!choice) return null;
-                const choiceState = filterChoiceState(clamped.draft, group.key, choice.id);
-                const selected = clamped.pane === "choices" && index === clamped.choiceIndex;
-                return (
-                  <Box key={choice.id} marginLeft={colIndex > 0 ? 2 : 0} flexShrink={0}>
-                    <MouseTarget
-                      id={`filter-panel:choice:${group.key}:${choice.id}`}
-                      lift
-                      active={pointerActive}
-                      flexShrink={0}
-                      onClick={() => {
-                        setState((prev) => ({
-                          ...prev,
-                          pane: "choices",
-                          choiceIndex: index,
-                        }));
-                        toggleChoice(group, choice.id);
-                      }}
-                      onWheel={(direction) => {
-                        const moved = moveChoiceIndex(
-                          clamped.choiceIndex,
-                          group.choices.length,
-                          gridCols,
-                          direction,
-                        );
-                        setState((prev) => ({
-                          ...prev,
-                          pane: "choices",
-                          choiceIndex: moved.index,
-                        }));
-                      }}
-                    >
-                      <ChoiceCell
-                        choice={choice}
-                        state={choiceState}
-                        selected={selected}
-                        width={cellWidth}
-                        plain={plain}
-                      />
-                    </MouseTarget>
-                  </Box>
-                );
-              })}
-            </Box>
-          );
-        })}
-        <StageMore
-          above={start * gridCols}
-          below={Math.max(0, group.choices.length - end * gridCols)}
-        />
-      </Box>
-    );
+  const handleChoiceWheel = (direction: "up" | "down") => {
+    if (!activeGroup) return;
+    setState((prev) => {
+      const moved = moveChoiceIndex(prev.choiceIndex, activeGroup.choices.length, cols, direction);
+      return { ...prev, pane: "choices", choiceIndex: moved.index };
+    });
   };
 
   const renderWide = () => {
@@ -697,12 +394,7 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
                 active={pointerActive}
                 flexShrink={0}
                 onClick={() =>
-                  setState((prev) => ({
-                    ...prev,
-                    groupIndex: at,
-                    choiceIndex: 0,
-                    pane: "choices",
-                  }))
+                  setState((prev) => ({ ...prev, groupIndex: at, choiceIndex: 0, pane: "choices" }))
                 }
                 onWheel={(direction) =>
                   setState((prev) => ({
@@ -730,7 +422,7 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
           <StageMore above={gStart} below={groups.length - gEnd} />
         </Box>
         <Box width={3} flexDirection="column" flexShrink={0} alignItems="center">
-          {Array.from({ length: dividerRows }, (_, row) => (
+          {Array.from({ length: dividerRows }, (_row, row) => (
             <Text key={row} color={palette.line}>
               │
             </Text>
@@ -744,7 +436,25 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
               </Text>
             </Box>
           ) : null}
-          {activeGroup ? renderChoiceGrid(activeGroup, rightWidth, cols, choiceRowsBudget) : null}
+          {activeGroup ? (
+            <FilterChoiceGrid
+              group={activeGroup}
+              draft={clamped.draft}
+              paneFocused={clamped.pane === "choices"}
+              choiceIndex={clamped.choiceIndex}
+              paneWidth={rightWidth}
+              gridCols={cols}
+              maxRows={choiceRowsBudget}
+              wide={wide}
+              plain={plain}
+              pointerActive={pointerActive}
+              onClickChoice={(index, choiceId) => {
+                setState((prev) => ({ ...prev, pane: "choices", choiceIndex: index }));
+                toggleChoice(activeGroup, choiceId);
+              }}
+              onWheel={handleChoiceWheel}
+            />
+          ) : null}
         </Box>
       </Box>
     );
@@ -770,7 +480,23 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
               </Text>
             )}
           />
-          {renderChoiceGrid(activeGroup, space.width, 1, choiceBudget)}
+          <FilterChoiceGrid
+            group={activeGroup}
+            draft={clamped.draft}
+            paneFocused
+            choiceIndex={clamped.choiceIndex}
+            paneWidth={space.width}
+            gridCols={1}
+            maxRows={choiceBudget}
+            wide={false}
+            plain={plain}
+            pointerActive={pointerActive}
+            onClickChoice={(index, choiceId) => {
+              setState((prev) => ({ ...prev, pane: "choices", choiceIndex: index }));
+              toggleChoice(activeGroup, choiceId);
+            }}
+            onWheel={handleChoiceWheel}
+          />
         </Box>
       );
     }
@@ -785,7 +511,7 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
 
     return (
       <Box flexDirection="column" flexGrow={1}>
-        {Array.from({ length: end - start }, (_, offset) => {
+        {Array.from({ length: end - start }, (_row, offset) => {
           const at = start + offset;
           const selected = at === clamped.groupIndex;
           const group = groups[at];
@@ -826,12 +552,7 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
               active={pointerActive}
               flexShrink={0}
               onClick={() =>
-                setState((prev) => ({
-                  ...prev,
-                  groupIndex: at,
-                  choiceIndex: 0,
-                  pane: "choices",
-                }))
+                setState((prev) => ({ ...prev, groupIndex: at, choiceIndex: 0, pane: "choices" }))
               }
               onWheel={(direction) =>
                 setState((prev) => ({
@@ -864,7 +585,7 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
       find={{
         value: clamped.typed,
         cursor: editor.cursor,
-        focused: pointerActive,
+        focused: pointerActive && (clamped.typed.length === 0 || clamped.matchIndex < 0),
         placeholder: space.width >= 60 ? "Type to find a filter" : "Type to find",
       }}
       aside={space.width >= 56 ? laneAsideLabel(context.lane) : undefined}
@@ -879,10 +600,46 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
         width={space.width}
         plain={plain}
         active={pointerActive}
+        idPrefix="filter-panel:active"
+        emptyLabel="No filters"
+        plainEmptyLabel="Active filters: none"
+        plainPrefix="Active filters: "
         onRemove={handleRemoveWord}
       />
       {spacer > 0 ? <Box height={1} flexShrink={0} /> : null}
-      {clamped.typed.trim().length > 0 ? renderMatches() : wide ? renderWide() : renderNarrow()}
+      {clamped.typed.trim().length > 0 ? (
+        <FilterMatchList
+          matches={matches}
+          matchIndex={clamped.matchIndex}
+          typed={clamped.typed}
+          draft={clamped.draft}
+          width={space.width}
+          bodyRows={bodyRows}
+          plain={plain}
+          pointerActive={pointerActive}
+          onPickNarrow={(text) => onClose({ kind: "narrow", text })}
+          onToggleChoice={(index, group, choiceId) => {
+            setState((prev) => ({ ...prev, matchIndex: index }));
+            toggleChoice(group, choiceId);
+          }}
+          onWheel={(direction) =>
+            setState((prev) => ({
+              ...prev,
+              matchIndex: Math.max(
+                0,
+                Math.min(
+                  matches.length - 1,
+                  (prev.matchIndex < 0 ? 0 : prev.matchIndex) + (direction === "up" ? -1 : 1),
+                ),
+              ),
+            }))
+          }
+        />
+      ) : wide ? (
+        renderWide()
+      ) : (
+        renderNarrow()
+      )}
     </StagePage>
   );
 }

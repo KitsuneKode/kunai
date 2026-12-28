@@ -341,7 +341,7 @@ test("a library filter can refill both TMDB endpoints but shares a single extra-
   });
   const result = await searchTitles(intent, {
     ...context("series"),
-    countLibraryMatches: async () => 0,
+    filterLibrary: async () => [],
   });
   expect(pages.sort()).toEqual([1, 1, 2, 2, 3]);
   expect(result.results.some((row) => row.id === "300")).toBe(true);
@@ -444,4 +444,101 @@ test("best rated discovery needs established votes, easing the threshold for sma
 test("ruling out a genre that series never have is not reported as ignored", () => {
   expect(plan("genre:action,-horror").evidence.unsupported).toEqual([]);
   expect(plan("genre:action,-mecha").evidence.unsupported).toEqual(["genres"]);
+});
+
+test("failed runtime requests cannot masquerade as an empty catalog", async () => {
+  respond((url) => {
+    if (url.pathname.includes("/discover/")) return { total_pages: 4, results: [{ id: 123 }] };
+    throw new Error("detail unavailable");
+  });
+  await expect(
+    discoverTmdbCatalog(
+      normalizeSearchIntent({ mode: "movie", query: "", filters: { maxMinutes: 90 } }),
+    ),
+  ).rejects.toThrow();
+});
+
+test("library matches come before runtime reads, including matches beyond the second page", async () => {
+  const pages: number[] = [],
+    details: number[] = [];
+  respond((url) => {
+    if (url.pathname.includes("/discover/")) {
+      const page = Number(url.searchParams.get("page"));
+      pages.push(page);
+      return {
+        total_pages: 12,
+        results: Array.from({ length: 20 }, (_, i) => ({ id: (page - 1) * 20 + i + 1 })),
+      };
+    }
+    const id = Number(url.pathname.split("/").at(-1));
+    details.push(id);
+    return { id, runtime: 80 };
+  });
+  const { runBrowseSearch } = await import("@/app/search/browse-search");
+  const routing = context("series");
+  const result = await runBrowseSearch({
+    typed: "type:movie length:90 downloaded:true",
+    mode: "series",
+    signal: new AbortController().signal,
+    launch() {},
+    searchTitles,
+    intent: normalizeSearchIntent({
+      mode: "series",
+      query: "",
+      filters: { type: "movie", maxMinutes: 90, downloaded: true },
+    }),
+    container: {
+      ...routing,
+      config: { youtubeMetadata: {} },
+      stateManager: { getState: () => ({ provider: "series", mode: "series" }) },
+      queueService: { getAll: () => [] },
+      historyRepository: { listLatestByTitle: () => [] },
+      followedTitleRepository: { get: () => null },
+      resultEnrichmentService: {
+        enrichResults: async () =>
+          new Map([["series:movie:60", { badges: [{ label: "downloaded", tone: "success" }] }]]),
+      },
+    } as unknown as Parameters<typeof runBrowseSearch>[0]["container"],
+  });
+  expect(result.results.map((row) => row.id)).toEqual(["60"]);
+  expect(result.evidence.local).toContain("downloaded");
+  expect(details).toEqual([60]);
+  expect(pages).toEqual([1, 2, 3, 4]);
+});
+
+test("length stops requesting pages as soon as enough verified films are available", async () => {
+  let details = 0;
+  const pages: number[] = [];
+  respond((url) => {
+    if (url.pathname.includes("/discover/")) {
+      const page = Number(url.searchParams.get("page"));
+      pages.push(page);
+      return {
+        total_pages: 12,
+        results: Array.from({ length: 10 }, (_, i) => ({ id: (page - 1) * 10 + i + 1 })),
+      };
+    }
+    details++;
+    return { runtime: 80 };
+  });
+  const result = await discoverTmdbCatalog(
+    normalizeSearchIntent({ mode: "movie", query: "", filters: { maxMinutes: 90 } }),
+  );
+  expect(details).toBe(12);
+  expect(result.length).toBe(12);
+  expect(pages).toEqual([1, 2]);
+});
+
+test("a partial runtime outage keeps verified titles and explains gaps", async () => {
+  respond((url) => {
+    if (url.pathname.includes("/discover/")) return { results: [{ id: 881 }, { id: 882 }] };
+    if (url.pathname.endsWith("/881")) return { runtime: 75 };
+    throw new Error("unavailable");
+  });
+  const answer = await searchTitles(
+    normalizeSearchIntent({ mode: "movie", query: "", filters: { maxMinutes: 90 } }),
+    context("series"),
+  );
+  expect(answer.results.map((row) => row.id)).toEqual(["881"]);
+  expect(answer.warnings).toEqual(["Some film lengths could not be checked."]);
 });

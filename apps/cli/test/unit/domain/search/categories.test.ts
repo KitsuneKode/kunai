@@ -138,3 +138,23 @@ describe("categories domain", () => {
     expect(parseSavedFilters({ not: "an array" })).toEqual([]);
   });
 });
+
+test("YouTube presets are reachable alongside the type choices", () => {
+  const sections = buildCategorySections({
+    lane: "youtube",
+    year: 2026,
+    savedFilters: [
+      {
+        lane: "youtube",
+        id: "lists",
+        name: "Sets",
+        createdAt: "2026",
+        query: "jazz type:playlist",
+      },
+    ],
+  });
+  expect(sections.find((s) => s.id === "yours")?.items[0]).toMatchObject({
+    savedId: "lists",
+    query: "jazz type:playlist",
+  });
+});

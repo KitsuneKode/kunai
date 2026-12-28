@@ -21,7 +21,7 @@ import { applyDeArrowTitles } from "@/services/youtube/dearrow";
 import { enrichAnimeSearchResultsWithAniList } from "./anime-metadata";
 import { askInTurn } from "./ask-in-turn";
 import { aniListGenres } from "./definitions/anilist";
-import type { CountMatches, SearchPageOptions } from "./search-pages";
+import type { NarrowMatches, SearchPagePolicy } from "./search-pages";
 import type { SearchRegistry } from "./SearchRegistry";
 
 export type SearchRoutingContext = {
@@ -34,7 +34,7 @@ export type SearchRoutingContext = {
   searchRegistry: Pick<SearchRegistry, "getDefault" | "getForProvider">;
   providerRegistry: ProviderRegistry;
   enrichAnimeMetadata?: boolean;
-  countLibraryMatches?: CountMatches;
+  filterLibrary?: NarrowMatches;
   /** 1-indexed catalog page when loading more results as the user scrolls. */
   page?: number;
   /** Test seam for the TMDB-outage search fallback. */
@@ -82,6 +82,7 @@ export type SearchRoutingResult = {
   readonly strategy: "provider-native" | "registry" | "unsupported";
   readonly evidence: SearchFilterEvidence;
   readonly nextPage?: number;
+  readonly warnings?: readonly string[];
   readonly diagnosis?: SearchRoutingDiagnosis;
   readonly providerSearchFailures?: readonly ProviderSearchFailure[];
 };
@@ -103,7 +104,7 @@ export async function searchTitles(
   const provider = context.providerRegistry.get(routing.providerId);
   const advanced = hasAdvancedSearchFilters(intent);
   let nextPage: number | undefined;
-  const pageOptions: SearchPageOptions | undefined =
+  const pagePolicy: SearchPagePolicy | undefined =
     context.page !== undefined
       ? {
           startPage: context.page,
@@ -159,22 +160,22 @@ export async function searchTitles(
     if (compatibleSearch) {
       const evidence = classifySearchEvidence(intent, compatibleSearch.metadata.id, context.mode);
       const local = (rows: SearchResult[]) => applyLocalSearchFilters(rows, intent, evidence);
-      const countMatches: CountMatches | undefined =
-        evidence.local.length || context.countLibraryMatches
+      const warnings: string[] = [];
+      const narrow: NarrowMatches | undefined =
+        evidence.local.length || context.filterLibrary
           ? async (rows) => {
               const matches = local(rows);
-              return context.countLibraryMatches
-                ? context.countLibraryMatches(withResolvedSearchLane(matches, resolvedLane))
-                : matches.length;
+              return context.filterLibrary
+                ? context.filterLibrary(withResolvedSearchLane(matches, resolvedLane))
+                : matches;
             }
           : undefined;
-      const candidates = await compatibleSearch.search(
-        query,
-        context.signal,
-        intent,
-        countMatches,
-        pageOptions,
-      );
+      const candidates = await compatibleSearch.search(query, context.signal, intent, {
+        ...pagePolicy,
+        narrow,
+        warn: (message) => warnings.push(message),
+      });
+      context.signal?.throwIfAborted();
       const results = local(candidates);
       recordSearchAnswer(
         resolvedLane,
@@ -187,6 +188,7 @@ export async function searchTitles(
         resolvedLane,
         sourceId: compatibleSearch.metadata.id,
         sourceName: compatibleSearch.metadata.name,
+        ...(warnings.length ? { warnings } : {}),
         strategy: "registry",
         evidence,
         ...(nextPage !== undefined ? { nextPage } : {}),
@@ -331,9 +333,7 @@ export async function searchTitles(
   const evidence = classifySearchEvidence(intent, searchService.metadata.id, context.mode);
   let upstream: SearchResult[];
   try {
-    upstream = [
-      ...(await searchService.search(query, context.signal, intent, undefined, pageOptions)),
-    ];
+    upstream = [...(await searchService.search(query, context.signal, intent, pagePolicy))];
   } catch (error) {
     // An anime provider without its own search (Miruro) reaches the catalog
     // only through this registry service, so an AniList outage — it answers

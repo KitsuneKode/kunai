@@ -1,3 +1,4 @@
+export { ActiveFiltersStrip, fitFilterWords } from "./ActiveFiltersStrip";
 export { FilterPanel, openFilterPanel, type FilterPanelProps } from "./FilterPanel";
 export {
   choiceDisplayLabel,
@@ -19,6 +20,7 @@ export {
   removeActiveWord,
   searchFilterMatches,
   spaceActionLabel,
+  submitTypedMatch,
   toggleFilterPanelChoice,
   type FilterPanelContext,
   type FilterPanelMatch,
@@ -26,3 +28,4 @@ export {
   type FilterPanelPane,
   type FilterPanelState,
 } from "./filter-panel-state";
+export { adaptFiltersForLane, type AdaptedLaneFilters } from "./lane-filter-carry";

@@ -6,6 +6,10 @@ import { describeTrending, loadDiscoverySection } from "@/app/discover/discovery
 import { getAnimeEpisodeOptions } from "@/app/playback/playback-episode-catalog";
 import { playbackEpisodeCatalogLanguages } from "@/app/playback/playback-profile-context";
 import { resumeSecondsFromHistoryForEpisode } from "@/app/playback/playback-resume-from-history";
+import {
+  buildLocalFilterFacts,
+  matchesLibraryWatchedFilter,
+} from "@/app/search/browse-local-filter-facts";
 import { enrichSelectedTitleIdentity } from "@/app/search/enrich-selected-title";
 import { resolveShellModeForSearchResult } from "@/app/search/search-selection-routing";
 import type { Container } from "@/container";
@@ -13,7 +17,7 @@ import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster
 import { resolveProvenNumericTmdbId } from "@/domain/catalog/tmdb-identity";
 import { classifyPersistedKind } from "@/domain/media/content-kind";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
-import type { SearchIntent, WatchFilter } from "@/domain/search/SearchIntent";
+import type { SearchIntent } from "@/domain/search/SearchIntent";
 import type { EpisodeInfo, EpisodePickerOption, SearchResult, TitleInfo } from "@/domain/types";
 import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 import { fetchTitlePage } from "@/services/catalog/title-page";
@@ -286,19 +290,6 @@ export class PhoneLibrary {
     return items.map((item) => this.card(item, lane));
   }
 
-  private matchesWatched(result: SearchResult, lane: PhoneLane, wanted: WatchFilter): boolean {
-    const rows = this.container.historyRepository.listByTitleIdentity(
-      historyLookup({ title: titleInfoFromSearchResult(result), lane }),
-    );
-    const latest = rows[0];
-    const state: WatchFilter = !latest
-      ? "unwatched"
-      : isFinished(latest)
-        ? "completed"
-        : "watching";
-    return state === wanted;
-  }
-
   async search(
     query: string | SearchIntent,
     lane: PhoneLane,
@@ -308,6 +299,18 @@ export class PhoneLibrary {
     const { intent, textQuery, watchedFilter, filterState, canonical, errors } = preparePhoneSearch(
       { query, lane, f: options.f },
     );
+    const filterLibrary = watchedFilter
+      ? async (rows: SearchResult[]) =>
+          rows.filter((row) => {
+            const latest = this.container.historyRepository.listByTitleIdentity(
+              historyLookup({ title: titleInfoFromSearchResult(row), lane }),
+            )[0];
+            return matchesLibraryWatchedFilter(
+              buildLocalFilterFacts({ result: row, historyEntry: latest ?? null }),
+              watchedFilter,
+            );
+          })
+      : undefined;
     const found = await this.catalog.search(intent, {
       mode: modeOf(lane),
       providerId: this.providerFor(lane),
@@ -316,17 +319,11 @@ export class PhoneLibrary {
       providerRegistry: this.container.providerRegistry,
       signal,
       page: options.page ?? 1,
-      ...(watchedFilter
-        ? {
-            countLibraryMatches: async (rows) =>
-              rows.filter((row) => this.matchesWatched(row, lane, watchedFilter)).length,
-          }
-        : {}),
+      ...(filterLibrary ? { filterLibrary } : {}),
     });
 
-    const filteredResults = watchedFilter
-      ? found.results.filter((row) => this.matchesWatched(row, lane, watchedFilter))
-      : found.results;
+    const filteredResults =
+      filterLibrary && found.results.length ? await filterLibrary(found.results) : found.results;
     const rawCards = filteredResults.map((result) => this.card(result, lane));
     const sort = typeof intent === "string" ? "relevance" : intent.sort;
     const cards =
@@ -335,7 +332,7 @@ export class PhoneLibrary {
       found.nextPage !== undefined && found.nextPage <= MAX_SEARCH_PAGE
         ? found.nextPage
         : undefined;
-    const { chips, note } =
+    const { chips, note: caveatNote } =
       canonical || errors > 0
         ? buildPhoneChips({
             state: filterState,
@@ -345,6 +342,7 @@ export class PhoneLibrary {
             ignoredErrors: errors,
           })
         : { chips: undefined, note: undefined };
+    const note = [caveatNote, ...(found.warnings ?? [])].filter(Boolean).join(" ") || undefined;
 
     return {
       cards,

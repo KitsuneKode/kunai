@@ -1,12 +1,13 @@
+import { canonicalGenre, filterWordsFor } from "@/domain/search/filter-catalog";
 import {
-  canonicalGenre,
   filterStateToQueryTokens,
-  filterWordsFor,
   removeFilterWordFromState,
   serializeFilterStateQuery,
-} from "@/domain/search/filter-catalog";
+} from "@/domain/search/filter-query";
+import { parsePastedLink } from "@/domain/search/pasted-link";
 import type { FilterState, FilterStateKey } from "@/domain/search/SearchIntent";
 import { clearFilterStateKey, normalizeFilterState } from "@/domain/search/SearchIntent";
+import { searchIntentWarnings } from "@/domain/search/SearchIntentEngine";
 import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 
 export { filterStateToQueryTokens, removeFilterWordFromState, serializeFilterStateQuery };
@@ -101,6 +102,7 @@ export function mergeBrowseQuery(
   readonly state: FilterState;
   readonly fullQuery: string;
   readonly hasTypedTokens: boolean;
+  readonly warnings: readonly string[];
 } {
   const typed = parseSearchIntentText(textDraft);
   const typedFilters = typed.filterState;
@@ -142,13 +144,12 @@ export function mergeBrowseQuery(
     sort: typedFilters.sort ?? activeFilters.sort,
   });
 
-  const hasTypedTokens = filterStateToQueryTokens(typedFilters).length > 0;
-  // Preserve raw typed tokens when the parser flagged an error or correction so
-  // SearchIntentEngine still reports the warning on submit.
-  const fullQuery =
-    typed.errors.length > 0 || typed.corrections.length > 0
-      ? [textDraft.trim(), ...filterStateToQueryTokens(activeFilters)].filter(Boolean).join(" ")
-      : serializeFilterStateQuery(state);
-
-  return { state, fullQuery, hasTypedTokens };
+  // Keep diagnostics separate from the canonical query. Replaying the raw
+  // tokens can reverse an override or leave the submitted draft looking dirty.
+  const link = parsePastedLink(textDraft);
+  const fullQuery = link ? textDraft.trim() : serializeFilterStateQuery(state);
+  const warnings = link ? [] : searchIntentWarnings(typed);
+  const hasTypedTokens =
+    !link && (filterStateToQueryTokens(typedFilters).length > 0 || warnings.length > 0);
+  return { state, fullQuery, hasTypedTokens, warnings };
 }

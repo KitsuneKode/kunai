@@ -13,7 +13,7 @@ import {
 import { buildCategorySections } from "@/domain/search/categories";
 import { filterGroupsFor } from "@/domain/search/filter-catalog";
 import { normalizeFilterState } from "@/domain/search/SearchIntent";
-import { collectSearchPages } from "@/services/search/search-pages";
+import { collectSearchPages, collectShortFilms } from "@/services/search/search-pages";
 
 const YEAR = 2026;
 
@@ -197,7 +197,7 @@ describe("phone categories and strict validation", () => {
       lastPage: 3,
     });
     let next1: number | undefined;
-    const p1 = await collectSearchPages([read], undefined, undefined, undefined, {
+    const p1 = await collectSearchPages([read], undefined, {
       startPage: 1,
       onNextPage: (next) => {
         next1 = next;
@@ -207,7 +207,7 @@ describe("phone categories and strict validation", () => {
     expect(next1).toBe(2);
 
     let next3: number | undefined = 99;
-    const p3 = await collectSearchPages([read], undefined, undefined, undefined, {
+    const p3 = await collectSearchPages([read], undefined, {
       startPage: 3,
       onNextPage: (next) => {
         next3 = next;
@@ -215,5 +215,110 @@ describe("phone categories and strict validation", () => {
     });
     expect(p3.map((r) => r.id)).toEqual(["3"]);
     expect(next3).toBeUndefined();
+  });
+
+  test("paginated multi-source refill never skips or repeats a page and keeps narrow filters", async () => {
+    const makeSource = (type: "movie" | "series", prefix: string) => async (page: number) => ({
+      results: Array.from({ length: 4 }, (_, index) => ({
+        id: `${prefix}-${page}-${index}`,
+        type,
+        title: `${prefix} ${page}.${index}`,
+        year: "2026",
+        overview: "",
+        posterPath: null,
+      })),
+      lastPage: 4,
+    });
+    const sources = [makeSource("movie", "m"), makeSource("series", "s")] as const;
+    const narrow = async (rows: { id: string }[]) => rows.filter((row) => row.id.endsWith("-0"));
+
+    const seen = new Set<string>();
+    let page: number | undefined = 1;
+    const pages: number[] = [];
+    while (page !== undefined) {
+      pages.push(page);
+      let nextPage: number | undefined;
+      const rows = await collectSearchPages(sources, undefined, {
+        startPage: page,
+        narrow: narrow as never,
+        onNextPage: (next) => {
+          nextPage = next;
+        },
+      });
+      for (const row of rows) {
+        expect(seen.has(`${row.type}:${row.id}`)).toBe(false);
+        seen.add(`${row.type}:${row.id}`);
+      }
+      page = nextPage;
+    }
+    // 2 sources with MAX_PAGES=4 refill in whole 2-page rounds: [1,2] then [3,4].
+    expect(pages).toEqual([1, 3]);
+    expect(seen.size).toBe(32);
+  });
+
+  test("collectShortFilms paginates without repeats or skipped pages while keeping narrow", async () => {
+    const read = async (page: number) => ({
+      results: Array.from({ length: 10 }, (_, index) => ({
+        id: String((page - 1) * 10 + index + 1),
+        type: "movie" as const,
+        title: `Film ${(page - 1) * 10 + index + 1}`,
+        year: "2026",
+        overview: "",
+        posterPath: null,
+      })),
+      lastPage: 3,
+    });
+    let next1: number | undefined;
+    const p1 = await collectShortFilms(
+      read,
+      undefined,
+      {
+        startPage: 1,
+        narrow: async (rows) => rows.filter((row) => Number(row.id) % 2 === 1),
+        onNextPage: (next) => {
+          next1 = next;
+        },
+      },
+      async () => true,
+    );
+    // Pages 1 (5 odd) + 2 (5 odd) + 3 (2 odd to hit target 12) -> reaches lastPage 3.
+    expect(p1.length).toBe(12);
+    expect(new Set(p1.map((row) => row.id)).size).toBe(12);
+    expect(next1).toBeUndefined();
+
+    // When catalog has 5 pages, page 1 stops after page 3 (12 items) and resumes at page 4.
+    const longRead = async (page: number) => ({ ...(await read(page)), lastPage: 5 });
+    let nextA: number | undefined;
+    const a = await collectShortFilms(
+      longRead,
+      undefined,
+      {
+        startPage: 1,
+        narrow: async (rows) => rows.filter((row) => Number(row.id) % 2 === 1),
+        onNextPage: (next) => {
+          nextA = next;
+        },
+      },
+      async () => true,
+    );
+    expect(nextA).toBe(4);
+
+    let nextB: number | undefined;
+    const b = await collectShortFilms(
+      longRead,
+      undefined,
+      {
+        startPage: nextA,
+        narrow: async (rows) => rows.filter((row) => Number(row.id) % 2 === 1),
+        onNextPage: (next) => {
+          nextB = next;
+        },
+      },
+      async () => true,
+    );
+    expect(nextB).toBeUndefined();
+    const combined = [...a, ...b].map((row) => row.id);
+    expect(new Set(combined).size).toBe(combined.length);
+    expect(b.every((row) => Number(row.id) >= 31 && Number(row.id) % 2 === 1)).toBe(true);
   });
 });

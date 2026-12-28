@@ -6,10 +6,13 @@ import {
 } from "@/app-shell/browse-filters";
 import type { BrowseShellOption } from "@/app-shell/types";
 import type { Container } from "@/container";
+import { shellModeToProviderLane } from "@/domain/provider-lane";
 import { normalizeFilterState, type SearchIntentFilters } from "@/domain/search/SearchIntent";
+import { countLabel } from "@/domain/text-display";
 import type { SearchResult } from "@/domain/types";
 import type { SearchFilterEvidence } from "@/services/search/SearchRoutingService";
 
+import { searchOfflineLibrary } from "./offline-search";
 import { loadBrowseDisplayContext, mapBrowseResultOption } from "./search-phase-browse-context";
 
 export type BrowseInitialResults<T> = {
@@ -70,5 +73,41 @@ export function libraryFilterFor(
       { options },
       { searchQuery: "", filters: { state, type: "all", watched, downloaded, release } },
     );
+  };
+}
+
+/** Apply available local facts before startup can select a result by number. */
+export async function prepareOfflineSearch(
+  container: Container,
+  typed: string,
+  signal: AbortSignal,
+) {
+  const parsed = parseBrowseFilterQuery(typed);
+  const options = await searchOfflineLibrary(container, parsed.searchQuery, signal);
+  const filtered = processBrowseSearchResults(
+    {
+      options,
+      // A provider name in a local title is not evidence of its source.
+      unsupportedFilterBadges: parsed.filters.provider ? ["provider"] : [],
+    },
+    parsed,
+  );
+  const results = filtered.options.map((option) => option.value);
+  return {
+    results,
+    resolvedLane: shellModeToProviderLane(container.stateManager.getState().mode),
+    sourceId: "offline",
+    sourceName: "On this device",
+    strategy: "registry" as const,
+    evidence: {
+      upstream: [],
+      local: [...filtered.localFilterBadges],
+      unsupported: [...filtered.unsupportedFilterBadges],
+    },
+    offline: {
+      options: filtered.options,
+      subtitle: `${countLabel(results.length, "title")} on this device. Searching online needs a connection`,
+      emptyMessage: "Nothing on this device matches. Searching online needs a connection.",
+    },
   };
 }

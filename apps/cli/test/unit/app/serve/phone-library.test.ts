@@ -363,21 +363,47 @@ test("filtered search passes structured intent, honors explicit sort and reports
   expect(asked[1]).toMatchObject({ page: 2 });
 });
 
-test("watched filter narrows results locally from history and clears its unsupported badge", async () => {
+test("watched filter narrows results locally from history across pages and forwards warnings", async () => {
+  const seenPages: number[] = [];
   const { phone, watch } = library({
-    search: async () =>
-      ({
-        results: [
-          { ...film("1", "Half Watched", "2020-01-01"), type: "series" },
-          { ...film("2", "Fresh Show", "2020-01-01"), type: "series" },
-        ],
+    search: async (_intent, context) => {
+      seenPages.push(context.page ?? 1);
+      expect(typeof context.filterLibrary).toBe("function");
+      const rows =
+        context.page === 2
+          ? [
+              { ...film("3", "Page Two Watched", "2020-01-01"), type: "series" },
+              { ...film("4", "Page Two Fresh", "2020-01-01"), type: "series" },
+            ]
+          : [
+              { ...film("1", "Half Watched", "2020-01-01"), type: "series" },
+              { ...film("2", "Fresh Show", "2020-01-01"), type: "series" },
+            ];
+      return {
+        results: rows,
         evidence: { upstream: ["type"], local: [], unsupported: ["watched"] },
-      }) as never,
+        ...(context.page === 1
+          ? { nextPage: 2, warnings: ["Some film lengths could not be checked."] }
+          : {}),
+      } as never;
+    },
   });
   watch("tmdb:1", "Half Watched", 1_800);
-  const watching = await phone.search("", "screen", quiet, { f: "type:series watched:watching" });
-  expect(watching.cards.map(({ title }) => title)).toEqual(["Half Watched"]);
-  expect(watching.note).toBeUndefined();
+  watch("tmdb:3", "Page Two Watched", 1_800);
+  const watching1 = await phone.search("", "screen", quiet, {
+    f: "type:series watched:watching",
+    page: 1,
+  });
+  expect(watching1.cards.map(({ title }) => title)).toEqual(["Half Watched"]);
+  expect(watching1.nextPage).toBe(2);
+  expect(watching1.note).toBe("Some film lengths could not be checked.");
+
+  const watching2 = await phone.search("", "screen", quiet, {
+    f: "type:series watched:watching",
+    page: 2,
+  });
+  expect(watching2.cards.map(({ title }) => title)).toEqual(["Page Two Watched"]);
+  expect(seenPages).toEqual([1, 2]);
 
   const unwatched = await phone.search("", "screen", quiet, { f: "type:series watched:unwatched" });
   expect(unwatched.cards.map(({ title }) => title)).toEqual(["Fresh Show"]);
