@@ -8,25 +8,27 @@ import { GUIDE_SECTIONS, type GuideSection } from "./guide-model";
  * here falls behind the one in package.json.
  */
 export const WHATS_NEW: { readonly version: string; readonly sections: readonly GuideSection[] } = {
-  version: "0.6.0",
+  version: "0.7.0",
   sections: [
     {
-      title: "On your phone",
+      title: "Watch together",
       entries: [
-        { command: "docs", says: "Read how to watch on an iPhone or Android phone" },
-        { command: "continue", says: "Go on here where you stopped on the phone" },
+        { command: "together", says: "Share a room link to keep playback in sync with friends" },
       ],
     },
     {
-      title: "In your player",
+      title: "Anime episodes",
       entries: [
-        { command: "settings", says: "VLC works on a Mac now, and ? in it opens Kunai's menu" },
-        { command: "next", says: "Stays in the same window with older mpv versions too" },
+        { command: "settings", says: "Skip filler episodes, recaps or both when you continue" },
+        { command: "play-skipped", says: "Play a skipped episode without changing your settings" },
       ],
     },
     {
-      title: "Looking after it",
-      entries: [{ command: "update", says: "The next one downloads only what changed" }],
+      title: "More ways to watch",
+      entries: [
+        { command: "providers", says: "Try iMovies for films and series or KOIanime for anime" },
+        { command: "docs", says: "Learn how to watch on Android without installing an APK" },
+      ],
     },
   ],
 };
