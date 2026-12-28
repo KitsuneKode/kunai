@@ -39,7 +39,7 @@ import type { DiagnosticCorrelation } from "@/services/diagnostics/correlation";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
 import type { PlaybackStartupStage } from "@/services/playback/playback-startup-timeline";
 
-import { playerBudget, type StartupWindow } from "./startup-window";
+import { playerBudget, remainingStartupMs, type StartupWindow } from "./startup-window";
 
 export type StallAbortReason =
   | { readonly kind: "no-progress"; readonly timeoutMs: number }
@@ -273,14 +273,15 @@ export async function runMpvPlaybackSession(
     });
   };
 
+  const watchProgress = (ms: number) => {
+    bootstrapStallTimer = timers.set(() => abortStall({ kind: "no-progress", timeoutMs: ms }), ms);
+  };
   const armStartupStallWatchdog = () => {
     if (startupStallArmed || stallAbortFired) return;
     const budget = input.startupWindow ? playerBudget(input.startupWindow) : fallbackBudget;
     startupStallArmed = true;
     clearBootstrapStallTimer();
-    bootstrapStallTimer = timers.set(() => {
-      abortStall({ kind: "no-progress", timeoutMs: budget.noProgressMs });
-    }, budget.noProgressMs);
+    watchProgress(budget.noProgressMs);
     if (watchForBytes) {
       noBytesTimer = timers.set(() => {
         abortStall({ kind: "no-bytes", timeoutMs: budget.noBytesMs });
@@ -350,8 +351,18 @@ export async function runMpvPlaybackSession(
           clearBootstrapStallTimer();
         }
         // Bytes are arriving: slow, not dead. The full startup budget applies.
-        if (event.type === "network-sample" && networkSampleShowsBytes(event)) {
+        if (
+          event.type === "network-sample" &&
+          noBytesTimer !== null &&
+          networkSampleShowsBytes(event)
+        ) {
           clearNoBytesTimer();
+          // A slow but active server can use the balance of this episode's
+          // deadline. Later samples must never push that deadline out.
+          if (input.startupWindow && !input.startupWindow.fast && bootstrapStallTimer !== null) {
+            timers.clear(bootstrapStallTimer);
+            watchProgress(remainingStartupMs(input.startupWindow));
+          }
         }
 
         if (event.type !== "network-sample") {

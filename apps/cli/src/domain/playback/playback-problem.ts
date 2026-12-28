@@ -112,10 +112,12 @@ export function buildLocalPlaybackFailureProblem(): PlaybackProblem {
 }
 
 export function buildProviderResolveProblem({
+  startupExpired,
   attempts,
   fallbackAvailable = true,
   hasStreamCandidates = false,
 }: {
+  startupExpired?: boolean;
   attempts: readonly {
     readonly failure?:
       | {
@@ -163,6 +165,16 @@ export function buildProviderResolveProblem({
     ? "try-next-provider"
     : "diagnostics";
   const streamAction: PlaybackProblemAction = hasStreamCandidates ? "pick-stream" : tryNextAction;
+
+  if (startupExpired)
+    return {
+      stage: "provider-resolve",
+      severity: "recoverable",
+      cause: "provider-timeout",
+      userMessage: "Playback timed out while looking for a stream.",
+      recommendedAction: "refresh",
+      secondaryActions: fallbackActions,
+    };
 
   if (attempts.some((attempt) => hasOfflineSignature(attempt.failure))) {
     return {

@@ -576,6 +576,31 @@ describe("runMpvPlaybackSession startup that receives nothing", () => {
     );
     expect(run.startupAborts).toEqual([]);
   });
+  test("a balanced source receiving data gets the remaining window once", async () => {
+    const clock = manualTimers();
+    const result = await runSession(
+      (emit) => {
+        emit({ type: "mpv-process-started" });
+        expect(clock.pending()).toEqual([8000, 16000]);
+        emit({ type: "network-sample", cacheSpeed: 400_000 });
+        const timers = clock.pending();
+        expect(timers).toHaveLength(1);
+        expect(timers[0]).toBeGreaterThan(16_000);
+        expect(timers[0]).toBeLessThanOrEqual(24_000);
+        emit({ type: "network-sample", cacheSpeed: 400_000 });
+        expect(clock.pending()).toEqual(timers);
+        clock.fire(16_000);
+        emit({ type: "playback-started" });
+        expect(clock.pending()).toEqual([]);
+      },
+      {
+        startupTimers: clock.timers,
+        startupWindow: { until: performance.now() + 24000, fast: false },
+      },
+    );
+    expect(result.startupAborts).toEqual([]);
+  });
+
   test("no bytes in 15 s ends startup early, before the 45 s budget", async () => {
     const clock = manualTimers();
     const harness = await runSession(

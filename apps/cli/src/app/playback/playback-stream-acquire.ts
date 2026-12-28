@@ -262,6 +262,7 @@ export async function acquireEpisodeStream(
     stream = consumedBundle?.stream ?? null;
     streamProvenance = consumedBundle ? "prefetch" : "fresh";
     let resolveAttempts: readonly ResolveAttempt<StreamInfo>[] = [];
+    let startupExpired = false;
     if (stream) recordStartupMark("resolve-complete", stream);
 
     const resolveTrace = createResolveTraceStub({
@@ -501,6 +502,7 @@ export async function acquireEpisodeStream(
         )
         .catch((error: unknown) => {
           if (!timeout?.aborted || resolveController.signal.aborted) throw error;
+          startupExpired = true;
           return { stream: null, providerId: sourceProviderId, provenance: "fresh", attempts: [] };
         });
 
@@ -687,6 +689,7 @@ export async function acquireEpisodeStream(
       if (!resolveAborted) {
         run.startupWindow = undefined;
         const problem = buildProviderResolveProblem({
+          startupExpired,
           attempts: resolveAttempts,
           capabilitySnapshot: container.capabilitySnapshot,
           fallbackAvailable: eligibleFallbackExists,

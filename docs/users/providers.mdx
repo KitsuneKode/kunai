@@ -391,7 +391,7 @@ More detail on pickers: [Choose what plays](/docs/users/media-selection).
 
 ## Startup and automatic retries
 
-In the managed desktop player, Balanced shares 36 seconds across automatic attempts and Fast shares 22 seconds. Each file gets up to 16 seconds in Balanced or 10 seconds in Fast to show progress, subject to the time left. With network reporting, a file sending no bytes gets 8 or 5 seconds respectively. Choosing a track before playback pauses the countdown. Player cleanup can take additional time.
+In the managed desktop player, Balanced shares 36 seconds across automatic attempts and Fast shares 22 seconds. Each file initially gets up to 16 seconds in Balanced or 10 seconds in Fast to show progress, subject to the time left. In Balanced, a player reporting incoming data can use the rest of the shared time. With network reporting, a file sending no bytes gets 8 or 5 seconds respectively. Choosing a track before playback pauses the countdown. Player cleanup can take additional time.
 
 Quality-first and manual recovery keep their longer waits. A failed automatic attempt leaves the provider available after alternatives. Picking a source explicitly still takes priority.
 
