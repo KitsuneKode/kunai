@@ -363,7 +363,7 @@ together. Best rated starts at 1,000 votes for films and 300 for series. Narrowe
 and a rating cutoff without rating order use lower thresholds.
 
 TMDB discovery can match a different runtime from the one shown on a film's page.
-Length searches check the detail record in batches of four and omit unverified runtimes.
+Length searches check a page's first twelve detail records at once and omit unverified runtimes.
 With title text, TMDB returns genre IDs and original language but no runtime, so the results
 line marks length as ignored.
 

@@ -99,7 +99,7 @@ export async function collectShortFilms(
     let failure: unknown;
     let index = 0;
     while (index < rows.length && verified.length < PAGE_TARGET) {
-      const size = Math.min(4, PAGE_TARGET - verified.length);
+      const size = PAGE_TARGET - verified.length;
       const batch = await Promise.allSettled(
         rows.slice(index, index + size).map(async (row) => ((await withinLimit(row)) ? row : null)),
       );
