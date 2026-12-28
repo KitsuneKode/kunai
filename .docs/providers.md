@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-28T11:31:44Z"
+lastReviewed: "2026-12-28T15:09:12Z"
 ---
 
 # Kunai — Provider Guide
@@ -32,8 +32,20 @@ status page reads the published file hourly and falls back to the copy in the
 repository. If the scheduled sweep itself breaks, the workflow opens one issue.
 
 Before a release, or when users report failures, run `bun run providers:check`.
-It plays a few seconds from every source on your own network and exits 1 when
-fewer than ten play.
+It checks one fixture per source on your network. A full run requires ten
+distinct film/TV providers, ten anime providers and YouTube. A requested lane
+must meet its own target. Individual provider IDs are diagnostic.
+
+Use `bun run providers:sweep` to measure coverage across titles. On the twelve
+fixtures in each lane, ten separate providers must each start at least five
+films and five TV episodes, or ten anime titles, within the Balanced startup
+budget. Run `bun run providers:sweep app` separately for automatic playback with
+fallback. Every scheduled title must start in budget. Missing results count
+against the original list. These are startup checks, not full watches.
+
+PirateXPlay, Anime Salt and AnimeLok share Ravok. After one of them fails to
+start, automatic retries try independent hosts first. A manual choice stays
+in control. A cached fallback is credited to the provider that produced it.
 
 `generatedAt` is the actual sweep observation time and advances after a new
 sweep even when every provider stays healthy. A daily freshness update is

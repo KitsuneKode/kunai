@@ -2863,3 +2863,131 @@ test("PlaybackResolveService excludes addon candidates on the download path even
     excludeStremioAddons: true,
   });
 });
+
+test.each(["prefetch", "cache", "inventory"])(
+  "automatic retries do not replay a new URL from a failed producer via %s",
+  async (layer) => {
+    const modules = ["primary", "alternate", "other"].map((providerId) => ({
+      providerId,
+      manifest: createManifest(providerId, ["movie"]),
+    }));
+    const orders: string[][] = [];
+    const engine = createMockEngine(createResolvedEngineOutput("other"), {
+      modules,
+      onCandidateIds: (ids) => orders.push([...ids]),
+    });
+    const providerResolveResult = createResolvedProviderResult("alternate");
+    const replay = { ...stream, providerResolveResult };
+    const service = new PlaybackResolveService({
+      engine,
+      cacheStore: createMemoryCache(layer === "cache" ? replay : null),
+      // SAFETY: a reachable fresh URL need not be playable by the player.
+      streamHealthService: {
+        check: async () => ({ healthy: true, checked: true, strategy: "hls-manifest-get" }),
+      } as never,
+      sourceInventory: {
+        get: async () => (layer === "inventory" ? providerResolveResult : null),
+        set: async () => {},
+        delete: async () => {},
+      },
+    });
+    const input = {
+      title,
+      episode: { season: 1, episode: 1 },
+      mode: "series" as const,
+      providerId: "primary",
+      audioPreference: "original" as const,
+      subtitlePreference: "none",
+      signal: new AbortController().signal,
+      failedStartupProviders: ["alternate"],
+      prefetchedStream: layer === "prefetch" ? replay : undefined,
+    };
+    // Establish the failure identity from the stream the user actually received.
+    const replayed = await service.resolve({ ...input, failedStartupProviders: [] });
+    expect(replayed.providerId).toBe("alternate");
+    const result = await service.resolve({
+      ...input,
+      failedStartupProviders: [replayed.providerId],
+    });
+    expect(result.stream?.url).toBe("https://other.example/stream.m3u8");
+    expect(orders).toEqual([["primary", "other", "alternate"]]);
+  },
+);
+
+test("an explicit pick can still reuse its producer after an automatic failure", async () => {
+  const replay = { ...stream, providerResolveResult: createResolvedProviderResult("primary") };
+  const service = new PlaybackResolveService({
+    engine: createMockEngine(createResolvedEngineOutput("other")),
+    cacheStore: createMemoryCache(replay),
+  });
+  const result = await service.resolve({
+    title,
+    episode: { season: 1, episode: 1 },
+    mode: "series",
+    providerId: "primary",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    signal: new AbortController().signal,
+    failedStartupProviders: ["primary"],
+    keepPrimaryFirst: true,
+  });
+  expect(result.stream?.url).toBe(stream.url);
+});
+
+test("after a Ravok player failure, try an independent host before the other Ravok catalogs", async () => {
+  const modules = ["piratexplay", "animelok", "animesalt", "kaizoku"].map((providerId) => ({
+    providerId,
+    manifest: createManifest(providerId, ["anime"]),
+  }));
+  const orders: string[][] = [];
+  for (const keepPrimaryFirst of [false, true]) {
+    const service = new PlaybackResolveService({
+      engine: createMockEngine(createResolvedEngineOutput("kaizoku"), {
+        modules,
+        onCandidateIds: (ids) => orders.push([...ids]),
+      }),
+      cacheStore: createMemoryCache(null),
+    });
+    await service.resolve({
+      title: { ...title, type: "series", id: "anilist:20", externalIds: { anilistId: "20" } },
+      episode: { season: 1, episode: 1 },
+      mode: "anime",
+      providerId: "piratexplay",
+      audioPreference: "original",
+      subtitlePreference: "none",
+      signal: new AbortController().signal,
+      failedStartupProviders: ["piratexplay"],
+      keepPrimaryFirst,
+    });
+  }
+  expect(orders).toEqual([
+    ["kaizoku", "animelok", "animesalt", "piratexplay"],
+    ["piratexplay", "animelok", "animesalt", "kaizoku"],
+  ]);
+});
+
+test("a disabled built-in cannot replay from an enabled provider's cache slot", async () => {
+  const engine = createMockEngine(createResolvedEngineOutput("primary"), {
+    modules: ["primary", "disabled"].map((providerId) => ({
+      providerId,
+      manifest: createManifest(providerId, ["movie"]),
+    })),
+  });
+  const cached = { ...stream, providerResolveResult: createResolvedProviderResult("disabled") };
+  const service = new PlaybackResolveService({
+    engine,
+    cacheStore: createMemoryCache(cached),
+    getOrderedModules: () => engine.modules.filter((entry) => entry.providerId === "primary"),
+  });
+  const result = await service.resolve({
+    title,
+    episode: { season: 1, episode: 1 },
+    mode: "series",
+    providerId: "primary",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    signal: new AbortController().signal,
+  });
+  expect(result.providerId).toBe("primary");
+  expect(result.stream?.url).toBe("https://primary.example/stream.m3u8");
+});

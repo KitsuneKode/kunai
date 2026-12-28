@@ -54,3 +54,13 @@ export function orderProviderCandidates(
     })
     .map((entry) => entry.providerId);
 }
+
+// These catalogs all use the same Ravok player. A playback failure is a
+// reason to try independent hosts first, not to mark sibling catalogs down.
+const ravok = new Set(["piratexplay", "animelok", "animesalt"]);
+
+export function orderAfterFailedStart(ids: ProviderId[], failed: ReadonlySet<ProviderId>): void {
+  const ravokFailed = [...failed].some((id) => ravok.has(id));
+  const rank = (id: ProviderId) => (failed.has(id) ? 2 : ravokFailed && ravok.has(id) ? 1 : 0);
+  ids.sort((a, b) => rank(a) - rank(b));
+}

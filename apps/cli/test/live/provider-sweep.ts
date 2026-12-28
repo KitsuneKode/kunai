@@ -16,6 +16,8 @@ import type { TitleInfo } from "@/domain/types";
 import { isTerminalHlsHttpStatus } from "@/services/playback/hls-manifest-materializer";
 import { PROVIDER_ROSTER } from "@kunai/providers/roster";
 
+import { FLOOR, sweepScores } from "./provider-check-report";
+
 const AT_ONCE = 3;
 const TITLES_AT_ONCE = 2;
 const PLAY_DEADLINE_MS = 30_000;
@@ -229,10 +231,13 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
         return { ...row, from, plays: false, problem: `no picture: ${shown.reason}` };
       }
       if (shown.mediaSeconds !== null && shown.mediaSeconds < minutes * 60) {
+        if (canRetry()) return await retry();
         const problem = `only ${Math.round(shown.mediaSeconds)} s long`;
         return { ...row, from, plays: false, problem };
       }
-      const loadMs = shown.timeToFirstFrameMs ?? 0;
+      if (shown.timeToFirstFrameMs === null)
+        return { ...row, from, plays: false, problem: "no first-frame timing" };
+      const loadMs = shown.timeToFirstFrameMs;
       const waitMs = openedAt - startedAt + loadMs;
       return { ...row, from, plays: true, waitMs, loadMs, tries: dead.length + 1 };
     } catch (error) {
@@ -259,8 +264,8 @@ function readAnswer(line: string): Answer | null {
   return JSON.parse(line.slice(6)) as Answer;
 }
 
-function report(lane: string, sources: readonly string[], answers: readonly Answer[]): string {
-  const titles = [...new Set(answers.map(({ title }) => title))];
+function report(lane: SweepLane, sources: readonly string[], answers: readonly Answer[]): string {
+  const titles = TITLES[lane].map(({ title }) => title.name);
   const of = (source: string, title: string) =>
     answers.find((row) => row.source === source && row.title === title);
   const lines = [`${lane}: ${titles.length} titles`];
@@ -315,6 +320,10 @@ const jobs: { readonly id: string; readonly lane: SweepLane }[] = wanted.has(APP
       { id: APP, lane: "anime" },
     ]
   : SOURCES.filter(({ id, lane }) => wanted.size === 0 || wanted.has(id) || wanted.has(lane));
+if (!jobs.length) {
+  console.error("No matching providers");
+  process.exit(2);
+}
 const answers = new Map<(typeof jobs)[number], readonly Answer[]>();
 const queue = [...jobs];
 await Promise.all(
@@ -325,9 +334,20 @@ await Promise.all(
         stderr: "ignore",
       });
       const output = await new Response(child.stdout).text();
+      const rows = output.split("\n").flatMap((line) => readAnswer(line) ?? []);
+      const expected = TITLES[job.lane];
+      const seen = new Set(rows.filter((row) => row.source === job.id).map((row) => row.title));
+      if (
+        (await child.exited) !== 0 ||
+        rows.length !== expected.length ||
+        expected.some(({ title }) => !seen.has(title.name))
+      ) {
+        console.error("Incomplete playback run for " + job.id);
+        process.exitCode = 1;
+      }
       answers.set(
         job,
-        output.split("\n").flatMap((line) => readAnswer(line) ?? []),
+        rows.filter((row) => row.source === job.id),
       );
     }
   }),
@@ -336,11 +356,25 @@ for (const lane of ["series", "anime"] as const) {
   const ofLane = jobs.filter((job) => job.lane === lane);
   if (ofLane.length === 0) continue;
   const sources = ofLane.map(({ id }) => id);
-  console.log(
-    report(
-      lane,
-      sources,
-      ofLane.flatMap((job) => answers.get(job) ?? []),
-    ),
-  );
+  const rows = ofLane.flatMap((job) => answers.get(job) ?? []);
+  console.log(report(lane, sources, rows));
+  const titles = TITLES[lane].map(({ title }) => title);
+  const budget = startupWindow("balanced", "guided", 0);
+  if (!budget) throw new Error("No Balanced startup budget configured");
+  const limitMs = budget.until;
+  const scores = sweepScores(lane, sources, titles, rows, limitMs);
+  if (wanted.has(APP)) {
+    const started = scores[0]?.starts ?? 0;
+    console.log(lane + " automatic starts within budget: " + started + "/" + titles.length);
+    if (started !== titles.length) process.exitCode = 1;
+  } else {
+    const qualified = scores.filter((score) => score.qualified).map((score) => score.id);
+    console.log(
+      lane + " qualified within budget: " + qualified.length + " (" + qualified.join(", ") + ")",
+    );
+    if ((wanted.size === 0 || wanted.has(lane)) && qualified.length < FLOOR[lane]) {
+      console.error("Need " + FLOOR[lane] + " qualified " + lane + " providers.");
+      process.exitCode = 1;
+    }
+  }
 }

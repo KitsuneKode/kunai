@@ -6,8 +6,7 @@
  *
  * Four run at once. Anything that fails is tried again with less running beside
  * it, because a source that only loses a race for bandwidth is slow, not broken.
- * A full run exits 1 below the floor: ten sources that play, with enough in each
- * lane that losing one is never an outage.
+ * A full run requires ten distinct film/TV sources, ten anime sources and YouTube.
  */
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -66,7 +65,10 @@ try {
 
   const results = [...rows.values()];
   console.log(formatCheck(results));
-  const problems = wanted.size === 0 ? floorProblems(results) : [];
+  const lanes = (["series", "anime", "youtube"] as const).filter(
+    (lane) => wanted.size === 0 || wanted.has(lane),
+  );
+  const problems = floorProblems(results, lanes);
   for (const problem of problems) console.error(problem);
   process.exitCode = problems.length > 0 ? 1 : 0;
 } finally {
