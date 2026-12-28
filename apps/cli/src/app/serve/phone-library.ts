@@ -40,6 +40,7 @@ import type {
   PhoneHome,
   PhoneLane,
   PhoneMarks,
+  PhoneQueueItem,
   PhoneRow,
   PhoneSearch,
   PhoneTitle,
@@ -49,6 +50,9 @@ import type {
 const MAX_TITLES = 2_000;
 const ROW_LIMIT = 20;
 const WATCHED_LIMIT = 60;
+/** Must match the allowlist in `apps/iphone/src/host/Kunai.js`. */
+export const ALLOWED_TRAILER_URL =
+  /^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/|youtu\.be\/|(?:www\.)?dailymotion\.com\/|dai\.ly\/|(?:www\.)?vimeo\.com\/)/;
 const CAST_LIMIT = 12;
 const STALE_MS = 24 * 60 * 60_000;
 /** A film is in cinemas for about this long before it can be watched at home. */
@@ -385,6 +389,7 @@ export class PhoneLibrary {
       note: newTitleNote(title, this.now(), detail?.releaseDate),
       seasons,
       saved: this.container.listService.getWatchlist().some((item) => isListed(item, known)),
+      favorite: this.container.listService.getFavorites().some((item) => isListed(item, known)),
       finished:
         title.type === "movie" && this.lastOf(known).some((row) => isFinished(row))
           ? true
@@ -394,7 +399,10 @@ export class PhoneLibrary {
         role: role || undefined,
         photo: poster(photoUrl, "w185"),
       })),
-      trailer: detail?.trailerUrl?.startsWith("https://") ? detail.trailerUrl : undefined,
+      trailer:
+        detail?.trailerUrl && ALLOWED_TRAILER_URL.test(detail.trailerUrl)
+          ? detail.trailerUrl
+          : undefined,
       next: {
         ...next,
         resumeSeconds: this.resumeAt(known, next),
@@ -660,7 +668,61 @@ export class PhoneLibrary {
     signal: AbortSignal,
     limit = MAX_TITLES - WATCHED_LIMIT,
   ): Promise<readonly PhoneCard[]> {
-    const items = this.container.listService.getWatchlist().toReversed().slice(0, limit);
+    return this.resolveListCards(this.container.listService.getWatchlist(), signal, limit);
+  }
+
+  /** Favorites, newest first. */
+  async favoriteCards(
+    signal: AbortSignal,
+    limit = MAX_TITLES - WATCHED_LIMIT,
+  ): Promise<readonly PhoneCard[]> {
+    return this.resolveListCards(this.container.listService.getFavorites(), signal, limit);
+  }
+
+  localFavorites(limit = MAX_TITLES - WATCHED_LIMIT): readonly PhoneCard[] {
+    return this.container.listService
+      .getFavorites()
+      .toReversed()
+      .slice(0, limit)
+      .flatMap((item) => {
+        const found = this.fromList(item);
+        return found ? [this.cardOf(found.key, found.known)] : [];
+      });
+  }
+
+  /** Up Next items with their queue row ids for reordering and removal. */
+  queueItems(): readonly PhoneQueueItem[] {
+    return this.container.queueService
+      .getUnplayed()
+      .slice(0, ROW_LIMIT)
+      .flatMap((entry) => {
+        const found = this.fromList(entry);
+        if (!found) return [];
+        const { key, known } = found;
+        const number = entry.episode ?? entry.absoluteEpisode;
+        const episode =
+          known.title.type === "series" && number
+            ? { season: entry.season ?? 1, episode: number }
+            : undefined;
+        return [
+          {
+            id: entry.id,
+            card: {
+              ...this.cardOf(key, known),
+              detail: episode && seasonEpisodeCode(episode.season, episode.episode),
+              episode,
+            },
+          },
+        ];
+      });
+  }
+
+  private async resolveListCards(
+    rawItems: readonly ListItem[],
+    signal: AbortSignal,
+    limit: number,
+  ): Promise<readonly PhoneCard[]> {
+    const items = rawItems.toReversed().slice(0, limit);
     const cards = await Promise.all(
       items.map(async (item) => {
         const found = this.fromList(item);

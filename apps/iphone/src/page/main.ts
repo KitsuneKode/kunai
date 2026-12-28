@@ -8,7 +8,7 @@ import { openSqlite } from "./stand-ins/sqlite";
 const inside: PhoneInside = {
   player: () => import("hls.js"),
   playFile: async (...given) => (await import("./plain-file")).playFile(...given),
-  openOutside: (address) => void ask({ open: address }),
+  openOutside: (address) => ask({ open: address }).then(() => undefined),
 };
 
 /** The script around the page calls these by name. */

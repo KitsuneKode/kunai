@@ -1,0 +1,93 @@
+import { describe, expect, test } from "bun:test";
+
+import { ALLOWED_TRAILER_URL } from "@/app/serve/phone-library";
+
+describe("phone bug regressions", () => {
+  test("trailer URL allowlist matches supported hosts only", () => {
+    for (const ok of [
+      "https://www.youtube.com/watch?v=abc",
+      "https://m.youtube.com/watch?v=abc",
+      "https://youtu.be/abc",
+      "https://www.dailymotion.com/video/x1",
+      "https://dai.ly/x1",
+      "https://vimeo.com/123",
+    ]) {
+      expect(ALLOWED_TRAILER_URL.test(ok)).toBe(true);
+    }
+    for (const bad of [
+      "http://www.youtube.com/watch?v=abc",
+      "https://evil.example/trailer",
+      "javascript:alert(1)",
+    ]) {
+      expect(ALLOWED_TRAILER_URL.test(bad)).toBe(false);
+    }
+  });
+
+  test("subtitle blob addresses created on iPhone are revoked on releaseTracks", async () => {
+    const created: string[] = [];
+    const revoked: string[] = [];
+    const prevCreate = URL.createObjectURL;
+    const prevRevoke = URL.revokeObjectURL;
+    const prevLocation = (globalThis as { location?: unknown }).location;
+    const prevInside = (globalThis as { KunaiInside?: unknown }).KunaiInside;
+    const prevFetch = globalThis.fetch;
+    const prevVideo = (globalThis as { HTMLVideoElement?: unknown }).HTMLVideoElement;
+    URL.createObjectURL = () => {
+      const url = `blob:test/${created.length + 1}` as const;
+      created.push(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      revoked.push(url);
+    };
+    Object.assign(globalThis, {
+      location: { origin: "https://kunai.invalid" },
+      KunaiInside: {},
+      HTMLVideoElement: function HTMLVideoElement() {},
+      fetch: async () => new Response("WEBVTT\n\n"),
+    });
+    try {
+      const stream = await import("@/app/serve/web/stream.js");
+      const track = {
+        src: "",
+        isConnected: true,
+        parentElement: null,
+        previousElementSibling: null,
+      };
+      await stream.loadTrack(track as never, "/s/1/0");
+      expect(created).toEqual(["blob:test/1"]);
+      expect(track.src).toBe("blob:test/1");
+      stream.releaseTracks();
+      expect(revoked).toEqual(["blob:test/1"]);
+    } finally {
+      URL.createObjectURL = prevCreate;
+      URL.revokeObjectURL = prevRevoke;
+      Object.assign(globalThis, {
+        location: prevLocation,
+        KunaiInside: prevInside,
+        HTMLVideoElement: prevVideo,
+        fetch: prevFetch,
+      });
+    }
+  });
+
+  test("iPhone trailer URL regex matches the server allowlist", async () => {
+    const host = await Bun.file(
+      new URL("../../../../../iphone/src/host/Kunai.js", import.meta.url),
+    ).text();
+    expect(host).toContain(ALLOWED_TRAILER_URL.source);
+  });
+
+  test("Android MediaSession handles skip to next and previous", async () => {
+    const java = await Bun.file(
+      new URL(
+        "../../../../../android/src/in/kitsunekode/kunai/PlaybackService.java",
+        import.meta.url,
+      ),
+    ).text();
+    expect(java).toContain("onSkipToPrevious()");
+    expect(java).toContain("onSkipToNext()");
+    expect(java).toContain("ACTION_SKIP_TO_PREVIOUS");
+    expect(java).toContain("ACTION_SKIP_TO_NEXT");
+  });
+});

@@ -98,6 +98,8 @@ const ICONS = {
   settings: "M4 8h9M17 8h3M4 16h3M11 16h9M15 5.5v5M9 13.5v5",
   filter: "M4 6h16M7 12h10M10 18h4",
   edit: "M4 20h4l10.5-10.5a2 2 0 0 0-4-4L4 16v4z",
+  up: "M6 15l6-6 6 6",
+  down: "M6 9l6 6 6-6",
 };
 
 /** @param {keyof typeof ICONS} name */

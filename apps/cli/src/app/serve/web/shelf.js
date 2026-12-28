@@ -1,7 +1,7 @@
 /**
- * My list, and everything that was watched.
+ * My list, Favorites, Up Next, and everything that was watched.
  *
- * @import { PhoneCard, PhoneShelf } from "../phone-types"
+ * @import { PhoneCard, PhoneQueueItem, PhoneShelf } from "../phone-types"
  */
 
 import { cardButton, grid } from "./cards.js";
@@ -63,6 +63,138 @@ function watchedCard(card) {
   return whole;
 }
 
+/** @param {PhoneQueueItem[]} items @param {HTMLElement} section */
+function drawQueue(items, section) {
+  if (items.length === 0) {
+    section.remove();
+    return;
+  }
+  const note = h("p", { class: "bad small", role: "alert", hidden: true });
+  const order = items.map((item) => item.id);
+  /** @param {Record<string, unknown>} payload */
+  const mutate = async (payload) => {
+    note.hidden = true;
+    try {
+      /** @type {{ queue: PhoneQueueItem[] }} */
+      const next = await ask("/api/queue", payload);
+      drawQueue(next.queue, section);
+    } catch (error) {
+      note.textContent = message(error);
+      note.hidden = false;
+    }
+  };
+  const clear = h(
+    "button",
+    {
+      class: "quiet",
+      type: "button",
+      click: () => {
+        const words = h("p", { class: "small", role: "status" }, "Remove everything from Up Next?");
+        sheet(
+          "Clear Up Next?",
+          h(
+            "div",
+            { class: "source" },
+            words,
+            h(
+              "button",
+              {
+                class: "go",
+                type: "button",
+                click: async () => {
+                  try {
+                    /** @type {{ queue: PhoneQueueItem[] }} */
+                    const next = await ask("/api/queue", { action: "clear", confirm: true });
+                    dismiss();
+                    drawQueue(next.queue, section);
+                  } catch (error) {
+                    words.classList.add("bad");
+                    words.textContent = message(error);
+                  }
+                },
+              },
+              "Clear Up Next",
+            ),
+            h("button", { class: "quiet", type: "button", click: dismiss }, "Keep"),
+          ),
+        );
+      },
+    },
+    "Clear Up Next",
+  );
+  section.replaceChildren(
+    h("div", { class: "section-head" }, h("h2", {}, "Up Next"), clear),
+    h(
+      "ol",
+      { class: "queue-list" },
+      ...items.map((item, index) => {
+        const move = (/** @type {number} */ delta) => {
+          const target = index + delta;
+          if (target < 0 || target >= order.length) return;
+          const nextOrder = [...order];
+          const current = nextOrder[index];
+          const swap = nextOrder[target];
+          if (!current || !swap) return;
+          nextOrder[index] = swap;
+          nextOrder[target] = current;
+          void mutate({ action: "reorder", order: nextOrder });
+        };
+        return h(
+          "li",
+          { class: "queue-row" },
+          h(
+            "button",
+            {
+              class: "queue-open",
+              type: "button",
+              click: () => go({ view: "title", key: item.card.key }),
+            },
+            h("strong", {}, item.card.title),
+            item.card.detail ? h("small", { class: "dim" }, item.card.detail) : null,
+          ),
+          h(
+            "div",
+            { class: "source-controls" },
+            h(
+              "button",
+              {
+                class: "step",
+                type: "button",
+                disabled: index === 0,
+                "aria-label": `Move ${item.card.title} up in Up Next`,
+                click: () => move(-1),
+              },
+              icon("up"),
+            ),
+            h(
+              "button",
+              {
+                class: "step",
+                type: "button",
+                disabled: index === items.length - 1,
+                "aria-label": `Move ${item.card.title} down in Up Next`,
+                click: () => move(1),
+              },
+              icon("down"),
+            ),
+            h(
+              "button",
+              {
+                class: "step queue-remove",
+                type: "button",
+                "aria-label": `Remove ${item.card.title} from Up Next`,
+                click: () => void mutate({ action: "remove", id: item.id }),
+              },
+              icon("failed"),
+            ),
+          ),
+        );
+      }),
+    ),
+    note,
+  );
+}
+
 /**
  * @param {HTMLElement} view
  * @param {AbortSignal} signal
@@ -76,8 +208,14 @@ export async function showShelf(view, signal) {
   );
   try {
     /** @type {PhoneShelf} */
-    const { saved, watched } = await ask("/api/shelf", undefined, signal);
+    const { saved, favorites = [], queue = [], watched } = await ask(
+      "/api/shelf",
+      undefined,
+      signal,
+    );
     if (signal.aborted) return;
+    const queueSection = h("section", { class: "row" });
+    if (queue.length > 0) drawQueue([...queue], queueSection);
     body.replaceChildren(
       saved.length > 0
         ? grid(saved)
@@ -86,6 +224,10 @@ export async function showShelf(view, signal) {
             () => go({ view: "search" }),
             "Find something",
           ),
+      ...(favorites.length > 0
+        ? [h("section", { class: "row" }, h("h2", {}, "Favorites"), grid(favorites))]
+        : []),
+      ...(queue.length > 0 ? [queueSection] : []),
       ...(watched.length > 0
         ? [
             h(

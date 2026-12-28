@@ -13,11 +13,21 @@ export const inside = "KunaiInside" in globalThis;
 export const app = /** @type {{ KunaiApp?: PhoneApp }} */ (/** @type {unknown} */ (window))
   .KunaiApp;
 
-/** A trailer is on another site, so it opens there. @param {string} address */
-export function openOutside(address) {
+/** A trailer is on another site, so it opens there. @param {string} address @returns {Promise<string | null>} */
+export async function openOutside(address) {
   const { KunaiInside } = /** @type {{ KunaiInside?: PhoneInside }} */ (globalThis);
-  if (KunaiInside) KunaiInside.openOutside(address);
-  else open(address, "_blank", "noopener");
+  if (!KunaiInside) {
+    open(address, "_blank", "noopener");
+    return null;
+  }
+  try {
+    await KunaiInside.openOutside(address);
+    return null;
+  } catch (error) {
+    return error instanceof Error && error.message
+      ? error.message
+      : "Could not open that link outside Kunai.";
+  }
 }
 
 const HOME = "kunai-home";
@@ -62,8 +72,13 @@ export async function ask(path, body, signal) {
     .json()
     .catch(() => ({ error: "Kunai sent something this page could not read." }));
   if (answer.ok) {
-    if (path === "/api/save") dispatchEvent(new Event("librarychange"));
-    if (path === "/api/watched" && body && "key" in body)
+    if (path === "/api/save" || path === "/api/favorite" || path === "/api/queue")
+      dispatchEvent(new Event("librarychange"));
+    if (
+      (path === "/api/watched" || path === "/api/watched-bulk" || path === "/api/watched-undo") &&
+      body &&
+      "key" in body
+    )
       dispatchEvent(new CustomEvent("librarychange", { detail: body.key }));
     return value;
   }

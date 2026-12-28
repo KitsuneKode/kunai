@@ -12,7 +12,8 @@ import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { playbackChoices } from "./settings.js";
 import { askedList, playbackPanel } from "./states.js";
 import { steady } from "./steady.js";
-import { canHelp, loadTrack, playInPieces, wantsPieces } from "./stream.js";
+import { createSleepTimer } from "./sleep.js";
+import { canHelp, loadTrack, playInPieces, releaseTracks, wantsPieces } from "./stream.js";
 import { app, art, ask, begin, cards, inside, listed, releaseSession, took } from "./talk.js";
 
 const REPORT_EVERY_MS = 10_000;
@@ -34,9 +35,32 @@ const playing = need("playing", HTMLElement);
 const episodes = need("episodes", HTMLElement);
 const skip = need("skip", HTMLElement);
 
+const sleep = createSleepTimer({
+  onExpire: () => {
+    clearInterval(countdown);
+    countdown = undefined;
+    video.pause();
+    if (now) now.wanted = false;
+    took("sleep timer paused playback");
+    drawPlaying();
+  },
+  onChange: () => {
+    if (now) drawPlaying();
+  },
+});
+
 function showOptions() {
   if (now?.play)
-    sheet("Playback options", playbackChoices(now.play, video, worked.get(now.key), pick, swap));
+    sheet(
+      "Playback options",
+      playbackChoices(now.play, video, worked.get(now.key), pick, swap, {
+        minutes: sleep.state.minutes,
+        stopAfterCurrent: sleep.state.stopAfterCurrent,
+        hasEpisodes: Boolean(now.ref),
+        setMinutes: (minutes) => sleep.setMinutes(minutes),
+        setStopAfterCurrent: (on) => sleep.setStopAfterCurrent(on),
+      }),
+    );
 }
 
 const refreshControls = controls(video, player, screen, showOptions, () => {
@@ -469,6 +493,7 @@ function unload() {
   screen.classList.remove("external");
   letGo();
   letGo = () => {};
+  releaseTracks();
   video.removeAttribute("src");
   video.replaceChildren();
   video.load();
@@ -592,6 +617,7 @@ function drawPlaying(trouble) {
   const { key, ref, play, near, resume, outside } = now;
   refreshControls(Boolean(near.after && play && !trouble));
   screen.classList.toggle("failed", Boolean(trouble));
+  const sleepLabel = sleep.label();
   playbackPanel(
     playing,
     now,
@@ -600,7 +626,12 @@ function drawPlaying(trouble) {
       retry: () => void start(key, ref, outside ? place() : resume),
       playOutside,
       options: showOptions,
-      notes: trouble ? [] : skipNote(key, near),
+      notes: trouble
+        ? []
+        : [
+            sleepLabel ? h("p", { class: "small dim", role: "status" }, sleepLabel) : "",
+            ...skipNote(key, near),
+          ],
     },
     trouble,
   );
@@ -649,6 +680,7 @@ export function close() {
   endWait();
   clearInterval(countdown);
   clearTimeout(looking);
+  sleep.reset();
   player.hidden = true;
   player.classList.remove("locked");
   uncover();
@@ -721,14 +753,21 @@ async function offerNext() {
     type: "button",
     click: () => void start(mine.key, next),
   });
+  const stopAfter = sleep.consumeStopAfterCurrent();
+  const shouldAutoNext = !stopAfter && Boolean((mine.outside ?? mine.play)?.autoNext);
   const label = () => {
-    button.textContent = (mine.outside ?? mine.play)?.autoNext
+    button.textContent = shouldAutoNext
       ? `Play ${code(next)} (${left})`
       : `Play ${code(next)}`;
   };
   label();
   playing.prepend(button);
-  if (!(mine.outside ?? mine.play)?.autoNext) return;
+  if (stopAfter) {
+    playing.prepend(
+      h("p", { class: "small dim", role: "status" }, "Stopped after this episode."),
+    );
+  }
+  if (!shouldAutoNext) return;
   countdown = setInterval(() => {
     left -= 1;
     label();

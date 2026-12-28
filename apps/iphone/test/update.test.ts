@@ -41,8 +41,18 @@ async function start(
     joinPath: (a: string, b: string) => `${a}/${b}`,
     fileExists: (path: string) => path === "/d/kunai" || kept.has(path),
     readString: (path: string) => kept.get(path),
+    read: (path: string) => {
+      const found = kept.get(path);
+      return found === undefined ? undefined : data(text(found));
+    },
     writeString: (path: string, value: string) => kept.set(path, value),
     write: (path: string, value: Kept) => kept.set(path, value.toRawString()),
+    move: (from: string, to: string) => {
+      const found = kept.get(from);
+      if (found === undefined) throw new Error(`missing ${from}`);
+      kept.set(to, found);
+      kept.delete(from);
+    },
     isFileStoredIniCloud: () => false,
   };
   const context = vm.createContext({
@@ -128,4 +138,130 @@ test("the script trusts the release key, and carries the check from this reposit
 test("a page that starts late is asked again until it answers", async () => {
   const { asked } = await start(site(5, "five"), undefined, ["not there yet", "nothing to ask"]);
   expect(asked).toEqual(["not there yet", "nothing to ask", "waits"]);
+});
+
+test("an interrupted update leaves the working files intact", async () => {
+  const first = await start(site(5, "five"));
+  const moved: string[] = [];
+  const kept = new Map(first.kept);
+  const files = {
+    documentsDirectory: () => "/d",
+    joinPath: (a: string, b: string) => `${a}/${b}`,
+    fileExists: (path: string) => path === "/d/kunai" || kept.has(path),
+    readString: (path: string) => kept.get(path),
+    read: (path: string) => {
+      const found = kept.get(path);
+      return found === undefined ? undefined : data(text(found));
+    },
+    writeString: (path: string, value: string) => kept.set(path, value),
+    write: (path: string, value: Kept) => {
+      if (path.endsWith("Kunai.js.new")) throw new Error("disk full");
+      kept.set(path, value.toRawString());
+    },
+    move: (from: string, to: string) => {
+      moved.push(`${from}->${to}`);
+      const found = kept.get(from);
+      if (found === undefined) throw new Error(`missing ${from}`);
+      kept.set(to, found);
+      kept.delete(from);
+    },
+    isFileStoredIniCloud: () => false,
+  };
+  const served: Record<string, string> = site(6, "six");
+  const context = vm.createContext({
+    config: { runsInWidget: false },
+    module: { filename: "/d/Kunai.js" },
+    FileManager: { local: () => files },
+    Data: {
+      fromBase64String: (value: string) => data(Uint8Array.fromBase64(value)),
+      fromString: (value: string) => data(text(value)),
+    },
+    Request: class {
+      response = { statusCode: 200 };
+      constructor(readonly url: string) {}
+      load() {
+        const found = served[this.url.split("/").at(-1) ?? ""];
+        if (found === undefined) this.response.statusCode = 404;
+        return Promise.resolve(data(text(found ?? "")));
+      }
+    },
+    WebView: class {
+      loadHTML = () => Promise.resolve();
+      present = () => new Promise((done) => setImmediate(done));
+      evaluateJavaScript = (code: string) =>
+        code.includes("kunai.next") ? new Promise(() => {}) : Promise.reject(new Error("closed"));
+    },
+    Timer: { schedule: (_: number, __: boolean, done: () => void) => done() },
+    Script: { complete: () => {} },
+  });
+  await vm.runInContext(`(async () => {${script}\n})()`, context);
+  expect(moved).toContain("/d/kunai/page.html.new->/d/kunai/page.html");
+  expect(kept.get("/d/Kunai.js")).toBe("// script 5");
+  expect(kept.get("/d/kunai/number.txt")).toBe("5");
+});
+
+test("iPhone allows supported trailer hosts and reports unsupported links", async () => {
+  const opened: string[] = [];
+  const replies: string[] = [];
+  const kept = new Map([["/d/kunai/page.html", "five"]]);
+  const questions = [
+    JSON.stringify({ id: 1, open: "https://youtu.be/abc" }),
+    JSON.stringify({ id: 2, open: "https://vimeo.com/123" }),
+    JSON.stringify({ id: 3, open: "https://m.youtube.com/watch?v=abc" }),
+    JSON.stringify({ id: 4, open: "https://evil.example/trailer" }),
+  ];
+  const files = {
+    documentsDirectory: () => "/d",
+    joinPath: (a: string, b: string) => `${a}/${b}`,
+    fileExists: (path: string) => path === "/d/kunai" || kept.has(path),
+    readString: (path: string) => kept.get(path),
+    read: (path: string) => {
+      const found = kept.get(path);
+      return found === undefined ? undefined : data(text(found));
+    },
+    writeString: (path: string, value: string) => kept.set(path, value),
+    write: (path: string, value: Kept) => kept.set(path, value.toRawString()),
+    move: (from: string, to: string) => {
+      kept.set(to, kept.get(from) ?? "");
+      kept.delete(from);
+    },
+    isFileStoredIniCloud: () => false,
+  };
+  const context = vm.createContext({
+    config: { runsInWidget: false },
+    module: { filename: "/d/Kunai.js" },
+    FileManager: { local: () => files },
+    Safari: { open: (url: string) => opened.push(url) },
+    Data: {
+      fromBase64String: (value: string) => data(Uint8Array.fromBase64(value)),
+      fromString: (value: string) => data(text(value)),
+    },
+    Request: class {
+      response = { statusCode: 404 };
+      load() {
+        return Promise.resolve(data(text("")));
+      }
+    },
+    WebView: class {
+      loadHTML = () => Promise.resolve();
+      present = () => new Promise((done) => setImmediate(done));
+      evaluateJavaScript = (code: string) => {
+        if (code.includes("kunai.next")) {
+          const next = questions.shift();
+          return next ? Promise.resolve(next) : new Promise(() => {});
+        }
+        replies.push(code);
+        return Promise.resolve(0);
+      };
+    },
+    Timer: { schedule: (_: number, __: boolean, done: () => void) => done() },
+    Script: { complete: () => {} },
+  });
+  await vm.runInContext(`(async () => {${script}\n})()`, context);
+  expect(opened).toEqual([
+    "https://youtu.be/abc",
+    "https://vimeo.com/123",
+    "https://m.youtube.com/watch?v=abc",
+  ]);
+  expect(replies.some((line) => line.includes("kunai.fail(4,"))).toBe(true);
 });

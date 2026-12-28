@@ -46,7 +46,15 @@ import { elsewhere, NO_GATEWAY } from "./phone-elsewhere";
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia, opensAlone } from "./phone-opens";
 import { type Place, quickestPlace } from "./phone-quickest";
-import { bestFirst, browserSources, spoken, whyNothing } from "./phone-sources";
+import {
+  bestFirst,
+  browserSources,
+  changeSources,
+  readSources,
+  resetSourceHealth,
+  spoken,
+  whyNothing,
+} from "./phone-sources";
 import { phoneSubtitles, toWebVtt } from "./phone-subtitles";
 import type {
   PhoneAsked,
@@ -126,7 +134,8 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
       | "quitNearEndThresholdMode"
       | "recoveryMode"
       | "startupPriority"
-    >;
+    > &
+    Partial<Pick<Container["config"], "update" | "save">>;
   readonly playbackResolveWork: {
     readonly resolve: (
       input: PlaybackResolveInput,
@@ -137,8 +146,11 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
     >;
   };
   /** What was found out about each source before, here. */
-  readonly providerHealth?: Pick<Container["providerHealth"], "get" | "set">;
-  readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible" | "getMetadata">;
+  readonly providerHealth?: Pick<Container["providerHealth"], "get" | "set"> &
+    Partial<Pick<Container["providerHealth"], "delete" | "deleteMany">>;
+  readonly endpointHealth?: Partial<Pick<Container["endpointHealth"], "deleteByProvider">>;
+  readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible" | "getMetadata"> &
+    Partial<Pick<Container["providerRegistry"], "getAllRegistered" | "setPriority">>;
   readonly diagnosticsService: Pick<Container["diagnosticsService"], "record">;
 };
 
@@ -358,6 +370,18 @@ export class PhonePlayback {
       .getCompatible(title, modeOf(known.lane))
       .map(({ metadata }) => metadata.id)
       .filter((id) => !isStremioAddonProviderId(id));
+  }
+
+  sources() {
+    return readSources(this.container);
+  }
+
+  changeSources(body: import("@kunai/types").JsonObject) {
+    return changeSources(this.container, body);
+  }
+
+  resetSources(body: import("@kunai/types").JsonObject) {
+    return resetSourceHealth(this.container, body);
   }
 
   /** Asks a source and then the next, the way Kunai does for mpv. */

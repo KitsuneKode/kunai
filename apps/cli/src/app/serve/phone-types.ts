@@ -141,6 +141,8 @@ export type PhoneTitle = {
   readonly seasons: readonly number[];
   /** Whether it is on My list. */
   readonly saved: boolean;
+  /** Whether it is marked as a favorite. */
+  readonly favorite?: boolean;
   /** Whether the whole film was watched. */
   readonly finished?: true;
   readonly cast: readonly PhonePerson[];
@@ -155,18 +157,40 @@ export type PhonePerson = {
   readonly photo?: string;
 };
 
+/** An item in Up Next that can be reordered or removed. */
+export type PhoneQueueItem = {
+  readonly id: string;
+  readonly card: PhoneCard;
+};
+
 /** What someone kept, and what they watched, newest first. */
 export type PhoneShelf = {
   readonly saved: readonly PhoneCard[];
+  readonly favorites?: readonly PhoneCard[];
+  readonly queue?: readonly PhoneQueueItem[];
   readonly watched: readonly PhoneCard[];
 };
 
+export type PhoneQuality = "best" | "2160p" | "1440p" | "1080p" | "720p" | "480p";
+export type PhoneAnimeTitle = "english" | "romaji" | "native" | "provider";
+
 export type PhoneSettings = {
   /** A language such as `en`, or `none`. */
-  readonly subtitles: string;
+  readonly movieSubtitles: string;
+  readonly seriesSubtitles: string;
+  readonly animeSubtitles: string;
+  /** `original`, `dub`, or a two-letter language code. */
+  readonly movieAudio: string;
+  readonly seriesAudio: string;
   readonly animeAudio: PhoneAudio;
+  readonly movieQuality: PhoneQuality;
+  readonly seriesQuality: PhoneQuality;
+  readonly animeQuality: PhoneQuality;
+  readonly animeTitlePreference: PhoneAnimeTitle;
   readonly autoNext: boolean;
   readonly skipIntro: boolean;
+  readonly skipRecap: boolean;
+  readonly skipCredits: boolean;
   readonly skipFillerEpisodes: boolean;
   readonly skipRecapEpisodes: boolean;
 };
@@ -274,6 +298,14 @@ export type PhoneTracks = {
   choose(index: number): boolean | Promise<boolean>;
 };
 
+/** A quality selector for adaptive streams played by hls.js. */
+export type PhoneQualityMenu = {
+  readonly levels: readonly { readonly index: number; readonly label: string }[];
+  /** `-1` means automatic selection. */
+  readonly selected: number;
+  choose(index: number): boolean;
+};
+
 /**
  * On an iPhone all of Kunai runs inside the page (`apps/iphone`), under this
  * name on `window`. A `<video>` or `<track>` cannot reach it there, `fetch` can.
@@ -291,7 +323,26 @@ export type PhoneInside = {
     register: (menu: PhoneTracks) => void,
   ) => Promise<() => void>;
   /** Opens a trailer outside Kunai. */
-  readonly openOutside: (address: string) => void;
+  readonly openOutside: (address: string) => void | Promise<void>;
+};
+
+export type PhoneSourceItem = {
+  readonly id: string;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly default: boolean;
+  readonly failing: boolean;
+  readonly status?: string;
+};
+
+export type PhoneSourcesLane = {
+  readonly lane: PhoneLane;
+  readonly label: string;
+  readonly items: readonly PhoneSourceItem[];
+};
+
+export type PhoneSources = {
+  readonly lanes: readonly PhoneSourcesLane[];
 };
 
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };

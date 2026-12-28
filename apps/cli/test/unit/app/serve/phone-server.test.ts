@@ -89,6 +89,7 @@ function harness(sourceResults: readonly PhoneAsked[] = []) {
         changed.push(["tick", title.name, ref, watched]);
       },
       forget: ({ title }) => changed.push(["forget", title.name]),
+      clearHistory: () => changed.push(["clear-history"]),
     },
     settings: {
       read: () => readSettings(config),
@@ -206,17 +207,23 @@ describe("after it connects", () => {
     ]);
   });
 
-  test("a setting is kept for every kind of title, and nonsense changes nothing", async () => {
+  test("a subtitle setting changes only its own kind, and nonsense changes nothing", async () => {
     const { ask, connect, settings } = harness();
     await connect();
-    const answer = await ask("/api/settings", { subtitles: "fr", animeAudio: "dub" });
-    expect(await answer.json()).toMatchObject({ subtitles: "fr", animeAudio: "dub" });
+    const answer = await ask("/api/settings", { movieSubtitles: "fr", animeAudio: "dub" });
+    expect(await answer.json()).toMatchObject({
+      movieSubtitles: "fr",
+      seriesSubtitles: DEFAULT_CONFIG.seriesLanguageProfile.subtitle,
+      animeSubtitles: DEFAULT_CONFIG.animeLanguageProfile.subtitle,
+      animeAudio: "dub",
+    });
     const { movieLanguageProfile, seriesLanguageProfile, animeLanguageProfile } = settings();
-    expect([movieLanguageProfile, seriesLanguageProfile].map(({ subtitle }) => subtitle)).toEqual([
-      "fr",
-      "fr",
-    ]);
-    expect(animeLanguageProfile).toMatchObject({ subtitle: "fr", audio: "dub" });
+    expect(movieLanguageProfile.subtitle).toBe("fr");
+    expect(seriesLanguageProfile.subtitle).toBe(DEFAULT_CONFIG.seriesLanguageProfile.subtitle);
+    expect(animeLanguageProfile).toMatchObject({
+      subtitle: DEFAULT_CONFIG.animeLanguageProfile.subtitle,
+      audio: "dub",
+    });
     for (const on of [true, false]) {
       const change = { skipFillerEpisodes: on, skipRecapEpisodes: on };
       expect(await (await ask("/api/settings", change)).json()).toMatchObject(change);
@@ -224,13 +231,63 @@ describe("after it connects", () => {
     }
     const before = settings();
     for (const [name, value] of [
-      ["subtitles", "../x"],
+      ["subtitles", "fr"],
+      ["movieSubtitles", "../x"],
+      ["seriesSubtitles", "123"],
+      ["animeSubtitles", "english"],
       ["animeAudio", "loud"],
       ["autoNext", "on"],
       ["skipFillerEpisodes", 1],
     ] as const)
       expect((await ask("/api/settings", { [name]: value })).status).toBe(400);
     expect(settings()).toEqual(before);
+  });
+
+  test("quality, audio, skip recap/credits, anime titles and clear history validate strictly", async () => {
+    const { ask, connect, settings, changed } = harness();
+    await connect();
+    const ok = await ask("/api/settings", {
+      movieQuality: "720p",
+      seriesQuality: "1080p",
+      animeQuality: "480p",
+      movieAudio: "es",
+      seriesAudio: "dub",
+      animeTitlePreference: "romaji",
+      skipRecap: true,
+      skipCredits: true,
+    });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({
+      movieQuality: "720p",
+      seriesQuality: "1080p",
+      animeQuality: "480p",
+      movieAudio: "es",
+      seriesAudio: "dub",
+      animeTitlePreference: "romaji",
+      skipRecap: true,
+      skipCredits: true,
+    });
+    expect(settings().movieLanguageProfile).toMatchObject({ quality: "720p", audio: "es" });
+    expect(settings().seriesLanguageProfile).toMatchObject({ quality: "1080p", audio: "dub" });
+    expect(settings().animeLanguageProfile.quality).toBe("480p");
+    expect(settings().animeTitlePreference).toBe("romaji");
+    const before = settings();
+    for (const [name, value] of [
+      ["movieQuality", "8k"],
+      ["seriesQuality", "auto"],
+      ["animeQuality", 1080],
+      ["movieAudio", "english"],
+      ["seriesAudio", "../bad"],
+      ["animeTitlePreference", "klingon"],
+      ["skipRecap", "yes"],
+      ["skipCredits", 1],
+    ] as const)
+      expect((await ask("/api/settings", { [name]: value })).status).toBe(400);
+    expect(settings()).toEqual(before);
+    expect((await ask("/api/clear-history", {})).status).toBe(400);
+    expect(changed).toEqual([]);
+    expect((await ask("/api/clear-history", { confirm: true })).status).toBe(200);
+    expect(changed).toEqual([["clear-history"]]);
   });
 
   test("a failure does not show the phone what broke inside", async () => {

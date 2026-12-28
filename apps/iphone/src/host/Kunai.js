@@ -25,10 +25,15 @@ const CLOSING_MS = 4_000;
 
 if (!files.fileExists(folder)) files.createDirectory(folder, true);
 
-/** Puts the new copy beside the old one first, so closing half-way never costs the history. */
+/** Puts the new copy beside the old one first, so closing half-way never costs the file. */
+function replace(manager, path, data) {
+  const next = `${path}.new`;
+  manager.write(next, data);
+  manager.move(next, path);
+}
+
 function keep(name, data) {
-  files.write(at(`${name}.new`), data);
-  files.move(at(`${name}.new`), at(name));
+  replace(files, at(name), data);
 }
 
 function kept(name) {
@@ -77,10 +82,10 @@ async function update() {
   const [page, script] = [await download("page.html"), await download("Kunai.js")];
   if (check.digest(bytes(page)) !== pageHash || check.digest(bytes(script)) !== scriptHash)
     throw new Error("Kunai did not arrive whole. Open it again in a few minutes.");
-  files.write(at("page.html"), page);
+  keep("page.html", page);
   const own = files.isFileStoredIniCloud(module.filename) ? FileManager.iCloud() : files;
-  own.write(module.filename, script);
-  files.writeString(at("number.txt"), String(number));
+  replace(own, module.filename, script);
+  keep("number.txt", Data.fromString(String(number)));
 }
 
 /** Text that stays readable on any poster. */
@@ -151,8 +156,12 @@ async function answer(question) {
     if (fetch) return await fetchFor(id, fetch);
     if (open) {
       // Only trailers. A page must not get to open any other app.
-      if (!/^https:\/\/(?:www\.)?(?:youtube|dailymotion)\.com\//.test(open))
-        throw new Error("not a trailer");
+      if (
+        !/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/|youtu\.be\/|(?:www\.)?dailymotion\.com\/|dai\.ly\/|(?:www\.)?vimeo\.com\/)/.test(
+          open,
+        )
+      )
+        throw new Error("That trailer link is not from a supported site.");
       Safari.open(open);
       return await say(`kunai.reply(${id}, 200, "", {}, "")`);
     }
@@ -187,8 +196,8 @@ async function listen() {
 }
 
 async function run() {
-  if (!files.fileExists(at("page.html"))) await update();
-  await view.loadHTML(files.readString(at("page.html")), "https://kunai.invalid/");
+  if (!files.fileExists(at("page.html")) && !files.fileExists(at("page.html.new"))) await update();
+  await view.loadHTML(kept("page.html").toRawString(), "https://kunai.invalid/");
   void listen();
   await view.present(true);
   // What was playing, and the place in it, still have to be written down.
