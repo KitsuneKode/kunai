@@ -1,6 +1,7 @@
 import type { CoreProviderModule } from "@kunai/core";
 import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
 
+import { readBoundedTextBody } from "../shared/bounded-text-body";
 import { resolveTmdbCatalogId } from "../shared/catalog-id";
 import {
   readPlaybackMaster,
@@ -72,10 +73,39 @@ function safeHttpsUrl(raw: string | undefined, base?: string): string | undefine
 }
 
 export function extractVumetoSessionToken(html: string): string | undefined {
-  const match =
-    /<meta\s+[^>]*name="vumeto-session"[^>]*content="([A-Za-z0-9._~+/=-]{16,256})"/i.exec(html) ??
-    /<meta\s+[^>]*content="([A-Za-z0-9._~+/=-]{16,256})"[^>]*name="vumeto-session"/i.exec(html);
-  return match?.[1];
+  // A tag cannot span another '<'. Sticky matches consume one complete
+  // attribute at the cursor, so neither attribute order needs a prefix search.
+  const field = /\s+([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/y;
+  const end = /\s*\/?>/y;
+  tags: for (const [tag] of html.matchAll(/<meta(?=\s)[^<>]*>/gi)) {
+    let cursor = 5;
+    let name: string | undefined;
+    let content: string | undefined;
+    for (;;) {
+      field.lastIndex = cursor;
+      const attr = field.exec(tag);
+      if (!attr) break;
+      cursor = field.lastIndex;
+      const key = attr[1]?.toLowerCase();
+      const value = attr[2] ?? attr[3] ?? attr[4] ?? "";
+      if (key === "name") {
+        if (name !== undefined) continue tags;
+        name = value;
+      } else if (key === "content") {
+        if (content !== undefined) continue tags;
+        content = value;
+      }
+    }
+    end.lastIndex = cursor;
+    if (
+      end.test(tag) &&
+      name?.toLowerCase() === "vumeto-session" &&
+      content &&
+      /^[A-Za-z0-9._~+/=-]{16,256}$/.test(content)
+    )
+      return content;
+  }
+  return undefined;
 }
 
 function embedPathFor(
@@ -140,15 +170,15 @@ async function fetchPayload(
   const paths = embedPathFor(input, tmdbId);
   if (!paths) return null;
 
-  const embedHtml = await (
-    await getEmbed(context, paths.embedUrl, "embed", {
-      headers: {
-        Accept: "text/html",
-        Referer: `${VUMETO_SITE_ORIGIN}/`,
-        "User-Agent": CHROME_137_USER_AGENT,
-      },
-    })
-  ).text();
+  const embed = await getEmbed(context, paths.embedUrl, "embed", {
+    headers: {
+      Accept: "text/html",
+      Referer: `${VUMETO_SITE_ORIGIN}/`,
+      "User-Agent": CHROME_137_USER_AGENT,
+    },
+  });
+  const embedHtml = await readBoundedTextBody(embed.body, undefined, context.signal);
+  if (!embedHtml) return null;
   const sessionToken = extractVumetoSessionToken(embedHtml);
   if (!sessionToken) return null;
 

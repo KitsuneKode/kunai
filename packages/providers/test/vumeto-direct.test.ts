@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
 
+import { MAX_PROBE_BODY_BYTES } from "../src/shared/bounded-text-body";
 import { extractVumetoSessionToken, vumetoProviderModule } from "../src/vumeto/direct";
 const fixture = {
   sources: [
@@ -82,6 +83,61 @@ describe("Vumeto direct resolver", () => {
   test("extracts session token from meta tag", () => {
     expect(extractVumetoSessionToken(EMBED_HTML)).toBe("redacted-session-token-1234");
     expect(extractVumetoSessionToken("<html></html>")).toBeUndefined();
+  });
+
+  test("reads either attribute order without mistaking unrelated attributes for the session", () => {
+    const content = 'content="redacted-session-token-1234"';
+    const name = 'name="vumeto-session"';
+    expect(
+      extractVumetoSessionToken("<META " + content + ' data-version="1" ' + name + " />"),
+    ).toBe("redacted-session-token-1234");
+    expect(
+      extractVumetoSessionToken(
+        "<meta NAME = 'vumeto-session' CONTENT = 'redacted-session-token-1234'>",
+      ),
+    ).toBe("redacted-session-token-1234");
+    for (const html of [
+      "<meta data-" + name + " " + content + ">",
+      "<meta " + name + " data-" + content + ">",
+      "<meta " + name + "><meta " + content + ">",
+      "<meta title='" + name + "' " + content + ">",
+      "<meta " + name + " " + content,
+      "<meta " + name + " " + name + " " + content + ">",
+    ])
+      expect(extractVumetoSessionToken(html)).toBeUndefined();
+  });
+
+  test("skips malformed metadata with long spaces or repeated fields in either order", () => {
+    for (const fields of [
+      " ".repeat(100_000),
+      ' name="vumeto-session"'.repeat(10_000),
+      ' content="redacted-session-token-1234"'.repeat(10_000),
+    ]) {
+      expect(extractVumetoSessionToken("<meta " + fields + ">" + EMBED_HTML)).toBe(
+        "redacted-session-token-1234",
+      );
+    }
+    expect(extractVumetoSessionToken("<meta ".repeat(10_000))).toBeUndefined();
+  });
+
+  test("does not forward an invalid token or a token from an oversized page", async () => {
+    const calls: string[] = [];
+    const result = await vumetoProviderModule.resolve(
+      MOVIE_INPUT,
+      contextWith((url) => {
+        calls.push(new URL(url).pathname);
+        if (url.includes("/embed/"))
+          return new Response(EMBED_HTML + " ".repeat(MAX_PROBE_BODY_BYTES));
+        return undefined;
+      }),
+    );
+    expect(calls).toHaveLength(1);
+    expect(result.status).toBe("exhausted");
+    for (const value of ["short", "a".repeat(257), "not a valid session value"]) {
+      expect(
+        extractVumetoSessionToken(EMBED_HTML.replace("redacted-session-token-1234", value)),
+      ).toBeUndefined();
+    }
   });
 
   test("resolves movie HLS with normalized ISO audio/subtitle codes and PNG-labeled TS segments", async () => {
