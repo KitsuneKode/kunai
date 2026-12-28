@@ -4,13 +4,8 @@ import { companionMode } from "@/app-shell/companion-policy";
 import { recordKeystroke, recordRender } from "@/app-shell/diagnostics/render-trace";
 import { useDwellPrefetch } from "@/app-shell/hooks/use-dwell-prefetch";
 import { useSettledValue } from "@/app-shell/hooks/use-settled-value";
-import { useLineEditor } from "@/app-shell/line-editor";
-import { defaultPaletteSelectionIndex } from "@/app-shell/palette-ranking";
 import { useRootContentSuspended } from "@/app-shell/RootContentSuspension";
 import { requestAppShutdown } from "@/app/session/shutdown-request";
-import { matchLocalTitles, type LocalTitleEntry } from "@/domain/palette/local-title-index";
-import { filterWordsFor } from "@/domain/search/filter-catalog";
-import { normalizeFilterState, type FilterState } from "@/domain/search/SearchIntent";
 import type { ScoredSuggestion } from "@/domain/search/suggestion-engine";
 import type { SearchResult } from "@/domain/types";
 import { addSearchQuery } from "@/services/persistence/search-history";
@@ -29,11 +24,7 @@ import { resolveBrowseDestinationLabel, setBrowseDestinationLabel } from "./brow
 import {
   mergeBrowseQuery,
   nextBrowseEscFilterLayer,
-  removeFilterWordFromState,
-  serializeFilterStateQuery,
-  shouldResearchAfterFilterChange,
   splitBrowseQuery,
-  type StructuredFilterChip,
 } from "./browse-filter-chips";
 import {
   hasBrowseResultFilters,
@@ -60,7 +51,9 @@ import type { BrowseShellProps } from "./browse-shell-props";
 import { formatBrowseShellError } from "./browse-shell-view";
 import { momentForBrowseEmpty } from "./companion-moment";
 import { CompanionHost } from "./CompanionHost";
-import { FilterPanel, filterLaneForMode, type FilterPanelOutcome } from "./filter-panel";
+import { ActiveFiltersStrip, FilterPanel, filterLaneForMode } from "./filter-panel";
+import { useBrowseCommandPalette, type BrowsePaletteRow } from "./hooks/use-browse-command-palette";
+import { useBrowseFilterState } from "./hooks/use-browse-filter-state";
 import { useFlashMessage } from "./hooks/use-flash-message";
 import { useHiddenTitles } from "./hooks/use-hidden-titles";
 import { useHomeRequest } from "./hooks/use-home-request";
@@ -77,13 +70,6 @@ import {
   subscribeNotificationDetails,
   takeNotificationDetailsItem,
 } from "./root-overlay-bridge";
-import {
-  getCommandAutocompleteTarget,
-  getCommandMatches,
-  movePaletteSelection,
-  paletteSelectableCount,
-  resolveHighlightedPaletteRow,
-} from "./shell-command-model";
 import { CommandPalette } from "./shell-command-ui";
 import { InputField } from "./shell-frame";
 import { ResizeBlocker } from "./shell-primitives";
@@ -132,7 +118,6 @@ import { useDebouncedViewportPolicy } from "./use-viewport-policy";
 export type { BrowseQueryDraft, DetailsSheetLocalContext } from "./browse-shell-props";
 
 const NO_STEPS: readonly BrowseNextStep[] = [];
-const EMPTY_TITLE_ENTRIES: readonly LocalTitleEntry[] = [];
 const UNKNOWN_CAUSE = "Try fewer words.";
 const OUTAGE = /not answer/u;
 
@@ -153,6 +138,7 @@ export function BrowseShell<T>({
   startupPicks,
   searchOnOpen,
   initialFiltersOpen,
+  initialNotice,
   onFiltersEvent,
   placeholder,
   commands: baseCommands,
@@ -197,70 +183,35 @@ export function BrowseShell<T>({
   const viewport = useDebouncedViewportPolicy("browse", {
     zen: settings?.zenMode,
   });
-  const [initialSplit] = useState(() => splitBrowseQuery(queryDraft?.value ?? initialQuery ?? ""));
-  const [textDraft, setTextDraftState] = useState(initialSplit.text);
-  const [activeFilters, setActiveFiltersState] = useState<FilterState>(initialSplit.filters);
-  const [filterPanelOpen, setFilterPanelOpen] = useState(Boolean(initialFiltersOpen));
-  // Enter and Backspace have to see keys that arrived before React painted them.
-  const textDraftRef = useRef(textDraft);
-  const activeFiltersRef = useRef(activeFilters);
-  const syncQueryDraft = useCallback(
-    (nextText: string, nextFilters: FilterState) => {
-      if (queryDraft) {
-        queryDraft.value = mergeBrowseQuery(nextText, nextFilters).fullQuery;
-      }
-    },
-    [queryDraft],
-  );
-  const setTextDraft = useCallback(
-    (nextText: string) => {
-      textDraftRef.current = nextText;
-      setTextDraftState(nextText);
-      syncQueryDraft(nextText, activeFiltersRef.current);
-    },
-    [syncQueryDraft],
-  );
-  const setSplitQuery = useCallback(
-    (nextFullQuery: string) => {
-      const split = splitBrowseQuery(nextFullQuery);
-      textDraftRef.current = split.text;
-      activeFiltersRef.current = split.filters;
-      setTextDraftState(split.text);
-      setActiveFiltersState(split.filters);
-      if (queryDraft) queryDraft.value = nextFullQuery;
-    },
-    [queryDraft],
-  );
+  const runSearchRef = useRef<(queryOverride?: string) => Promise<void>>(async () => {});
+  const clearResultsRef = useRef<() => void>(() => {});
+  const onNarrowAppliedRef = useRef<(text: string, focus: "list" | "query") => void>(() => {});
+  const commandsRef = useRef(offlineCommands);
+  const activatePaletteRowRef = useRef<(row: BrowsePaletteRow) => void>(() => {});
   // A favourite toggle changes a row Browse only reads through `isFavorite`, so
   // it has to ask for the frame itself.
   const [, setFavoriteTick] = useState(0);
-  const [commandMode, setCommandModeState] = useState(false);
-  const commandModeRef = useRef(false);
-  const setCommandMode = useCallback((next: boolean) => {
-    commandModeRef.current = next;
-    setCommandModeState(next);
-  }, []);
-  const [commandInput, setCommandInput] = useState("");
-  const [highlightedCommandIndex, setHighlightedCommandIndex] = useState(0);
-  const [titleEntries, setTitleEntries] = useState<readonly LocalTitleEntry[]>([]);
-  const titleMatches = useMemo(
-    () => matchLocalTitles(titleEntries, commandInput),
-    [titleEntries, commandInput],
-  );
   const [actionFeedback, flashActionFeedback] = useFlashMessage();
-  const commandEditor = useLineEditor({
-    value: commandInput,
-    onChange: (nextValue) => {
-      setCommandInput(nextValue);
-      setHighlightedCommandIndex(
-        defaultPaletteSelectionIndex(
-          nextValue,
-          commands,
-          matchLocalTitles(titleEntries, nextValue),
-          catalogSearchOptions,
-        ),
-      );
-    },
+  const {
+    commandMode,
+    commandModeRef,
+    commandInput,
+    commandCursor,
+    highlightedCommandIndex,
+    setHighlightedCommandIndex,
+    titleMatches,
+    openPalette,
+    closePalette,
+    dismissPalette,
+    setCommandMode,
+    setCommandInput,
+    activateAt: activateBrowsePalette,
+    handlePaletteKey,
+  } = useBrowseCommandPalette({
+    commandsRef,
+    catalogSearchOptions,
+    localTitles,
+    onActivateRow: useCallback((row: BrowsePaletteRow) => activatePaletteRowRef.current(row), []),
   });
   const [options, setOptions] = useState<readonly BrowseShellOption<T>[]>(initialResults ?? []);
   const [selectedIndex, setSelectedIndex] = useState(initialSelectedIndex ?? 0);
@@ -376,16 +327,6 @@ export function BrowseShell<T>({
     () => filterBrowseOptionsByResultFilter(openOptions, resultFilter),
     [openOptions, resultFilter],
   );
-  const mergedQuery = useMemo(
-    () => mergeBrowseQuery(textDraft, activeFilters),
-    [textDraft, activeFilters],
-  );
-  const fullQuery = mergedQuery.fullQuery;
-  const effectiveFilterState = mergedQuery.state;
-  const structuredFilterChips = useMemo(
-    () => filterWordsFor(effectiveFilterState),
-    [effectiveFilterState],
-  );
   const clearResults = useCallback(() => {
     setOptions([]);
     setSelectedIndex(0);
@@ -399,38 +340,41 @@ export function BrowseShell<T>({
     setFilterModeOpen(false);
     setFocusZone("query");
   }, []);
-
-  const closePalette = () => {
-    setCommandMode(false);
-    setCommandInput("");
-    setHighlightedCommandIndex(0);
-  };
-  const commandsRef = useRef(offlineCommands);
-  // Snapshot title entries once per open — the matcher stays a pure in-memory
-  // index against this list, so a keystroke never hits storage.
-  const openPalette = useCallback(
-    (initialCommandInput?: string) => {
-      const entries = localTitles?.() ?? EMPTY_TITLE_ENTRIES;
-      const nextCommandInput = initialCommandInput ?? commandEditor.getValue();
-      setTitleEntries(entries);
-      // Flip synchronously before React commits `commandMode`: Ink delivers
-      // every useInput handler on the same tick, so rapid keystrokes after `/`
-      // would otherwise leak into the still-focused search InputField.
-      setCommandMode(true);
-      if (initialCommandInput !== undefined) {
-        commandEditor.setValue(initialCommandInput);
-      }
-      setHighlightedCommandIndex(
-        defaultPaletteSelectionIndex(
-          nextCommandInput,
-          commandsRef.current,
-          matchLocalTitles(entries, nextCommandInput),
-          catalogSearchOptions,
-        ),
-      );
-    },
-    [catalogSearchOptions, commandEditor, localTitles, setCommandMode],
-  );
+  const {
+    textDraft,
+    textDraftRef,
+    activeFiltersRef,
+    fullQuery,
+    effectiveFilterState,
+    structuredFilterChips,
+    filterPanelOpen,
+    setFilterPanelOpen,
+    browseNotice,
+    setBrowseNotice,
+    setTextDraft,
+    setSplitQuery,
+    removeFilterChip,
+    clearAllActiveFilters,
+    handleQuerySubmit,
+    handleFilterPanelClose,
+  } = useBrowseFilterState({
+    initialQuery,
+    queryDraft,
+    initialFiltersOpen,
+    initialNotice,
+    onFiltersEvent,
+    onResolve,
+    searchState,
+    lastSearchedQuery,
+    optionsCount: options.length,
+    openOptions,
+    runSearch: useCallback((queryOverride?: string) => runSearchRef.current(queryOverride), []),
+    clearResults: useCallback(() => clearResultsRef.current(), []),
+    onNarrowApplied: useCallback(
+      (text: string, focus: "list" | "query") => onNarrowAppliedRef.current(text, focus),
+      [],
+    ),
+  });
 
   const page = useTitlePage<T>({
     mode,
@@ -464,6 +408,7 @@ export function BrowseShell<T>({
 
   const updateQuery = useCallback(
     (nextValue: string) => {
+      setBrowseNotice(null);
       const normalized = normalizeBrowseCommandInput(nextValue);
       setTextDraft(normalized.value);
       // A new draft invalidates the band highlight — never the dismissal.
@@ -475,7 +420,7 @@ export function BrowseShell<T>({
       // fire a discovery reload or move focus. Restoring trending is deliberate
       // and lives on the Esc ladder (query → clear text, results → clearResults).
     },
-    [openPalette, setTextDraft, resetBand],
+    [openPalette, setBrowseNotice, setTextDraft, resetBand],
   );
 
   /** Clears the list and says what is coming. Late answers fail `isCurrent`. */
@@ -564,84 +509,16 @@ export function BrowseShell<T>({
         if (isCurrent()) failList(error instanceof Error ? error : new Error(String(error)));
       }
     },
-    [mode, fullQuery, onSearch, beginList, showList, failList, setTextDraft],
+    [activeFiltersRef, mode, fullQuery, onSearch, beginList, showList, failList, setTextDraft],
   );
-
-  const removeFilterChip = useCallback(
-    (chip: StructuredFilterChip) => {
-      const liveMerged = mergeBrowseQuery(textDraftRef.current, activeFiltersRef.current);
-      const nextState = removeFilterWordFromState(liveMerged.state, chip);
-      const nextText = nextState.query;
-      const nextFilters = normalizeFilterState({ ...nextState, query: "" });
-      const nextFull = serializeFilterStateQuery(nextState);
-      textDraftRef.current = nextText;
-      activeFiltersRef.current = nextFilters;
-      setTextDraftState(nextText);
-      setActiveFiltersState(nextFilters);
-      if (queryDraft) queryDraft.value = nextFull;
-      onFiltersEvent?.({ applied: true, query: nextFull });
-      if (
-        shouldResearchAfterFilterChange({ searchState, lastSearchedQuery, nextQuery: nextFull })
-      ) {
-        void runSearch(nextFull);
-      } else if (nextFull.trim().length === 0 && (options.length > 0 || searchState !== "idle")) {
-        clearResults();
-      }
-    },
-    [
-      clearResults,
-      lastSearchedQuery,
-      onFiltersEvent,
-      options.length,
-      queryDraft,
-      runSearch,
-      searchState,
-    ],
-  );
-
-  const clearAllActiveFilters = useCallback(() => {
-    const liveMerged = mergeBrowseQuery(textDraftRef.current, activeFiltersRef.current);
-    const nextText = liveMerged.state.query;
-    const emptyFilters = normalizeFilterState({});
-    textDraftRef.current = nextText;
-    activeFiltersRef.current = emptyFilters;
-    setTextDraftState(nextText);
-    setActiveFiltersState(emptyFilters);
-    if (queryDraft) queryDraft.value = nextText;
-    onFiltersEvent?.({ applied: true, query: nextText });
-    if (shouldResearchAfterFilterChange({ searchState, lastSearchedQuery, nextQuery: nextText })) {
-      void runSearch(nextText);
-    } else if (nextText.trim().length === 0 && (options.length > 0 || searchState !== "idle")) {
-      clearResults();
-    }
-  }, [
-    clearResults,
-    lastSearchedQuery,
-    onFiltersEvent,
-    options.length,
-    queryDraft,
-    runSearch,
-    searchState,
-  ]);
-
-  const handleQuerySubmit = useCallback(
-    (submittedText: string) => {
-      // Query zone Enter always searches — never plays the highlighted companion
-      // row. List/idle own play/act via their own Enter handlers.
-      const liveMerged = mergeBrowseQuery(submittedText, activeFiltersRef.current);
-      if (liveMerged.hasTypedTokens) {
-        const nextText = liveMerged.state.query;
-        const nextFilters = normalizeFilterState({ ...liveMerged.state, query: "" });
-        textDraftRef.current = nextText;
-        activeFiltersRef.current = nextFilters;
-        setTextDraftState(nextText);
-        setActiveFiltersState(nextFilters);
-        if (queryDraft) queryDraft.value = liveMerged.fullQuery;
-      }
-      void runSearch(liveMerged.fullQuery);
-    },
-    [queryDraft, runSearch],
-  );
+  runSearchRef.current = runSearch;
+  clearResultsRef.current = clearResults;
+  onNarrowAppliedRef.current = (text, focus) => {
+    setResultFilter(text);
+    setFilterModeOpen(true);
+    setSelectedIndex(0);
+    setFocusZone(focus);
+  };
 
   const loadDiscovery = async () => {
     if (!onLoadDiscovery) return;
@@ -752,59 +629,14 @@ export function BrowseShell<T>({
     setHighlightedCommandIndex(0);
     if (details) closeDetails();
     setFilterPanelOpen(true);
-  }, [closeDetails, details, setCommandMode]);
-
-  const handleFilterPanelClose = useCallback(
-    (outcome: FilterPanelOutcome) => {
-      setFilterPanelOpen(false);
-      if (outcome.kind === "cancel") {
-        onFiltersEvent?.({
-          applied: false,
-          query: mergeBrowseQuery(textDraftRef.current, activeFiltersRef.current).fullQuery,
-        });
-        return;
-      }
-      if (outcome.kind === "narrow") {
-        setResultFilter(outcome.text);
-        setFilterModeOpen(true);
-        setSelectedIndex(0);
-        setFocusZone(
-          filterBrowseOptionsByResultFilter(openOptions, outcome.text).length > 0
-            ? "list"
-            : "query",
-        );
-        return;
-      }
-      const nextText = outcome.filterState.query;
-      const nextFilters = normalizeFilterState({ ...outcome.filterState, query: "" });
-      const nextFull = serializeFilterStateQuery(outcome.filterState);
-      textDraftRef.current = nextText;
-      activeFiltersRef.current = nextFilters;
-      setTextDraftState(nextText);
-      setActiveFiltersState(nextFilters);
-      if (queryDraft) queryDraft.value = nextFull;
-      onFiltersEvent?.({ applied: true, query: nextFull });
-      if (outcome.kind === "save") {
-        onResolve("save-filter");
-        return;
-      }
-      if (nextFull.trim().length > 0) {
-        void runSearch(nextFull);
-      } else if (options.length > 0 || searchState !== "idle") {
-        clearResults();
-      }
-    },
-    [
-      clearResults,
-      onFiltersEvent,
-      onResolve,
-      openOptions,
-      options.length,
-      queryDraft,
-      runSearch,
-      searchState,
-    ],
-  );
+  }, [
+    closeDetails,
+    details,
+    setCommandInput,
+    setCommandMode,
+    setFilterPanelOpen,
+    setHighlightedCommandIndex,
+  ]);
 
   const handleLocalAction = (action: ShellAction): boolean => {
     if (action === "filters" || action === "narrow-results") {
@@ -1142,6 +974,10 @@ export function BrowseShell<T>({
     ? getSuggestionBandRowCount(band.model, suggestionMaxRows) + 1
     : 0;
   const chipsShown = structuredFilterChips.length > 0;
+  const resultStatusText = [resultStatus.primary, resultStatus.secondary]
+    .filter(Boolean)
+    .join(", ");
+  const narrowStatusShown = Boolean(resultStatusText) && stageWidth < 72;
   // Search line, lanes, the gaps around the body, and the key row.
   const stageBodyRows =
     stageRows -
@@ -1149,6 +985,7 @@ export function BrowseShell<T>({
     (stageRows >= 20 ? 1 : 0) -
     (showResultFilterBar ? 1 : 0) -
     (chipsShown ? 1 : 0) -
+    (narrowStatusShown ? 1 : 0) -
     searchWarnings.length -
     suggestionRows;
   const maxVisible = Math.max(1, Math.floor((stageBodyRows - 1) / resultRowHeight(stageBodyRows)));
@@ -1198,20 +1035,8 @@ export function BrowseShell<T>({
     return false;
   };
 
-  function activateBrowsePalette(index: number) {
-    const submittedInput = commandEditor.getValue();
-    const submittedTitles =
-      submittedInput === commandInput
-        ? titleMatches
-        : matchLocalTitles(titleEntries, submittedInput);
-    const row = resolveHighlightedPaletteRow(
-      submittedInput,
-      commands,
-      submittedTitles,
-      index,
-      catalogSearchOptions,
-    );
-    if (row?.kind === "command" && row.command.enabled) {
+  activatePaletteRowRef.current = (row) => {
+    if (row.kind === "command" && row.command.enabled) {
       setCommandMode(false);
       onPaletteCommand?.(row.command.id);
       setCommandInput("");
@@ -1228,17 +1053,17 @@ export function BrowseShell<T>({
         onResolve(action);
       }
     }
-    if (row?.kind === "title") {
+    if (row.kind === "title") {
       closePalette();
       onTitlePick?.(row.match.entry);
     }
-    if (row?.kind === "search" && !row.disabledReason) {
+    if (row.kind === "search" && !row.disabledReason) {
       closePalette();
       if (details) closeDetails();
       setSplitQuery(row.query);
       void runSearch(row.query);
     }
-  }
+  };
 
   /** Past either end the list comes round again. */
   const moveSelection = (by: 1 | -1) => {
@@ -1311,55 +1136,7 @@ export function BrowseShell<T>({
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
     }
 
-    if (commandMode || commandModeRef.current) {
-      const liveCommandInput = commandEditor.getValue();
-      const liveTitleMatches =
-        liveCommandInput === commandInput
-          ? titleMatches
-          : matchLocalTitles(titleEntries, liveCommandInput);
-      const matches = getCommandMatches(liveCommandInput, commands);
-
-      if (key.escape) {
-        // Close only — the draft survives so a `/` reopen resumes the query,
-        // matching the shared palette contract.
-        setCommandMode(false);
-        setHighlightedCommandIndex(0);
-        return;
-      }
-      if (key.return) {
-        activateBrowsePalette(liveCommandInput === commandInput ? highlightedCommandIndex : 0);
-        return;
-      }
-      if (key.tab) {
-        const target = getCommandAutocompleteTarget(
-          liveCommandInput,
-          commands,
-          highlightedCommandIndex,
-        );
-        if (target) {
-          commandEditor.setValue(target.aliases[0] ?? target.id);
-          const nextIndex = matches.findIndex((candidate) => candidate.id === target.id);
-          setHighlightedCommandIndex(nextIndex >= 0 ? nextIndex : 0);
-        }
-        return;
-      }
-      const selectable = paletteSelectableCount(
-        liveCommandInput,
-        commands,
-        liveTitleMatches,
-        catalogSearchOptions,
-      );
-      if (key.upArrow) {
-        setHighlightedCommandIndex((current) => movePaletteSelection(selectable, current, -1));
-        return;
-      }
-      if (key.downArrow) {
-        setHighlightedCommandIndex((current) => movePaletteSelection(selectable, current, 1));
-        return;
-      }
-      if (commandEditor.handleInput(input, key)) return;
-      return;
-    }
+    if (handlePaletteKey(input, key)) return;
 
     if (input.startsWith("/") && !key.ctrl && !key.meta) {
       const tail = input.slice(1).replaceAll("/", "");
@@ -1645,13 +1422,10 @@ export function BrowseShell<T>({
       pointer={{
         select: setHighlightedCommandIndex,
         activate: activateBrowsePalette,
-        close: () => {
-          setCommandMode(false);
-          setHighlightedCommandIndex(0);
-        },
+        close: dismissPalette,
       }}
       input={commandInput}
-      cursor={commandEditor.cursor}
+      cursor={commandCursor}
       commands={commands}
       highlightedIndex={highlightedCommandIndex}
       catalogSearch
@@ -1662,7 +1436,16 @@ export function BrowseShell<T>({
     />
   ) : null;
   const feedback = actionFeedback ? (
-    <Text color={palette.ok}>{plain ? actionFeedback : `✓ ${actionFeedback}`}</Text>
+    <Text color={palette.ok} wrap="truncate">
+      {truncateLine(plain ? actionFeedback : `✓ ${actionFeedback}`, stageWidth)}
+    </Text>
+  ) : browseNotice ? (
+    <Text color={browseNotice.tone === "warn" ? palette.warn : palette.ok} wrap="truncate">
+      {truncateLine(
+        plain || browseNotice.tone === "warn" ? browseNotice.text : `✓ ${browseNotice.text}`,
+        stageWidth,
+      )}
+    </Text>
   ) : null;
   const keyRow = commandMode ? null : (
     <StageKeyRow
@@ -1683,14 +1466,18 @@ export function BrowseShell<T>({
     />
   );
   const lanes = (
-    <Box marginTop={stageRows >= 20 ? 1 : 0} justifyContent="space-between" flexShrink={0}>
-      {laneTabs}
-      {resultStatus.primary && stageWidth >= 72 ? (
+    <Box marginTop={stageRows >= 20 ? 1 : 0} flexDirection="column" flexShrink={0}>
+      <Box justifyContent="space-between" flexShrink={0}>
+        {laneTabs}
+        {resultStatusText && stageWidth >= 72 ? (
+          <Text color={palette.muted} wrap="truncate">
+            {truncateLine(resultStatusText, stageWidth - 44)}
+          </Text>
+        ) : null}
+      </Box>
+      {narrowStatusShown ? (
         <Text color={palette.muted} wrap="truncate">
-          {truncateLine(
-            [resultStatus.primary, resultStatus.secondary].filter(Boolean).join(", "),
-            stageWidth - 44,
-          )}
+          {truncateLine(resultStatusText, stageWidth)}
         </Text>
       ) : null}
     </Box>
@@ -1907,46 +1694,15 @@ export function BrowseShell<T>({
             />
           ) : null}
           {chipsShown ? (
-            plain ? (
-              <Text wrap="truncate">
-                {`Filters: ${structuredFilterChips.map((chip) => sanitizeTerminalText(chip.label)).join(", ")}`}
-              </Text>
-            ) : (
-              <Box flexDirection="row" overflow="hidden" flexShrink={0}>
-                {structuredFilterChips.map((chip, index) => {
-                  const excluded = chip.label.startsWith("not ");
-                  return (
-                    <MouseTarget
-                      key={`${chip.key}:${chip.label}`}
-                      id={`browse:filter:${chip.key}:${chip.label}`}
-                      active={pointerActive}
-                      flexShrink={0}
-                      onClick={() => removeFilterChip(chip)}
-                      render={(hover) => (
-                        <Text>
-                          {index > 0 ? "   " : ""}
-                          <Text
-                            underline={hover !== "idle"}
-                            color={
-                              hover !== "idle"
-                                ? palette.accent
-                                : excluded
-                                  ? palette.dangerText
-                                  : palette.accentSoft
-                            }
-                          >
-                            {sanitizeTerminalText(chip.label)}
-                          </Text>
-                        </Text>
-                      )}
-                    />
-                  );
-                })}
-                <Text color={palette.muted} wrap="truncate">
-                  {"   Esc clears"}
-                </Text>
-              </Box>
-            )
+            <ActiveFiltersStrip
+              words={structuredFilterChips}
+              width={stageWidth}
+              plain={plain}
+              active={pointerActive}
+              idPrefix="browse:filter"
+              trailingHint="Esc clears"
+              onRemove={removeFilterChip}
+            />
           ) : null}
           {searchWarnings.map((warning) => (
             <Text key={warning} color={palette.warn} wrap="truncate">

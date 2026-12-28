@@ -9,16 +9,15 @@ import { routeSearchShellAction } from "@/app-shell/command-router";
 import { resolveCommands } from "@/app-shell/commands";
 import { noteWhatsNew, tipHandlers } from "@/app-shell/contextual-tips";
 import { noteForExternalOpenFailure } from "@/app-shell/external-open-fallback";
-import { openBrowseShell, openCategoriesShell } from "@/app-shell/ink-shell";
+import { openBrowseShell } from "@/app-shell/ink-shell";
 import { pickQueuedTitle } from "@/app-shell/lists/launch-from-list";
 import {
   launchPaletteTitle,
   pickPaletteTitle,
   takePaletteTitleLaunch,
 } from "@/app-shell/palette-title-launch";
-import { chooseTextInputShell } from "@/app-shell/pickers";
 import { getRootContentSession, waitForRootContentSlot } from "@/app-shell/root-content-state";
-import type { BrowseIdleContext } from "@/app-shell/types";
+import type { BrowseIdleContext, BrowseNotice } from "@/app-shell/types";
 import {
   applyHistorySelectionProvider,
   episodeFromHistorySelection,
@@ -58,19 +57,10 @@ import {
 import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/search-suggestions";
 import { syncSelectedResultIndex } from "@/app/search/sync-selected-result";
 import { spawnTrailerMpv } from "@/app/search/trailer-mpv";
-import { setSessionLane } from "@/app/session/mode-switch";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
 import { titleInfoFromQueueEntry } from "@/domain/media/media-item-adapters";
-import {
-  canSaveFilterQuery,
-  laneForMode,
-  modeForLane,
-  savedFilterDefaultName,
-} from "@/domain/search/categories";
-import { filterWordsFor } from "@/domain/search/filter-catalog";
 import { createSearchIntentEngine } from "@/domain/search/SearchIntentEngine";
-import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 import { ensureSessionProviderMatchesLane } from "@/domain/session/session-display";
 import { countLabel } from "@/domain/text-display";
 import type { SearchResult, TitleInfo } from "@/domain/types";
@@ -85,7 +75,6 @@ import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-ev
 import { seedCaughtUpReleaseProgressFromCatalogCount } from "@/services/history-metadata/history-catalog-seed";
 import { observeOnline } from "@/services/network/network-observation";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
-import { savedFilters } from "@/services/persistence/saved-filters";
 import { addSearchQuery } from "@/services/persistence/search-history";
 import {
   enqueueReleaseReconciliation,
@@ -94,6 +83,13 @@ import {
 import { searchTitles, type SearchFilterEvidence } from "@/services/search/SearchRoutingService";
 import { suggestCatalogTitles } from "@/services/search/suggest-titles";
 import type { FollowedTitlePreference, HistoryProgress } from "@kunai/storage";
+
+import {
+  applyLaneSwitchCarry,
+  recordFilterPanelEvent,
+  runCategoriesPhaseAction,
+  runSaveFilterPhaseAction,
+} from "../../app-shell/workflows";
 
 export type SearchPhaseInput = {
   initialQuery?: string;
@@ -284,6 +280,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
       let startupPicks = false;
       let searchOnOpen = false;
       let openFiltersOnOpen = false;
+      let pendingBrowseNotice: BrowseNotice | undefined;
 
       // The subtitle for the most recently loaded route (trending/surprise/
       // discover). Without this, an empty-query results view always showed the generic
@@ -538,6 +535,8 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         searchOnOpen = false;
         const opensFiltersOnOpen = openFiltersOnOpen;
         openFiltersOnOpen = false;
+        const initialNotice = pendingBrowseNotice;
+        pendingBrowseNotice = undefined;
         // Fresh, not the loop-top snapshot: a bootstrap search dispatched its
         // results after that snapshot was taken, so reading it here handed the
         // shell an empty list while the state already held the hits.
@@ -585,25 +584,8 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           startupPicks: openedStartupPicks,
           searchOnOpen: searchesOnOpen,
           initialFiltersOpen: opensFiltersOnOpen,
-          onFiltersEvent: ({ applied, query }) => {
-            if (applied) {
-              stateManager.dispatch({ type: "SET_SEARCH_QUERY", query });
-            }
-            diagnosticsService.record(
-              buildSearchDiagnosticEvent({
-                operation: applied ? "search.filter.applied" : "search.filter.help",
-                status: applied ? "succeeded" : "skipped",
-                severity: "healthy",
-                recommendedAction: "none",
-                message: applied ? "Search filters applied" : "Search filter panel closed",
-                context: {
-                  query,
-                  supported:
-                    "type, genre, year, rating, origin, length, status, watched, downloaded, sort",
-                },
-              }),
-            );
-          },
+          initialNotice,
+          onFiltersEvent: (event) => recordFilterPanelEvent(container, event),
           initialErrorMessage: initialSearchError,
           initialQuery: browseState.searchQuery,
           queryDraft: browseQueryDraft,
@@ -852,57 +834,14 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
 
         if (outcome.type === "action") {
           if (outcome.action === "categories") {
-            const picked = await openCategoriesShell({
-              initialMode: stateManager.getState().mode,
-              store: savedFilters,
-              sessionUndo: container.sessionUndo,
-            });
-            if (picked.kind === "open") {
-              const targetMode = modeForLane(picked.category.lane);
-              if (stateManager.getState().mode !== targetMode) {
-                setSessionLane(stateManager, targetMode, providerRegistry);
-              }
-              routeSubtitle = undefined;
-              stateManager.dispatch({ type: "RESET_SEARCH" });
-              stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: picked.category.query });
-              browseQueryDraft.value = picked.category.query;
-              browseQueryDraft.mode = targetMode;
-            }
+            const result = await runCategoriesPhaseAction(container, browseQueryDraft);
+            if (result.opened) routeSubtitle = undefined;
             continue;
           }
 
           if (outcome.action === "save-filter") {
-            const activeQuery = (
-              browseQueryDraft.value || stateManager.getState().searchQuery
-            ).trim();
-            if (!canSaveFilterQuery(activeQuery)) {
-              stateManager.dispatch({
-                type: "SET_PLAYBACK_FEEDBACK",
-                note: "Add a filter first.",
-              });
-              continue;
-            }
-            const defaultName = savedFilterDefaultName(activeQuery);
-            const subtitle = filterWordsFor(parseSearchIntentText(activeQuery).filterState)
-              .map((word) => word.label)
-              .join(", ");
-            const name = await chooseTextInputShell({
-              title: "Save filter",
-              subtitle,
-              initialValue: defaultName,
-              label: "Name",
-            });
-            if (name) {
-              savedFilters.add({
-                name,
-                query: activeQuery,
-                lane: laneForMode(stateManager.getState().mode),
-              });
-              stateManager.dispatch({
-                type: "SET_PLAYBACK_FEEDBACK",
-                note: `Saved filter "${name}"`,
-              });
-            }
+            pendingBrowseNotice =
+              (await runSaveFilterPhaseAction(container, browseQueryDraft)) ?? undefined;
             continue;
           }
 
@@ -1068,9 +1007,14 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           if (routedAction === "mode-switch" || routedAction === "handled") {
             const { mode } = stateManager.getState();
             if (outcome.carry && mode !== browseQueryDraft.mode) {
-              browseQueryDraft.value = outcome.carry.query;
-              browseQueryDraft.mode = mode;
-              searchOnOpen = outcome.carry.run;
+              const applied = applyLaneSwitchCarry({
+                container,
+                carry: outcome.carry,
+                targetMode: mode,
+                browseQueryDraft,
+              });
+              searchOnOpen = applied.searchOnOpen;
+              pendingBrowseNotice = applied.notice ?? undefined;
             }
             continue;
           }

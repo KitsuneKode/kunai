@@ -14,6 +14,12 @@ export { askForMissingPlayer, confirmProtocolHandoff, openMachineCheck } from ".
 export { playOpeningOnce } from "./welcome";
 export { resolveQuit } from "./quit-workflow";
 export {
+  applyLaneSwitchCarry,
+  recordFilterPanelEvent,
+  runCategoriesPhaseAction,
+  runSaveFilterPhaseAction,
+} from "./filter-workflows";
+export {
   buildPickerActionContext,
   downloadSelectedResult,
   enqueueCurrentPlaybackDownload,

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 
 import { parseSavedFilters, type SavedFilter } from "@/domain/search/categories";
 import type { FilterLane } from "@/domain/search/filter-catalog";
+import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 import { writeAtomicJson } from "@/infra/fs/atomic-write";
 import { errorCode } from "@/infra/fs/errno";
 import {
@@ -22,6 +23,25 @@ function readSavedFiltersText(raw: string): readonly SavedFilter[] {
   } catch {
     return [];
   }
+}
+
+function canonicalSavedQuery(query: string): string {
+  const parsed = parseSearchIntentText(query);
+  if (parsed.errors.length > 0) return query.trim();
+  const state = parsed.filterState;
+  return JSON.stringify({
+    ...state,
+    genres: [...state.genres].sort(),
+    ...(state.withoutGenres ? { withoutGenres: [...state.withoutGenres].sort() } : {}),
+  });
+}
+
+function sameSavedFilter(left: SavedFilter, right: SavedFilter): boolean {
+  return (
+    left.id === right.id ||
+    (left.lane === right.lane &&
+      canonicalSavedQuery(left.query) === canonicalSavedQuery(right.query))
+  );
 }
 
 /** User-saved filter presets shown in `/categories` under Yours. */
@@ -98,7 +118,7 @@ export function createSavedFiltersStore(
         createdAt: input.createdAt ?? new Date().toISOString(),
       };
       commit((entries) =>
-        [entry, ...entries.filter((existing) => existing.id !== entry.id)].slice(
+        [entry, ...entries.filter((existing) => !sameSavedFilter(existing, entry))].slice(
           0,
           MAX_SAVED_FILTERS,
         ),

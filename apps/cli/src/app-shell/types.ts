@@ -493,6 +493,12 @@ export type ShellPickerOption<T> = {
 /** What was typed, taken along to another lane; `run` when it had been searched. */
 export type BrowseLaneCarry = { readonly query: string; readonly run: boolean };
 
+/** One-line confirmation or warning shown on Browse (e.g. saved filter or dropped lane filters). */
+export type BrowseNotice = {
+  readonly text: string;
+  readonly tone: "ok" | "warn";
+};
+
 export type BrowseShellResult<T> =
   | { type: "selected"; value: T; at?: EpisodeAt }
   | {

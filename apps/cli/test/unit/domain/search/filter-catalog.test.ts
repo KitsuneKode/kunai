@@ -68,4 +68,18 @@ describe("filter catalog", () => {
     expect(words("year:..1989")).toEqual(["Before 1990"]);
     expect(words("genre:sci-fi")).toEqual(["Science fiction"]);
   });
+
+  test("conflicting include and exclude on the same genre lets the last one win", () => {
+    const excludedLast = parseSearchIntentText("genre:horror,-horror").filterState;
+    expect(excludedLast.genres).toEqual([]);
+    expect(excludedLast.withoutGenres).toEqual(["horror"]);
+
+    const includedLast = parseSearchIntentText("genre:-horror,horror").filterState;
+    expect(includedLast.genres).toEqual(["horror"]);
+    expect(includedLast.withoutGenres).toBeUndefined();
+
+    const aliasConflict = parseSearchIntentText("genre:sci-fi,-science-fiction").filterState;
+    expect(aliasConflict.genres).toEqual([]);
+    expect(aliasConflict.withoutGenres).toEqual(["science-fiction"]);
+  });
 });

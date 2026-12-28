@@ -81,4 +81,31 @@ describe("saved filters store", () => {
         .map((entry) => entry.id),
     ).toEqual(["ok"]);
   });
+
+  test("saving the same filter twice on the same lane keeps one entry", async () => {
+    const file = tempFile("dedup.json");
+    const store = createSavedFiltersStore(() => file);
+    store.add({
+      name: "Loved films",
+      query: "type:movie rating:8 sort:rating",
+      lane: "screen",
+    });
+    store.add({
+      name: "Top films",
+      query: "sort:rating rating:8 type:movie",
+      lane: "screen",
+    });
+    // Same filter on a different lane stays separate.
+    store.add({
+      name: "Loved anime films",
+      query: "type:movie rating:8 sort:rating",
+      lane: "anime",
+    });
+    await store.flush();
+
+    expect(store.list().map((entry) => [entry.lane, entry.name])).toEqual([
+      ["anime", "Loved anime films"],
+      ["screen", "Top films"],
+    ]);
+  });
 });

@@ -5,7 +5,12 @@ import { join } from "node:path";
 
 import { BrowseShell, type BrowseQueryDraft } from "@/app-shell/browse-shell";
 import type { ResolvedAppCommand } from "@/app-shell/commands";
-import type { BrowseShellOption, BrowseShellSearchResponse, ShellAction } from "@/app-shell/types";
+import type {
+  BrowseNotice,
+  BrowseShellOption,
+  BrowseShellSearchResponse,
+  ShellAction,
+} from "@/app-shell/types";
 import type { SearchResult } from "@/domain/types";
 import { flushSearchHistory } from "@/services/persistence/search-history";
 import React, { act } from "react";
@@ -66,10 +71,13 @@ function makeOption(id: string, title: string, year = "2024"): BrowseShellOption
 function mountBrowse(
   props: {
     readonly initialQuery?: string;
+    readonly initialNotice?: BrowseNotice;
     readonly queryDraft?: BrowseQueryDraft;
     readonly onSearch?: (query: string) => Promise<BrowseShellSearchResponse<SearchResult>>;
     readonly onResolve?: (action: ShellAction) => void;
     readonly commands?: readonly ResolvedAppCommand[];
+    readonly columns?: number;
+    readonly rows?: number;
   } = {},
 ) {
   const searched: string[] = [];
@@ -80,6 +88,7 @@ function mountBrowse(
       provider="movy"
       placeholder="Type a title"
       initialQuery={props.initialQuery}
+      initialNotice={props.initialNotice}
       queryDraft={props.queryDraft}
       commands={props.commands ?? [FILTERS_COMMAND]}
       suggestionDebounceMs={0}
@@ -97,7 +106,7 @@ function mountBrowse(
       onSubmit={() => {}}
       onCancel={() => {}}
     />,
-    { columns: 100, rows: 34 },
+    { columns: props.columns ?? 100, rows: props.rows ?? 34 },
   );
   const press = async (...keys: readonly string[]) => {
     for (const key of keys) {
@@ -125,8 +134,8 @@ describe("BrowseShell filter panel and active filter line", () => {
       await press(CTRL_F);
       expect(frame()).toContain("Filters");
 
-      // Type "hor" -> Space turns Horror on -> Enter applies and searches
-      await press("h", "o", "r", " ", ENTER);
+      // Type "hor" -> Enter directly picks Horror and searches
+      await press("h", "o", "r", ENTER);
       expect(searched).toEqual(["genre:horror"]);
 
       const afterApply = frame();
@@ -310,6 +319,35 @@ describe("BrowseShell filter panel and active filter line", () => {
       await press(CTRL_F, RIGHT, " ", CTRL_S);
       expect(queryDraft.value).toBe("type:movie");
       expect(actions).toEqual(["save-filter"]);
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  test("at 40 columns active filter line uses +N more and shows notice and result status", async () => {
+    const { handle, press, frame } = mountBrowse({
+      initialQuery: "type:movie genre:science-fiction rating:8 sort:rating",
+      initialNotice: { text: "Dropped Horror (not in YouTube)", tone: "warn" },
+      columns: 40,
+      rows: 16,
+      onSearch: async () => ({
+        options: [makeOption("1", "Interstellar", "2014")],
+        subtitle: "1 result",
+        upstreamFilterBadges: ["type", "genres", "minRating", "sort"],
+        localFilterBadges: [],
+        unsupportedFilterBadges: [],
+      }),
+    });
+    try {
+      const initial = frame();
+      expect(initial).toContain("Films");
+      expect(initial).toContain("+2 more");
+      expect(initial).toContain("Dropped Horror");
+
+      await press(ENTER);
+      const after = frame();
+      expect(after).toContain("1 result");
+      expect(after).toContain("+2 more");
     } finally {
       handle.unmount();
     }

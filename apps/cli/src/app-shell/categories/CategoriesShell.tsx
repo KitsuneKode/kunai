@@ -61,13 +61,16 @@ function CategoryTile({
 }) {
   const isSurprise = cell.kind === "surprise";
   const prefix = selected ? (plain ? "> " : "▌ ") : "  ";
-  const label = truncateLine(sanitizeTerminalText(cell.label), Math.max(4, width - 3));
-  const detail =
+  const cleanLabel = sanitizeTerminalText(cell.label);
+  const label = truncateLine(cleanLabel, Math.max(4, width - 3));
+  const rawDetail =
     plain && cell.kind === "category" && cell.category.detail
-      ? `: ${sanitizeTerminalText(cell.category.detail)}`
+      ? sanitizeTerminalText(cell.category.detail)
       : "";
+  const detail =
+    rawDetail && rawDetail.toLowerCase() !== cleanLabel.toLowerCase() ? `: ${rawDetail}` : "";
   if (plain) {
-    return <Text bold={selected}>{`${prefix}${label}${detail}`}</Text>;
+    return <Text bold={selected}>{`${prefix}${cleanLabel}${detail}`}</Text>;
   }
   return (
     <Box
@@ -101,7 +104,13 @@ export function CategoriesShell({
 }: CategoriesShellProps) {
   const [mode, setMode] = useState<ShellMode>(initialMode);
   const [findQuery, setFindQuery] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedIndex, setSelectedIndexRaw] = useState(0);
+  const selectedIndexRef = useRef(0);
+  const setSelectedIndex = (updater: number | ((current: number) => number)) => {
+    const next = typeof updater === "function" ? updater(selectedIndexRef.current) : updater;
+    selectedIndexRef.current = next;
+    setSelectedIndexRaw(next);
+  };
   const [notice, flashNotice] = useFlashMessage();
   const lastRemovedRef = useRef<{ readonly entry: SavedFilter; readonly index: number } | null>(
     null,
@@ -145,6 +154,7 @@ export function CategoriesShell({
 
   const count = grid.items.length;
   const at = count === 0 ? 0 : Math.max(0, Math.min(selectedIndex, count - 1));
+  selectedIndexRef.current = at;
   const selectedCell = grid.items[at];
 
   const switchMode = (nextMode: ShellMode) => {
@@ -166,18 +176,20 @@ export function CategoriesShell({
     onOpenCategory(cell.category);
   };
 
-  const removeSelectedSaved = () => {
-    if (selectedCell?.kind !== "category" || !selectedCell.category.savedId) return;
-    const removed = onRemoveSavedFilter(selectedCell.category.savedId);
+  const removeSelectedSaved = (cell: CategoryCell | undefined) => {
+    if (cell?.kind !== "category" || !cell.category.savedId) return;
+    const removed = onRemoveSavedFilter(cell.category.savedId);
     if (!removed) return;
     lastRemovedRef.current = { entry: removed.removed, index: removed.index };
     setSelectedIndex((current) => Math.max(0, Math.min(current, count - 2)));
-    flashNotice(`Removed "${sanitizeTerminalText(removed.removed.name)}". Ctrl+Z undoes it.`);
+    // When `onUndo` is wired, SessionUndoService owns the root transient notice.
+    if (!onUndo) {
+      flashNotice(`Removed "${sanitizeTerminalText(removed.removed.name)}". Ctrl+Z undoes it.`);
+    }
   };
 
   const undoRemove = () => {
     if (onUndo?.()) {
-      flashNotice("Undid remove filter.");
       return;
     }
     const last = lastRemovedRef.current;
@@ -189,8 +201,12 @@ export function CategoriesShell({
 
   useInput(
     (input, key) => {
+      const liveFind = editor.getValue();
+      const liveAt = count === 0 ? 0 : Math.max(0, Math.min(selectedIndexRef.current, count - 1));
+      const liveCell = grid.items[liveAt];
+
       if (key.escape) {
-        if (findQuery.length > 0) {
+        if (liveFind.length > 0) {
           editor.setValue("");
           return;
         }
@@ -216,30 +232,30 @@ export function CategoriesShell({
         return;
       }
 
-      if (key.delete && selectedCell?.kind === "category" && selectedCell.category.savedId) {
-        removeSelectedSaved();
+      if (key.delete && liveCell?.kind === "category" && liveCell.category.savedId) {
+        removeSelectedSaved(liveCell);
         return;
       }
 
       if (key.upArrow) {
-        setSelectedIndex(moveCategorySelection(grid, at, "up"));
+        setSelectedIndex((current) => moveCategorySelection(grid, current, "up"));
         return;
       }
       if (key.downArrow) {
-        setSelectedIndex(moveCategorySelection(grid, at, "down"));
+        setSelectedIndex((current) => moveCategorySelection(grid, current, "down"));
         return;
       }
-      if (key.leftArrow && findQuery.length === 0) {
-        setSelectedIndex(moveCategorySelection(grid, at, "left"));
+      if (key.leftArrow && liveFind.length === 0) {
+        setSelectedIndex((current) => moveCategorySelection(grid, current, "left"));
         return;
       }
-      if (key.rightArrow && findQuery.length === 0) {
-        setSelectedIndex(moveCategorySelection(grid, at, "right"));
+      if (key.rightArrow && liveFind.length === 0) {
+        setSelectedIndex((current) => moveCategorySelection(grid, current, "right"));
         return;
       }
 
       if (key.return) {
-        activateCell(selectedCell);
+        activateCell(liveCell);
         return;
       }
 
@@ -270,7 +286,9 @@ export function CategoriesShell({
     ? undefined
     : selectedCell?.kind === "surprise"
       ? "Pick one category at random"
-      : selectedCell?.kind === "category"
+      : selectedCell?.kind === "category" &&
+          selectedCell.category.detail &&
+          selectedCell.category.detail.toLowerCase() !== selectedCell.label.toLowerCase()
         ? selectedCell.category.detail
         : undefined;
 
@@ -354,6 +372,7 @@ export function CategoriesShell({
                     <MouseTarget
                       key={cell.id}
                       id={`categories:item:${cell.id}`}
+                      lift
                       active={active}
                       flexShrink={0}
                       onClick={() => {

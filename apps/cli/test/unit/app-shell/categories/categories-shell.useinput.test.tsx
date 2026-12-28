@@ -6,14 +6,10 @@ import React, { act, useState } from "react";
 
 import { captureFrame, render } from "../../../harness/render-capture";
 
+const ESC = "\x1b[27u";
 const flush = () =>
   act(async () => {
     await new Promise<void>((resolve) => setImmediate(resolve));
-  });
-const waitEsc = () =>
-  act(async () => {
-    // sleep-allow: Ink waits briefly to disambiguate lone ESC from escape sequences
-    await new Promise<void>((resolve) => setTimeout(resolve, 60));
   });
 
 function sampleSaved(overrides: Partial<SavedFilter> = {}): SavedFilter {
@@ -111,8 +107,8 @@ describe("CategoriesShell", () => {
       expect(view.lastFrame()).toContain("Science fiction");
       expect(view.lastFrame()).not.toContain("Korean dramas");
 
-      view.stdin.enqueue("\x1b");
-      await waitEsc();
+      view.stdin.enqueue(ESC);
+      await flush();
       expect(cancelled).toBe(0);
       expect(view.lastFrame()).toContain("Korean dramas");
 
@@ -125,8 +121,8 @@ describe("CategoriesShell", () => {
       expect(view.lastFrame()).toContain("Categories are for films, series and anime.");
       expect(view.lastFrame()).toContain("Videos");
 
-      view.stdin.enqueue("\x1b");
-      await waitEsc();
+      view.stdin.enqueue(ESC);
+      await flush();
       expect(cancelled).toBe(1);
     } finally {
       view.unmount();
@@ -209,6 +205,103 @@ describe("CategoriesShell", () => {
       await flush();
       expect(opened).toHaveLength(1);
       expect(opened[0]?.lane).toBe("anime");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  test("rapid arrow presses in one tick move through multiple tiles without losing steps", async () => {
+    const opened: Category[] = [];
+    const view = render(
+      React.createElement(CategoriesShell, {
+        initialMode: "series",
+        savedFilters: [],
+        year: 2026,
+        onOpenCategory: (category) => opened.push(category),
+        onRemoveSavedFilter: () => null,
+        onRestoreSavedFilter: () => {},
+        onCancel: () => {},
+      }),
+      { columns: 100, rows: 30 },
+    );
+    try {
+      view.stdin.enqueue(["\x1b[C", "\x1b[C", "\x1b[C", "\r"]);
+      await flush();
+      // Index 0 (Loved films) + 3 = Index 3 (Korean dramas)
+      expect(opened[0]?.name).toBe("Korean dramas");
+    } finally {
+      view.unmount();
+    }
+  });
+
+  test("plain mode shows Home in top bar and never duplicates a saved filter label as its detail", () => {
+    const prevPlain = process.env.KUNAI_PLAIN;
+    process.env.KUNAI_PLAIN = "1";
+    try {
+      const frame = captureFrame(
+        React.createElement(CategoriesShell, {
+          initialMode: "series",
+          savedFilters: [
+            sampleSaved({
+              id: "dup-detail",
+              name: "Horror, 1990s",
+              query: "genre:horror year:1990..1999",
+            }),
+          ],
+          year: 2026,
+          onOpenCategory: () => {},
+          onRemoveSavedFilter: () => null,
+          onRestoreSavedFilter: () => {},
+          onCancel: () => {},
+        }),
+        { columns: 80, rows: 24 },
+      );
+      expect(frame).toContain("Home  /  Categories");
+      expect(frame).toContain("Horror, 1990s");
+      expect(frame).not.toContain("Horror, 1990s: Horror, 1990s");
+    } finally {
+      if (prevPlain === undefined) delete process.env.KUNAI_PLAIN;
+      else process.env.KUNAI_PLAIN = prevPlain;
+    }
+  });
+
+  test("when onUndo is wired (SessionUndoService owns the strip), Del and Ctrl+Z do not duplicate notices", async () => {
+    let undone = 0;
+    function Harness() {
+      const [items, setItems] = useState<SavedFilter[]>([sampleSaved()]);
+      return React.createElement(CategoriesShell, {
+        initialMode: "series",
+        savedFilters: items,
+        year: 2026,
+        onOpenCategory: () => {},
+        onRemoveSavedFilter: (id) => {
+          const index = items.findIndex((item) => item.id === id);
+          if (index < 0) return null;
+          const removed = items[index];
+          if (!removed) return null;
+          setItems((current) => current.filter((item) => item.id !== id));
+          return { removed, index };
+        },
+        onRestoreSavedFilter: () => {},
+        onUndo: () => {
+          undone += 1;
+          setItems([sampleSaved()]);
+          return true;
+        },
+        onCancel: () => {},
+      });
+    }
+
+    const view = render(React.createElement(Harness), { columns: 100, rows: 30 });
+    try {
+      view.stdin.enqueue(["\x1b[B", "\x1b[B", "\x1b[B", "\x1b[3~"]);
+      await flush();
+      expect(view.lastFrame()).not.toContain("Ctrl+Z undoes it.");
+
+      view.stdin.enqueue("\x1a");
+      await flush();
+      expect(undone).toBe(1);
+      expect(view.lastFrame()).not.toContain("Undid remove filter.");
     } finally {
       view.unmount();
     }

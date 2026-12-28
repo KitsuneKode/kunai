@@ -6,11 +6,13 @@ import {
   splitBrowseQuery,
 } from "@/app-shell/browse-filter-chips";
 import {
+  adaptFiltersForLane,
   choiceGridColumns,
   clearAllFilters,
   clearFocusedGroup,
   createFilterPanelState,
   filterPanelKeys,
+  fitFilterWords,
   groupsForPanel,
   groupSummary,
   moveChoiceIndex,
@@ -18,6 +20,7 @@ import {
   parseTypedYearChoice,
   searchFilterMatches,
   spaceActionLabel,
+  submitTypedMatch,
   toggleFilterPanelChoice,
   type FilterPanelContext,
 } from "@/app-shell/filter-panel";
@@ -212,5 +215,67 @@ describe("browse query splitting, merging, and single-word removal", () => {
     const next = removeFilterWordFromState(state, { key: "genres", label: "not Horror" });
     expect(next.genres).toEqual(["action"]);
     expect(next.withoutGenres).toBeUndefined();
+  });
+
+  test("adaptFiltersForLane drops filters unsupported by the target lane and names them", () => {
+    const toYoutube = adaptFiltersForLane(
+      "dune genre:horror year:1990..1999 origin:ko",
+      "youtube",
+      { year: 2026, downloads: true },
+    );
+    expect(toYoutube.query).toBe("dune");
+    expect(toYoutube.dropped).toEqual(["Horror", "1990s", "Korean"]);
+    expect(toYoutube.notice).toBe("Dropped Horror, 1990s +1 more (not in YouTube)");
+
+    const filtersOnlyToYoutube = adaptFiltersForLane("genre:horror", "youtube", {
+      year: 2026,
+      downloads: true,
+    });
+    expect(filtersOnlyToYoutube.query).toBe("");
+    expect(filtersOnlyToYoutube.notice).toBe("Dropped Horror (not in YouTube)");
+
+    const toAnime = adaptFiltersForLane("genre:horror,crime origin:ko rating:8", "anime", {
+      year: 2026,
+      downloads: true,
+    });
+    expect(toAnime.query).toBe("genre:horror rating:8");
+    expect(toAnime.dropped).toEqual(["Crime", "Korean"]);
+    expect(toAnime.notice).toBe("Dropped Crime, Korean (not in Anime)");
+  });
+
+  test("fitFilterWords fits whole words at 40 cols and reports +N more", () => {
+    const words = [
+      { key: "type" as const, label: "Films" },
+      { key: "genres" as const, label: "Science fiction" },
+      { key: "minRating" as const, label: "8 and up" },
+      { key: "sort" as const, label: "Best rated first" },
+    ];
+    const fit = fitFilterWords(words, 36, "   ");
+    expect(fit.shown.map((entry) => entry.word.label)).toEqual(["Films", "Science fiction"]);
+    expect(fit.hidden).toBe(2);
+  });
+
+  test("submitTypedMatch picks the top match or refuses to drop unmatched text", () => {
+    const withRange = {
+      ...createFilterPanelState(normalizeFilterState({}), SCREEN_CTX, true),
+      typed: "1994-1999",
+    };
+    expect(submitTypedMatch(withRange, SCREEN_CTX)).toEqual({
+      kind: "outcome",
+      outcome: {
+        kind: "apply",
+        filterState: normalizeFilterState({ year: { from: 1994, to: 1999 } }),
+      },
+    });
+
+    const noHit = {
+      ...createFilterPanelState(normalizeFilterState({}), SCREEN_CTX, true),
+      typed: "zzzzz",
+    };
+    const decision = submitTypedMatch(noHit, SCREEN_CTX);
+    expect(decision.kind).toBe("stay");
+    if (decision.kind === "stay") {
+      expect(decision.state.notice).toContain('No filter matches "zzzzz"');
+    }
   });
 });

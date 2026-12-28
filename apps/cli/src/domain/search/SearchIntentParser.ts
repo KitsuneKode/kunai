@@ -100,19 +100,19 @@ export function parseSearchIntentText(text: string): ParsedSearchIntentText {
     if (key === "genre" || key === "genres") {
       const genres = parseGenreFilter(value);
       if (genres.length > 0) {
-        const without = genres.filter((genre) => genre.startsWith("-"));
-        const wanted = genres.filter((genre) => !genre.startsWith("-"));
-        if (wanted.length > 0) {
-          filters.genres = [...new Set([...(filters.genres ?? []), ...wanted.map(canonicalGenre)])];
+        const wanted = [...(filters.genres ?? [])];
+        const without = [...(filters.withoutGenres ?? [])];
+        for (const raw of genres) {
+          const excluded = raw.startsWith("-");
+          const id = canonicalGenre(excluded ? raw.slice(1) : raw);
+          const removeFrom = excluded ? wanted : without;
+          const addTo = excluded ? without : wanted;
+          const existingOpposite = removeFrom.indexOf(id);
+          if (existingOpposite >= 0) removeFrom.splice(existingOpposite, 1);
+          if (!addTo.includes(id)) addTo.push(id);
         }
-        if (without.length > 0) {
-          filters.withoutGenres = [
-            ...new Set([
-              ...(filters.withoutGenres ?? []),
-              ...without.map((genre) => canonicalGenre(genre.slice(1))),
-            ]),
-          ];
-        }
+        filters.genres = wanted.length > 0 ? wanted : undefined;
+        filters.withoutGenres = without.length > 0 ? without : undefined;
       } else errors.push({ key, value, reason: "unsupported-value" });
       continue;
     }
