@@ -372,4 +372,5 @@ test("a manual or pinned start cannot join a speculative race for the same title
     service.resolve({ ...baseInput(), keepPrimaryFirst: true }, request),
   ]);
   expect(runs.map((run) => run.providerId)).toEqual(["other", "vidking", "vidking"]);
+  expect(new Set(runs.map((run) => run.workLedger.resolveWorkKey)).size).toBe(3);
 });

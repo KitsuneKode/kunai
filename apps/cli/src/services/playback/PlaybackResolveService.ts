@@ -313,7 +313,8 @@ export class PlaybackResolveService {
 
     // A cached URL is still a provider result. Manual exclusions must apply
     // before replay or any health probe, not only to fresh engine attempts.
-    const orderedModules = this.getPriorityOrderedModules(input.excludeStremioAddons === true);
+    const priority = this.deps.getProviderPriority?.();
+    const orderedModules = this.getPriorityOrderedModules(priority, input.excludeStremioAddons);
     const admittedIds =
       this.deps.getOrderedModules || input.excludeStremioAddons
         ? new Set(orderedModules.map((module) => resolveProviderId(module.providerId)))
@@ -336,6 +337,8 @@ export class PlaybackResolveService {
     if (
       canReuseStored &&
       input.prefetchedStream &&
+      !input.preferFreshStream &&
+      cachedStreamMatchesSelection(input.prefetchedStream, input) &&
       mayReplay(input.prefetchedStream.providerResolveResult?.providerId)
     ) {
       const prefetched = input.prefetchedStream;
@@ -406,9 +409,6 @@ export class PlaybackResolveService {
           healthy: health.healthy,
           ageMs: health.ageMs,
         });
-      }
-
-      if (health.checked) {
         if (!health.healthy) {
           await this.deleteCachedStream(cacheKey);
           input.onEvent?.({ type: "cache-stale", providerId: input.providerId });
@@ -558,7 +558,6 @@ export class PlaybackResolveService {
         : typeof this.deps.titleProviderHealth?.getSwitchSuggestion === "function"
           ? this.deps.titleProviderHealth.getSwitchSuggestion(input.title.id, input.providerId)
           : null;
-    const priority = this.deps.getProviderPriority?.();
     const candidatePlan = planProviderCandidates({
       configuredPriority:
         input.mode === "anime" ? priority?.animeProviderPriority : priority?.providerPriority,
@@ -815,18 +814,13 @@ export class PlaybackResolveService {
 
     await this.clearQuarantinedTitleSourcePin(input);
 
+    const attempts = engineResult.attempts.map((attempt) => ({ ...attempt, stream: null }));
     if (cachedStream && input.preserveCachedStreamOnFreshFailure === true) {
       input.onEvent?.({ type: "fresh-source-failed-using-cache", providerId: input.providerId });
       return {
         stream: { ...cachedStream, cacheProvenance: "cached" },
         providerId: cachedStream.providerResolveResult?.providerId ?? input.providerId,
-        attempts: engineResult.attempts.map((a) => ({
-          providerId: a.providerId,
-          stream: null,
-          result: a.result,
-          failure: a.failure,
-          aborted: a.aborted,
-        })),
+        attempts,
         providerTimeline,
         cacheStatus: "hit",
         cacheProvenance: "cached",
@@ -836,24 +830,20 @@ export class PlaybackResolveService {
     return {
       stream: null,
       providerId: input.providerId,
-      attempts: engineResult.attempts.map((a) => ({
-        providerId: a.providerId,
-        stream: null,
-        result: a.result,
-        failure: a.failure,
-        aborted: a.aborted,
-      })),
+      attempts,
       providerTimeline,
       cacheStatus: "miss",
       cacheProvenance: cachedStream ? "refetched" : "fresh",
     };
   }
 
-  private getPriorityOrderedModules(excludeStremioAddons = false) {
+  private getPriorityOrderedModules(
+    priority?: ProviderPriorityInput,
+    excludeStremioAddons = false,
+  ) {
     // Bootstrap supplies a memoized ordering keyed on the priority lists —
     // this service is constructed per resolve, so the cache must live in a
     // dep, not a field. Fall back to computing when the dep is absent.
-    const priority = this.deps.getProviderPriority?.();
     const modules =
       this.deps.getOrderedModules?.() ??
       (priority
