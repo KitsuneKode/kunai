@@ -442,10 +442,6 @@ test("best rated discovery needs established votes, easing the threshold for sma
   expect(votes("type:movie rating:7 length:90")).toBeGreaterThan(20);
 });
 test("ruling out a genre that series never have is not reported as ignored", () => {
-  const plan = (text: string) =>
-    buildTmdbDiscoverPlan(
-      filterStateToSearchIntent(parseBrowseFilterQuery(text).filters.state, "series"),
-    );
   expect(plan("genre:action,-horror").evidence.unsupported).toEqual([]);
   expect(plan("genre:action,-mecha").evidence.unsupported).toEqual(["genres"]);
 });
