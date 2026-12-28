@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { BrowseShell } from "@/app-shell/browse-shell";
+import { BrowseShell, type BrowseQueryDraft } from "@/app-shell/browse-shell";
 import type { ResolvedAppCommand } from "@/app-shell/commands";
-import type { BrowseShellOption, BrowseShellSearchResponse } from "@/app-shell/types";
+import type { BrowseShellOption, BrowseShellSearchResponse, ShellAction } from "@/app-shell/types";
 import type { SearchResult } from "@/domain/types";
 import { flushSearchHistory } from "@/services/persistence/search-history";
 import React, { act } from "react";
@@ -36,6 +36,7 @@ const ESC = "\x1b[27u";
 const RIGHT = "\x1b[C";
 const BACKSPACE = "\x7f";
 const CTRL_F = "\x06";
+const CTRL_S = "\x13";
 
 const FILTERS_COMMAND: ResolvedAppCommand = {
   id: "filters",
@@ -65,17 +66,21 @@ function makeOption(id: string, title: string, year = "2024"): BrowseShellOption
 function mountBrowse(
   props: {
     readonly initialQuery?: string;
+    readonly queryDraft?: BrowseQueryDraft;
     readonly onSearch?: (query: string) => Promise<BrowseShellSearchResponse<SearchResult>>;
+    readonly onResolve?: (action: ShellAction) => void;
     readonly commands?: readonly ResolvedAppCommand[];
   } = {},
 ) {
   const searched: string[] = [];
+  const actions: ShellAction[] = [];
   const handle = renderWithPointer(
     <BrowseShell<SearchResult>
       mode="series"
       provider="movy"
       placeholder="Type a title"
       initialQuery={props.initialQuery}
+      queryDraft={props.queryDraft}
       commands={props.commands ?? [FILTERS_COMMAND]}
       suggestionDebounceMs={0}
       onSearch={
@@ -85,7 +90,10 @@ function mountBrowse(
           return { options: [], subtitle: "" };
         })
       }
-      onResolve={() => {}}
+      onResolve={(action) => {
+        actions.push(action);
+        props.onResolve?.(action);
+      }}
       onSubmit={() => {}}
       onCancel={() => {}}
     />,
@@ -102,7 +110,7 @@ function mountBrowse(
     }
   };
   const frame = () => stripAnsi(handle.lastFrame() ?? "");
-  return { handle, press, frame, searched };
+  return { handle, press, frame, searched, actions };
 }
 
 describe("BrowseShell filter panel and active filter line", () => {
@@ -264,6 +272,44 @@ describe("BrowseShell filter panel and active filter line", () => {
       expect(frame()).toContain("Action");
       expect(frame()).not.toContain("not Horror");
       expect(frame()).toContain("8 and up");
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  test("category query shows plain words under an empty box and does not duplicate applied filters on the right", async () => {
+    const { handle, press, frame } = mountBrowse({
+      initialQuery: "type:movie rating:8 sort:rating",
+      onSearch: async () => ({
+        options: [makeOption("1", "The Godfather", "1972")],
+        subtitle: "1 result",
+        upstreamFilterBadges: ["type", "minRating", "sort"],
+        localFilterBadges: [],
+        unsupportedFilterBadges: [],
+      }),
+    });
+    try {
+      await press(ENTER);
+      const out = frame();
+      expect(out).not.toContain("type:movie");
+      expect(out).not.toContain("rating:8");
+      expect(out).not.toContain("sort:rating");
+      expect(out).toContain("Films   8 and up   Best rated first");
+      // Right side shows count only, not a second copy of the applied filters.
+      expect(out).toContain("1 result");
+      expect(out).not.toContain("1 result, Films");
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  test("Ctrl+S inside the filter panel syncs queryDraft and routes to save-filter", async () => {
+    const queryDraft: BrowseQueryDraft = { value: "", mode: "series" };
+    const { handle, press, actions } = mountBrowse({ queryDraft });
+    try {
+      await press(CTRL_F, RIGHT, " ", CTRL_S);
+      expect(queryDraft.value).toBe("type:movie");
+      expect(actions).toEqual(["save-filter"]);
     } finally {
       handle.unmount();
     }

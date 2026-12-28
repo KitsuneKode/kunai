@@ -612,7 +612,14 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             browseState.searchResults.length > 0
               ? browseState.searchQuery.trim().length === 0
                 ? (routeSubtitle ?? `${browseState.searchResults.length} picks for you`)
-                : `${countLabel(initialBrowse.options.length, "result")}${initialBrowse.subtitleSuffix}`
+                : (() => {
+                    const ignored = initialBrowse.activeBadges.filter((badge) =>
+                      badge.endsWith(" ignored"),
+                    );
+                    return [countLabel(initialBrowse.options.length, "result"), ...ignored].join(
+                      ", ",
+                    );
+                  })()
               : undefined,
           initialWarnings,
           initialSelectedIndex: browseState.selectedResultIndex,

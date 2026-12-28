@@ -18,6 +18,7 @@ const DOWN = "\x1b[B";
 const RIGHT = "\x1b[C";
 const LEFT = "\x1b[D";
 const BACKSPACE = "\x7f";
+const CTRL_S = "\x13";
 const CTRL_U = "\x15";
 
 const SCREEN_CTX: FilterPanelContext = {
@@ -31,6 +32,7 @@ function mountPanel(
   options: {
     readonly initial?: FilterState;
     readonly context?: FilterPanelContext;
+    readonly canSave?: boolean;
     readonly columns?: number;
     readonly rows?: number;
   } = {},
@@ -40,6 +42,7 @@ function mountPanel(
     <FilterPanel
       initial={options.initial ?? normalizeFilterState({})}
       context={options.context ?? SCREEN_CTX}
+      canSave={options.canSave}
       onClose={(outcome) => outcomes.push(outcome)}
     />,
     { columns: options.columns ?? 100, rows: options.rows ?? 30 },
@@ -233,6 +236,26 @@ describe("FilterPanel interaction", () => {
         kind: "apply",
         filterState: normalizeFilterState({ genres: ["comedy"] }),
       });
+    } finally {
+      handle.unmount();
+    }
+  });
+
+  test("Ctrl+S saves ticked filters when canSave is true, or asks to turn one on first", async () => {
+    const { handle, press, frame, outcomes } = mountPanel({
+      canSave: true,
+      columns: 100,
+      rows: 30,
+    });
+    try {
+      await press(CTRL_S);
+      expect(outcomes).toHaveLength(0);
+      expect(frame()).toContain("Turn on a filter first to save it");
+
+      await press(RIGHT, " ", CTRL_S);
+      expect(outcomes).toEqual([
+        { kind: "save", filterState: normalizeFilterState({ type: "movie" }) },
+      ]);
     } finally {
       handle.unmount();
     }

@@ -48,6 +48,7 @@ import {
 export type FilterPanelProps = {
   readonly initial: FilterState;
   readonly context: FilterPanelContext;
+  readonly canSave?: boolean;
   readonly onClose: (outcome: FilterPanelOutcome) => void;
 };
 
@@ -184,7 +185,7 @@ function ActiveFiltersStrip({
   );
 }
 
-export function FilterPanel({ initial, context, onClose }: FilterPanelProps) {
+export function FilterPanel({ initial, context, canSave = false, onClose }: FilterPanelProps) {
   const rootContentSuspended = useRootContentSuspended();
   const viewport = useDebouncedViewportPolicy("browse");
   const space = useStagePageSpace(false);
@@ -222,7 +223,7 @@ export function FilterPanel({ initial, context, onClose }: FilterPanelProps) {
   );
   const activeWords = useMemo(() => filterWordsFor(clamped.draft), [clamped.draft]);
 
-  const leftWidth = wide ? Math.min(34, Math.max(24, Math.floor(space.width * 0.32))) : space.width;
+  const leftWidth = wide ? Math.min(38, Math.max(26, Math.floor(space.width * 0.36))) : space.width;
   const rightWidth = wide ? Math.max(20, space.width - leftWidth - 3) : space.width;
   const cols = activeGroup ? choiceGridColumns(activeGroup, rightWidth, wide, plain) : 1;
 
@@ -292,6 +293,16 @@ export function FilterPanel({ initial, context, onClose }: FilterPanelProps) {
           return;
         }
         onClose({ kind: "cancel" });
+        return;
+      }
+
+      if ((key.ctrl && input.toLowerCase() === "s") || input === "\x13") {
+        if (!canSave) return;
+        if (filterWordsFor(liveState.draft).length === 0) {
+          setState((prev) => ({ ...prev, notice: "Turn on a filter first to save it" }));
+          return;
+        }
+        onClose({ kind: "save", filterState: liveState.draft });
         return;
       }
 
@@ -468,6 +479,7 @@ export function FilterPanel({ initial, context, onClose }: FilterPanelProps) {
     context,
     wide,
     matches,
+    canSave,
   });
 
   const renderMatches = () => {
@@ -587,7 +599,9 @@ export function FilterPanel({ initial, context, onClose }: FilterPanelProps) {
     const cellWidth =
       gridCols > 1
         ? Math.max(12, Math.floor((paneWidth - (gridCols - 1) * 2) / gridCols))
-        : paneWidth;
+        : wide
+          ? Math.min(paneWidth, 44)
+          : paneWidth;
 
     return (
       <Box flexDirection="column" width={paneWidth} flexShrink={0}>

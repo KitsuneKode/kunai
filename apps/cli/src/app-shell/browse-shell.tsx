@@ -538,7 +538,9 @@ export function BrowseShell<T>({
         if (!isCurrent()) return;
         const processed = processBrowseSearchResults(response, parsedQuery);
         const activeBadges = filterWords(processed);
-        const ignoredBadges = processed.unsupportedFilterBadges.map((badge) => `${badge} ignored`);
+        // The filter line below the search box names applied filters; the right side keeps
+        // only the result count plus anything that could not be applied.
+        const ignoredBadges = activeBadges.filter((badge) => badge.endsWith(" ignored"));
         const combinedSubtitle = [response.subtitle, ...ignoredBadges].filter(Boolean).join(", ");
 
         // The box shows what was searched; the line beside it says why it changed.
@@ -582,6 +584,7 @@ export function BrowseShell<T>({
       setTextDraftState(nextText);
       setActiveFiltersState(nextFilters);
       if (queryDraft) queryDraft.value = nextFull;
+      onFiltersEvent?.({ applied: true, query: nextFull });
       if (
         shouldResearchAfterFilterChange({ searchState, lastSearchedQuery, nextQuery: nextFull })
       ) {
@@ -590,7 +593,15 @@ export function BrowseShell<T>({
         clearResults();
       }
     },
-    [clearResults, lastSearchedQuery, options.length, queryDraft, runSearch, searchState],
+    [
+      clearResults,
+      lastSearchedQuery,
+      onFiltersEvent,
+      options.length,
+      queryDraft,
+      runSearch,
+      searchState,
+    ],
   );
 
   const clearAllActiveFilters = useCallback(() => {
@@ -602,12 +613,21 @@ export function BrowseShell<T>({
     setTextDraftState(nextText);
     setActiveFiltersState(emptyFilters);
     if (queryDraft) queryDraft.value = nextText;
+    onFiltersEvent?.({ applied: true, query: nextText });
     if (shouldResearchAfterFilterChange({ searchState, lastSearchedQuery, nextQuery: nextText })) {
       void runSearch(nextText);
     } else if (nextText.trim().length === 0 && (options.length > 0 || searchState !== "idle")) {
       clearResults();
     }
-  }, [clearResults, lastSearchedQuery, options.length, queryDraft, runSearch, searchState]);
+  }, [
+    clearResults,
+    lastSearchedQuery,
+    onFiltersEvent,
+    options.length,
+    queryDraft,
+    runSearch,
+    searchState,
+  ]);
 
   const handleQuerySubmit = useCallback(
     (submittedText: string) => {
@@ -769,13 +789,26 @@ export function BrowseShell<T>({
       setActiveFiltersState(nextFilters);
       if (queryDraft) queryDraft.value = nextFull;
       onFiltersEvent?.({ applied: true, query: nextFull });
+      if (outcome.kind === "save") {
+        onResolve("save-filter");
+        return;
+      }
       if (nextFull.trim().length > 0) {
         void runSearch(nextFull);
       } else if (options.length > 0 || searchState !== "idle") {
         clearResults();
       }
     },
-    [clearResults, onFiltersEvent, openOptions, options.length, queryDraft, runSearch, searchState],
+    [
+      clearResults,
+      onFiltersEvent,
+      onResolve,
+      openOptions,
+      options.length,
+      queryDraft,
+      runSearch,
+      searchState,
+    ],
   );
 
   const handleLocalAction = (action: ShellAction): boolean => {
@@ -1602,6 +1635,7 @@ export function BrowseShell<T>({
           downloads: Boolean(settings?.downloadsEnabled),
           hasResults: searchState === "ready" && options.length > 0,
         }}
+        canSave
         onClose={handleFilterPanelClose}
       />
     );

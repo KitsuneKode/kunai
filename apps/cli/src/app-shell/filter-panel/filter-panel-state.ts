@@ -57,6 +57,7 @@ export type FilterPanelMatch =
 
 export type FilterPanelOutcome =
   | { readonly kind: "apply"; readonly filterState: FilterState }
+  | { readonly kind: "save"; readonly filterState: FilterState }
   | { readonly kind: "narrow"; readonly text: string }
   | { readonly kind: "cancel" };
 
@@ -556,9 +557,12 @@ export function filterPanelKeys(input: {
   readonly context: FilterPanelContext;
   readonly wide: boolean;
   readonly matches: readonly FilterPanelMatch[];
+  readonly canSave?: boolean;
 }): readonly StageKey[] {
-  const { state, context, wide, matches } = input;
+  const { state, context, wide, matches, canSave = false } = input;
   const hasAnyFilter = filterWordsFor(state.draft).length > 0;
+  const saveHint: readonly StageKey[] =
+    canSave && hasAnyFilter ? [{ key: "Ctrl+S", label: "save", press: "\x13" }] : [];
   const groups = groupsForPanel(state.draft, context);
 
   if (state.typed.trim().length > 0) {
@@ -612,6 +616,7 @@ export function filterPanelKeys(input: {
       ...(groups.length > 1 ? [{ key: "←", label: wide ? "groups" : "back" }] : []),
       ...(groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
       ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
+      ...saveHint,
       { key: "Esc", label: "close", press: PRESS.escape },
     ];
   }
@@ -621,6 +626,7 @@ export function filterPanelKeys(input: {
     ...(group ? [{ key: "→", label: "choices" }] : []),
     ...(groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
     ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
+    ...saveHint,
     { key: "Esc", label: "close", press: PRESS.escape },
   ];
 }
