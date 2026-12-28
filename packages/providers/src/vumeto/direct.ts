@@ -9,6 +9,7 @@ import {
   parseHlsMasterRenditions,
   qualityLabelForClass,
 } from "../shared/hls-ladder";
+import { indexOfTagName } from "../shared/markup-text";
 import {
   resolveMultiSourceProvider,
   type MultiSourceResolvePayload,
@@ -72,38 +73,76 @@ function safeHttpsUrl(raw: string | undefined, base?: string): string | undefine
   }
 }
 
+function isSpace(char: string | undefined): boolean {
+  return char !== undefined && " \t\r\n\f".includes(char);
+}
+
+/** Scan each attribute once, keeping both fields local to one complete tag. */
 export function extractVumetoSessionToken(html: string): string | undefined {
-  // A tag cannot span another '<'. Sticky matches consume one complete
-  // attribute at the cursor, so neither attribute order needs a prefix search.
-  const field = /\s+([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>]+)))?/y;
-  const end = /\s*\/?>/y;
-  tags: for (const [tag] of html.matchAll(/<meta(?=\s)[^<>]*>/gi)) {
-    let cursor = 5;
+  let cursor = 0;
+  while (cursor < html.length) {
+    const open = indexOfTagName(html, "meta", cursor);
+    if (open < 0) return undefined;
+    cursor = open + 5;
     let name: string | undefined;
     let content: string | undefined;
-    for (;;) {
-      field.lastIndex = cursor;
-      const attr = field.exec(tag);
-      if (!attr) break;
-      cursor = field.lastIndex;
-      const key = attr[1]?.toLowerCase();
-      const value = attr[2] ?? attr[3] ?? attr[4] ?? "";
+    while (cursor < html.length) {
+      const beforeSpace = cursor;
+      while (isSpace(html[cursor])) cursor++;
+      if (html[cursor] === ">" || html.startsWith("/>", cursor)) {
+        if (
+          name?.toLowerCase() === "vumeto-session" &&
+          content &&
+          /^[A-Za-z0-9._~+/=-]{16,256}$/.test(content)
+        )
+          return content;
+        break;
+      }
+      if (cursor === beforeSpace) break;
+      const start = cursor;
+      while (
+        cursor < html.length &&
+        !isSpace(html[cursor]) &&
+        !"'\"=<>/".includes(html.charAt(cursor))
+      )
+        cursor++;
+      if (start === cursor) break;
+      const key = html.slice(start, cursor).toLowerCase();
+      let equals = cursor;
+      while (isSpace(html[equals])) equals++;
+      if (html[equals] !== "=") {
+        // Ignore unrelated flags, leaving the separator for the next attribute.
+        if (key === "name" || key === "content") break;
+        continue;
+      }
+      cursor = equals + 1;
+      while (isSpace(html[cursor])) cursor++;
+      const quote = html[cursor];
+      let value: string;
+      if (quote === '"' || quote === "'") {
+        const end = html.indexOf(quote, cursor + 1);
+        if (end < 0) return undefined;
+        value = html.slice(cursor + 1, end);
+        cursor = end + 1;
+      } else {
+        const valueStart = cursor;
+        while (
+          cursor < html.length &&
+          !isSpace(html[cursor]) &&
+          !"'\"=<>".includes(html.charAt(cursor))
+        )
+          cursor++;
+        if (cursor === valueStart) break;
+        value = html.slice(valueStart, cursor);
+      }
       if (key === "name") {
-        if (name !== undefined) continue tags;
+        if (name !== undefined) break;
         name = value;
       } else if (key === "content") {
-        if (content !== undefined) continue tags;
+        if (content !== undefined) break;
         content = value;
       }
     }
-    end.lastIndex = cursor;
-    if (
-      end.test(tag) &&
-      name?.toLowerCase() === "vumeto-session" &&
-      content &&
-      /^[A-Za-z0-9._~+/=-]{16,256}$/.test(content)
-    )
-      return content;
   }
   return undefined;
 }

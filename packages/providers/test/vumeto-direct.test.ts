@@ -107,6 +107,23 @@ describe("Vumeto direct resolver", () => {
       expect(extractVumetoSessionToken(html)).toBeUndefined();
   });
 
+  test("consumes long separators and quoted delimiters without losing tag boundaries", () => {
+    const pad = " ".repeat(100_000);
+    const token = "test-session-token-1234";
+    const fields = 'name="vumeto-session"' + pad + 'content="' + token + '"';
+    const markup = "<meta" + pad + 'title="Part > 1" ' + fields + pad + "/>";
+    expect(extractVumetoSessionToken("<meta data-active " + fields + ">")).toBe(token);
+    expect(extractVumetoSessionToken(markup)).toBe(token);
+    expect(extractVumetoSessionToken("<meta " + fields + pad + "/ junk>")).toBeUndefined();
+    expect(extractVumetoSessionToken("<meta " + fields + pad)).toBeUndefined();
+    expect(
+      extractVumetoSessionToken("<meta " + fields + ' content="another-token-1234">'),
+    ).toBeUndefined();
+    expect(
+      extractVumetoSessionToken("<meta " + fields.replace('"' + pad, '"') + ">"),
+    ).toBeUndefined();
+  });
+
   test("skips malformed metadata with long spaces or repeated fields in either order", () => {
     for (const fields of [
       " ".repeat(100_000),
