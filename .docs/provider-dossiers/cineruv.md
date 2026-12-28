@@ -1,11 +1,28 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-29"
 ---
 
 # Cineruv dossier
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
+
+## Live sweep & direct-unwrap fix (2026-12-29)
+
+**Status: qualified — 11/12 on two sweeps (usually 5.7 s / 5.5 s, down from 9/12 at 10.8 s), 4/4 on non-sweep titles (6.1 s), `providers:check` 5.0 s.**
+
+- Root causes of Severance S2E1 / The Office S5E14 `mpv` timeouts and 10.8 s typical wait:
+  1. `api.cineruv.website/api/proxy/master.m3u8?url=...&headers=...` routes full video segments through Cineruv's own proxy, where full segments stalled >10–15 s even though `Range` probes passed.
+  2. Source tie-breaking preferred `vidzee` (often 7–12 s+) ahead of faster `vpn84` (~4.5 s) and `cinejoy-ultra` (~2.8–6 s).
+  3. Dark S3E8 genuinely returns `success: false, primarySources: []` from `api.cineruv.website/api/stream`.
+- Fix:
+  - Added `unwrapCineruvProxySource` in `packages/providers/src/cineruv/direct.ts` to unwrap `https://api.cineruv.website/api/proxy/master.m3u8` to its HTTPS upstream target with bounded `Referer` and normalized `Origin` (no trailing slash/path), keeping the proxy URL behind it as a fallback candidate if direct refuses.
+  - Ranked `vpn84` and `cinejoy-ultra` ahead of `vidzee` when quality ties.
+- Measured after fix:
+  - Sweep #1 (12 titles): **11/12**, usually **5.7 s** (only miss: Dark S3E8, not in catalog).
+  - Sweep #2 (12 titles): **11/12**, usually **5.5 s** (only miss: Dark S3E8, not in catalog).
+  - Extra 4 titles (The Matrix, In the Mood for Love, Chernobyl S1E1, Better Call Saul S3E5): **4/4**, usually **6.1 s**.
+  - `providers:check cineruv` (Fight Club, 30 frames): **plays** (**5.0 s**).
 
 ## Identity and lane
 

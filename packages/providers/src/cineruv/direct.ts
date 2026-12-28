@@ -1,4 +1,5 @@
 import type { CoreProviderModule } from "@kunai/core";
+import { isJsonObject, isJsonString } from "@kunai/types";
 import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
 
 import { resolveTmdbCatalogId } from "../shared/catalog-id";
@@ -16,7 +17,9 @@ import { CINERUV_PROVIDER_ID, cineruvManifest } from "./manifest";
 export { CINERUV_PROVIDER_ID };
 
 const CINERUV_ORIGIN = "https://cineruv.website";
-const CINERUV_API_BASE = "https://api.cineruv.website/api";
+const CINERUV_API_ORIGIN = "https://api.cineruv.website";
+const CINERUV_API_BASE = `${CINERUV_API_ORIGIN}/api`;
+const MAX_PROXY_HEADERS_BYTES = 4096;
 const PLAYBACK_HEADERS = {
   Referer: `${CINERUV_ORIGIN}/`,
   "User-Agent": CHROME_137_USER_AGENT,
@@ -60,6 +63,61 @@ function safeHttpsUrl(raw: string | undefined): string | undefined {
     return undefined;
   }
   return parsed.href;
+}
+
+/**
+ * Unwrap Cineruv's own `/api/proxy/master.m3u8?url=...&headers=...` wrapper so
+ * playback talks directly to the upstream CDN instead of stalling behind
+ * `api.cineruv.website`'s segment proxy. Only HTTPS targets on other origins
+ * and bounded HTTPS `Referer`/`Origin` headers survive.
+ */
+export function unwrapCineruvProxySource(
+  proxyUrl: string,
+): { readonly url: string; readonly headers: Record<string, string> } | undefined {
+  if (!URL.canParse(proxyUrl)) return undefined;
+  const parsed = new URL(proxyUrl);
+  if (
+    parsed.origin !== CINERUV_API_ORIGIN ||
+    parsed.pathname !== "/api/proxy/master.m3u8" ||
+    parsed.username ||
+    parsed.password ||
+    parsed.port
+  ) {
+    return undefined;
+  }
+  const innerUrl = safeHttpsUrl(parsed.searchParams.get("url") ?? undefined);
+  if (!innerUrl || new URL(innerUrl).origin === CINERUV_API_ORIGIN) return undefined;
+
+  let referer: string | undefined;
+  let origin: string | undefined;
+  const rawHeaders = parsed.searchParams.get("headers");
+  if (rawHeaders && rawHeaders.length <= MAX_PROXY_HEADERS_BYTES) {
+    try {
+      const parsedHeaders = JSON.parse(rawHeaders);
+      if (isJsonObject(parsedHeaders)) {
+        for (const [key, value] of Object.entries(parsedHeaders)) {
+          if (!isJsonString(value) || /[\r\n\0]/.test(value)) continue;
+          const lower = key.toLowerCase();
+          if (lower === "referer" || lower === "origin") {
+            const safe = safeHttpsUrl(value);
+            if (!safe) continue;
+            if (lower === "origin") origin = new URL(safe).origin;
+            else referer = safe;
+          }
+        }
+      }
+    } catch {
+      // Malformed header JSON falls back to the bare User-Agent header.
+    }
+  }
+  return {
+    url: innerUrl,
+    headers: {
+      "User-Agent": CHROME_137_USER_AGENT,
+      ...(referer ? { Referer: referer } : null),
+      ...(origin ? { Origin: origin } : null),
+    },
+  };
 }
 
 function buildStreamUrl(input: ProviderResolveInput, tmdbId: number): string | undefined {
@@ -146,28 +204,36 @@ async function fetchPayload(
   if (rows.length === 0) return null;
 
   const defaultLang = normalizeIsoLanguageCode(data.language) ?? undefined;
-  const streams: MultiSourceStreamInput[] = rows.map((row) => {
+  const sourceRank = (sourceKey: string): number => {
+    if (sourceKey.startsWith("vpn84")) return 3;
+    if (sourceKey.startsWith("cinejoy-ultra")) return 2;
+    if (sourceKey.startsWith("vidzee")) return 0;
+    return 1;
+  };
+  const rankedRows = [...rows].sort(
+    (a, b) => sourceRank(sourceKeyFromRow(b)) - sourceRank(sourceKeyFromRow(a)),
+  );
+  const directStreams: MultiSourceStreamInput[] = [];
+  const proxyStreams: MultiSourceStreamInput[] = [];
+  for (const row of rankedRows) {
     const sourceKey = sourceKeyFromRow(row);
-    const protocol = row.type?.toLowerCase() === "mp4" ? "mp4" : "hls";
-    return {
+    const protocol = row.type?.toLowerCase() === "mp4" ? ("mp4" as const) : ("hls" as const);
+    const base = {
       sourceKey,
       sourceLabel: row.name?.trim() || sourceKey,
-      url: row.url,
       qualityHint: qualityFromRow(row),
       protocol,
       audioLanguages: defaultLang ? [defaultLang] : undefined,
-      subtitleDelivery: "external",
-      headers: PLAYBACK_HEADERS,
+      subtitleDelivery: "external" as const,
       metadata: { sourceId: row.id ?? sourceKey },
     };
-  });
-
-  // Prefer VidZee (clean MPEG-TS/HLS) ahead of obfuscated CineJoy playlists when quality ties.
-  streams.sort((a, b) => {
-    const aVidzee = a.sourceKey.startsWith("vidzee") ? 1 : 0;
-    const bVidzee = b.sourceKey.startsWith("vidzee") ? 1 : 0;
-    return bVidzee - aVidzee;
-  });
+    const unwrapped = unwrapCineruvProxySource(row.url);
+    if (unwrapped) {
+      directStreams.push({ ...base, url: unwrapped.url, headers: unwrapped.headers });
+    }
+    proxyStreams.push({ ...base, url: row.url, headers: PLAYBACK_HEADERS });
+  }
+  const streams: MultiSourceStreamInput[] = [...directStreams, ...proxyStreams];
 
   const subtitles: MultiSourceSubtitleInput[] = [];
   for (const sub of data.subtitles ?? []) {
