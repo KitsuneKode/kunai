@@ -138,8 +138,12 @@ function contextReturning(
   };
 }
 
-function happyContext(master = MULTI_AUDIO_MASTER): ProviderRuntimeContext {
+function happyContext(
+  master = MULTI_AUDIO_MASTER,
+  requests: string[] = [],
+): ProviderRuntimeContext {
   return contextReturning((url) => {
+    requests.push(url);
     if (url.includes("/anime?search=")) {
       return new Response(SEARCH_HTML, { headers: { "content-type": "text/html" } });
     }
@@ -250,7 +254,13 @@ describe("anizoneProviderModule", () => {
   });
 
   test("resolves sub as 1080p HLS master with soft subtitles and verified reachability", async () => {
-    const result = await anizoneProviderModule.resolve(INPUT, happyContext());
+    const requests: string[] = [];
+    const result = await anizoneProviderModule.resolve(
+      INPUT,
+      happyContext(MULTI_AUDIO_MASTER, requests),
+    );
+    expect(requests.filter((url) => url.endsWith("/master.m3u8"))).toHaveLength(1);
+    expect(requests.some((url) => url.endsWith("/00000.ts"))).toBe(true);
     expect(result.status).toBe("resolved");
     expect(result.streamReachabilityVerified).toBe(true);
     expect(result.streams[0]).toMatchObject({

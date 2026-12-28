@@ -17,7 +17,7 @@ import type {
 } from "@kunai/types";
 
 import { ProviderHttpError } from "../runtime/fetch";
-import { dropRefusedStreams, selectVerifiedStream } from "./resolve-gate";
+import { dropRefusedStreams, mediaRefusalCode, selectVerifiedStream } from "./resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "./resolve-helpers";
 import {
   createProviderLanguageEvidence,
@@ -57,7 +57,8 @@ export interface MultiSourceStreamInput {
 }
 
 export interface MultiSourceSubtitleInput {
-  readonly sourceKey: string;
+  /** Omit for title-wide tracks. Attach them to the server that actually passed the gate. */
+  readonly sourceKey?: string;
   readonly url: string;
   readonly language?: string;
   readonly label?: string;
@@ -202,6 +203,7 @@ function normalizeSubtitles(
   payload: MultiSourceResolvePayload,
   providerId: ProviderId,
   cachePolicy: CachePolicy,
+  selectedSourceId: string | undefined,
 ): SubtitleCandidate[] {
   const subtitles: SubtitleCandidate[] = [];
   const seen = new Set<string>();
@@ -209,7 +211,10 @@ function normalizeSubtitles(
     const url = entry.url.trim();
     if (!url || seen.has(url)) continue;
     seen.add(url);
-    const sourceId = providerInventorySourceId(providerId, normalizeSourceKey(entry.sourceKey));
+    const sourceId =
+      entry.sourceKey !== undefined
+        ? providerInventorySourceId(providerId, normalizeSourceKey(entry.sourceKey))
+        : selectedSourceId;
     const language = normalizeIsoLanguageCode(entry.language ?? entry.label);
     subtitles.push({
       id: `subtitle:${providerId}:${Bun.hash(url).toString(36)}`,
@@ -360,7 +365,6 @@ export async function resolveMultiSourceProvider(
       );
     }
 
-    const subtitles = normalizeSubtitles(payload, providerId, cachePolicy);
     const selection = selectReadyStream(streams, {
       startupPriority: input.startupPriority,
       qualityPreference: input.qualityPreference,
@@ -401,7 +405,7 @@ export async function resolveMultiSourceProvider(
         context,
         providerId,
         {
-          code: "not-found",
+          code: mediaRefusalCode(gated.probe),
           message: `${label} selected stream is unreachable (${gated.reason})`,
           retryable: true,
         },
@@ -409,6 +413,7 @@ export async function resolveMultiSourceProvider(
       );
     }
 
+    const subtitles = normalizeSubtitles(payload, providerId, cachePolicy, gated.stream.sourceId);
     const shippedStreams = dropRefusedStreams(streams, gated.refusals);
     const sourceRows = finalizeCycleSourceInventory({
       sources: sourceCandidates(shippedStreams, payload, providerId, cachePolicy),

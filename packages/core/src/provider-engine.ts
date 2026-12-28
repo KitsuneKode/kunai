@@ -325,7 +325,12 @@ export class ProviderEngine {
       const budgetSpent =
         (isOfflineNetworkFailure(failure) &&
           attempt >= Math.min(this.maxAttempts, OFFLINE_EVIDENCE_MAX_ATTEMPTS)) ||
-        (isAttemptTimeoutError(failureError) && hasFallback?.() === true);
+        // A challenge or throttle will not clear in the short retry delay.
+        // Give the next provider a turn while one remains.
+        ((isAttemptTimeoutError(failureError) ||
+          failure.code === "blocked" ||
+          failure.code === "rate-limited") &&
+          hasFallback?.() === true);
       if (attempt >= this.maxAttempts || !failure.retryable || budgetSpent) {
         if (failureError) throw failureError;
         throw new ProviderResolveFailureError({

@@ -61,7 +61,7 @@ describe("production provider defaults", () => {
     // The anime lane default must be a provider that answers — search only
     // queries the configured default. AniLight answers from every network
     // vantage; HiAnime stays first fallback (2026-12-17 rotation, revision 16).
-    expect(DEFAULT_CONFIG.animeProvider).toBe("anizone");
+    expect(DEFAULT_CONFIG.animeProvider).toBe("hianime");
     expect(ids).toContain(DEFAULT_CONFIG.provider);
     expect(ids).toContain(DEFAULT_CONFIG.animeProvider);
     expect(ids).toContain(DEFAULT_CONFIG.youtubeProvider);
@@ -88,6 +88,8 @@ describe("production provider defaults", () => {
       { id: "kickassanime", streams: 1, ms: 8_139 },
       // 2026-12-26 (revision 23).
       { id: "animegg", streams: 2, ms: 5_615 },
+      // Dune reached 32 decoded frames in the revision 24 fallback check.
+      { id: "imovies", streams: 1, ms: 5_233 },
     ];
     const qualified = new Set(
       resolved
@@ -133,8 +135,11 @@ describe("production provider defaults", () => {
       "anidap",
       "anilight",
       "animegg",
+      "animelok",
+      "animesalt",
       "anizone",
       "cineruv",
+      "cyneva",
       "hianime",
       "imovies",
       "kaizoku",
@@ -149,6 +154,7 @@ describe("production provider defaults", () => {
       "rivestream",
       "vidlink",
       "vidrock",
+      "vumeto",
       "youtube",
     ]);
   });

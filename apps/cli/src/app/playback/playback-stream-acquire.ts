@@ -54,7 +54,6 @@ import {
 import { planEpisodeIterationDirective } from "@/app/playback/run-playback-episode-iteration";
 import { showSourceAsked } from "@/app/playback/source-asking-feedback";
 import { applyPreferredStreamSelection } from "@/app/playback/source-quality";
-import { resolveSourceRefreshDecision } from "@/app/playback/source-refresh-policy";
 import { buildProviderResolveProblem } from "@/domain/playback/playback-problem";
 import {
   describeProviderResolveAttemptDetail,
@@ -70,6 +69,9 @@ import {
 import type { ResolveAttempt } from "@kunai/core";
 import { isStremioAddonProviderId } from "@kunai/providers";
 import type { ProviderFailure, ProviderId } from "@kunai/types";
+
+import { planEpisodeRefresh } from "./playback-source-refresh";
+import { startupWindow, remainingStartupMs } from "./startup-window";
 
 export type AcquiredEpisodeStream =
   | { readonly kind: "exit"; readonly step: PlaybackIterationStep }
@@ -94,7 +96,6 @@ export async function acquireEpisodeStream(
     title,
     run,
     selectionCoordinator,
-    sourceRefreshCooldown,
     getPreferredStreamSelection,
     setPreferredStreamSelection,
     episodePrefetch,
@@ -157,6 +158,14 @@ export async function acquireEpisodeStream(
     });
 
     const sourceRefreshAction = run.pendingSourceRefreshAction;
+    if (!run.autoSourceRecoverAttempts || sourceRefreshAction !== "recover") {
+      run.failedStartupProviders = undefined;
+      run.startupWindow =
+        stateManager.getState().mode !== "youtube" &&
+        container.player.capabilities.observation === "managed"
+          ? startupWindow(config.startupPriority, config.recoveryMode)
+          : undefined;
+    }
     run.pendingSourceRefreshAction = null;
     const recomputeSources = run.pendingRecomputeSources;
     run.pendingRecomputeSources = false;
@@ -165,56 +174,12 @@ export async function acquireEpisodeStream(
       sourceProviderId,
       currentEpisode,
     );
-    const sourceRefreshDecision = sourceRefreshAction
-      ? resolveSourceRefreshDecision(sourceRefreshCooldown, {
-          action: sourceRefreshAction,
-          scope: {
-            titleId: title.id,
-            season: currentEpisode.season,
-            episode: currentEpisode.episode,
-            providerId: sourceProviderId,
-            sourceId: currentPreferredStreamSelection.sourceId,
-            streamId: currentPreferredStreamSelection.streamId,
-          },
-          now: new Date(),
-          cooldownMs: 30_000,
-        })
-      : null;
-
-    if (sourceRefreshDecision?.kind === "cooldown") {
-      updatePlaybackFeedback(context, {
-        detail: sourceRefreshDecision.message,
-        note: "The stream is still good, so Kunai keeps it.",
-      });
-      diagnosticsService.record({
-        ...playbackCorrelation,
-        category: "playback",
-        operation: "playback.refresh.cooldown",
-        message: sourceRefreshDecision.message,
-        providerId: sourceProviderId,
-        titleId: title.id,
-        season: currentEpisode.season,
-        episode: currentEpisode.episode,
-        context: { remainingMs: sourceRefreshDecision.remainingMs },
-      });
-    } else if (sourceRefreshDecision) {
-      diagnosticsService.record({
-        ...playbackCorrelation,
-        category: "playback",
-        operation:
-          sourceRefreshDecision.kind === "recover"
-            ? "playback.recover.requested"
-            : "playback.refresh.requested",
-        message:
-          sourceRefreshDecision.kind === "recover"
-            ? "Reloading this source"
-            : "Reloading this source",
-        providerId: sourceProviderId,
-        titleId: title.id,
-        season: currentEpisode.season,
-        episode: currentEpisode.episode,
-      });
-    }
+    const sourceRefreshDecision = planEpisodeRefresh(
+      loop,
+      attempt,
+      sourceRefreshAction,
+      currentPreferredStreamSelection,
+    );
 
     // A user provider switch must not be answered by a bundle prefetched
     // for the provider they just left.
@@ -252,6 +217,7 @@ export async function acquireEpisodeStream(
     stream = consumedBundle?.stream ?? null;
     streamProvenance = consumedBundle ? "prefetch" : "fresh";
     let resolveAttempts: readonly ResolveAttempt<StreamInfo>[] = [];
+    let startupExpired = false;
     if (stream) recordStartupMark("resolve-complete", stream);
 
     const resolveTrace = createResolveTraceStub({
@@ -354,135 +320,146 @@ export async function acquireEpisodeStream(
           selectedStreamId: currentPreferredStreamSelection.streamId,
         });
       }
-      const resolveResult = await container.playbackResolveWork.resolve(
-        {
-          title,
-          episode: currentEpisode,
-          mode: stateManager.getState().mode,
-          providerId: sourceProviderId,
-          audioPreference: playbackAudioPreference(profileContext),
-          subtitlePreference: playbackSubtitlePreference(profileContext),
-          qualityPreference: playbackQualityPreference(profileContext),
-          startupPriority: config.startupPriority,
-          favoriteSourceNames: config.favoriteSources,
-          selectedSourceId: currentPreferredStreamSelection.sourceId ?? undefined,
-          selectedStreamId: currentPreferredStreamSelection.streamId ?? undefined,
-          recoveryMode: resolvePolicy.recoveryMode,
-          preferFreshStream: resolvePolicy.preferFreshStream,
-          forceHealthCheck: resolvePolicy.forceHealthCheck,
-          preserveCachedStreamOnFreshFailure: resolvePolicy.preserveCachedStreamOnFreshFailure,
-          ignoreTitleHealthSuggestion: resolvePolicy.ignoreTitleHealthSuggestion,
-          ignoreProviderHealth: resolvePolicy.ignoreProviderHealth,
-          keepPrimaryFirst: resolvePolicy.keepPrimaryFirst,
-          resolveIntent: resolvePolicy.resolveIntent,
-          blockedStreamUrls: deadStreamUrls.list(deadStreamScope),
-          signal: resolveController.signal,
-          correlation: playbackCorrelation,
-          onFeedback: (feedback) => {
-            if (resolveController.signal.aborted) return;
-            updatePlaybackFeedback(context, feedback);
-          },
-          onEvent: (event) => {
-            if (event.type === "cache-hit" || event.type === "cache-miss") {
-              const hit = event.type === "cache-hit";
-              if (hit) {
-                logger.info("Provider resolve cache hit", {
-                  provider: event.providerId,
-                  titleId: title.id,
-                  season: currentEpisode.season,
-                  episode: currentEpisode.episode,
+      const timeout =
+        run.startupWindow && AbortSignal.timeout(remainingStartupMs(run.startupWindow));
+      const resolveResult = await container.playbackResolveWork
+        .resolve(
+          {
+            title,
+            episode: currentEpisode,
+            mode: stateManager.getState().mode,
+            providerId: sourceProviderId,
+            audioPreference: playbackAudioPreference(profileContext),
+            subtitlePreference: playbackSubtitlePreference(profileContext),
+            qualityPreference: playbackQualityPreference(profileContext),
+            startupPriority: config.startupPriority,
+            favoriteSourceNames: config.favoriteSources,
+            selectedSourceId: currentPreferredStreamSelection.sourceId ?? undefined,
+            selectedStreamId: currentPreferredStreamSelection.streamId ?? undefined,
+            recoveryMode: resolvePolicy.recoveryMode,
+            preferFreshStream: resolvePolicy.preferFreshStream,
+            forceHealthCheck: resolvePolicy.forceHealthCheck,
+            preserveCachedStreamOnFreshFailure: resolvePolicy.preserveCachedStreamOnFreshFailure,
+            ignoreTitleHealthSuggestion: resolvePolicy.ignoreTitleHealthSuggestion,
+            ignoreProviderHealth: resolvePolicy.ignoreProviderHealth,
+            keepPrimaryFirst: resolvePolicy.keepPrimaryFirst,
+            resolveIntent: resolvePolicy.resolveIntent,
+            blockedStreamUrls: deadStreamUrls.list(deadStreamScope),
+            failedStartupProviders: run.failedStartupProviders,
+            signal: timeout
+              ? AbortSignal.any([resolveController.signal, timeout])
+              : resolveController.signal,
+            correlation: playbackCorrelation,
+            onFeedback: (feedback) => {
+              if (resolveController.signal.aborted) return;
+              updatePlaybackFeedback(context, feedback);
+            },
+            onEvent: (event) => {
+              if (event.type === "cache-hit" || event.type === "cache-miss") {
+                const hit = event.type === "cache-hit";
+                if (hit) {
+                  logger.info("Provider resolve cache hit", {
+                    provider: event.providerId,
+                    titleId: title.id,
+                    season: currentEpisode.season,
+                    episode: currentEpisode.episode,
+                  });
+                }
+                diagnosticsService.record({
+                  ...playbackCorrelation,
+                  category: "cache",
+                  message: hit ? "Provider resolve cache hit" : "Provider resolve cache miss",
+                  context: {
+                    provider: event.providerId,
+                    titleId: title.id,
+                    season: currentEpisode.season,
+                    episode: currentEpisode.episode,
+                  },
+                });
+                return;
+              }
+
+              if (event.type === "fresh-source-failed-using-cache") {
+                updatePlaybackFeedback(context, {
+                  detail: "No fresher source found. Continuing current stream.",
+                  note: "The stream still works, so it carries on.",
+                });
+                return;
+              }
+
+              if (event.type === "title-provider-suggestion") {
+                const suggestedName =
+                  providerRegistry.get(event.suggestedProviderId)?.metadata.name ??
+                  event.suggestedProviderId;
+                const strugglingName =
+                  providerRegistry.get(event.providerId)?.metadata.name ?? event.providerId;
+                updatePlaybackFeedback(context, {
+                  note: `${strugglingName} struggled on this title before; ${suggestedName} worked here.`,
+                });
+                return;
+              }
+
+              if (event.type === "provider-engine-event") {
+                showSourceAsked(context, event.event);
+                return;
+              }
+
+              if (event.type === "cache-health-check") {
+                diagnosticsService.record({
+                  ...playbackCorrelation,
+                  category: "cache",
+                  message: event.healthy
+                    ? "Cached stream health check passed"
+                    : "Cached stream health check failed",
+                  context: {
+                    provider: event.providerId,
+                    titleId: title.id,
+                    season: currentEpisode.season,
+                    episode: currentEpisode.episode,
+                    strategy: event.strategy,
+                    ageMs: event.ageMs,
+                  },
+                });
+                return;
+              }
+
+              if (event.type === "attempt") {
+                stateManager.dispatch({
+                  type: "SET_RESOLVE_RETRY_COUNT",
+                  count: Math.max(0, event.attempt - 1),
+                });
+                updatePlaybackFeedback(context, {
+                  detail: describeProviderResolveAttemptDetail(event),
+                  note: describeProviderResolveAttemptNote(event),
+                });
+                return;
+              }
+
+              if (event.type === "failure") {
+                updatePlaybackFeedback(context, {
+                  detail: event.retryable
+                    ? `Recoverable provider issue (${event.attempt}/${event.maxAttempts})`
+                    : "Provider returned a non-recoverable issue",
+                  note: event.issue,
+                });
+              } else if (event.type === "cache-stale") {
+                updatePlaybackFeedback(context, {
+                  detail: "Cached stream expired, refetching…",
+                  note: null,
                 });
               }
-              diagnosticsService.record({
-                ...playbackCorrelation,
-                category: "cache",
-                message: hit ? "Provider resolve cache hit" : "Provider resolve cache miss",
-                context: {
-                  provider: event.providerId,
-                  titleId: title.id,
-                  season: currentEpisode.season,
-                  episode: currentEpisode.episode,
-                },
-              });
-              return;
-            }
-
-            if (event.type === "fresh-source-failed-using-cache") {
-              updatePlaybackFeedback(context, {
-                detail: "No fresher source found. Continuing current stream.",
-                note: "The stream still works, so it carries on.",
-              });
-              return;
-            }
-
-            if (event.type === "title-provider-suggestion") {
-              const suggestedName =
-                providerRegistry.get(event.suggestedProviderId)?.metadata.name ??
-                event.suggestedProviderId;
-              const strugglingName =
-                providerRegistry.get(event.providerId)?.metadata.name ?? event.providerId;
-              updatePlaybackFeedback(context, {
-                note: `${strugglingName} struggled on this title before; ${suggestedName} worked here.`,
-              });
-              return;
-            }
-
-            if (event.type === "provider-engine-event") {
-              showSourceAsked(context, event.event);
-              return;
-            }
-
-            if (event.type === "cache-health-check") {
-              diagnosticsService.record({
-                ...playbackCorrelation,
-                category: "cache",
-                message: event.healthy
-                  ? "Cached stream health check passed"
-                  : "Cached stream health check failed",
-                context: {
-                  provider: event.providerId,
-                  titleId: title.id,
-                  season: currentEpisode.season,
-                  episode: currentEpisode.episode,
-                  strategy: event.strategy,
-                  ageMs: event.ageMs,
-                },
-              });
-              return;
-            }
-
-            if (event.type === "attempt") {
-              stateManager.dispatch({
-                type: "SET_RESOLVE_RETRY_COUNT",
-                count: Math.max(0, event.attempt - 1),
-              });
-              updatePlaybackFeedback(context, {
-                detail: describeProviderResolveAttemptDetail(event),
-                note: describeProviderResolveAttemptNote(event),
-              });
-              return;
-            }
-
-            if (event.type === "failure") {
-              updatePlaybackFeedback(context, {
-                detail: event.retryable
-                  ? `Recoverable provider issue (${event.attempt}/${event.maxAttempts})`
-                  : "Provider returned a non-recoverable issue",
-                note: event.issue,
-              });
-            } else if (event.type === "cache-stale") {
-              updatePlaybackFeedback(context, {
-                detail: "Cached stream expired, refetching…",
-                note: null,
-              });
-            }
+            },
           },
-        },
-        {
-          intentKind: sourceRefreshDecision?.kind === "recover" ? "recovery" : "playback",
-          budgetLane: "user-blocking",
-        },
-      );
+          {
+            intentKind: sourceRefreshDecision?.kind === "recover" ? "recovery" : "playback",
+            budgetLane: "user-blocking",
+          },
+        )
+        .catch((error: unknown) => {
+          if (!timeout?.aborted || resolveController.signal.aborted) throw error;
+          startupExpired = true;
+          return { stream: null, providerId: sourceProviderId, provenance: "fresh", attempts: [] };
+        });
 
       stream = resolveResult.stream;
       attempt.resolvedProviderId = resolveResult.providerId;
@@ -665,7 +642,9 @@ export async function acquireEpisodeStream(
 
       let problemAction: "dismiss" | "retry" | null = null;
       if (!resolveAborted) {
+        run.startupWindow = undefined;
         const problem = buildProviderResolveProblem({
+          startupExpired,
           attempts: resolveAttempts,
           capabilitySnapshot: container.capabilitySnapshot,
           fallbackAvailable: eligibleFallbackExists,

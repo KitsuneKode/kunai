@@ -44,9 +44,13 @@ export const koianimeManifest = defineProviderManifest({
   relayProfile: {
     upstreamHosts: ["koianime.lol"],
   },
+});
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const koianimeDocumentation = {
   notes: [
     "Queries `hd1` by AniList id, episode, and `sub` or `dub`. KOIanime proxies the FlixCloud HLS master as plain `#EXTM3U` carrying both `jpn` and `eng` audio tracks when available.",
     "External subtitles are served directly from `lostdreamland.cc` (`.ass` and `.srt`), with full translations sorted ahead of signs/songs, forced, OCR, and AI dubtitle tracks.",
     "Other KOIanime slots (`hd2`–`hd4`) are skipped because they returned empty, 502, or 501 (protected gate player).",
   ],
-});
+} as const;

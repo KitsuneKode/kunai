@@ -68,6 +68,23 @@ describe("PlaybackResolveWorkService", () => {
     }
   });
 
+  test("recovery cannot join an earlier request that still accepts the failed URL", async () => {
+    const calls: Array<readonly string[] | undefined> = [];
+    const coordinator = {
+      resolve: async (input: PlaybackResolveInput) => {
+        calls.push(input.blockedStreamUrls);
+        return output;
+      },
+    };
+    const service = new PlaybackResolveWorkService(coordinator);
+    const request = { intentKind: "playback", budgetLane: "user-blocking" } as const;
+    const blocked = ["https://example.invalid/dead"];
+    await Promise.all([
+      service.resolve(baseInput(), request),
+      service.resolve({ ...baseInput(), blockedStreamUrls: blocked }, request),
+    ]);
+    expect(calls).toEqual([undefined, blocked]);
+  });
   test("joins exact prefetch and foreground playback onto one physical resolve", async () => {
     let calls = 0;
     let release!: (result: PlaybackResolveCoordinatorOutput) => void;

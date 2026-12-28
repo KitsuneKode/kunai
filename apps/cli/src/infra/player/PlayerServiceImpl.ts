@@ -1,10 +1,9 @@
+import { stat } from "node:fs/promises";
 // =============================================================================
 // Player Service Implementation
 //
 // Delegates to the existing mpv.ts for media playback.
 // =============================================================================
-
-import { stat } from "node:fs/promises";
 
 import { presentMedia } from "@/domain/media/media-presentation";
 import {
@@ -51,6 +50,7 @@ import {
 } from "./playback-failure-classifier";
 import type { PlayerPresentationPort } from "./player-presentation-port";
 import { nonInteractivePlayerPresentation } from "./player-presentation-port";
+import { preparationSignal, rejectedBeforeLaunch } from "./player-startup";
 import type { MpvRequestedAction, PlayerControlService } from "./PlayerControlService";
 import type {
   PlayerOptions,
@@ -253,25 +253,32 @@ export class PlayerServiceImpl implements PlayerService {
                 }),
               );
             },
-            options.abortSignal,
+            preparationSignal(options),
             { audio: options.audioPreference, quality: options.qualityPreference },
           );
-    if (terminalHlsFailure !== null) {
-      const failure = terminalHlsFailure as {
+    const expired =
+      options.startupDeadline !== undefined && performance.now() >= options.startupDeadline;
+    if (expired || terminalHlsFailure !== null) {
+      const failure = (terminalHlsFailure ?? {}) as {
         readonly detail?: string;
         readonly httpStatus?: number;
       };
-      this.deps.logger.warn("HLS stream rejected before MPV launch", {
-        streamHost: safeUrlHost(stream.url),
-        httpStatus: failure.httpStatus ?? null,
-      });
+      this.deps.logger.warn(
+        expired ? "Startup deadline reached" : "HLS stream rejected before MPV launch",
+        {
+          streamHost: safeUrlHost(stream.url),
+          httpStatus: failure.httpStatus ?? null,
+        },
+      );
       this.deps.diagnostics.record(
         buildPlaybackDiagnosticEvent({
-          operation: "mpv.hls-manifest.rejected",
+          operation: expired ? "mpv.startup.expired" : "mpv.hls-manifest.rejected",
           status: "failed",
           severity: "recoverable",
-          failureClass: "http",
-          message: "HLS manifest rejected before player launch",
+          failureClass: expired ? "timeout" : "http",
+          message: expired
+            ? "Startup deadline reached before player launch"
+            : "HLS manifest rejected before player launch",
           correlation: options.correlation,
           context: {
             detail: failure.detail?.slice(0, 160),
@@ -283,20 +290,7 @@ export class PlayerServiceImpl implements PlayerService {
       // Best-effort temp cleanup — a Windows indexer holding the playlist must
       // not turn a reported manifest rejection into a thrown play().
       await materialized.cleanup().catch(() => {});
-      return {
-        watchedSeconds: 0,
-        duration: 0,
-        endReason: "error",
-        resultSource: "unknown",
-        playerExitedCleanly: false,
-        playerExitCode: null,
-        playerExitSignal: null,
-        socketPathCleanedUp: true,
-        lastNonZeroPositionSeconds: 0,
-        lastNonZeroDurationSeconds: 0,
-        suspectedDeadStream: true,
-        streamRejectedBeforePlayerLaunch: true,
-      };
+      return rejectedBeforeLaunch();
     }
     let playbackStream = materialized.stream;
     if (materialized.kind === "dash-mpd") {

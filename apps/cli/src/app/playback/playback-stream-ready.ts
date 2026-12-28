@@ -210,7 +210,14 @@ export async function offerPrePlayConfirm(
     shouldOfferPrePlayConfirm(config.prePlayConfirm, buildPlaybackControlSummary(preparedStream))
   ) {
     loop.prePlayConfirmOffered = true;
+    const opened = performance.now();
     const picked = await openTracksPanel(preparedStream, {}, container);
+    // Time spent choosing a track is not a network stall.
+    if (run.startupWindow)
+      run.startupWindow = {
+        ...run.startupWindow,
+        until: run.startupWindow.until + performance.now() - opened,
+      };
     const selection = picked ? streamSelectionFromTrackPick(picked) : null;
     if (picked && (selection || picked.section === "subtitle")) {
       const resumeSeconds = run.pendingStart.startAt || run.pendingStart.resumePromptAt;

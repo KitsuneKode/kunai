@@ -152,7 +152,11 @@ describe("matching a title", () => {
 
 describe("piratexplayProviderModule", () => {
   test("resolves multi-audio 1080p HLS master with sniffed WEBVTT caption format", async () => {
-    const ctx = makeContext(async (url) => {
+    const requests: string[] = [];
+    let captionRedirect: RequestInit["redirect"];
+    const ctx = makeContext(async (url, init) => {
+      requests.push(url);
+      if (url.endsWith("sub.jpg")) captionRedirect = init?.redirect;
       if (url.includes("/api/search.php/")) {
         return new Response(JSON.stringify(SEARCH_FIXTURE), { status: 200 });
       }
@@ -187,6 +191,9 @@ describe("piratexplayProviderModule", () => {
     });
 
     const result = await piratexplayProviderModule.resolve(BASE_INPUT, ctx);
+    expect(captionRedirect).toBe("manual");
+    expect(requests.filter((url) => url.endsWith("master.m3u8"))).toHaveLength(1);
+    expect(requests.some((url) => url.endsWith("seg0.ts"))).toBe(true);
     expect(result.status).toBe("resolved");
     expect(result.streamReachabilityVerified).toBe(true);
     expect(result.streams[0]?.qualityLabel).toBe("1080p");
@@ -232,6 +239,17 @@ describe("piratexplayProviderModule", () => {
     expect(result.trace.events?.some((e) => e.type === "audio:fallback")).toBe(true);
   });
 
+  test("a denied segment is a block, not a missing title", async () => {
+    const ctx = makeContext(async (url) => {
+      if (url.includes("/api/search.php/")) return Response.json(SEARCH_FIXTURE);
+      if (url.includes("/episode/")) return new Response(EPISODE_HTML);
+      if (url.includes("do=getVideo")) return Response.json(VIDEO_FIXTURE);
+      if (url.endsWith("master.m3u8")) return new Response("#EXTM3U\n#EXTINF:5,\nseg.ts\n");
+      return new Response(null, { status: 403 });
+    });
+    const result = await piratexplayProviderModule.resolve(BASE_INPUT, ctx);
+    expect(result.failures[0]?.code).toBe("blocked");
+  });
   test("returns not-found cleanly when search misses", async () => {
     const ctx = makeContext(
       async () => new Response(JSON.stringify({ status: "success", data: [] }), { status: 200 }),

@@ -1,4 +1,8 @@
-import type { ProviderRuntimeContext, StreamCandidate } from "@kunai/types";
+import {
+  httpStatusToResolveErrorCode,
+  type ProviderRuntimeContext,
+  type StreamCandidate,
+} from "@kunai/types";
 
 import { takePlaylist } from "./playlists-just-read";
 import { streamUrlHost } from "./refusal-classification";
@@ -40,6 +44,14 @@ export function resolveGateBudgetMs(
   return Math.max(1, Math.min(preferredMs, affordable));
 }
 
+/** A refused media request is different from an empty catalog. */
+export function mediaRefusalCode(probe?: StreamReachabilityProbeResult) {
+  const status = probe?.status === "unreachable" ? probe.httpStatus : undefined;
+  if (status === 401 || status === 403 || status === 429)
+    return httpStatusToResolveErrorCode(status);
+  return "not-found";
+}
+
 export type CandidateStreamVerdict =
   | { readonly accepted: true; readonly verified: boolean }
   | {
@@ -73,7 +85,8 @@ export async function verifyCandidateStream({
   timeoutMs = STREAM_HEALTH_DEFAULTS.resolveGateTimeoutMs,
   requireVerifiedMedia,
 }: {
-  readonly stream: Pick<StreamCandidate, "url" | "headers">;
+  readonly stream: Pick<StreamCandidate, "url" | "headers"> &
+    Partial<Pick<StreamCandidate, "protocol">>;
   readonly context: ProviderRuntimeContext;
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
@@ -94,6 +107,7 @@ export async function verifyCandidateStream({
     resolvesLocally: context.fetch?.resolvesLocally,
     requireVerifiedMedia,
     playlist: takePlaylist(context, url, stream.headers),
+    expectHls: stream.protocol === "hls",
     timeoutMs,
     signal: signal ?? context.signal,
   });
@@ -173,6 +187,7 @@ export type VerifiedStreamSelection<TStream> =
   | {
       readonly accepted: false;
       readonly reason: string;
+      readonly probe?: StreamReachabilityProbeResult;
       /** Present on failure too, so a caller can tell whether prior proof is still usable. */
       readonly refusals: ReadonlySet<string>;
     };
@@ -215,6 +230,7 @@ export async function selectVerifiedStream<
   readonly requireVerifiedStream?: boolean;
 }): Promise<VerifiedStreamSelection<TStream>> {
   let firstReason: string | undefined;
+  let firstProbe: StreamReachabilityProbeResult | undefined;
   let probes = 0;
   const refusals = new Set<string>();
 
@@ -250,7 +266,10 @@ export async function selectVerifiedStream<
       continue;
     }
 
-    firstReason ??= verdict.reason;
+    if (firstReason === undefined) {
+      firstReason = verdict.reason;
+      firstProbe = verdict.probe;
+    }
     const probe = verdict.probe?.status === "unreachable" ? verdict.probe : undefined;
     if (probe?.refusalScope === "host") {
       // A playlist can fail on an absolute variant or segment host different
@@ -272,6 +291,7 @@ export async function selectVerifiedStream<
   return {
     accepted: false,
     reason: firstReason ?? "candidate has no stream url",
+    ...(firstProbe ? { probe: firstProbe } : null),
     refusals,
   };
 }

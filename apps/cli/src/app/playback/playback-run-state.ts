@@ -21,6 +21,8 @@ import type { PlaybackTimingMetadata } from "@/domain/types";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
 
 export interface PlaybackRunState {
+  failedStartupProviders?: string[];
+  startupWindow?: import("./startup-window").StartupWindow;
   /** Current session snapshot; reassigned as the session transitions phases. */
   playbackSession: PlaybackSessionState;
   /** How the next iteration should start the episode (beginning/resume/navigation). */

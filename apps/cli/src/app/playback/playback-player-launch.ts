@@ -54,6 +54,7 @@ import type { LocalPlaybackSource } from "@/services/offline/local-playback-sour
 import type { PlaybackStartupStage } from "@/services/playback/playback-startup-timeline";
 
 export type PlayerLaunchInput = {
+  readonly startupWindow?: import("./startup-window").StartupWindow;
   readonly stream: StreamInfo;
   readonly title: TitleInfo;
   readonly episode: EpisodeInfo;
@@ -196,6 +197,7 @@ export async function launchPlayback(input: PlayerLaunchInput): Promise<Playback
     player,
     subtitleStatus,
     startAt,
+    startupWindow: input.startupWindow,
     sessionAborted: context.signal.aborted,
     iterationAborted: playbackIterationSignal?.aborted ?? false,
     correlation,
@@ -463,7 +465,11 @@ export async function playEpisode(
       onStartupMark: (stage) => recordStartupMark(stage, preparedStream),
       successfulProviderId: providerHandoff.successfulProviderId,
       playbackIterationSignal: playbackIterationAbort.signal,
+      startupWindow:
+        run.localPlaybackSource || preparedStream.requiresYtdl ? undefined : run.startupWindow,
       onConfirmedPlaybackStart: () => {
+        run.startupWindow = undefined;
+        run.failedStartupProviders = undefined;
         run.playbackSession = confirmPlaybackStart({
           session: run.playbackSession,
           transition: (session, event) =>

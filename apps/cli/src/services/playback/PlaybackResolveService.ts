@@ -60,6 +60,13 @@ import {
   type ResolveCancellationReason,
 } from "./ResolveResultCommitPolicy";
 import type { SourceInventoryCacheInput, SourceInventoryService } from "./SourceInventoryService";
+import {
+  providerScopedSelection,
+  inventoryMatchesSelection,
+  cachedStreamMatchesSelection,
+  providerResultHasDeferredStream,
+  isBlockedStreamUrl,
+} from "./stream-selection-match";
 import { StreamHealthService } from "./StreamHealthService";
 import type { TitlePlaybackSourceService } from "./TitlePlaybackSourceService";
 import type {
@@ -180,6 +187,8 @@ export type PlaybackResolveInput = {
   readonly preferFreshStream?: boolean;
   readonly preserveCachedStreamOnFreshFailure?: boolean;
   readonly blockedStreamUrls?: readonly string[];
+  /** Session-only history survives cache eviction and rotating media URLs. */
+  readonly failedStartupProviders?: readonly ProviderId[];
   readonly ignoreTitleHealthSuggestion?: boolean;
   readonly ignoreProviderHealth?: boolean;
   readonly keepPrimaryFirst?: boolean;
@@ -316,6 +325,9 @@ export class PlaybackResolveService {
     const isAdmittedProducer = (providerId: ProviderId | undefined) =>
       providerId === undefined || !isStremioAddonProviderId(providerId) || isAdmitted(providerId);
     const providerAdmitted = isAdmitted(input.providerId);
+    // A fallback may have populated the primary's cache. Defer only the
+    // producer of a known failed URL, never every source under the cache key.
+    const failedProducers = new Set<ProviderId>(input.failedStartupProviders);
 
     if (
       providerAdmitted &&
@@ -324,6 +336,8 @@ export class PlaybackResolveService {
     ) {
       const prefetched = input.prefetchedStream;
       const blocked = isBlockedStreamUrl(prefetched.url, input.blockedStreamUrls);
+      if (blocked && prefetched.providerResolveResult?.providerId)
+        failedProducers.add(prefetched.providerResolveResult.providerId);
       const stale = !isStreamTimestampFresh(prefetched);
       if (!blocked && !stale) {
         return {
@@ -361,6 +375,8 @@ export class PlaybackResolveService {
       cachedStream = null;
       cacheBecameStale = true;
     } else if (cachedStream && isBlockedStreamUrl(cachedStream.url, input.blockedStreamUrls)) {
+      if (cachedStream.providerResolveResult?.providerId)
+        failedProducers.add(cachedStream.providerResolveResult.providerId);
       await this.deleteCachedStream(cacheKey);
       cachedStream = null;
       cacheBecameStale = true;
@@ -517,6 +533,7 @@ export class PlaybackResolveService {
             isBlockedStreamUrl(stream.url, input.blockedStreamUrls),
           )
         ) {
+          failedProducers.add(inventoryResult.providerId);
           await this.deleteSourceInventory(inventoryInput);
         }
       }
@@ -619,6 +636,18 @@ export class PlaybackResolveService {
     // absent from its module list. Enforce manual admission at the dispatch
     // boundary too; the engine still owns all registered modules.
     const compatibleIds = candidatePlan.candidateIds.filter(isAdmitted);
+    const originalLead = compatibleIds[0];
+    if (
+      failedProducers.size &&
+      recoveryMode !== "manual" &&
+      !input.keepPrimaryFirst &&
+      !input.selectedSourceId &&
+      !input.selectedStreamId
+    ) {
+      // Preserve the remaining order. A refreshed link from the failed provider
+      // stays available if the other sources cannot play.
+      compatibleIds.sort((a, b) => Number(failedProducers.has(a)) - Number(failedProducers.has(b)));
+    }
 
     input.onFeedback?.({
       detail: compatibleIds[0]
@@ -626,7 +655,9 @@ export class PlaybackResolveService {
         : "Every source is turned off",
       note:
         compatibleIds.length > 0
-          ? (candidatePlan.orderNote ?? describeProviderResolveProviderNote(false))
+          ? compatibleIds[0] !== originalLead
+            ? "Trying another source after playback failed."
+            : (candidatePlan.orderNote ?? describeProviderResolveProviderNote(false))
           : "Turn one on in /settings, then try again.",
     });
     input.onEvent?.({
@@ -1006,63 +1037,6 @@ export class PlaybackResolveService {
       // Inventory persistence is a performance feature, never a playback gate.
     }
   }
-}
-
-function providerScopedSelection(
-  input: Pick<PlaybackResolveInput, "providerId" | "selectedSourceId" | "selectedStreamId">,
-  providerId: string,
-): Pick<PlaybackResolveInput, "selectedSourceId" | "selectedStreamId"> {
-  if (providerId !== input.providerId) return {};
-  return {
-    selectedSourceId: input.selectedSourceId,
-    selectedStreamId: input.selectedStreamId,
-  };
-}
-
-function inventoryMatchesSelection(
-  inventory: { readonly streams: readonly { readonly id: string; readonly sourceId?: string }[] },
-  input: Pick<PlaybackResolveInput, "selectedSourceId" | "selectedStreamId">,
-): boolean {
-  if (
-    input.selectedStreamId &&
-    !inventory.streams.some((stream) => stream.id === input.selectedStreamId)
-  ) {
-    return false;
-  }
-  if (
-    input.selectedSourceId &&
-    !inventory.streams.some((stream) => stream.sourceId === input.selectedSourceId)
-  ) {
-    return false;
-  }
-  return true;
-}
-
-function cachedStreamMatchesSelection(
-  stream: StreamInfo,
-  input: Pick<PlaybackResolveInput, "selectedSourceId" | "selectedStreamId">,
-): boolean {
-  const result = stream.providerResolveResult;
-  if (!result) return true;
-  if (input.selectedStreamId && result.selectedStreamId !== input.selectedStreamId) return false;
-  if (input.selectedSourceId) {
-    const selected = result.streams.find((candidate) => candidate.id === result.selectedStreamId);
-    if (selected?.sourceId !== input.selectedSourceId) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function providerResultHasDeferredStream(result: ProviderResolveResult): boolean {
-  return result.streams.some((stream) => Boolean(stream.deferredLocator));
-}
-
-function isBlockedStreamUrl(
-  url: string | undefined,
-  blockedStreamUrls?: readonly string[],
-): boolean {
-  return Boolean(url && blockedStreamUrls?.includes(url));
 }
 
 function emitSelectionDecision(

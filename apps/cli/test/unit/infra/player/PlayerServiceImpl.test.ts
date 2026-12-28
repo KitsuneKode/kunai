@@ -276,6 +276,26 @@ describe("PlayerServiceImpl diagnostics", () => {
     });
   });
 
+  test("a retry whose startup budget expired never spawns another player", async () => {
+    const events: DiagnosticEventInput[] = [];
+    let launches = 0;
+    const { service } = createService(events, {
+      presentation: { isInteractiveShellMounted: () => true },
+      launchMpv: (async () => {
+        launches++;
+        return createPlaybackResult();
+      }) as typeof launchMpv,
+    });
+    const url = "https://cdn.example/video.mp4";
+    const result = await service.play(createStream({ url }), {
+      url,
+      displayTitle: "test",
+      startupDeadline: performance.now() - 1,
+    });
+    expect(launches).toBe(0);
+    expect(result.streamRejectedBeforePlayerLaunch).toBe(true);
+    expect(events.some((e) => e.operation === "mpv.startup.expired")).toBe(true);
+  });
   test("rejects a terminal HLS response before spawning MPV", async () => {
     const events: DiagnosticEventInput[] = [];
     let launches = 0;

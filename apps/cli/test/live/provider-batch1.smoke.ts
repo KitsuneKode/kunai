@@ -37,6 +37,14 @@ const config = {
     mode: "series" as const,
     title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
   },
+  cyneva: {
+    mode: "series" as const,
+    title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
+  },
+  vumeto: {
+    mode: "series" as const,
+    title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
+  },
   anilight: {
     mode: "anime" as const,
     title: {
@@ -56,6 +64,24 @@ const config = {
     },
   },
   piratexplay: {
+    mode: "anime" as const,
+    title: {
+      id: "anilist:20",
+      type: "series" as const,
+      name: "Naruto",
+      externalIds: { anilistId: "20" },
+    },
+  },
+  animelok: {
+    mode: "anime" as const,
+    title: {
+      id: "anilist:20",
+      type: "series" as const,
+      name: "Naruto",
+      externalIds: { anilistId: "20" },
+    },
+  },
+  animesalt: {
     mode: "anime" as const,
     title: {
       id: "anilist:20",
@@ -100,7 +126,7 @@ if (!config) {
       ok: false,
       stage: "argv",
       reason:
-        "expected cineruv|modiplay|punkflix|kaizoku-films|imovies|anilight|kaizoku|piratexplay|anidap|anizone|koianime",
+        "expected cineruv|modiplay|punkflix|kaizoku-films|imovies|anilight|kaizoku|piratexplay|anidap|anizone|koianime|animelok|vumeto|animesalt|cyneva",
     }),
   );
   process.exit(1);

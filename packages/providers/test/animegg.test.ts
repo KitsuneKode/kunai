@@ -240,7 +240,13 @@ describe("resolveAnimeggSlug", () => {
     expect(resolveAnimeggSlug(title("anilist:21", "one-piece"))).toBe("one-piece");
   });
 
-  test("never takes the title id for a slug, however slug-shaped it is", () => {
+  test("accepts only a validated AnimeGG namespaced id when no native id was saved", () => {
+    expect(resolveAnimeggSlug(title("animegg:naruto"))).toBe("naruto");
+    expect(resolveAnimeggSlug(title("animegg:../series"))).toBeNull();
+    expect(resolveAnimeggSlug(title("animegg:other", "one-piece"))).toBe("one-piece");
+  });
+
+  test("never takes an unscoped or foreign title id for a slug", () => {
     // AniList's id for One Piece is 21, and another site's slug can be plain
     // kebab too; either would be sent as /series/<id> and could play a
     // same-named page as though it were this show.
@@ -639,6 +645,7 @@ describe("AnimeGG resolve gate", () => {
   });
 
   test("resolves /play redirects once so mpv receives the final https stream URL", async () => {
+    let cdnRequests = 0;
     const result = await animeggProviderModule.resolve(
       {
         title: {
@@ -669,10 +676,11 @@ describe("AnimeGG resolve gate", () => {
             if (url === "https://cdn-hop.example/1") {
               return new Response(null, {
                 status: 302,
-                headers: { location: "https://final-cdn.example/video.mp4" },
+                headers: { location: "https://s1.vidcache.net/video.mp4" },
               });
             }
-            if (url === "https://final-cdn.example/video.mp4") {
+            if (url === "https://s1.vidcache.net/video.mp4") {
+              cdnRequests++;
               return new Response(null, {
                 headers: { "content-type": "video/mp4", "content-length": "1024" },
               });
@@ -685,6 +693,7 @@ describe("AnimeGG resolve gate", () => {
 
     expect(result.status).toBe("resolved");
     const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
-    expect(selected?.url).toBe("https://final-cdn.example/video.mp4");
+    expect(cdnRequests).toBe(1);
+    expect(selected?.url).toBe("https://s1.vidcache.net/video.mp4");
   });
 });

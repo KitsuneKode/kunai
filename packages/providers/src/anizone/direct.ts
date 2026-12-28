@@ -27,11 +27,11 @@ import { ProviderHttpError } from "@kunai/types";
 import { resolveAnimeAudioIntent } from "../shared/anime-audio-intent";
 import { formatAnimeEpisodeLabel } from "../shared/anime-metadata";
 import { formatAnimeSourceDetail } from "../shared/anime-source-presentation";
-import { directStreamFetchSignal } from "../shared/direct-stream-source";
 import {
   detectHlsMasterDynamicRange,
   parseHlsMasterAudioRenditions,
   parseHlsMasterMaxHeight,
+  readPlaybackMaster,
   type HlsAudioRendition,
 } from "../shared/hls-ladder";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
@@ -69,10 +69,6 @@ const fetchPage = createDirectProviderResponseFetch(
   "AniZone",
   FETCH_TIMEOUT_MS,
 );
-
-function requester(context: ProviderRuntimeContext) {
-  return context.fetch?.fetch.bind(context.fetch) ?? fetch;
-}
 
 export interface AnizoneAudioChoice {
   readonly presentation: "sub" | "dub";
@@ -186,24 +182,6 @@ async function locateAnizoneShow(
     });
   }
   return { slug: match.slug, episodeCount: match.row.episodeCount };
-}
-
-async function fetchMasterPlaylist(
-  context: ProviderRuntimeContext,
-  url: string,
-): Promise<string | null> {
-  try {
-    const response = await requester(context)(url, {
-      headers: { ...STREAM_HEADERS },
-      signal: directStreamFetchSignal(context.signal, FETCH_TIMEOUT_MS),
-    });
-    if (!response.ok) return null;
-    const body = await response.text();
-    return body.trimStart().startsWith("#EXTM3U") ? body : null;
-  } catch (error) {
-    if (context.signal?.aborted) throw error;
-    return null;
-  }
 }
 
 export const anizoneProviderModule: CoreProviderModule = {
@@ -342,7 +320,12 @@ export const anizoneProviderModule: CoreProviderModule = {
       );
     }
 
-    const master = await fetchMasterPlaylist(context, payload.manifestUrl);
+    const master = await readPlaybackMaster(
+      context,
+      payload.manifestUrl,
+      STREAM_HEADERS,
+      FETCH_TIMEOUT_MS,
+    );
     if (context.signal?.aborted) return fail("cancelled", "AniZone resolve cancelled");
 
     const audioIntent = resolveAnimeAudioIntent(

@@ -86,6 +86,10 @@ export const miruroManifest = defineProviderManifest({
       "status.miruro.com",
     ],
   },
+});
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const miruroDocumentation = {
   notes: [
     "2026-07-16: Browser network on www.miruro.bz/watch/{anilistId}/... uses GET /api/secure/pipe?e=… (200 plain + x-obfuscated). HLS on vault*.ultracloud / owocdn with stream.referer https://kwik.cx/.",
     "Bun fetch often gets CF 403 HTML on pipe; production path falls back to curl --http2 with browser headers (dossier-proven on this machine).",
@@ -102,4 +106,4 @@ export const miruroManifest = defineProviderManifest({
     "2026-09-12: rejected backends are recorded through context.endpointHealth as server-error against the server id, and the cycle skips a quarantined one without asking it. The probe also no longer asks animegg.org, whose /play never answers Bun's fetch (curl and mpv get a 302 at once): it spent the full timeout on every Moo resolve. Together they took a Miruro resolve from ~4.3s to ~1.1s once pewe was quarantined.",
     "A 444/502 from the pipe is one of Miruro's backing servers being down (pewe follows AniDB, ally follows AllManga), not a WAF block, and must not stop the cycle — the remaining servers are usually healthy.",
   ],
-});
+} as const;

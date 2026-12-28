@@ -23,6 +23,10 @@
     "anidap",
     "allanime",
     "koianime",
+    "cyneva",
+    "vumeto",
+    "animelok",
+    "animesalt",
     "youtube"
   ],
   "providers": [
@@ -229,7 +233,7 @@
         "Streams are /play/<id>/video.mp4?for=<token>, which 302s to a per-request vidcache host. That CDN answers `{\"error\":\"Invalid request (bad hand off)\"}` with HTTP 500 to anything that is not its player — a plain or ranged GET included — while mpv plays the same URL. Never read a probe of these as evidence the stream is dead.",
         "`bk` on each source is a backup, but not a uniform one: a direct CDN URL for One Piece and an mp4upload embed page for Naruto. Unused until one extractor covers both.",
         "No Cloudflare challenge on any of the four documents; the four HTML documents need no referer.",
-        "A title found in another catalog is matched against /search/?q= by name — title and alt titles, exactly one hit — and the slug is remembered on the title bridge. `title.id` is never trusted as a slug: AnimeGG slugs are plain kebab, so a same-shaped id from elsewhere (or AniList's numeric 21) would reach /series/<id>. Alt titles are split on both `,` and `;` — Frieren's English name sits after a semicolon.",
+        "A title found in another catalog is matched against /search/?q= by name — title and alt titles, exactly one hit — and the slug is remembered on the title bridge. Only an explicit `animegg:` title id can supply a slug: AnimeGG slugs are plain kebab, so a same-shaped id from elsewhere (or AniList's numeric 21) would reach /series/<id>. Alt titles are split on both `,` and `;` — Frieren's English name sits after a semicolon.",
         "The STREAM does need one. Without a referer the CDN refuses the hand-off and mpv writes no frame; with the episode page as referer it plays. animegg.org 302s either way, so a status check on the /play URL cannot see this — only the player can."
       ]
     },
@@ -367,6 +371,46 @@
         "External subtitles are served directly from `lostdreamland.cc` (`.ass` and `.srt`), with full translations sorted ahead of signs/songs, forced, OCR, and AI dubtitle tracks.",
         "Other KOIanime slots (`hd2`–`hd4`) are skipped because they returned empty, 502, or 501 (protected gate player)."
       ]
+    },
+    {
+      "id": "cyneva",
+      "displayName": "Cyneva",
+      "description": "Films and series from Cyneva with optional external captions",
+      "domain": "cyneva.space",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "multi-source", "quality-ranked"],
+      "notes": []
+    },
+    {
+      "id": "vumeto",
+      "displayName": "Vumeto",
+      "description": "Movies and series via Vumeto's Astra (stream-library) multi-audio HLS backend",
+      "domain": "vumeto.live",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": []
+    },
+    {
+      "id": "animelok",
+      "displayName": "AnimeLok",
+      "description": "Multi-language anime matched by AniList episode with Ravok playback",
+      "domain": "animelok.cc",
+      "recommended": false,
+      "mediaKinds": ["anime"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": []
+    },
+    {
+      "id": "animesalt",
+      "displayName": "Anime Salt",
+      "description": "Anime matched by series name, season and episode with Ravok playback",
+      "domain": "animesalt.cx",
+      "recommended": false,
+      "mediaKinds": ["anime"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": []
     },
     {
       "id": "youtube",
@@ -1744,55 +1788,63 @@
     }
   ],
   "providerDefaults": {
-    "revision": 23,
+    "revision": 25,
     "series": {
       "defaultProvider": "vidrock",
       "fallbackPriority": [
-        "cineruv",
-        "kaizoku-films",
         "imovies",
+        "rivestream",
+        "cyneva",
         "punkflix",
         "movy",
-        "vidlink",
-        "rivestream",
-        "modiplay"
+        "kaizoku-films",
+        "cineruv",
+        "modiplay",
+        "vumeto",
+        "vidlink"
       ],
       "order": [
         "vidrock",
-        "cineruv",
-        "kaizoku-films",
         "imovies",
+        "rivestream",
+        "cyneva",
         "punkflix",
         "movy",
-        "vidlink",
-        "rivestream",
-        "modiplay"
+        "kaizoku-films",
+        "cineruv",
+        "modiplay",
+        "vumeto",
+        "vidlink"
       ]
     },
     "anime": {
-      "defaultProvider": "anizone",
+      "defaultProvider": "hianime",
       "fallbackPriority": [
-        "animegg",
-        "anidap",
-        "hianime",
+        "anizone",
         "kaizoku",
         "koianime",
-        "kickassanime",
-        "anilight",
         "piratexplay",
+        "kickassanime",
+        "animesalt",
+        "anilight",
+        "animelok",
+        "animegg",
+        "anidap",
         "allanime",
         "miruro"
       ],
       "order": [
-        "anizone",
-        "animegg",
-        "anidap",
         "hianime",
+        "anizone",
         "kaizoku",
         "koianime",
-        "kickassanime",
-        "anilight",
         "piratexplay",
+        "kickassanime",
+        "animesalt",
+        "anilight",
+        "animelok",
+        "animegg",
+        "anidap",
         "allanime",
         "miruro"
       ]

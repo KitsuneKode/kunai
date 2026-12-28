@@ -169,8 +169,6 @@ async function fetchPayload(
     return bVidzee - aVidzee;
   });
 
-  const primarySourceKey = streams[0]?.sourceKey;
-  if (!primarySourceKey) return null;
   const subtitles: MultiSourceSubtitleInput[] = [];
   for (const sub of data.subtitles ?? []) {
     const href = safeHttpsUrl(sub.url);
@@ -178,7 +176,6 @@ async function fetchPayload(
     const lang = normalizeIsoLanguageCode(sub.language ?? sub.label) ?? undefined;
     if (!lang && sub.language?.toLowerCase() === "und") continue;
     subtitles.push({
-      sourceKey: primarySourceKey,
       url: href,
       language: lang ?? sub.language,
       label: sub.label ?? sub.language,

@@ -51,13 +51,13 @@ describe("the live half of kunai doctor", () => {
     const [catalogs, films, anime] = await check();
     expect(catalogs?.state).toBe("ok");
     expect(films).toMatchObject({ state: "ok", detail: "VidRock found a video in 0.1 s" });
-    expect(anime?.detail).toStartWith("AniZone");
+    expect(anime?.detail).toStartWith("HiAnime");
   });
 
   test("a backup counts when the first source is down", async () => {
-    const [, films] = await check({ engine: engineWith(["cineruv"]) });
+    const [, films] = await check({ engine: engineWith(["imovies"]) });
     expect(films).toMatchObject({ state: "ok" });
-    expect(films?.detail).toStartWith("Cineruv");
+    expect(films?.detail).toStartWith("iMovies");
   });
 
   test("follows the user's order and skips sources they turned off", async () => {
