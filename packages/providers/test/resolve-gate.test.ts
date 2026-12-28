@@ -37,6 +37,19 @@ function contextRecording(handler: (url: string, init?: RequestInit) => Response
 const PLAYLIST = "#EXTM3U\n#EXTINF:4.0,\nsegment-0.ts\n";
 
 describe("verifyCandidateStream", () => {
+  test("skips a 200 error page instead of following its text as a segment path", async () => {
+    const bad = { url: "https://cdn.example/broken.m3u8" };
+    const good = { url: "https://cdn.example/good.m3u8" };
+    const { context, seen } = contextRecording((url) => {
+      if (url === bad.url) return new Response("<html>Service unavailable</html>");
+      if (url === good.url) return new Response(PLAYLIST);
+      return new Response(new Uint8Array(2048), { status: 206 });
+    });
+    const result = await selectVerifiedStream({ streams: [bad, good], context });
+    expect(result).toMatchObject({ accepted: true, verified: true, stream: good });
+    expect(seen).toHaveLength(3);
+  });
+
   test("probes with the candidate's own headers, verbatim", async () => {
     const { context, seen } = contextRecording((url) =>
       url.endsWith(".m3u8")

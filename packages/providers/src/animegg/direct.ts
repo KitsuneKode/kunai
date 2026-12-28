@@ -113,6 +113,10 @@ async function resolveAnimeggStreamRedirect(
       if (next.protocol !== "https:") break;
       current = next.toString();
       redirected = true;
+      // The gate will issue the HEAD itself. Do not spend a second round
+      // trip on a terminal VidCache file before handing it to the gate.
+      if (/^(?:[a-z0-9-]+\.)?vidcache\.net$/i.test(next.hostname) && /\.mp4$/i.test(next.pathname))
+        break;
     } catch {
       break;
     }
@@ -160,14 +164,13 @@ async function fetchText(
 
 /**
  * The AnimeGG slug a title already carries, from the provider-native id its own
- * search stored. `title.id` is deliberately not a fallback: an AnimeGG slug is
- * plain lowercase kebab (`one-piece`) with nothing to tell it apart from
- * another catalog's slug of the same shape, so trusting it would let a
- * same-named page play as though it were this show. A title from elsewhere is
- * matched by name instead, in `locateAnimeggShow`.
+ * search stored or an explicitly namespaced id. A bare slug could come
+ * from another catalog, so locateAnimeggShow still matches it by name.
  */
 export function resolveAnimeggSlug(title: TitleIdentity): string | null {
-  const native = title.externalIds?.providerNativeIds?.[ANIMEGG_PROVIDER_ID]?.trim();
+  const native =
+    title.externalIds?.providerNativeIds?.[ANIMEGG_PROVIDER_ID]?.trim() ??
+    /^animegg:([a-z0-9][a-z0-9-]*)$/.exec(title.id)?.[1];
   if (!native) return null;
   return /^[a-z0-9][a-z0-9-]*$/.test(native) ? native : null;
 }

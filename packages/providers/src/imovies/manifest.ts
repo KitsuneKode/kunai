@@ -42,10 +42,14 @@ export const imoviesManifest = defineProviderManifest({
   },
   browserSafe: false,
   relaySafe: false,
-  notes: [
-    "Unencrypted TMDB-addressed JSON API: GET imovies.st/api/stream/{movie|tv}/{tmdbId}[/{s}/{e}].",
-    "Prioritizes Prime (media2.thugtv.st, up to 4K, distinct from existing roster CDNs) resolved via /api{resolvePath}.",
-    "Falls back to other direct HLS lanes (MovieBox when available, Citadel on img1.hscow.com which overlaps Cineruv VidZee v6).",
-    "Skips iframe embed entries; local HTTP only.",
-  ],
+  ...(process.env.NODE_ENV === "production"
+    ? {}
+    : {
+        notes: [
+          "Unencrypted TMDB-addressed JSON API: GET imovies.st/api/stream/{movie|tv}/{tmdbId}[/{s}/{e}].",
+          "Prioritizes Prime (media2.thugtv.st, up to 4K, distinct from existing roster CDNs) resolved via /api{resolvePath}.",
+          "Falls back to other direct HLS lanes (MovieBox when available, Citadel on img1.hscow.com which overlaps Cineruv VidZee v6).",
+          "Skips iframe embed entries; local HTTP only.",
+        ],
+      }),
 });

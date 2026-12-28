@@ -117,6 +117,36 @@ describe("Anidap direct resolver", () => {
     );
   });
 
+  test("does not drop the fifth server after four denied streams", async () => {
+    const ctx = contextReturning((url) => {
+      if (url.includes("graphql")) return Response.json({ data: { anime: fixture.anime } });
+      if (url.includes("/rest/api/episodes")) return Response.json(fixture.episodes);
+      if (url.includes("/rest/api/servers"))
+        return Response.json({
+          subProviders: ["a", "b", "c", "d", "e"].map((id) => ({ id, default: id === "a" })),
+          dubProviders: [],
+        });
+      if (url.includes("/rest/api/sources")) {
+        const slot = new URL(url).searchParams.get("providerId");
+        return Response.json({
+          ...fixture.sources["sub-nero"],
+          sources: [
+            {
+              url: "https://media.example/" + slot + "/master.m3u8",
+              quality: "auto",
+              type: "application/vnd.apple.mpegurl",
+            },
+          ],
+        });
+      }
+      if (url.endsWith("/e/master.m3u8")) return new Response("#EXTM3U\n#EXTINF:5,\nseg.ts\n");
+      if (url.endsWith("/e/seg.ts")) return new Response(new Uint8Array(2048), { status: 206 });
+      return new Response(null, { status: 403 });
+    });
+    const result = await anidapProviderModule.resolve(INPUT, ctx);
+    expect(result.streamReachabilityVerified).toBe(true);
+    expect(result.streams[0]?.url).toEndWith("/e/master.m3u8");
+  });
   test("skips a 502 primary server slot and resolves the next verified server", async () => {
     const ctx = contextReturning((url, init) => {
       if (url === "https://graphql.anidap.lol/graphql") {

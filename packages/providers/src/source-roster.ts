@@ -116,4 +116,24 @@ export const SOURCE_ROSTER = [
     lane: "anime",
     load: async () => (await import("./koianime/direct")).koianimeProviderModule,
   },
+  {
+    id: "cyneva",
+    lane: "series",
+    load: async () => (await import("./cyneva/direct")).cynevaProviderModule,
+  },
+  {
+    id: "vumeto",
+    lane: "series",
+    load: async () => (await import("./vumeto/direct")).vumetoProviderModule,
+  },
+  {
+    id: "animelok",
+    lane: "anime",
+    load: async () => (await import("./animelok/direct")).animelokProviderModule,
+  },
+  {
+    id: "animesalt",
+    lane: "anime",
+    load: async () => (await import("./animesalt/direct")).animesaltProviderModule,
+  },
 ] as const satisfies readonly ProviderRosterEntry[];

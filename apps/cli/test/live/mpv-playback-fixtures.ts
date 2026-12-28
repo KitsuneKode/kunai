@@ -74,6 +74,20 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "cyneva",
+    {
+      title: { id: "438631", type: "movie", name: "Dune", year: "2021" },
+      mode: "series",
+    },
+  ],
+  [
+    "vumeto",
+    {
+      title: { id: "438631", type: "movie", name: "Dune", year: "2021" },
+      mode: "series",
+    },
+  ],
+  [
     "hianime",
     {
       title: { id: "naruto-1335", type: "series", name: "Naruto", isAnime: true },
@@ -147,6 +161,36 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
   ],
   [
     "piratexplay",
+    {
+      title: {
+        id: "anilist:20",
+        type: "series",
+        name: "Naruto",
+        isAnime: true,
+        externalIds: { anilistId: "20" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
+    "animelok",
+    {
+      title: {
+        id: "anilist:20",
+        type: "series",
+        name: "Naruto",
+        isAnime: true,
+        externalIds: { anilistId: "20" },
+      },
+      mode: "anime",
+      season: 1,
+      episode: 1,
+    },
+  ],
+  [
+    "animesalt",
     {
       title: {
         id: "anilist:20",

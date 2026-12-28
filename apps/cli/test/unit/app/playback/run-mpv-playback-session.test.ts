@@ -115,6 +115,7 @@ async function runSession(
     readonly capabilities?: PlayerCapabilities;
     readonly localPlaybackSource?: LocalPlaybackSource;
     readonly startupTimers?: StartupTimers;
+    readonly startupWindow?: { until: number; fast: boolean };
   } = {},
 ): Promise<Harness> {
   const store = createStatusStore();
@@ -166,6 +167,7 @@ async function runSession(
     stream: options.stream ?? STREAM,
     localPlaybackSource: options.localPlaybackSource,
     startupTimers: options.startupTimers,
+    startupWindow: options.startupWindow,
     title: TITLE,
     episode: EPISODE,
     player,
@@ -556,6 +558,24 @@ function manualTimers() {
 }
 
 describe("runMpvPlaybackSession startup that receives nothing", () => {
+  test("a retry gets only the remaining time and first progress clears both timers", async () => {
+    const clock = manualTimers();
+    const run = await runSession(
+      (emit) => {
+        emit({ type: "mpv-process-started" });
+        const times = clock.pending();
+        expect(times).toHaveLength(2);
+        expect(times[1]).toBeLessThanOrEqual(3200);
+        emit({ type: "playback-started" });
+        expect(clock.pending()).toEqual([]);
+      },
+      {
+        startupTimers: clock.timers,
+        startupWindow: { until: performance.now() + 3200, fast: false },
+      },
+    );
+    expect(run.startupAborts).toEqual([]);
+  });
   test("no bytes in 15 s ends startup early, before the 45 s budget", async () => {
     const clock = manualTimers();
     const harness = await runSession(

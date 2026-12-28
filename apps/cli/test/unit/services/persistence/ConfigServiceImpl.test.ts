@@ -649,6 +649,50 @@ describe("ConfigServiceImpl", () => {
       expect((await ConfigServiceImpl.load(custom)).animeProviderPriority).toEqual(customOrder);
     });
 
+    test("revision 24 moves only untouched revision 23 fallback lists", async () => {
+      const shipped = {
+        provider: "vidrock",
+        providerPriority: [
+          "cineruv",
+          "kaizoku-films",
+          "imovies",
+          "punkflix",
+          "movy",
+          "vidlink",
+          "rivestream",
+          "modiplay",
+        ],
+        animeProvider: "anizone",
+        animeProviderPriority: [
+          "animegg",
+          "anidap",
+          "hianime",
+          "kaizoku",
+          "koianime",
+          "kickassanime",
+          "anilight",
+          "piratexplay",
+          "allanime",
+          "miruro",
+        ],
+        providerDefaultsRevision: 23,
+      };
+      const config = await ConfigServiceImpl.load(new MemoryConfigStore(shipped));
+      expect(config.animeProvider).toBe("hianime");
+      expect(config.animeProviderPriority[0]).toBe("anizone");
+      expect(config.providerPriority[0]).toBe("imovies");
+      const custom = {
+        ...shipped,
+        providerPriority: ["movy", "vidrock"],
+        animeProviderPriority: ["anidap", "kaizoku"],
+        disabledProviders: ["hianime"],
+      };
+      const kept = await ConfigServiceImpl.load(new MemoryConfigStore(custom));
+      expect(kept.providerPriority).toEqual(custom.providerPriority);
+      expect(kept.animeProviderPriority).toEqual(custom.animeProviderPriority);
+      expect(kept.getRaw().disabledProviders).toEqual(["hianime"]);
+    });
+
     test("untouched defaults from revision 22 move to the sources whose servers keep up", async () => {
       const shipped = {
         provider: "movy",
@@ -682,7 +726,7 @@ describe("ConfigServiceImpl", () => {
       expect(moved.getRaw()).toMatchObject({
         provider: "vidrock",
         providerPriority: DEFAULT_CONFIG.providerPriority,
-        animeProvider: "anizone",
+        animeProvider: "hianime",
         animeProviderPriority: DEFAULT_CONFIG.animeProviderPriority,
       });
 

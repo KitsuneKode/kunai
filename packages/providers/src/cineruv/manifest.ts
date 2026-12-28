@@ -42,10 +42,14 @@ export const cineruvManifest = defineProviderManifest({
   },
   browserSafe: false,
   relaySafe: false,
-  notes: [
-    "Unencrypted TMDB-addressed JSON API: GET api.cineruv.website/api/stream.",
-    "Filters out vidrock-* lanes so it stays independent of Kunai's existing VidRock provider.",
-    "Ships CineJoy Ultra/Polaris, VidZee, and VidNest HLS streams with soft VTT subtitles.",
-    "Local HTTP only: no browser, credentials, or relay.",
-  ],
+  ...(process.env.NODE_ENV === "production"
+    ? {}
+    : {
+        notes: [
+          "Unencrypted TMDB-addressed JSON API: GET api.cineruv.website/api/stream.",
+          "Filters out vidrock-* lanes so it stays independent of Kunai's existing VidRock provider.",
+          "Ships CineJoy Ultra/Polaris, VidZee, and VidNest HLS streams with soft VTT subtitles.",
+          "Local HTTP only: no browser, credentials, or relay.",
+        ],
+      }),
 });

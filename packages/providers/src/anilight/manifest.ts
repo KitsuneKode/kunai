@@ -57,9 +57,13 @@ export const anilightManifest = defineProviderManifest({
   relayProfile: {
     upstreamHosts: ["api.anilight.live"],
   },
-  notes: [
-    "Browserless AniList bridge: /api/anime/check-exists?anilistId= resolves the provider slug, /api/watch/{slug} carries episode availability, and /api/sources uses a short-lived x-source-session token.",
-    "Sub and dub are separate audio presentations; a missing requested mode fails closed rather than silently substituting the other audio.",
-    "Opaque upstream media tokens are played through the provider-declared streamProxies (/e/{token}); caption tokens use /api/proxy/captions?token=... .",
-  ],
+  ...(process.env.NODE_ENV === "production"
+    ? {}
+    : {
+        notes: [
+          "Browserless AniList bridge: /api/anime/check-exists?anilistId= resolves the provider slug, /api/watch/{slug} carries episode availability, and /api/sources uses a short-lived x-source-session token.",
+          "Sub and dub are separate audio presentations; a missing requested mode fails closed rather than silently substituting the other audio.",
+          "Opaque upstream media tokens are played through the provider-declared streamProxies (/e/{token}); caption tokens use /api/proxy/captions?token=... .",
+        ],
+      }),
 });

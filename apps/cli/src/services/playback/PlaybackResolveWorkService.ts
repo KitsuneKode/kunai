@@ -61,6 +61,7 @@ export class PlaybackResolveWorkService {
    */
   private readonly inFlight = createKeyedJoiner<PlaybackResolveWorkOutput, ResolveWorkContext>();
 
+  private recoveryNumber = 0;
   /** The head start still running after its reader left. There is at most one. */
   private leftRunning: { readonly key: string; readonly stop: () => void } | null = null;
 
@@ -99,7 +100,13 @@ export class PlaybackResolveWorkService {
       purpose: resolveWorkPurposeForIntent(request.intentKind),
       freshnessPolicy,
     } as const;
-    const resolveWorkKey = buildResolveWorkKey(identity);
+    // A retry must never inherit a reader that can still return a failed URL.
+    // Use a private sequence number so signed URLs stay out of work keys.
+    const resolveWorkKey =
+      buildResolveWorkKey(identity) +
+      (input.blockedStreamUrls?.length || input.failedStartupProviders?.length
+        ? ":retry:" + ++this.recoveryNumber
+        : "");
     // Downloads never touch addons either way; for the rest, availability at
     // join time is part of the key so post-disable callers start fresh work.
     const joinKey =

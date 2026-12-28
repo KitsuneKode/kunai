@@ -74,6 +74,7 @@ export type StreamHealthCheckInput = {
   readonly requireVerifiedMedia?: boolean;
   /** This address's playlist, when it was read a moment ago. */
   readonly playlist?: ReadPlaylist;
+  readonly expectHls?: boolean;
 };
 
 export type StreamHealthResult = {
@@ -112,7 +113,9 @@ export function planStreamHealth(input: StreamHealthCheckInput): StreamHealthPla
       ? isHlsPlaylistUrl(input.url)
         ? "hls-manifest-get"
         : "range-direct-media"
-      : probeStrategyForUrl(input.url),
+      : input.expectHls
+        ? "hls-manifest-get"
+        : probeStrategyForUrl(input.url),
   };
 
   // A strict preflight always probes: a fresh resolve attestation covers the
@@ -157,6 +160,7 @@ export async function runStreamHealthCheck(
     resolveAddresses: input.resolveAddresses,
     requireVerifiedMedia: input.requireVerifiedMedia,
     playlist: input.playlist,
+    expectHls: input.expectHls,
     timeoutMs: plan.timeoutMs,
     signal: input.signal,
   });
@@ -173,6 +177,7 @@ export async function runStreamHealthCheck(
       resolvesLocally: input.resolvesLocally,
       resolveAddresses: input.resolveAddresses,
       requireVerifiedMedia: input.requireVerifiedMedia,
+      expectHls: input.expectHls,
       timeoutMs: plan.timeoutMs,
       signal: input.signal,
     });

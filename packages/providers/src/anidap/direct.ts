@@ -36,6 +36,7 @@ const REST_BASE = "https://chad.anidap.lol/rest/api";
 const SITE_ORIGIN = "https://anidap.lol";
 const FETCH_TIMEOUT_MS = 20_000;
 const SOURCE_SLOT_TIMEOUT_MS = 4_500;
+const MAX_SOURCE_SLOTS = 6;
 const USER_AGENT = CHROME_137_USER_AGENT;
 
 const optionalString = z
@@ -506,7 +507,7 @@ async function fetchAnidapPayload(
   const subtitles: MultiSourceSubtitleInput[] = [];
   const emptySources: MultiSourceEmptySourceInput[] = [];
   const results = await Promise.all(
-    modeSlots.slice(0, 6).map(async (slot) => {
+    modeSlots.slice(0, MAX_SOURCE_SLOTS).map(async (slot) => {
       try {
         return { slot, payload: await fetchSources(context, { slug, episode, slot }) };
       } catch {
@@ -628,7 +629,8 @@ export const anidapProviderModule: CoreProviderModule = {
       unsupportedMessage: "Anidap only supports anime",
       traceMessage: "Resolved Anidap server-slot stream",
       requireVerifiedStream: true,
-      maxGateProbes: 4,
+      // Every requested server needs a chance when the earlier ones refuse.
+      maxGateProbes: MAX_SOURCE_SLOTS,
       fetchPayload: () => fetchAnidapPayload(input, context),
     });
   },

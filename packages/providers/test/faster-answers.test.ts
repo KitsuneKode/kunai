@@ -43,6 +43,25 @@ describe("a playlist read a moment ago", () => {
     expect(asked).toEqual(["master.m3u8", "segment-0.ts"]);
   });
 
+  test("does not use a metadata-only answer as proof the player can reach the playlist", async () => {
+    const { context } = contextRecording();
+    if (!context.fetch) throw new Error("missing test fetch");
+    const playback = {
+      ...context,
+      fetch: {
+        ...context.fetch,
+        probeFetch: async (url: string | URL | Request) =>
+          String(url) === MASTER ? new Response(null, { status: 403 }) : new Response(VIDEO),
+      },
+    };
+    await describeHlsPlaylist(playback, MASTER, { timeoutMs: 1_000, headers: HEADERS });
+    const verdict = await verifyCandidateStream({
+      stream: { url: MASTER, headers: HEADERS },
+      context: playback,
+    });
+    expect(verdict.accepted).toBe(false);
+  });
+
   test("does not hide a dead video", async () => {
     const { context } = contextRecording(null);
     await describeHlsPlaylist(context, MASTER, { timeoutMs: 1_000, headers: HEADERS });

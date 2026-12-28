@@ -60,6 +60,7 @@ export type StreamReachabilityProbeResult =
       readonly status: "unreachable";
       readonly reason: string;
       readonly definitive: boolean;
+      readonly httpStatus?: number;
       /**
        * Transport and target-guard failures indict the host; HTTP, manifest,
        * and media evidence indict only the URL that was probed.
@@ -93,6 +94,8 @@ export type ProbeStreamReachabilityInput = {
   readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
   /** This address's playlist, when it was read a moment ago. The video is still fetched. */
   readonly playlist?: ReadPlaylist;
+  /** A declared HLS source can be extensionless and served as generic bytes. */
+  readonly expectHls?: boolean;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
 };
@@ -123,7 +126,7 @@ export async function probeStreamReachability(
     return probeVerifiedMedia(input, fetchImpl, remaining, resolveNamesFor);
   }
 
-  if (input.playlist || isHlsPlaylistUrl(input.url)) {
+  if (input.expectHls || input.playlist || isHlsPlaylistUrl(input.url)) {
     return probeHlsManifest(
       fetchImpl,
       input.url,
@@ -272,7 +275,7 @@ async function probeLoadedHlsManifest(
   options: HlsProbeOptions = {},
 ): Promise<StreamReachabilityProbeResult> {
   const credentialOrigin = options.credentialOrigin ?? originOfUrl(initialFinalUrl);
-  if (options.strictSegmentEvidence && !looksLikeHlsPlaylistText(initialText)) {
+  if (!looksLikeHlsPlaylistText(initialText)) {
     return {
       status: "unreachable",
       reason: "HLS playlist missing #EXTM3U header",
@@ -314,7 +317,7 @@ async function probeLoadedHlsManifest(
     }
     mediaPlaylistUrl = variant.finalUrl;
     mediaPlaylistText = variant.text;
-    if (options.strictSegmentEvidence && !looksLikeHlsPlaylistText(mediaPlaylistText)) {
+    if (!looksLikeHlsPlaylistText(mediaPlaylistText)) {
       return {
         status: "unreachable",
         reason: "HLS media playlist missing #EXTM3U header",
@@ -403,7 +406,12 @@ async function fetchPlaylistText(
       const definitive = isDefinitiveHttpStatus(response.status);
       return {
         status: "fail",
-        result: { status: "unreachable", reason: `HTTP ${response.status}`, definitive },
+        result: {
+          status: "unreachable",
+          httpStatus: response.status,
+          reason: `HTTP ${response.status}`,
+          definitive,
+        },
       };
     }
     const text = await readBoundedTextBody(response.body);
@@ -479,6 +487,7 @@ async function probeHlsMediaSegment(
       const definitive = isDefinitiveHttpStatus(response.status);
       return {
         status: "unreachable",
+        httpStatus: response.status,
         reason: `HLS segment unreachable: HTTP ${response.status}`,
         definitive,
       };
@@ -628,7 +637,12 @@ async function probeHttpStatus(
       throw new Error(`HEAD ${response.status}`);
     }
     const definitive = isDefinitiveHttpStatus(response.status);
-    return { status: "unreachable", reason: `HTTP ${response.status}`, definitive };
+    return {
+      status: "unreachable",
+      httpStatus: response.status,
+      reason: `HTTP ${response.status}`,
+      definitive,
+    };
   } catch (error) {
     if (deadline.signal.aborted) {
       return { status: "timeout" };
@@ -721,6 +735,7 @@ async function probeVerifiedMedia(
       await response.body?.cancel().catch(() => undefined);
       return {
         status: "unreachable",
+        httpStatus: response.status,
         reason: `HTTP ${response.status}`,
         definitive: isDefinitiveHttpStatus(response.status),
       };

@@ -15,7 +15,7 @@ import {
   type DirectSubtitleInput,
 } from "../shared/direct-stream-source";
 import { firstThenSoon } from "../shared/first-then-soon";
-import { expandHlsMasterInventory, isHlsDeadHostStatus } from "../shared/hls-ladder";
+import { inspectPlaybackPlaylist, isHlsDeadHostStatus } from "../shared/hls-ladder";
 import { requireEffectiveProviderHost, getProviderCryptoOverride } from "../shared/hotfix-runtime";
 import { readJsonObjectBody } from "../shared/json-body";
 import { blockedLiteralTargetReason } from "../shared/stream-reachability";
@@ -209,9 +209,7 @@ export function resolveVidrockDirect(
               return { laneStreams, laneSubtitles };
             }
 
-            const inventory = await expandHlsMasterInventory({
-              fetch: ctx.fetch?.fetch.bind(ctx.fetch) ?? fetch,
-              resolvesLocally: ctx.fetch?.resolvesLocally,
+            const inventory = await inspectPlaybackPlaylist(ctx, {
               masterUrl: url,
               headers: {
                 "user-agent": STREAM_USER_AGENT,

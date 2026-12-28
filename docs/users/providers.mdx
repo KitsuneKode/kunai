@@ -80,6 +80,22 @@ has no English audio, Kunai reports the fallback to subbed playback in the trace
 
 </ProviderDocSection>
 
+<ProviderDocSection id="animesalt" title="Anime Salt">
+
+Matches the episode page and series heading directly. It can help when the AnimeLok catalog misses a title. Both use Ravok for playback.
+
+**Config id** `animesalt`.
+
+</ProviderDocSection>
+
+<ProviderDocSection id="animelok" title="AnimeLok">
+
+Matches anime by AniList ID and episode. A Ravok outage may affect both AnimeLok and PirateXPlay.
+
+**Config id** `animelok`.
+
+</ProviderDocSection>
+
 <ProviderDocSection id="animegg" title="AnimeGG">
 
 **Adapter role:** registered anime fallback. AnimeGG matches titles against its own
@@ -123,7 +139,7 @@ stream authorization is out of date.
 
 <ProviderDocSection id="hianime" title="HiAnime">
 
-**Adapter role:** registered anime fallback. HiAnime has its own catalog and
+**Adapter role:** default anime source. HiAnime has its own catalog and
 search. It resolves the ZokoAnime
 server for each episode, the same one ani-cli uses, and hands the HLS ladder and subtitle tracks
 to the player.
@@ -188,6 +204,22 @@ depends on the server and some subtitles are burned into the video.
 **Config id:** `kaizoku-films`.
 
 **Caveats:** a play usually takes about fourteen seconds to start. Its address refuses connections on some networks; Kunai tries again a few times on its own.
+
+</ProviderDocSection>
+
+<ProviderDocSection id="vumeto" title="Vumeto">
+
+A secondary film and TV source with adaptive video and multiple audio tracks when available. Its startup times vary by title.
+
+**Config id** `vumeto`.
+
+</ProviderDocSection>
+
+<ProviderDocSection id="cyneva" title="Cyneva">
+
+Finds films and TV episodes by TMDB ID and checks the video before handing it to the player. Some servers overlap with VidRock.
+
+**Config id** `cyneva`.
 
 </ProviderDocSection>
 
@@ -357,6 +389,12 @@ The winning stream becomes input for the selected player with required headers a
 
 More detail on pickers: [Choose what plays](/docs/users/media-selection).
 
+## Startup and automatic retries
+
+In the managed desktop player, Balanced shares 36 seconds across automatic attempts and Fast shares 22 seconds. Each file gets up to 16 seconds in Balanced or 10 seconds in Fast to show progress, subject to the time left. With network reporting, a file sending no bytes gets 8 or 5 seconds respectively. Choosing a track before playback pauses the countdown. Player cleanup can take additional time.
+
+Quality-first and manual recovery keep their longer waits. A failed automatic attempt leaves the provider available after alternatives. Picking a source explicitly still takes priority.
+
 ## Fallback chain configuration
 
 Configure order in `/settings` or `~/.config/kunai/config.json`:
@@ -365,24 +403,31 @@ Configure order in `/settings` or `~/.config/kunai/config.json`:
 {
   "provider": "vidrock",
   "providerPriority": [
-    "cineruv",
-    "kaizoku-films",
     "imovies",
+    "rivestream",
+    "cyneva",
     "punkflix",
     "movy",
-    "vidlink",
-    "rivestream",
-    "modiplay"
+    "kaizoku-films",
+    "cineruv",
+    "modiplay",
+    "vumeto",
+    "vidlink"
   ],
-  "animeProvider": "anizone",
+  "animeProvider": "hianime",
   "animeProviderPriority": [
-    "animegg",
-    "anidap",
-    "hianime",
+    "anizone",
     "kaizoku",
     "koianime",
+    "piratexplay",
     "kickassanime",
-    "anilight"
+    "animesalt",
+    "anilight",
+    "animelok",
+    "animegg",
+    "anidap",
+    "allanime",
+    "miruro"
   ]
 }
 ```

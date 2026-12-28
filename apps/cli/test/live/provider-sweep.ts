@@ -11,7 +11,9 @@
  * A title counts only when mpv shows frames and the file is about as long as
  * the title: some sites answer every request with the same short notice clip.
  */
+import { startupWindow, playerBudget, remainingStartupMs } from "@/app/playback/startup-window";
 import type { TitleInfo } from "@/domain/types";
+import { isTerminalHlsHttpStatus } from "@/services/playback/hls-manifest-materializer";
 import { PROVIDER_ROSTER } from "@kunai/providers/roster";
 
 const AT_ONCE = 3;
@@ -126,6 +128,8 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
     season: number,
     episode: number,
     dead: readonly string[],
+    failed: readonly string[],
+    signal: AbortSignal,
   ) => {
     const languages = profileFor(title);
     const output = await container.playbackResolveWork.resolve(
@@ -139,7 +143,8 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
         qualityPreference: languages.quality,
         startupPriority: container.config.startupPriority,
         recoveryMode: container.config.recoveryMode,
-        signal: AbortSignal.timeout(APP_DEADLINE_MS),
+        signal,
+        failedStartupProviders: failed,
         blockedStreamUrls: dead,
       },
       { intentKind: "playback", budgetLane: "user-blocking" },
@@ -152,14 +157,20 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
     wanted: SweepTitle,
     startedAt = Date.now(),
     dead: readonly string[] = [],
+    failed: readonly string[] = [],
+    window = id === APP
+      ? startupWindow(container.config.startupPriority, container.config.recoveryMode)
+      : undefined,
   ): Promise<Answer> => {
     const { title, season, episode, minutes } = wanted;
     const row = { source: id, title: title.name };
     const languages = profileFor(title);
+    const left = () => (window ? remainingStartupMs(window) : APP_DEADLINE_MS);
+    const signal = AbortSignal.timeout(left());
     try {
       const resolved =
         id === APP
-          ? await resolveAsTheApp(title, season ?? 1, episode ?? 1, dead)
+          ? await resolveAsTheApp(title, season ?? 1, episode ?? 1, dead, failed, signal)
           : await resolveProviderSmokeStream({
               container,
               providerId: id,
@@ -175,19 +186,44 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
       const { stream } = resolved;
       const from = "from" in resolved ? resolved.from : undefined;
       if (!stream?.url) return { ...row, plays: false, problem: "no stream" };
-      const media = await materializePlaybackMediaForPlayback(stream, undefined, undefined, {
-        audio: languages.audio,
-        quality: languages.quality,
-      });
+      let refused = false;
+      const media = await materializePlaybackMediaForPlayback(
+        stream,
+        (reason, _detail, status) => {
+          if (
+            reason === "blocked-target" ||
+            (reason === "http-error" && isTerminalHlsHttpStatus(status))
+          )
+            refused = true;
+        },
+        signal,
+        {
+          audio: languages.audio,
+          quality: languages.quality,
+        },
+      );
       const openedAt = Date.now();
+      const retry = () =>
+        play(wanted, startedAt, [...dead, stream.url], from ? [...failed, from] : failed, window);
+      const canRetry = () => id === APP && dead.length < APP_RETRIES && left() >= 2000;
+      if (refused || signal.aborted) {
+        await media.cleanup();
+        if (canRetry()) return await retry();
+        return {
+          ...row,
+          from,
+          plays: false,
+          problem: refused ? "playlist refused" : "startup deadline",
+        };
+      }
       const shown = await verifyStreamPlaysInMpv({
         url: media.stream.url,
         headers: media.stream.headers,
         frames: 10,
-        timeoutMs: PLAY_DEADLINE_MS,
+        timeoutMs: window ? playerBudget(window).noProgressMs : PLAY_DEADLINE_MS,
       }).finally(media.cleanup);
-      if (!shown.ok && id === APP && dead.length < APP_RETRIES) {
-        return await play(wanted, startedAt, [...dead, stream.url]);
+      if (!shown.ok && canRetry()) {
+        return await retry();
       }
       if (!shown.ok) {
         return { ...row, from, plays: false, problem: `no picture: ${shown.reason}` };
@@ -200,6 +236,7 @@ async function sweepSource(id: string, lane: keyof typeof TITLES): Promise<void>
       const waitMs = openedAt - startedAt + loadMs;
       return { ...row, from, plays: true, waitMs, loadMs, tries: dead.length + 1 };
     } catch (error) {
+      if (signal.aborted) return { ...row, plays: false, problem: "startup deadline" };
       const failure = providerSmokeError(error);
       const problem = failure.failureMessages?.[0] ?? failure.error;
       return { ...row, plays: false, problem: problem?.split("\n")[0] };

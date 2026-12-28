@@ -434,7 +434,7 @@ Provider priority is user-configurable:
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
   New profiles start with `vidrock`. The fallback order in
-  `packages/config/src/defaults.ts` is `["cineruv", "kaizoku-films", "imovies", "punkflix", "movy", "vidlink", "rivestream", "modiplay"]`.
+  `packages/config/src/defaults.ts` is `["imovies", "rivestream", "cyneva", "punkflix", "movy", "kaizoku-films", "cineruv", "modiplay", "vumeto", "vidlink"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
@@ -838,6 +838,10 @@ only the contracts every provider must honour.
 | Rivestream          | [rivestream.md](./provider-dossiers/rivestream.md)                                                                            |
 | VidRock             | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
 | PunkFlix            | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
+| Vumeto              | [vumeto.md](./provider-dossiers/vumeto.md) |
+| Anime Salt          | [animesalt.md](./provider-dossiers/animesalt.md) |
+| Cyneva              | [cyneva.md](./provider-dossiers/cyneva.md) |
+| AnimeLok            | [animelok.md](./provider-dossiers/animelok.md) |
 | iMovies             | [imovies.md](./provider-dossiers/imovies.md)                                                                                  |
 | Kaizoku             | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
 | PirateXPlay         | [piratexplay.md](./provider-dossiers/piratexplay.md)                                                                          |
@@ -862,9 +866,13 @@ Use its reachability results to diagnose resolution and HTTP failures. For playb
 check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and require a successful
 decode of the requested frame count. Record a skipped player check as unverified.
 
-`anizone` is the **default** anime provider (`animeProvider: "anizone"`,
-`animeProviderPriority: ["animegg", "anidap", "hianime", "kaizoku", "koianime", "kickassanime", "anilight", "piratexplay", "allanime", "miruro"]`,
-provider-defaults revision 23). Revision 23 orders both lanes by whether a source's
+`hianime` is the **default** anime provider (`animeProvider: "hianime"`,
+`animeProviderPriority: ["anizone", "kaizoku", "koianime", "piratexplay", "kickassanime", "animesalt", "anilight", "animelok", "animegg", "anidap", "allanime", "miruro"]`,
+provider-defaults revision 25). Revision 25 puts AniZone and Kaizoku first in anime fallback,
+and iMovies and RiveStream first for film and TV fallback. Cyneva uses its TMDB proxy and
+AnimeLok looks up a Ravok player by AniList episode. They share some upstream servers
+with other providers. Custom orders and disabled providers remain in effect.
+Revision 23 orders both lanes by whether a source's
 video server sends faster than the picture plays, measured on 2026-12-26: a stream that
 opens and then trickles is worse than one that takes longer to find. AniLight led from
 revision 16 because it answers from every network, datacenters included, which HiAnime
@@ -979,6 +987,10 @@ default to the table — a bump alone stamps configs without changing them.
 | `modiplay`      | movie, series | direct-http | `packages/providers/src/modiplay/direct.ts`      |
 | `punkflix`      | movie, series | direct-http | `packages/providers/src/punkflix/direct.ts`      |
 | `kaizoku-films` | movie, series | direct-http | `packages/providers/src/kaizoku-films/direct.ts` |
+| `vumeto`        | movie, series | direct-http | `packages/providers/src/vumeto/direct.ts`        |
+| `animesalt`     | anime         | direct-http | `packages/providers/src/animesalt/direct.ts`     |
+| `cyneva`        | movie, series | direct-http | `packages/providers/src/cyneva/direct.ts`        |
+| `animelok`      | anime         | direct-http | `packages/providers/src/animelok/direct.ts`      |
 | `imovies`       | movie, series | direct-http | `packages/providers/src/imovies/direct.ts`       |
 | `kaizoku`       | anime         | direct-http | `packages/providers/src/kaizoku/direct.ts`       |
 | `piratexplay`   | anime         | direct-http | `packages/providers/src/piratexplay/direct.ts`   |

@@ -59,6 +59,8 @@ const MOVIE_PROVIDER_IDS = [
   "cineruv",
   "modiplay",
   "imovies",
+  "cyneva",
+  "vumeto",
 ] as const;
 const ANIME_PROVIDER_IDS = [
   "hianime",
@@ -70,6 +72,8 @@ const ANIME_PROVIDER_IDS = [
   "anidap",
   "anizone",
   "piratexplay",
+  "animelok",
+  "animesalt",
   "koianime",
 ] as const;
 const YOUTUBE_PROVIDER_IDS = ["youtube"] as const;

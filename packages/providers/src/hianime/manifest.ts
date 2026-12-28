@@ -66,12 +66,17 @@ export const hianimeManifest = defineProviderManifest({
     // (ZokoAnime is the only resolved server), so they stay out.
     upstreamHosts: ["hianime.fm", "hianime.at", "zokoanime.video", "aniwatchtv.uk"],
   },
-  notes: [
-    "Reference ani-cli v5.1.6 (separate HLS audio remains in the master for mpv): /search, /api/theme/episode/list + servers, ZokoAnime embed window.__P base64(XOR(json, otaku-embed-v1)) → HLS master. Curl-path failures name the layer (no HTTP response vs HTTP NNN) per upstream #1902. Pin: scripts/parity-references.json.",
-    "Only the ZokoAnime server is resolved — HD-1/Vidstream-2 answer 410 upstream and VidPlay-1 (vidtube.site) is a different JWPlayer-style page. Both are recorded as observed/unsupported, matching ani-cli.",
-    "Sub = Japanese audio, dub = English audio, each with its own embed fetch. No audio fallback: a missing mode fails closed like AniDB.",
-    "Each season is a separate provider-native slug; there is no in-provider season routing.",
-    "Bun/fetch may meet Cloudflare where curl passes; the client falls back to curl/curl-impersonate like AniDB/Miruro.",
-    "Relay-safe for metadata RPC (/rpc/hianime). Video always stays direct; the relay has no media route.",
-  ],
+  // Keep long research notes in the docs. The picker uses knownIssue.
+  ...(process.env.NODE_ENV === "production"
+    ? {}
+    : {
+        notes: [
+          "Reference ani-cli v5.1.6 (separate HLS audio remains in the master for mpv): /search, /api/theme/episode/list + servers, ZokoAnime embed window.__P base64(XOR(json, otaku-embed-v1)) → HLS master. Curl-path failures name the layer (no HTTP response vs HTTP NNN) per upstream #1902. Pin: scripts/parity-references.json.",
+          "Only the ZokoAnime server is resolved — HD-1/Vidstream-2 answer 410 upstream and VidPlay-1 (vidtube.site) is a different JWPlayer-style page. Both are recorded as observed/unsupported, matching ani-cli.",
+          "Sub = Japanese audio, dub = English audio, each with its own embed fetch. No audio fallback: a missing mode fails closed like AniDB.",
+          "Each season is a separate provider-native slug; there is no in-provider season routing.",
+          "Bun/fetch may meet Cloudflare where curl passes; the client falls back to curl/curl-impersonate like AniDB/Miruro.",
+          "Relay-safe for metadata RPC (/rpc/hianime). Video always stays direct; the relay has no media route.",
+        ],
+      }),
 });

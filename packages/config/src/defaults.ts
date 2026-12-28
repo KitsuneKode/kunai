@@ -45,53 +45,40 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // not enough: a server slower than the film plays as a picture that keeps stopping.
   // VidRock kept up on 6 of 6 titles. Movy, the default before it, sent 114 to 396 kB/s.
   provider: "vidrock",
-  // HiAnime leads the anime lane. AniDB was removed from the production roster
-  // when anidb.app began redirecting to an unrelated site (HTTP 302 to
-  // anilab.so, 2026-10-24); ani-cli had already moved to HiAnime (c99221d).
-  // The package remains for fixtures and historic ids — not live resolve.
-  // Revision 16 moves the lane default to AniLight. HiAnime is the richer
-  // residential provider but now Cloudflare-blocks datacenter egress
-  // structurally (the 2026-12-17 release signoff failed its anime lane from
-  // GitHub runners twice while passing every lane residentially), and users
-  // behind filtered networks — VPNs, corporate egress, some ISPs — share that
-  // vantage shape. AniLight resolved and probed from every vantage in the
-  // same sweeps with full sub+dub coverage. HiAnime stays first fallback, so
-  // networks that reach it keep its depth.
-  // Revision 23 moves the lane to AniZone, which kept up on 4 of 5 titles with sound
-  // and subtitles in several languages. AniLight still answers from every network,
-  // but its server sent 38 to 127 kB/s on 4 of 5 titles.
-  animeProvider: "anizone",
+  // HiAnime started four sampled titles in under seven seconds each.
+  // AniZone remains first fallback for networks unable to reach HiAnime.
+  animeProvider: "hianime",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
   // holds the *rest* of the order, not the lane default. Titles whose server kept
   // up on 2026-12-26: Cineruv 6 of 6, Kaizoku Films 3 of 4, iMovies 2 of 2, PunkFlix
   // 2 of 6. VidLink's key service refused half of the requests.
   providerPriority: [
-    "cineruv",
-    "kaizoku-films",
     "imovies",
+    "rivestream",
+    "cyneva",
     "punkflix",
     "movy",
-    "vidlink",
-    "rivestream",
+    "kaizoku-films",
+    "cineruv",
     "modiplay",
+    "vumeto",
+    "vidlink",
   ],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
-  // Titles whose server kept up on 2026-12-26: AnimeGG 5 of 5 (found in 5 to 6 s, some
-  // titles only in 360p), Anidap 4 of 4 (found in 8 to 20 s), HiAnime 4 of 5, Kaizoku
-  // 2 of 4, KOIanime 3 of 5, KickAssAnime 2 of 3 (found in 10 to 22 s). The last two played
-  // nothing (CAPTCHA, unreachable) and stay because they can answer from other networks.
   animeProviderPriority: [
-    "animegg",
-    "anidap",
-    "hianime",
+    "anizone",
     "kaizoku",
     "koianime",
-    "kickassanime",
-    "anilight",
     "piratexplay",
+    "kickassanime",
+    "animesalt",
+    "anilight",
+    "animelok",
+    "animegg",
+    "anidap",
     "allanime",
     "miruro",
   ],
@@ -122,7 +109,9 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 21 adds PirateXPlay to the anime lane.
   // Revision 22 adds iMovies and KOIanime behind the sources that start sooner or play more.
   // Revision 23 puts the sources first whose servers keep up with the picture.
-  providerDefaultsRevision: 23,
+  // Revision 24 promotes fallbacks that reached a picture sooner and adds two secondary routes.
+  // Revision 25 prioritizes providers that reached decoded frames on multiple titles.
+  providerDefaultsRevision: 25,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

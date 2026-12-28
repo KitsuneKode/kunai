@@ -221,6 +221,10 @@ export class PlayerServiceImpl implements PlayerService {
       null;
     const stremioAddon = isStremioPlayback(stream);
     const directYoutubeStream = toDirectYoutubePlaybackStream(stream);
+    const prepTimeout =
+      options.startupDeadline === undefined
+        ? undefined
+        : AbortSignal.timeout(Math.max(1, Math.ceil(options.startupDeadline - performance.now())));
     const materialized =
       stremioAddon || directYoutubeStream
         ? { stream: directYoutubeStream ?? stream, kind: "none" as const, cleanup: async () => {} }
@@ -253,25 +257,36 @@ export class PlayerServiceImpl implements PlayerService {
                 }),
               );
             },
-            options.abortSignal,
+            prepTimeout
+              ? options.abortSignal
+                ? AbortSignal.any([options.abortSignal, prepTimeout])
+                : prepTimeout
+              : options.abortSignal,
             { audio: options.audioPreference, quality: options.qualityPreference },
           );
-    if (terminalHlsFailure !== null) {
-      const failure = terminalHlsFailure as {
+    const expired =
+      options.startupDeadline !== undefined && performance.now() >= options.startupDeadline;
+    if (expired || terminalHlsFailure !== null) {
+      const failure = (terminalHlsFailure ?? {}) as {
         readonly detail?: string;
         readonly httpStatus?: number;
       };
-      this.deps.logger.warn("HLS stream rejected before MPV launch", {
-        streamHost: safeUrlHost(stream.url),
-        httpStatus: failure.httpStatus ?? null,
-      });
+      this.deps.logger.warn(
+        expired ? "Startup deadline reached" : "HLS stream rejected before MPV launch",
+        {
+          streamHost: safeUrlHost(stream.url),
+          httpStatus: failure.httpStatus ?? null,
+        },
+      );
       this.deps.diagnostics.record(
         buildPlaybackDiagnosticEvent({
-          operation: "mpv.hls-manifest.rejected",
+          operation: expired ? "mpv.startup.expired" : "mpv.hls-manifest.rejected",
           status: "failed",
           severity: "recoverable",
-          failureClass: "http",
-          message: "HLS manifest rejected before player launch",
+          failureClass: expired ? "timeout" : "http",
+          message: expired
+            ? "Startup deadline reached before player launch"
+            : "HLS manifest rejected before player launch",
           correlation: options.correlation,
           context: {
             detail: failure.detail?.slice(0, 160),

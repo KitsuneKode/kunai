@@ -42,9 +42,13 @@ export const modiplayManifest = defineProviderManifest({
   },
   browserSafe: false,
   relaySafe: false,
-  notes: [
-    "TMDB-addressed embed lookup on rozgarlelo.modiplay.xyz resolving the vsembed slot.",
-    "Serves multi-quality fMP4 HLS playlists (often Hindi and English dual audio) with .txt/.woff2 names.",
-    "Local HTTP only: no browser, credentials, or relay.",
-  ],
+  ...(process.env.NODE_ENV === "production"
+    ? {}
+    : {
+        notes: [
+          "TMDB-addressed embed lookup on rozgarlelo.modiplay.xyz resolving the vsembed slot.",
+          "Serves multi-quality fMP4 HLS playlists (often Hindi and English dual audio) with .txt/.woff2 names.",
+          "Local HTTP only: no browser, credentials, or relay.",
+        ],
+      }),
 });

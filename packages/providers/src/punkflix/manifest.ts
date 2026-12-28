@@ -42,10 +42,14 @@ export const punkflixManifest = defineProviderManifest({
   },
   browserSafe: false,
   relaySafe: false,
-  notes: [
-    "Unencrypted TMDB-addressed JSON API: GET punkflix.net/{movie|tv}/...json.",
-    "Serves 720p-2160p fMP4 HLS on media.punkflix.net, frequently with multi-audio (hi/en, de/en) and WebVTT subtitles.",
-    "Uses the VidCine web origin as Referer/Origin for HLS requests; segments carry fMP4 bytes with image/jpeg labels.",
-    "Local HTTP only: no browser, credentials, or relay.",
-  ],
+  ...(process.env.NODE_ENV === "production"
+    ? {}
+    : {
+        notes: [
+          "Unencrypted TMDB-addressed JSON API: GET punkflix.net/{movie|tv}/...json.",
+          "Serves 720p-2160p fMP4 HLS on media.punkflix.net, frequently with multi-audio (hi/en, de/en) and WebVTT subtitles.",
+          "Uses the VidCine web origin as Referer/Origin for HLS requests; segments carry fMP4 bytes with image/jpeg labels.",
+          "Local HTTP only: no browser, credentials, or relay.",
+        ],
+      }),
 });

@@ -267,6 +267,43 @@ const INHERITED_ANIME_DEFAULTS: readonly {
       ],
     ],
   },
+  {
+    revision: 23,
+    animeProvider: "anizone",
+    priorities: [
+      [
+        "animegg",
+        "anidap",
+        "hianime",
+        "kaizoku",
+        "koianime",
+        "kickassanime",
+        "anilight",
+        "piratexplay",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
+  {
+    revision: 24,
+    animeProvider: "anizone",
+    priorities: [
+      [
+        "hianime",
+        "koianime",
+        "kaizoku",
+        "kickassanime",
+        "anilight",
+        "animegg",
+        "anidap",
+        "piratexplay",
+        "animelok",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {
@@ -411,6 +448,39 @@ const INHERITED_SERIES_DEFAULTS: readonly {
         "vidlink",
         "imovies",
         "rivestream",
+        "modiplay",
+      ],
+    ],
+  },
+  {
+    revision: 23,
+    provider: "vidrock",
+    priorities: [
+      [
+        "cineruv",
+        "kaizoku-films",
+        "imovies",
+        "punkflix",
+        "movy",
+        "vidlink",
+        "rivestream",
+        "modiplay",
+      ],
+    ],
+  },
+  {
+    revision: 24,
+    provider: "vidrock",
+    priorities: [
+      [
+        "imovies",
+        "rivestream",
+        "cineruv",
+        "kaizoku-films",
+        "punkflix",
+        "movy",
+        "vidlink",
+        "cyneva",
         "modiplay",
       ],
     ],

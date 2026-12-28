@@ -180,6 +180,8 @@ export type PlaybackResolveInput = {
   readonly preferFreshStream?: boolean;
   readonly preserveCachedStreamOnFreshFailure?: boolean;
   readonly blockedStreamUrls?: readonly string[];
+  /** Session-only history survives cache eviction and rotating media URLs. */
+  readonly failedStartupProviders?: readonly ProviderId[];
   readonly ignoreTitleHealthSuggestion?: boolean;
   readonly ignoreProviderHealth?: boolean;
   readonly keepPrimaryFirst?: boolean;
@@ -316,6 +318,9 @@ export class PlaybackResolveService {
     const isAdmittedProducer = (providerId: ProviderId | undefined) =>
       providerId === undefined || !isStremioAddonProviderId(providerId) || isAdmitted(providerId);
     const providerAdmitted = isAdmitted(input.providerId);
+    // A fallback may have populated the primary's cache. Defer only the
+    // producer of a known failed URL, never every source under the cache key.
+    const failedProducers = new Set<ProviderId>(input.failedStartupProviders);
 
     if (
       providerAdmitted &&
@@ -324,6 +329,8 @@ export class PlaybackResolveService {
     ) {
       const prefetched = input.prefetchedStream;
       const blocked = isBlockedStreamUrl(prefetched.url, input.blockedStreamUrls);
+      if (blocked && prefetched.providerResolveResult?.providerId)
+        failedProducers.add(prefetched.providerResolveResult.providerId);
       const stale = !isStreamTimestampFresh(prefetched);
       if (!blocked && !stale) {
         return {
@@ -361,6 +368,8 @@ export class PlaybackResolveService {
       cachedStream = null;
       cacheBecameStale = true;
     } else if (cachedStream && isBlockedStreamUrl(cachedStream.url, input.blockedStreamUrls)) {
+      if (cachedStream.providerResolveResult?.providerId)
+        failedProducers.add(cachedStream.providerResolveResult.providerId);
       await this.deleteCachedStream(cacheKey);
       cachedStream = null;
       cacheBecameStale = true;
@@ -517,6 +526,7 @@ export class PlaybackResolveService {
             isBlockedStreamUrl(stream.url, input.blockedStreamUrls),
           )
         ) {
+          failedProducers.add(inventoryResult.providerId);
           await this.deleteSourceInventory(inventoryInput);
         }
       }
@@ -619,6 +629,18 @@ export class PlaybackResolveService {
     // absent from its module list. Enforce manual admission at the dispatch
     // boundary too; the engine still owns all registered modules.
     const compatibleIds = candidatePlan.candidateIds.filter(isAdmitted);
+    const originalLead = compatibleIds[0];
+    if (
+      failedProducers.size &&
+      recoveryMode !== "manual" &&
+      !input.keepPrimaryFirst &&
+      !input.selectedSourceId &&
+      !input.selectedStreamId
+    ) {
+      // Preserve the remaining order. A refreshed link from the failed provider
+      // stays available if the other sources cannot play.
+      compatibleIds.sort((a, b) => Number(failedProducers.has(a)) - Number(failedProducers.has(b)));
+    }
 
     input.onFeedback?.({
       detail: compatibleIds[0]
@@ -626,7 +648,9 @@ export class PlaybackResolveService {
         : "Every source is turned off",
       note:
         compatibleIds.length > 0
-          ? (candidatePlan.orderNote ?? describeProviderResolveProviderNote(false))
+          ? compatibleIds[0] !== originalLead
+            ? "Trying another source after playback failed."
+            : (candidatePlan.orderNote ?? describeProviderResolveProviderNote(false))
           : "Turn one on in /settings, then try again.",
     });
     input.onEvent?.({

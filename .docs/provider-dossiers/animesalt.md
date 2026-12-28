@@ -1,0 +1,18 @@
+---
+status: current
+lastReviewed: "2026-12-27"
+---
+
+# Anime Salt
+
+## Contract
+
+[Wotaku](https://wotaku.wiki/nonen/indian) lists this multi-language anime catalog.
+The direct adapter uses a normalized title slug with a positive season and episode.
+It requires both the exact episode URL from the page metadata and a matching series heading before requesting the Ravok player.
+Mismatched pages, redirects, missing embeds and denied segments fail closed. Audio and subtitles come from the shared player reader.
+
+## Evidence and limits
+
+Naruto, Frieren, Attack on Titan and Spy x Family episode one each decoded at least ten frames with mpv on December 27. The sample did not verify long playback, dubs, subtitles or later seasons. Different series with identical titles remain a risk. This route avoids the intermediate AnimeLok lookup but depends on the same video host as AnimeLok and PirateXPlay.
+The regression cases in `packages/providers/test/animesalt-direct.test.ts` cover episode mismatch, title mismatch and a denied segment.

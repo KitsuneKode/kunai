@@ -39,6 +39,8 @@ import type { DiagnosticCorrelation } from "@/services/diagnostics/correlation";
 import type { LocalPlaybackSource } from "@/services/offline/local-playback-source";
 import type { PlaybackStartupStage } from "@/services/playback/playback-startup-timeline";
 
+import { playerBudget, type StartupWindow } from "./startup-window";
+
 export type StallAbortReason =
   | { readonly kind: "no-progress"; readonly timeoutMs: number }
   /** Nothing arrived from the server at all: dead, not slow. */
@@ -143,7 +145,8 @@ export type RunMpvPlaybackSessionInput = {
   readonly sessionAborted: boolean;
   readonly iterationAborted: boolean;
   readonly correlation?: DiagnosticCorrelation;
-  /** Startup budgets; tests shorten them, production uses the defaults. */
+  readonly startupWindow?: StartupWindow;
+  /** Optional override for deterministic tests. */
   readonly startupBudget?: { readonly noBytesMs: number; readonly noProgressMs: number };
   /** Timer seam for the startup budgets; tests fire them without waiting. */
   readonly startupTimers?: StartupTimers;
@@ -176,7 +179,7 @@ export async function runMpvPlaybackSession(
   const timers = input.startupTimers ?? realTimers;
   let bootstrapStallTimer: TimerHandle | null = null;
   let noBytesTimer: TimerHandle | null = null;
-  const budget = input.startupBudget ?? {
+  const fallbackBudget = input.startupBudget ?? {
     noBytesMs: STARTUP_NO_BYTES_TIMEOUT_MS,
     noProgressMs: STARTUP_STALL_TIMEOUT_MS,
   };
@@ -272,6 +275,7 @@ export async function runMpvPlaybackSession(
 
   const armStartupStallWatchdog = () => {
     if (startupStallArmed || stallAbortFired) return;
+    const budget = input.startupWindow ? playerBudget(input.startupWindow) : fallbackBudget;
     startupStallArmed = true;
     clearBootstrapStallTimer();
     bootstrapStallTimer = timers.set(() => {
@@ -293,6 +297,7 @@ export async function runMpvPlaybackSession(
   try {
     const playerOptions: PlayerOptions = {
       ...input.playOptions,
+      startupDeadline: input.startupWindow?.until,
       url: stream.url,
       headers: stream.headers,
       subtitle: stream.subtitle,

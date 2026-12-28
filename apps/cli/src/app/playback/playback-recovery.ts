@@ -212,6 +212,12 @@ export async function recoverAfterPlayback(
   }
 
   const playbackControlAction = playerControl.consumeLastAction();
+  if (playbackControlAction || streamPlayedBeforeDeath) run.startupWindow = undefined;
+  if (run.startupWindow && shouldInvalidateStreamCache) {
+    (run.failedStartupProviders ??= []).push(providerHandoff.successfulProviderId);
+  } else run.failedStartupProviders = undefined;
+  const outOfTime =
+    run.startupWindow !== undefined && run.startupWindow.until - performance.now() < 2000;
   const confirmedStreamSelection =
     playbackControlAction === "pick-source" ||
     playbackControlAction === "pick-stream" ||
@@ -270,7 +276,7 @@ export async function recoverAfterPlayback(
   // user's session preference had changed just because they closed mpv.
   // Only an explicit toggle changes the visible autoplay setting.
   let shouldAutoFallbackProvider =
-    playbackDecision.shouldFallbackProvider && sourceAuthority.kind === "provider";
+    !outOfTime && playbackDecision.shouldFallbackProvider && sourceAuthority.kind === "provider";
   if (!providerRecoveryAllowed && playbackDecision.shouldRefreshSource) {
     const isExplicitLocalRelaunch =
       playbackControlAction === "refresh" || playbackControlAction === "recover";
@@ -336,12 +342,16 @@ export async function recoverAfterPlayback(
       ? planQualityStepDown(preparedStream.providerResolveResult, run.recoveryQualityCeiling)
       : null;
 
-    if (isAutoSourceRecover && run.autoSourceRecoverAttempts >= MAX_AUTO_SOURCE_RECOVER_ATTEMPTS) {
+    if (
+      isAutoSourceRecover &&
+      (outOfTime || run.autoSourceRecoverAttempts >= MAX_AUTO_SOURCE_RECOVER_ATTEMPTS)
+    ) {
       diagnosticsService.record({
         category: "playback",
         level: "warn",
-        message:
-          "Auto-recover already attempted for this episode; opening post-play instead of looping",
+        message: outOfTime
+          ? "Episode startup deadline reached"
+          : "Auto-recover already attempted for this episode; opening post-play instead of looping",
         context: {
           provider: attempt.resolvedProviderId,
           titleId: title.id,

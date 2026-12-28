@@ -47,6 +47,8 @@ const animeOnlyProviderIds = new Set([
   "kaizoku",
   "kickassanime",
   "koianime",
+  "animelok",
+  "animesalt",
   "miruro",
   "piratexplay",
 ]);
