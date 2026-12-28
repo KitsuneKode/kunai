@@ -132,3 +132,13 @@ test("an exact title never displaces a higher rated result when the user asks fo
   });
   expect(answer.results).toEqual([higher, exact]);
 });
+
+test("explicit YouTube mode never sends a miss for movie spelling correction", async () => {
+  const { answer, lanes, asked } = rescue({
+    query: "my private search",
+    first: { resolvedLane: "youtube" },
+  });
+  await answer;
+  expect(lanes).toEqual([]);
+  expect(asked).toEqual(["my private search"]);
+});

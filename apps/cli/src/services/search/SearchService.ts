@@ -6,7 +6,7 @@ import type { ProviderCatalogIdentity } from "@kunai/core";
 
 import type { SearchIntent } from "../../domain/search/SearchIntent";
 import type { SearchResult, TitleInfo, SearchMetadata } from "../../domain/types";
-import type { CountMatches } from "./search-pages";
+import type { SearchPagePolicy } from "./search-pages";
 
 export interface SearchDeps {
   logger: import("../../infra/logger/Logger").Logger;
@@ -31,7 +31,7 @@ export interface SearchService {
     query: string,
     signal?: AbortSignal,
     intent?: SearchIntent,
-    countMatches?: CountMatches,
+    policy?: SearchPagePolicy,
   ): Promise<SearchResult[]>;
   getTitleDetails(id: string, signal?: AbortSignal): Promise<TitleInfo | null>;
 }

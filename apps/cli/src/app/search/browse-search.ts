@@ -86,6 +86,14 @@ export async function runBrowseSearch(input: BrowseSearchInput): Promise<BrowseS
     intent = { ...intent, query: words };
   }
   const library = libraryFilterFor(container, intent.filters, signal);
+  const checked = new Set<import("@/domain/search/SearchIntent").FilterStateKey>();
+  const filterLibrary = library
+    ? async (rows: SearchResult[]) => {
+        const filtered = await library(rows);
+        for (const key of filtered.localFilterBadges) checked.add(key);
+        return filtered.options.map((row) => row.value);
+      }
+    : undefined;
   const answer = await searchWithRescue({
     intent,
     mode,
@@ -101,17 +109,15 @@ export async function runBrowseSearch(input: BrowseSearchInput): Promise<BrowseS
       searchRegistry: container.searchRegistry,
       providerRegistry: container.providerRegistry,
       enrichAnimeMetadata: true,
-      countLibraryMatches: library
-        ? async (rows) => (await library(rows)).options.length
-        : undefined,
+      filterLibrary,
     },
   });
-  if (!library || !answer.results.length) return answer;
-  const filtered = await library(answer.results);
-  const applied = filtered.localFilterBadges;
+  if (!filterLibrary) return answer;
+  const results = answer.results.length ? await filterLibrary(answer.results) : [];
+  const applied = [...checked];
   return {
     ...answer,
-    results: filtered.options.map((row) => row.value),
+    results,
     evidence: {
       upstream: answer.evidence.upstream,
       local: [...answer.evidence.local, ...applied],

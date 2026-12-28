@@ -21,7 +21,7 @@ import { applyDeArrowTitles } from "@/services/youtube/dearrow";
 import { enrichAnimeSearchResultsWithAniList } from "./anime-metadata";
 import { askInTurn } from "./ask-in-turn";
 import { aniListGenres } from "./definitions/anilist";
-import type { CountMatches } from "./search-pages";
+import type { NarrowMatches } from "./search-pages";
 import type { SearchRegistry } from "./SearchRegistry";
 
 export type SearchRoutingContext = {
@@ -34,7 +34,7 @@ export type SearchRoutingContext = {
   searchRegistry: Pick<SearchRegistry, "getDefault" | "getForProvider">;
   providerRegistry: ProviderRegistry;
   enrichAnimeMetadata?: boolean;
-  countLibraryMatches?: CountMatches;
+  filterLibrary?: NarrowMatches;
   /** Test seam for the TMDB-outage search fallback. */
   searchWikidata?: typeof searchWikidataTmdbTitles;
 };
@@ -79,6 +79,7 @@ export type SearchRoutingResult = {
   readonly sourceName: string;
   readonly strategy: "provider-native" | "registry" | "unsupported";
   readonly evidence: SearchFilterEvidence;
+  readonly warnings?: readonly string[];
   readonly diagnosis?: SearchRoutingDiagnosis;
   readonly providerSearchFailures?: readonly ProviderSearchFailure[];
 };
@@ -146,16 +147,21 @@ export async function searchTitles(
     if (compatibleSearch) {
       const evidence = classifySearchEvidence(intent, compatibleSearch.metadata.id, context.mode);
       const local = (rows: SearchResult[]) => applyLocalSearchFilters(rows, intent, evidence);
-      const countMatches: CountMatches | undefined =
-        evidence.local.length || context.countLibraryMatches
+      const warnings: string[] = [];
+      const narrow: NarrowMatches | undefined =
+        evidence.local.length || context.filterLibrary
           ? async (rows) => {
               const matches = local(rows);
-              return context.countLibraryMatches
-                ? context.countLibraryMatches(withResolvedSearchLane(matches, resolvedLane))
-                : matches.length;
+              return context.filterLibrary
+                ? context.filterLibrary(withResolvedSearchLane(matches, resolvedLane))
+                : matches;
             }
           : undefined;
-      const candidates = await compatibleSearch.search(query, context.signal, intent, countMatches);
+      const candidates = await compatibleSearch.search(query, context.signal, intent, {
+        narrow,
+        warn: (message) => warnings.push(message),
+      });
+      context.signal?.throwIfAborted();
       const results = local(candidates);
       recordSearchAnswer(
         resolvedLane,
@@ -168,6 +174,7 @@ export async function searchTitles(
         resolvedLane,
         sourceId: compatibleSearch.metadata.id,
         sourceName: compatibleSearch.metadata.name,
+        ...(warnings.length ? { warnings } : {}),
         strategy: "registry",
         evidence,
       };
