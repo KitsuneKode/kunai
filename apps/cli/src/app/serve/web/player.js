@@ -13,7 +13,14 @@ import { playbackChoices } from "./settings.js";
 import { askedList, playbackPanel } from "./states.js";
 import { steady } from "./steady.js";
 import { createSleepTimer } from "./sleep.js";
-import { canHelp, loadTrack, playInPieces, releaseTracks, wantsPieces } from "./stream.js";
+import {
+  canHelp,
+  loadTrack,
+  playInPieces,
+  preferSoundtrack,
+  releaseTracks,
+  wantsPieces,
+} from "./stream.js";
 import { app, art, ask, begin, cards, inside, listed, releaseSession, took } from "./talk.js";
 
 const REPORT_EVERY_MS = 10_000;
@@ -386,6 +393,8 @@ function open(play) {
       // The video before this one may have been closed while it was still loading.
       if (now?.play !== play) return;
       if (play.start > 0) video.currentTime = play.start;
+      // A remuxed file already picked its track before attaching.
+      if (!pieces || play.kind === "hls") preferSoundtrack(video, play.audio);
       const first = video.textTracks[0];
       if (first && play.showSubtitles) first.mode = "showing";
       drawPlaying();

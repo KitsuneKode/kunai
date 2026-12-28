@@ -12,6 +12,7 @@ import {
 } from "@/services/playback/provider-ordering";
 import { isJsonString, type JsonObject } from "@kunai/types";
 
+import type { PhoneContainer, PhoneRequest } from "./phone-playback";
 import type {
   PhoneAsked,
   PhoneAudio,
@@ -21,6 +22,67 @@ import type {
   PhoneSourcesLane,
 } from "./phone-types";
 
+// Only TV adapters checked with mapped anime episodes. A compatible movie
+// endpoint alone is no guarantee that the site serves the episode requested.
+const ANIME_BACKUPS = new Set(["punkflix", "movy", "modiplay", "cineruv", "vidrock"]);
+
+export function isAnimeBackup(request: PhoneRequest, provider: string): boolean {
+  return request.known.lane === "anime" && ANIME_BACKUPS.has(provider);
+}
+
+/** The resolve adapter maps the season once. Keep the anime coordinates in history. */
+export function linkedSeason(
+  { known, title, episode }: PhoneRequest,
+  catalog: PhoneContainer["catalogIdentityService"],
+): number | undefined {
+  if (
+    known.lane !== "anime" ||
+    title.type !== "series" ||
+    episode.season !== 1 ||
+    !Number.isSafeInteger(episode.episode) ||
+    episode.episode < 1
+  )
+    return undefined;
+  const { anilistId, tmdbId } = title.externalIds ?? {};
+  if (!anilistId || !tmdbId) return undefined;
+  if (known.title.externalIds?.anilistId && known.title.externalIds.anilistId !== anilistId)
+    return undefined;
+  if (known.title.externalIds?.tmdbId && known.title.externalIds.tmdbId !== tmdbId)
+    return undefined;
+  const map = catalog?.cachedAnime(anilistId);
+  if (
+    map?.confidence !== "high" ||
+    map.anilistId !== anilistId ||
+    map.tmdbId !== tmdbId ||
+    map.tmdbMedia === "movie" ||
+    !map.tmdbSeason ||
+    !Number.isSafeInteger(map.tmdbSeason) ||
+    map.tmdbSeason < 1
+  )
+    return undefined;
+  return map.tmdbSeason;
+}
+
+/** Give dedicated anime providers the first slots, then alternate independent catalogs. */
+export function withBackups(own: readonly string[], backups: readonly string[]): string[] {
+  const ids = own.slice(0, 3);
+  for (let i = 0; i < Math.max(own.length - 3, backups.length); i++) {
+    const next = backups[i];
+    const native = own[i + 3];
+    if (next) ids.push(next);
+    if (native) ids.push(native);
+  }
+  return ids;
+}
+
+export function matchesAudio(stream: StreamInfo, requested: string): boolean {
+  const languages = stream.audioLanguages ?? [];
+  const english = requested === "dub" || requested === "en";
+  return languages.some((language) =>
+    english ? /^(en|eng)(-|$)/i.test(language) : /^(ja|jpn)(-|$)/i.test(language),
+  );
+}
+
 const NOT_REACHED = new Set(["network-error", "timeout", "provider-unavailable"]);
 
 /** Why a source had nothing: its site could not be reached, or it does not have this title. */
@@ -28,6 +90,8 @@ export function whyNothing(
   attempts: PlaybackResolveOutput["attempts"] | undefined,
 ): PhoneAsked["state"] {
   const codes = (attempts ?? []).flatMap(({ failure }) => (failure ? [failure.code] : []));
+  if (codes.length && codes.every((code) => code === "blocked")) return "blocked";
+  if (codes.length && codes.every((code) => code === "rate-limited")) return "busy";
   if (codes.length && codes.every((code) => code === "timeout")) return "timeout";
   return codes.length > 0 && codes.every((code) => NOT_REACHED.has(code))
     ? "unreachable"
@@ -78,12 +142,16 @@ export function browserSources(
 }
 
 /** What the chosen stream speaks. A source without a dub answers with the original. */
-export function spoken({ providerResolveResult, audioLanguages }: StreamInfo): PhoneAudio {
-  const chosen = providerResolveResult?.streams.find(
-    ({ id }) => id === providerResolveResult.selectedStreamId,
-  );
-  const says = chosen?.presentation ?? (audioLanguages?.includes("en") ? "dub" : "sub");
-  return says === "dub" ? "dub" : "original";
+export function spoken(stream: StreamInfo, requested = "original"): PhoneAudio | undefined {
+  const result = stream.providerResolveResult;
+  const chosen = result?.streams.find(({ id }) => id === result.selectedStreamId);
+  const english = matchesAudio(stream, "dub");
+  const japanese = matchesAudio(stream, "original");
+  if (english && japanese) return requested === "dub" || requested === "en" ? "dub" : "original";
+  if (english || japanese) return english ? "dub" : "original";
+  if (chosen?.presentation === "dub") return "dub";
+  if (chosen?.presentation === "sub") return "original";
+  return undefined;
 }
 
 function dedupeIds(ids: readonly string[]): string[] {

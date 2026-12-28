@@ -276,7 +276,12 @@ async function regressions(page, clip, width, height) {
   await page.waitForFunction(
     () => window.plays.length === 2 && window.plays[1].source === "Studio",
   );
-  await page.evaluate(() => window.expire());
+  // currentTime can jump on a resume seek before the player has remembered
+  // the working source. Require the new playing event before leaving it.
+  await page.evaluate(() => {
+    window.reports.length = 0;
+    window.expire();
+  });
   await page.waitForFunction(
     () => window.plays.length > 2 || document.querySelector("#playing [role=alert]"),
   );
@@ -287,13 +292,18 @@ async function regressions(page, clip, width, height) {
         window.plays.length === 3 && !window.plays[2].source && window.plays[2].avoid === "Studio",
     ),
   );
-  await page.waitForFunction(() => document.querySelector("#video").currentTime > 12);
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#video").currentTime > 12 &&
+      window.reports.some((report) => report.state === "playing"),
+  );
   assert.equal(await page.evaluate(() => window.budgets), 1);
   await page.goBack();
   await page.waitForSelector("#player", { state: "hidden" });
   await page.evaluate(() => (window.waiting = true));
   await click(".lead .go");
   await page.waitForFunction(() => window.plays.length === 4);
+  assert.equal(await page.evaluate(() => window.plays[3].source), "Studio");
   await page.evaluate(() => window.expire());
   await page.waitForFunction(() => window.plays.length === 5);
   await page.evaluate(() => window.expireBudget());
@@ -826,9 +836,9 @@ async function main() {
       "-map",
       "1:a",
       "-metadata:s:a:0",
-      "language=jpn",
-      "-metadata:s:a:1",
       "language=hin",
+      "-metadata:s:a:1",
+      "language=jpn",
       "-c:a",
       "aac",
       "-c:v",

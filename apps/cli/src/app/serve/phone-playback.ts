@@ -50,10 +50,14 @@ import {
   bestFirst,
   browserSources,
   changeSources,
+  isAnimeBackup,
+  linkedSeason,
+  matchesAudio,
   readSources,
   resetSourceHealth,
   spoken,
   whyNothing,
+  withBackups,
 } from "./phone-sources";
 import { phoneSubtitles, toWebVtt } from "./phone-subtitles";
 import type {
@@ -145,6 +149,7 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
         Partial<Pick<PlaybackResolveOutput, "attempts">>
     >;
   };
+  readonly catalogIdentityService?: Pick<Container["catalogIdentityService"], "cachedAnime">;
   /** What was found out about each source before, here. */
   readonly providerHealth?: Pick<Container["providerHealth"], "get" | "set"> &
     Partial<Pick<Container["providerHealth"], "delete" | "deleteMany">>;
@@ -296,7 +301,10 @@ export class PhonePlayback {
         id,
         name: this.container.providerRegistry.getMetadata(id)?.name ?? id,
       })),
-      audio: request.known.lane === "anime" ? spoken(stream) : undefined,
+      audio:
+        request.known.lane === "anime"
+          ? spoken(stream, request.audio ?? this.container.config.animeLanguageProfile.audio)
+          : undefined,
       showSubtitles: Boolean(stream.subtitle),
       autoNext: this.container.config.autoNext,
       subtitles: phoneSubtitles(stream).map(({ label, language }, index): PhoneSubtitle => ({
@@ -365,11 +373,22 @@ export class PhonePlayback {
   }
 
   /** Every source that may have a title. */
-  private sourcesOf({ title, known }: PhoneRequest): readonly string[] {
-    return this.container.providerRegistry
+  private sourcesOf(request: PhoneRequest): readonly string[] {
+    const { title, known } = request;
+    const registry = this.container.providerRegistry;
+    const own = registry
       .getCompatible(title, modeOf(known.lane))
       .map(({ metadata }) => metadata.id)
       .filter((id) => !isStremioAddonProviderId(id));
+    if (!linkedSeason(request, this.container.catalogIdentityService)) return own;
+    const backups = registry
+      .getCompatible(title, "series")
+      .filter(
+        ({ metadata }) =>
+          metadata.catalogIdentity === "tmdb" && isAnimeBackup(request, metadata.id),
+      )
+      .map(({ metadata }) => metadata.id);
+    return withBackups(own, backups);
   }
 
   sources() {
@@ -389,7 +408,10 @@ export class PhonePlayback {
     request: PhoneRequest,
     { blocked, asked, failed }: Trail,
   ): Promise<Found | null> {
-    const sources = browserSources(this.sourcesOf(request), request, asked, failed);
+    const compatible = this.sourcesOf(request);
+    const sources = browserSources(compatible, request, asked, failed);
+    if (!request.source && !asked.size && this.container.config.recoveryMode !== "manual")
+      sources.push(...compatible.filter((id) => isAnimeBackup(request, id)));
     const unplayable = new Set<string>();
     for (let tried = 0; tried < MAX_STREAMS; tried += 1) {
       request.signal.throwIfAborted();
@@ -402,14 +424,14 @@ export class PhonePlayback {
       if (!source) return null;
       this.tell(request.device, source, "asking");
       const found = await this.resolve({ ...request, providerId: source }, [...blocked], {
-        alone: last && source === request.providerId,
+        alone: isAnimeBackup(request, source) || (last && source === request.providerId),
         failed,
       });
       // Asked for one source, the finder may fall back to another.
       const askedBefore = !last && sources.length > 1 && asked.has(found.providerId);
       asked.add(source).add(found.providerId);
       if (!found.stream || askedBefore || blocked.includes(found.stream.url)) {
-        const why = found.stream ? "nothing" : whyNothing(found.attempts);
+        const why = found.stream ? "nothing" : found.miss;
         this.tell(request.device, source, unplayable.has(source) ? "unplayable" : why);
         sources.shift();
         continue;
@@ -429,10 +451,22 @@ export class PhonePlayback {
     const { providerId, source } = request;
     const compatible = new Set(this.sourcesOf(request));
     const ids = [...new Set(source ? [source] : [...first, providerId, ...compatible])];
-    return bestFirst(
+    const ranked = bestFirst(
       ids.filter((id) => compatible.has(id)),
       first,
       this.container.providerHealth,
+    );
+    const backups = ranked.filter((id) => isAnimeBackup(request, id));
+    if (!backups.length) return ranked;
+    // A film source's success on films says little about its Japanese audio.
+    // Keep the dedicated providers first and start with the TV sources that
+    // actually advertised the requested language in the mapped episode checks.
+    const audio = request.audio ?? this.container.config.animeLanguageProfile.audio;
+    if (audio !== "dub" && audio !== "en")
+      backups.sort((a, b) => Number(a === "vidrock") - Number(b === "vidrock"));
+    return withBackups(
+      ranked.filter((id) => !isAnimeBackup(request, id)),
+      backups,
     );
   }
 
@@ -493,7 +527,7 @@ export class PhonePlayback {
         if (signal.aborted) return null;
         asked.add(id);
         const { stream: bare } = answer;
-        if (!bare) had = whyNothing(answer.attempts);
+        if (!bare) had = answer.miss;
         if (!bare || blocked.includes(bare.url)) return null;
         const limit = AbortSignal.any([
           signal,
@@ -623,21 +657,23 @@ export class PhonePlayback {
     for (const device of this.devices.keys()) this.stop(device);
   }
 
-  private resolve(
-    { title, episode, known, providerId, source, audio, signal }: PhoneRequest,
+  private async resolve(
+    request: PhoneRequest,
     blocked: readonly string[],
     { alone = false, early = false, failed = new Set<string>() } = {},
   ) {
+    const { title, episode, known, providerId, source, audio, signal } = request;
     const { config } = this.container;
     const mode = modeOf(known.lane);
     const profile = { mode, title, config } as const;
-    return this.container.playbackResolveWork.resolve(
+    const audioPreference = audio ?? playbackAudioPreference(profile);
+    const answer = await this.container.playbackResolveWork.resolve(
       {
         title,
         episode,
         mode,
         providerId,
-        audioPreference: audio ?? playbackAudioPreference(profile),
+        audioPreference,
         subtitlePreference: playbackSubtitlePreference(profile),
         qualityPreference: playbackQualityPreference(profile),
         startupPriority: config.startupPriority,
@@ -654,6 +690,15 @@ export class PhonePlayback {
         ? { intentKind: "prefetch", budgetLane: "background" }
         : { intentKind: "playback", budgetLane: "user-blocking" },
     );
+    // Never silently substitute a different soundtrack for an anime request.
+    if (
+      answer.stream &&
+      isAnimeBackup(request, providerId) &&
+      !matchesAudio(answer.stream, audioPreference) &&
+      (!source || audio)
+    )
+      return { ...answer, stream: null, miss: "audio" as const };
+    return { ...answer, miss: whyNothing(answer.attempts) };
   }
 
   /**
@@ -678,7 +723,9 @@ export class PhonePlayback {
     const found = await (this.options.searchSubtitles ?? resolveSubtitlesByTmdbId)({
       tmdbId,
       type: title.type,
-      season: series ? episode.season : undefined,
+      season: series
+        ? (linkedSeason(request, this.container.catalogIdentityService) ?? episode.season)
+        : undefined,
       episode: series ? episode.episode : undefined,
       preferredLang: language,
       apiKey,
