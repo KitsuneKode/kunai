@@ -8,6 +8,7 @@ import { dismiss, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
 import { drawing, settle } from "./places.js";
 import { problem } from "./states.js";
+import { SLEEP_OPTIONS } from "./sleep.js";
 import { openSources } from "./sources.js";
 import { quality, soundtrack } from "./stream.js";
 import { ask, inside } from "./talk.js";
@@ -278,8 +279,15 @@ export async function showSettings(view, signal) {
  * @param {string | undefined} played
  * @param {(wish: { source?: string, audio?: PhoneAudio }) => void} pick
  * @param {() => void} swap
+ * @param {{
+ *   minutes: number,
+ *   stopAfterCurrent: boolean,
+ *   hasEpisodes: boolean,
+ *   setMinutes: (minutes: number) => void,
+ *   setStopAfterCurrent: (on: boolean) => void,
+ * }} [sleep]
  */
-export function playbackChoices(play, video, played, pick, swap) {
+export function playbackChoices(play, video, played, pick, swap, sleep) {
   const sound = soundtrack(video);
   const picture = quality(video);
   const tracks = [...video.textTracks];
@@ -374,6 +382,32 @@ export function playbackChoices(play, video, played, pick, swap) {
         video.defaultPlaybackRate = video.playbackRate = Number(rate);
       },
     ),
+    sleep
+      ? choice("Sleep timer", String(sleep.minutes), SLEEP_OPTIONS, (value) => {
+          sleep.setMinutes(Number(value));
+        })
+      : null,
+    sleep?.hasEpisodes
+      ? (() => {
+          const box = h("input", {
+            type: "checkbox",
+            role: "switch",
+            checked: sleep.stopAfterCurrent,
+          });
+          box.addEventListener("change", () => sleep.setStopAfterCurrent(box.checked));
+          return h(
+            "label",
+            { class: "choice" },
+            h(
+              "span",
+              {},
+              "Stop after this episode",
+              h("small", { class: "dim" }, "Skip autoplay when it ends"),
+            ),
+            box,
+          );
+        })()
+      : null,
     h(
       "button",
       {
