@@ -39,6 +39,7 @@ export type BrowseShellProps<T> = {
   provider: string;
   initialQuery?: string;
   queryDraft?: BrowseQueryDraft;
+  initialSearchComplete?: boolean;
   initialResults?: readonly BrowseShellOption<T>[];
   initialResultSubtitle?: string;
   initialErrorMessage?: string;
@@ -55,7 +56,7 @@ export type BrowseShellProps<T> = {
   onFiltersEvent?: (event: { readonly applied: boolean; readonly query: string }) => void;
   placeholder: string;
   commands: readonly ResolvedAppCommand[];
-  onSearch: (query: string) => Promise<BrowseShellSearchResponse<T>>;
+  onSearch: (query: string, signal?: AbortSignal) => Promise<BrowseShellSearchResponse<T>>;
   onLoadDiscovery?: () => Promise<BrowseShellSearchResponse<T>>;
   onLoadRecommendations?: (isCurrent: () => boolean) => Promise<BrowseShellSearchResponse<T>>;
   settings?: KitsuneConfig;

@@ -466,7 +466,7 @@ test("library matches come before runtime reads, including matches beyond the se
       const page = Number(url.searchParams.get("page"));
       pages.push(page);
       return {
-        total_pages: 4,
+        total_pages: 12,
         results: Array.from({ length: 20 }, (_, i) => ({ id: (page - 1) * 20 + i + 1 })),
       };
     }
@@ -501,11 +501,13 @@ test("library matches come before runtime reads, including matches beyond the se
     } as unknown as Parameters<typeof runBrowseSearch>[0]["container"],
   });
   expect(result.results.map((row) => row.id)).toEqual(["60"]);
+  expect(result.evidence.local).toContain("downloaded");
   expect(details).toEqual([60]);
   expect(pages).toEqual([1, 2, 3, 4]);
 });
 
 test("length stops requesting pages as soon as enough verified films are available", async () => {
+  let details = 0;
   const pages: number[] = [];
   respond((url) => {
     if (url.pathname.includes("/discover/")) {
@@ -516,12 +518,14 @@ test("length stops requesting pages as soon as enough verified films are availab
         results: Array.from({ length: 10 }, (_, i) => ({ id: (page - 1) * 10 + i + 1 })),
       };
     }
+    details++;
     return { runtime: 80 };
   });
   const result = await discoverTmdbCatalog(
     normalizeSearchIntent({ mode: "movie", query: "", filters: { maxMinutes: 90 } }),
   );
-  expect(result.length).toBeGreaterThanOrEqual(12);
+  expect(details).toBe(12);
+  expect(result.length).toBe(12);
   expect(pages).toEqual([1, 2]);
 });
 

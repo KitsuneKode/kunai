@@ -1,10 +1,5 @@
-import {
-  loadBrowseDisplayContext,
-  mapBrowseResultOption,
-} from "@/app/search/search-phase-browse-context";
+import { toBrowseResultOption } from "@/app/search/browse-option-mappers";
 import type { PhaseContext } from "@/app/session/Phase";
-import type { SessionStateManager } from "@/domain/session/SessionStateManager";
-import { countLabel } from "@/domain/text-display";
 import type { SearchResult } from "@/domain/types";
 import type { OfflineAssetRecord } from "@kunai/storage";
 
@@ -24,10 +19,7 @@ function resultType(asset: OfflineAssetRecord): SearchResult["type"] {
 /** Offline search is local-first by construction: ready downloads are the
  * playable corpus, history is additional local memory. No catalog promise is
  * made here; the caller's subtitle says that lane needs connectivity. */
-export function searchOfflineLibrary(
-  container: PhaseContext["container"],
-  query: string,
-): readonly SearchResult[] {
+export function searchOfflineLibrary(container: PhaseContext["container"], query: string) {
   const byTitle = new Map<string, SearchResult & { readonly updatedAt: string }>();
   const assets = container.offlineAssetService
     .listAllAssets()
@@ -57,7 +49,11 @@ export function searchOfflineLibrary(
     });
   }
 
-  for (const entry of container.historyRepository.listLatestByTitle(500)) {
+  const downloaded = new Set(byTitle.keys());
+  const history = new Map(
+    container.historyRepository.listLatestByTitle(500).map((entry) => [entry.titleId, entry]),
+  );
+  for (const entry of history.values()) {
     if (byTitle.has(entry.titleId) || !matchesQuery(entry.title, query)) continue;
     byTitle.set(entry.titleId, {
       id: entry.titleId,
@@ -74,39 +70,19 @@ export function searchOfflineLibrary(
 
   return [...byTitle.values()]
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .map(({ updatedAt: _updatedAt, ...result }) => result);
-}
-
-/** Complete interactive offline search response: records the query, commits the
- * local result set, and marks playable downloads explicitly. Kept out of
- * SearchPhase so the phase remains an orchestrator rather than another view-model. */
-export async function resolveOfflineSearchResponse({
-  container,
-  query,
-  stateManager,
-}: {
-  readonly container: PhaseContext["container"];
-  readonly query: string;
-  readonly stateManager: SessionStateManager;
-}) {
-  const results = [...searchOfflineLibrary(container, query)];
-  stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-  stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "ready" });
-  const display = await loadBrowseDisplayContext(container, results);
-  const offlineReadyIds = new Set(
-    container.offlineAssetService
-      .listAllAssets()
-      .filter((asset) => asset.state === "ready")
-      .map((asset) => asset.titleId),
-  );
-  return {
-    options: results.map((result) => {
-      const option = mapBrowseResultOption(container, display, result);
-      return offlineReadyIds.has(result.id)
-        ? { ...option, detail: `On this device, ${option.detail}` }
-        : option;
-    }),
-    subtitle: `${countLabel(results.length, "title")} on this device. Searching online needs a connection`,
-    emptyMessage: "Nothing on this device matches. Searching online needs a connection.",
-  };
+    .map(({ updatedAt: _updatedAt, ...result }) => {
+      const ready = downloaded.has(result.id);
+      const option = toBrowseResultOption(
+        result,
+        history.get(result.id),
+        container.config.animeTitlePreference,
+        undefined,
+        container.listService,
+      );
+      return {
+        ...option,
+        ...(ready ? { detail: ["On this device", option.detail].filter(Boolean).join(", ") } : {}),
+        localFilterFacts: { ...option.localFilterFacts, downloaded: ready },
+      };
+    });
 }

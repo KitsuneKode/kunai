@@ -82,7 +82,7 @@ async function runBootstrapSearch(): Promise<void> {
   };
   const container = {
     stateManager,
-    connectivity: new Connectivity(() => true),
+    connectivity: new Connectivity(() => false),
     updateService: { currentVersion: "0.4.1" },
     logger,
     diagnosticsService: { record: () => {} },

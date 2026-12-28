@@ -235,14 +235,6 @@ export function buildCategorySections(input: {
   const { lane, year, savedFilters = [] } = input;
   const groups = filterGroupsFor({ lane, year, downloads: false });
 
-  if (lane === "youtube") {
-    const typeGroup = groups.find((group) => group.key === "type");
-    const items = (typeGroup?.choices ?? []).map((choice) =>
-      choiceCategory(lane, "type", "type", choice),
-    );
-    return items.length > 0 ? [{ id: "type", label: "Types", items }] : [];
-  }
-
   const sections: CategorySection[] = [];
 
   const starters = starterDefinitionsFor(lane, year).map((def) =>
@@ -273,6 +265,15 @@ export function buildCategorySections(input: {
     );
   if (yours.length > 0) {
     sections.push({ id: "yours", label: "Yours", items: yours });
+  }
+
+  if (lane === "youtube") {
+    const typeGroup = groups.find((group) => group.key === "type");
+    const items = (typeGroup?.choices ?? []).map((choice) =>
+      choiceCategory(lane, "type", "type", choice),
+    );
+    if (items.length) sections.push({ id: "type", label: "Types", items });
+    return sections;
   }
 
   const genreGroup = groups.find((group) => group.key === "genres");

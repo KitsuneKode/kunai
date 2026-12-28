@@ -1,4 +1,5 @@
 import type { Container } from "@/container";
+import { createSearchIntentEngine } from "@/domain/search/SearchIntentEngine";
 import type { ShellMode } from "@/domain/types";
 import type { SearchRegistry } from "@/services/search/SearchRegistry";
 import { searchTitles } from "@/services/search/SearchRoutingService";
@@ -47,7 +48,10 @@ export async function runHeadlessSearchJson(options: HeadlessSearchOptions): Pro
         : config.provider;
 
   try {
-    const outcome = await searchTitles(options.query, {
+    const parsed = createSearchIntentEngine().fromText(options.query, {
+      currentMode: options.mode,
+    });
+    const outcome = await searchTitles(parsed.intent, {
       mode: options.mode,
       providerId,
       animeLanguageProfile: config.animeLanguageProfile,
@@ -59,7 +63,10 @@ export async function runHeadlessSearchJson(options: HeadlessSearchOptions): Pro
       enrichAnimeMetadata: false,
     });
 
+    const warnings = [...parsed.warnings, ...(outcome.warnings ?? [])];
     const payload = {
+      ...(parsed.chips.length ? { filters: outcome.evidence } : {}),
+      ...(warnings.length ? { warnings } : {}),
       ok: outcome.results.length > 0 || (outcome.providerSearchFailures?.length ?? 0) === 0,
       schemaVersion: 1 as const,
       mode: options.mode,

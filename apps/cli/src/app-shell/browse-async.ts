@@ -8,19 +8,21 @@ export type BrowseMutationResult =
   { readonly ok: true; readonly note?: string } | { readonly ok: false; readonly message: string };
 
 export function createLatestRequestGate() {
-  let current = 0;
-
+  let current: AbortController | undefined;
+  function invalidate() {
+    current?.abort();
+    current = undefined;
+  }
   return {
-    begin(): number {
-      current += 1;
-      return current;
+    begin(): AbortSignal {
+      invalidate();
+      current = new AbortController();
+      return current.signal;
     },
-    isCurrent(requestId: number): boolean {
-      return current === requestId;
+    isCurrent(request: AbortSignal): boolean {
+      return current?.signal === request;
     },
-    invalidate(): void {
-      current += 1;
-    },
+    invalidate,
   };
 }
 

@@ -36,7 +36,12 @@ export async function collectSearchPages(
   for (let next = 2; next <= MAX_PAGES; next++) {
     for (const [index, page] of first.entries()) {
       const read = sources[index];
-      if (read && page.status === "fulfilled" && page.value.lastPage >= next && more.length < 3) {
+      if (
+        read &&
+        page.status === "fulfilled" &&
+        page.value.lastPage >= next &&
+        more.length < MAX_PAGES - 1
+      ) {
         more.push(() => read(next));
       }
     }
@@ -92,10 +97,13 @@ export async function collectShortFilms(
     signal?.throwIfAborted();
     let answered = 0;
     let failure: unknown;
-    for (let index = 0; index < rows.length && verified.length < PAGE_TARGET; index += 4) {
+    let index = 0;
+    while (index < rows.length && verified.length < PAGE_TARGET) {
+      const size = Math.min(4, PAGE_TARGET - verified.length);
       const batch = await Promise.allSettled(
-        rows.slice(index, index + 4).map(async (row) => ((await withinLimit(row)) ? row : null)),
+        rows.slice(index, index + size).map(async (row) => ((await withinLimit(row)) ? row : null)),
       );
+      index += size;
       signal?.throwIfAborted();
       for (const item of batch) {
         if (item.status === "rejected") {
@@ -111,7 +119,7 @@ export async function collectShortFilms(
       if (!verified.length) throw failure;
       break;
     }
-    if (verified.length >= PAGE_TARGET || page >= answer.lastPage) break;
+    if (verified.length >= PAGE_TARGET || !answer.results.length || page >= answer.lastPage) break;
   }
   if (incomplete) policy?.warn?.("Some film lengths could not be checked.");
   return verified;

@@ -145,6 +145,7 @@ export function BrowseShell<T>({
   initialQuery,
   queryDraft,
   initialResults,
+  initialSearchComplete,
   initialResultSubtitle,
   initialErrorMessage,
   initialEmptyMessage,
@@ -270,23 +271,28 @@ export function BrowseShell<T>({
       ? "loading"
       : initialErrorMessage
         ? "error"
-        : initialResults && initialResults.length > 0
+        : initialSearchComplete || initialResults?.length
           ? "ready"
           : "idle",
   );
   const [lastSearchedQuery, setLastSearchedQuery] = useState(
-    initialResults && initialResults.length > 0 ? (initialQuery ?? "") : "",
+    initialSearchComplete || initialResults?.length ? (initialQuery ?? "") : "",
   );
   /** Which button is selected when a list came back empty. */
   const [nextStep, setNextStep] = useState(0);
   /** The list asked for last, so a failed one can be asked for again. */
   const lastListRef = useRef<"trending" | "picks" | "startup-picks" | { readonly query: string }>(
-    "trending",
+    initialQuery ? { query: initialQuery } : "trending",
   );
   const queryCursorRef = useRef(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(initialErrorMessage ?? null);
   const [emptyMessage, setEmptyMessage] = useState(
-    () => initialEmptyMessage ?? browseIdleHint(mode),
+    () =>
+      initialEmptyMessage ??
+      (initialSearchComplete &&
+      hasBrowseResultFilters(parseBrowseFilterQuery(initialQuery ?? "").filters)
+        ? "No results matched those filters."
+        : browseIdleHint(mode)),
   );
   const [activeIdleContext, setActiveIdleContext] = useState(idleContext);
   const [idleContextStatus, setIdleContextStatus] = useState<"loading" | "ready" | "error">(
@@ -311,7 +317,7 @@ export function BrowseShell<T>({
     hasResults: false,
     hasFilterBar: false,
   });
-  const [searchRequestGateRef] = useState(() => ({ current: createLatestRequestGate() }));
+  const [searchRequests] = useState(createLatestRequestGate);
   const [idleContextRequestGate] = useState(() => createLatestRequestGate());
   const mountedRef = useRef(true);
 
@@ -319,8 +325,9 @@ export function BrowseShell<T>({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      searchRequests.invalidate();
     };
-  }, []);
+  }, [searchRequests]);
 
   useEffect(() => {
     if (!loadIdleContext) return;
@@ -481,7 +488,7 @@ export function BrowseShell<T>({
   /** Clears the list and says what is coming. Late answers fail `isCurrent`. */
   const beginList = useCallback(
     (message: string) => {
-      const requestId = searchRequestGateRef.current.begin();
+      const signal = searchRequests.begin();
       setSearchState("loading");
       setFocusZone("query");
       setErrorMessage(null);
@@ -493,9 +500,9 @@ export function BrowseShell<T>({
       resetBand();
       setResultSubtitle("");
       setSearchWarnings([]);
-      return () => mountedRef.current && searchRequestGateRef.current.isCurrent(requestId);
+      return { signal, isCurrent: () => mountedRef.current && searchRequests.isCurrent(signal) };
     },
-    [searchRequestGateRef, resetBand],
+    [searchRequests, resetBand],
   );
   const failList = useCallback((error: Error) => {
     if (error.name === "AbortError") return;
@@ -515,7 +522,7 @@ export function BrowseShell<T>({
   );
 
   const runSearch = useCallback(
-    async (queryOverride?: string) => {
+    async (queryOverride?: string, warnings: readonly string[] = []) => {
       const activeQuery = queryOverride ?? fullQuery;
       const parsedQuery = parseBrowseFilterQuery(activeQuery);
       const trimmed = parsedQuery.searchQuery.trim();
@@ -523,13 +530,13 @@ export function BrowseShell<T>({
       const hasFilters = hasBrowseResultFilters(parsedQuery.filters);
       if (rawQuery.length === 0 || (trimmed.length === 0 && !hasFilters)) return;
 
-      const isCurrent = beginList(
+      const { isCurrent, signal } = beginList(
         trimmed ? `Searching for “${trimmed}”…` : "Finding matching titles…",
       );
       lastListRef.current = { query: rawQuery };
       setLastSearchedQuery(rawQuery);
       try {
-        const response = await onSearch(rawQuery);
+        const response = await onSearch(rawQuery, signal);
         if (!isCurrent()) return;
         const processed = processBrowseSearchResults(response, parsedQuery);
         const activeBadges = filterWords(processed);
@@ -559,7 +566,7 @@ export function BrowseShell<T>({
             ? "No results matched those filters."
             : (response.emptyMessage ?? UNKNOWN_CAUSE),
         );
-        setSearchWarnings(response.warnings ?? []);
+        setSearchWarnings([...warnings, ...(response.warnings ?? [])]);
       } catch (error) {
         if (isCurrent()) failList(error instanceof Error ? error : new Error(String(error)));
       }
@@ -629,6 +636,10 @@ export function BrowseShell<T>({
       // Query zone Enter always searches — never plays the highlighted companion
       // row. List/idle own play/act via their own Enter handlers.
       const liveMerged = mergeBrowseQuery(submittedText, activeFiltersRef.current);
+      if (!liveMerged.fullQuery && liveMerged.warnings.length) {
+        setSearchWarnings(liveMerged.warnings);
+        return;
+      }
       if (liveMerged.hasTypedTokens) {
         const nextText = liveMerged.state.query;
         const nextFilters = normalizeFilterState({ ...liveMerged.state, query: "" });
@@ -638,14 +649,14 @@ export function BrowseShell<T>({
         setActiveFiltersState(nextFilters);
         if (queryDraft) queryDraft.value = liveMerged.fullQuery;
       }
-      void runSearch(liveMerged.fullQuery);
+      void runSearch(liveMerged.fullQuery, liveMerged.warnings);
     },
     [queryDraft, runSearch],
   );
 
   const loadDiscovery = async () => {
     if (!onLoadDiscovery) return;
-    const isCurrent = beginList("Finding what is popular…");
+    const { isCurrent } = beginList("Finding what is popular…");
     lastListRef.current = "trending";
     setSplitQuery("");
     setLastSearchedQuery("");
@@ -661,7 +672,7 @@ export function BrowseShell<T>({
     if (!onLoadRecommendations) return;
     const loadingLabel = startup ? firstRun.COLD_START_LABEL : "Finding picks for you…";
     const emptyLabel = startup ? firstRun.STARTUP_EMPTY_TITLE : "Could not load your picks.";
-    const isCurrent = beginList(loadingLabel);
+    const { isCurrent } = beginList(loadingLabel);
     lastListRef.current = startup ? "startup-picks" : "picks";
     setSplitQuery("");
     setLastSearchedQuery("");
@@ -1247,7 +1258,7 @@ export function BrowseShell<T>({
   };
 
   useHomeRequest(() => {
-    searchRequestGateRef.current.invalidate();
+    searchRequests.invalidate();
     setFilterPanelOpen(false);
     page.close();
     closePalette();
@@ -1521,7 +1532,7 @@ export function BrowseShell<T>({
       if (escLayer === "loading") {
         // Invalidate the request gate so the late resolve lands stale and is
         // dropped, then return to the idle surface rather than closing out.
-        searchRequestGateRef.current.invalidate();
+        searchRequests.invalidate();
         clearResults();
         return;
       }

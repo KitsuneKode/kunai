@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { saveBrowseFilter } from "@/app/search/save-browse-filter";
 import { createSavedFiltersStore } from "@/services/persistence/saved-filters";
 
 const tempDirs: string[] = [];
@@ -89,7 +90,9 @@ test("a rejected write rolls back and the next save still works", async () => {
   const path = join(file, "saved.json");
   const store = createSavedFiltersStore(() => path);
   const input = { name: "Films", lane: "screen" as const, query: "type:movie" };
-  store.add(input);
+  const result = await saveBrowseFilter(store, input.name, input.query, "series");
+  expect(result.saved).toBe(false);
+  expect(result.note).toContain("Could not save");
   await expect(store.flush()).rejects.toThrow();
   expect(store.list()).toEqual([]);
   rmSync(file);
