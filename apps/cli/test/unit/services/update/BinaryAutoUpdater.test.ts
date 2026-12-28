@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 import { BinaryAutoUpdater, resolveAutoUpdateGate } from "@/services/update/BinaryAutoUpdater";
 import type { InstallManifest } from "@/services/update/install-manifest";
 
@@ -95,6 +96,46 @@ describe("BinaryAutoUpdater.runOnce", () => {
     now += 30 * 60 * 1000;
     expect((await instance.runOnce()).status).toBe("error");
     expect(attempts).toBe(2);
+  });
+
+  test("cache persistence cannot hide an activation or replace the installer error", async () => {
+    for (const status of ["installed", "superseded", "failed"] as const) {
+      const reports: string[] = [];
+      let saves = 0;
+      const instance = new BinaryAutoUpdater({
+        config: {
+          getRaw: () => ({ ...DEFAULT_CONFIG, ...enabled }),
+          update: async () => {},
+          save: async () => {
+            saves++;
+            throw new Error("cache unavailable");
+          },
+        },
+        diagnostics: {
+          record: (event) => {
+            reports.push(event.message);
+            if (status === "superseded") throw new Error("trace unavailable");
+          },
+        },
+        currentVersion: "0.3.0",
+        readInstallManifest: async () => binaryManifest(),
+        getPendingRestartVersion: async () => null,
+        resolveLatestVersion: async () => "0.4.0",
+        installLatest: async () => {
+          if (status === "superseded") return { status, activeVersion: "0.5.0" };
+          if (status === "failed") return { status, error: "download failed" };
+          return { status, version: "0.4.0", versionPath: "test" };
+        },
+      });
+      const expected = {
+        installed: { status: "installed", version: "0.4.0" },
+        superseded: { status: "pending-restart", version: "0.5.0" },
+        failed: { status: "error", error: "download failed" },
+      } as const;
+      await expect(instance.runOnce()).resolves.toEqual(expected[status]);
+      expect(saves).toBe(1);
+      expect(reports).toEqual(["Could not save the update check schedule"]);
+    }
   });
 
   test("downloads and activates a newer native binary through the transactional installer", async () => {

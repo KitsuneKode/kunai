@@ -1942,6 +1942,13 @@ describePwsh("install.ps1 download progress", () => {
     expect(output).toContain("100%");
   });
 
+  test("a four-digit size keeps the percentage visible in 80 columns", () => {
+    const output = evalProgressFns(
+      "Write-DownloadProgress -Label 'kunai-windows-x64.zip' -Received 1024000 -Total 1024000 -Seconds 1",
+    );
+    expect(output.trimEnd()).toEndWith("100%");
+  });
+
   test("byte sizes use a dot so a non-English host still matches install.sh", () => {
     const output = evalProgressFns("Write-Output (Format-ByteSize 1048576)");
     expect(output.trim()).toBe("1.0 MiB");

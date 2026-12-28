@@ -737,22 +737,26 @@ progress_tick() {
 # of \r frames into a log.
 render_download_progress() {
 	local label="$1" got="$2" total="$3" seconds="$4"
-	local rate=0 percent bar width filled i line mins secs columns
-	local tick=" " frames="|/-\\"
-	if [[ -n "${5:-}" && -z "${NO_MOTION:-}${KUNAI_REDUCED_MOTION:-}" ]]; then
-		tick="${frames:$5%4:1}"
+	local rate=0 percent="" bar width filled i line mins secs columns
+	local tick=" "
+	if [ -n "${5:-}" ] && [ -z "${NO_MOTION:-}${KUNAI_REDUCED_MOTION:-}" ]; then
+		case $(($5 % 4)) in
+		0) tick="|" ;;
+		1) tick="/" ;;
+		2) tick="-" ;;
+		3) tick="\\" ;;
+		esac
 	fi
 
 	[[ "$seconds" -gt 0 ]] && rate=$((got / seconds))
 	mins=$((seconds / 60))
 	secs=$((seconds % 60))
 
-	# Fields are sized so label + size + rate + clock + bar + percent lands in 79
-	# columns: an 80-column terminal is the floor worth designing to, and the
-	# label field holds the longest real asset name ("kunai-linux-x64.tar.gz")
-	# rather than clipping it to something that reads like a typo.
+	# Keep the count and percentage when the full line would wrap.
+	local size
+	size="$(human_bytes "$got")"
 	line="$(printf '%s %-22.22s %9s %9s/s %02d:%02d' \
-		"$tick" "$label" "$(human_bytes "$got")" "$(human_bytes "$rate")" "$mins" "$secs")"
+		"$tick" "$label" "$size" "$(human_bytes "$rate")" "$mins" "$secs")"
 
 	if [[ -n "$total" && "$total" -gt 0 ]]; then
 		percent=$((got * 100 / total))
@@ -773,6 +777,9 @@ render_download_progress() {
 	[[ "$columns" -lt 40 ]] && columns="$(tput cols 2>/dev/null || printf 80)"
 	[[ "$columns" -lt 40 ]] && columns=80
 	[[ "$columns" -gt 100 ]] && columns=100
+	if [ "${#line}" -gt "$columns" ] && [ -n "${percent:-}" ]; then
+		line="$(printf '%s %s [%s] %3d%%' "$tick" "$size" "$bar" "$percent")"
+	fi
 	printf '\r%-*.*s' "$columns" "$columns" "$line"
 }
 
@@ -788,11 +795,14 @@ bounded_download() {
 	# A progress line is for a payload on a terminal. Everywhere else — CI, a
 	# pipe, the two tiny checksum manifests — keep the single quiet line the
 	# installer has always printed.
-	if [[ -t 1 && "$max_bytes" -gt "$DOWNLOAD_PROGRESS_MIN_BYTES" &&
-		"${TERM:-}" != dumb && "${INK_SCREEN_READER:-}" != true &&
-		"${KUNAI_PLAIN:-0}" =~ ^(0|off|false|no)$ ]]; then
-		show_progress=1
-		total_bytes="$(probe_content_length "$url")"
+	if [ -t 1 ] && [ "$max_bytes" -gt "$DOWNLOAD_PROGRESS_MIN_BYTES" ] &&
+		[ "${TERM:-}" != dumb ] && [ "${INK_SCREEN_READER:-}" != true ]; then
+		case "${KUNAI_PLAIN:-0}" in
+		0 | off | false | no)
+			show_progress=1
+			total_bytes="$(probe_content_length "$url")"
+			;;
+		esac
 	fi
 
 	while [[ "$attempt" -le "$DOWNLOAD_MAX_ATTEMPTS" ]]; do

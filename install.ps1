@@ -624,7 +624,8 @@ function Write-DownloadProgress {
   $secs = [int]($Seconds % 60)
   $name = if ($Label.Length -gt 22) { $Label.Substring(0, 22) } else { $Label.PadRight(22) }
   $mark = if ($env:NO_MOTION -or $env:KUNAI_REDUCED_MOTION -or ($Total -gt 0 -and $Received -ge $Total)) { ' ' } else { '|/-\'[[int][Math]::Floor($Seconds * 5) % 4] }
-  $line = '{5} {0} {1,9} {2,9}/s {3:00}:{4:00}' -f $name, (Format-ByteSize $Received), (Format-ByteSize $rate), $mins, $secs, $mark
+  $size = Format-ByteSize $Received
+  $line = '{5} {0} {1,9} {2,9}/s {3:00}:{4:00}' -f $name, $size, (Format-ByteSize $rate), $mins, $secs, $mark
 
   if ($Total -gt 0) {
     $percent = [Math]::Min(100, [int](($Received * 100) / $Total))
@@ -635,6 +636,9 @@ function Write-DownloadProgress {
 
   $width = 80
   try { if ($Host.UI.RawUI.WindowSize.Width -gt 40) { $width = [Math]::Min(100, $Host.UI.RawUI.WindowSize.Width) } } catch { $width = 80 }
+  if ($line.Length -gt $width -and $Total -gt 0) {
+    $line = '{0} {1} [{2}] {3,3}%' -f $mark, $size, $bar, $percent
+  }
   if ($line.Length -gt $width) { $line = $line.Substring(0, $width) }
   [Console]::Write("`r" + $line.PadRight($width))
 }

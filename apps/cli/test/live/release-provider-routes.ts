@@ -127,11 +127,10 @@ export async function resolveReleaseAnimeSearchTitle(
     );
   }
   const normalizedExpected = normalizeTitle(route.expectedTitle);
-  const selected =
-    results.find((result) => normalizeTitle(result.title) === normalizedExpected) ?? results[0];
+  const selected = results.find((result) => normalizeTitle(result.title) === normalizedExpected);
   if (!selected) {
     throw new Error(
-      `Default anime provider "${route.configuredProvider}" returned no selectable result`,
+      `Default anime provider "${route.configuredProvider}" returned no exact match for "${route.expectedTitle}"`,
     );
   }
   return titleInfoFromSearchResult(selected, selected.title);
