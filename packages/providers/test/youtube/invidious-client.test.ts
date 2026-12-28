@@ -167,10 +167,11 @@ describe("invidious-client", () => {
     stubFetch(async (input) => {
       const url = String(input);
       seenUrls.push(url);
-      if (url.includes("api.invidious.io/instances.json")) {
+      const parsed = new URL(url);
+      if (parsed.origin === "https://api.invidious.io" && parsed.pathname === "/instances.json") {
         return registryResponse([badHost, goodHost, htmlHost, jsonHost, ...failHosts]);
       }
-      if (url.startsWith(badHost)) {
+      if (new URL(url).origin === badHost) {
         const body = new ReadableStream<Uint8Array>({
           start(controller) {
             controller.enqueue(new TextEncoder().encode("bad gateway"));
@@ -192,7 +193,7 @@ describe("invidious-client", () => {
     expect(cancelledUrls).toEqual([
       `${badHost}/api/v1/search?q=recover&type=all&sort_by=relevance`,
     ]);
-    expect(seenUrls.some((url) => url.startsWith(goodHost))).toBe(true);
+    expect(seenUrls.some((url) => new URL(url).origin === goodHost)).toBe(true);
     // Cool down goodHost so the next pool test starts at htmlHost.
     markInvidiousInstanceFailure(goodHost);
   });
@@ -205,7 +206,7 @@ describe("invidious-client", () => {
     stubFetch(async (input) => {
       const url = String(input);
       seenUrls.push(url);
-      if (url.startsWith(htmlHost)) {
+      if (new URL(url).origin === htmlHost) {
         return new Response("<html>challenge</html>", {
           status: 200,
           headers: { "Content-Type": "text/html" },
@@ -218,8 +219,8 @@ describe("invidious-client", () => {
 
     const results = await invidiousSearch("html-fallback");
     expect(results).toHaveLength(1);
-    expect(seenUrls.some((url) => url.startsWith(htmlHost))).toBe(true);
-    expect(seenUrls.some((url) => url.startsWith(jsonHost))).toBe(true);
+    expect(seenUrls.some((url) => new URL(url).origin === htmlHost)).toBe(true);
+    expect(seenUrls.some((url) => new URL(url).origin === jsonHost)).toBe(true);
     // Cool down jsonHost so the next pool test starts at inv-fail-1.
     markInvidiousInstanceFailure(jsonHost);
   });

@@ -39,10 +39,15 @@ function nextLane(mode: ShellMode): string {
 const enter = (label: string): StageKey => ({ key: "Enter", label, press: PRESS.enter });
 const esc = (label: string): StageKey => ({ key: "Esc", label, press: PRESS.escape });
 const space: StageKey = { key: "Space", label: "details", press: PRESS.space };
-const queue: StageKey = { key: "Ctrl+N", label: "up next", press: "\x0e" };
+const add: StageKey = { key: "Ctrl+N", label: "queue", press: "\x0e" };
 const COMMANDS: StageKey = { key: "/", label: "commands", press: PRESS.slash };
 
-export function browseStageKeys(stage: BrowseStage, mode: ShellMode): readonly StageKey[] {
+export function browseStageKeys(
+  stage: BrowseStage,
+  mode: ShellMode,
+  queued = false,
+): readonly StageKey[] {
+  const queue = queued ? { ...add, label: "remove from queue" } : add;
   const lane: StageKey = { key: "Tab", label: nextLane(mode), press: PRESS.tab };
   switch (stage.kind) {
     case "open":

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { downloadFragments } from "@/services/download/download-fragments";
 import { buildYtDlpDownloadStreamArgs } from "@/services/download/DownloadService";
 
 describe("buildYtDlpDownloadStreamArgs", () => {
@@ -37,5 +38,20 @@ describe("buildYtDlpDownloadStreamArgs", () => {
     expect(args.filter((arg) => arg === "--add-header")).toHaveLength(1);
     const headerIndex = args.indexOf("--add-header");
     expect(args[headerIndex + 1]).toBe("User-Agent: kunai");
+  });
+});
+
+describe("HLS download budget", () => {
+  test("a lone job uses spare slots without starving jobs that start later", () => {
+    expect(downloadFragments(3, [])).toBe(4);
+    expect(downloadFragments(3, [{ fragments: 0 }])).toBe(4);
+    for (const limit of [1, 2, 3, 4, 5]) {
+      const jobs: { fragments: number }[] = [];
+      for (let i = 0; i < limit; i++) jobs.push({ fragments: downloadFragments(limit, jobs) });
+      expect(jobs.every((j) => j.fragments >= 1)).toBe(true);
+      expect(jobs.reduce((sum, j) => sum + j.fragments, 0)).toBe(8);
+      const freed = jobs.shift()!;
+      expect(downloadFragments(limit, jobs)).toBe(freed.fragments);
+    }
   });
 });

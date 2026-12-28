@@ -157,7 +157,7 @@ export type PhoneSkip = {
 export type PhoneAsked = {
   readonly source: string;
   /** `unreachable`: the site did not answer. `unplayable`: it had a stream, which did not open. */
-  readonly state: "asking" | "nothing" | "unreachable" | "unplayable" | "found";
+  readonly state: "asking" | "nothing" | "unreachable" | "timeout" | "unplayable" | "found";
 };
 
 export type PhoneProgress = {
@@ -167,6 +167,13 @@ export type PhoneProgress = {
   readonly state: "playing" | "paused" | "seeked" | "ended" | "stopped";
   /** Rises with every report, because the network may deliver them out of order. */
   readonly order: number;
+};
+
+/** An audio selector for players that assemble the video in the page. */
+export type PhoneTracks = {
+  readonly tracks: readonly { readonly label: string; readonly language: string }[];
+  readonly selected: number;
+  choose(index: number): boolean | Promise<boolean>;
 };
 
 /**
@@ -183,6 +190,7 @@ export type PhoneInside = {
     start: number,
     onTrouble: () => void,
     signal: AbortSignal,
+    register: (menu: PhoneTracks) => void,
   ) => Promise<() => void>;
   /** Opens a trailer outside Kunai. */
   readonly openOutside: (address: string) => void;

@@ -7,6 +7,7 @@ import {
 } from "@kunai/core";
 
 import { readBoundedTextBody } from "./bounded-text-body";
+import { firstSegmentEncrypted } from "./hls-attributes";
 import {
   HLS_SEGMENT_PROBE_MIN_BYTES,
   isHlsMasterPlaylist,
@@ -322,7 +323,6 @@ async function probeLoadedHlsManifest(
   }
 
   const segmentUrl = resolveHlsSegmentUrl(mediaPlaylistUrl, segmentPath);
-  const encrypted = /#EXT-X-KEY:[^\r\n]*METHOD=(?:AES-128|SAMPLE-AES)/i.test(mediaPlaylistText);
   return probeHlsMediaSegment(
     fetchImpl,
     segmentUrl,
@@ -333,7 +333,7 @@ async function probeLoadedHlsManifest(
     {
       resolveAddresses: options.resolveAddresses,
       strictSegmentEvidence: options.strictSegmentEvidence,
-      encrypted,
+      encrypted: firstSegmentEncrypted(mediaPlaylistText, segmentPath),
     },
   );
 }

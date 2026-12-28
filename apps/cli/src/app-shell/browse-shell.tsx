@@ -96,6 +96,7 @@ import {
   type BrowseNextStep,
 } from "./stage/browse-next-steps";
 import {
+  ACTION_COMMANDS,
   isRowCommand,
   rowCommandForChord,
   withRowCommands,
@@ -135,13 +136,6 @@ const EMPTY_TITLE_ENTRIES: readonly LocalTitleEntry[] = [];
 const UNKNOWN_CAUSE = "Try fewer words.";
 const OUTAGE = /not answer/u;
 
-/** The buttons on a title's page that do what a key does on its row. */
-const ACTION_COMMANDS = {
-  watchlist: "bookmark",
-  queue: "playlist-add",
-  download: "download",
-} as const satisfies Partial<Record<DetailsActionId, RowCommand>>;
-
 // SAFETY: a home card is a catalog title; Browse only ever holds SearchResult rows beside it.
 const cardOption = <T,>(card: HomeCard) => homeCardOption(card) as BrowseShellOption<T> | undefined;
 
@@ -167,6 +161,7 @@ export function BrowseShell<T>({
   onLoadRecommendations,
   settings,
   onQueueSelected,
+  isQueued,
   onWatchlistSelected,
   onFavoriteSelected,
   isFavorite,
@@ -439,7 +434,7 @@ export function BrowseShell<T>({
 
   const page = useTitlePage<T>({
     mode,
-    shell: { detailsContextFor, openInlineTrailer, onPlayTrailer },
+    shell: { detailsContextFor, openInlineTrailer, onPlayTrailer, idleContext: activeIdleContext },
     // A page or the command list on top takes the place it plays in.
     covered: rootContentSuspended || commandMode || filterPanelOpen,
     onOpen: useCallback(() => {
@@ -894,6 +889,7 @@ export function BrowseShell<T>({
   const opening = onHome && shelves.length === 0 && idleContextStatus !== "loading";
   const openArtwork = useOpenArtwork(mode, { wanted: opening && !offlineMode.active });
   const homeCard = onHome ? shelves[homeAt.shelf]?.cards[homeAt.card] : undefined;
+  const focusCard = details ? details.card : homeCard;
   const homeOption = useMemo(() => homeCard && cardOption<T>(homeCard), [homeCard]);
 
   /** The title a command or a chord acts on right now. */
@@ -947,8 +943,7 @@ export function BrowseShell<T>({
       case "menu": {
         // The lead card is the session's own resume target, which the search
         // phase already holds with its position and provider.
-        const card = details?.card ?? (onHome ? homeCard : undefined);
-        onResolve("menu", card?.id === "continue" ? undefined : value);
+        onResolve("menu", focusCard?.id === "continue" ? undefined : value);
         return true;
       }
       case "download":
@@ -957,10 +952,11 @@ export function BrowseShell<T>({
       case "playlist-add":
         if (!onQueueSelected) return false;
         if (onHome) setHomePosition(homeAt);
+        const queued = focusCard?.run;
         runMutationWithFeedback(
-          () => onQueueSelected(value),
-          `Added ${name} to Up Next`,
-          "Could not add it",
+          () => onQueueSelected(value, queued?.kind === "queued" ? queued.entryId : undefined),
+          queuedHere ? `Removed ${name} from Queue` : `Queued ${name}`,
+          "Could not update Queue",
         );
         return true;
       case "bookmark":
@@ -1098,11 +1094,14 @@ export function BrowseShell<T>({
   );
   // Beside the words only where it cannot go behind them.
   const art = backdrop ? undefined : stageArtwork;
+  const queuedHere =
+    focusCard?.run.kind === "queued" || Boolean(focusOption && isQueued?.(focusOption.value));
   const titlePage = useTitlePageView<T>(page, {
     can: {
       play: true,
       watchlist: Boolean(onWatchlistSelected),
       queue: Boolean(onQueueSelected),
+      queued: queuedHere,
       download: true,
       trailer: Boolean(onPlayTrailer),
       page: Boolean(onOpenLink),
@@ -1658,7 +1657,7 @@ export function BrowseShell<T>({
       catalogSearch
       catalogSearchOffline={offlineMode.active}
       titleMatches={titleMatches}
-      maxVisible={Math.max(3, Math.min(18, stageRows - 12))}
+      maxVisible={Math.max(3, stageRows - 12)}
       width={stageWidth}
     />
   ) : null;
@@ -1667,7 +1666,7 @@ export function BrowseShell<T>({
   ) : null;
   const keyRow = commandMode ? null : (
     <StageKeyRow
-      keys={browseStageKeys(stage, mode)}
+      keys={browseStageKeys(stage, mode, queuedHere)}
       width={stageWidth}
       active={!rootContentSuspended}
     />

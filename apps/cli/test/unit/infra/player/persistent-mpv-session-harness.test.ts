@@ -63,6 +63,7 @@ function createFakeProcess() {
 
 function createHarness(
   harnessOptions: {
+    readonly initialError?: Promise<string>;
     readonly beforeSend?: (command: readonly unknown[]) => Promise<void> | void;
     readonly downloadSubtitle?: PersistentMpvSessionRuntime["downloadSubtitle"];
     /** The one command mpv says no to. */
@@ -96,7 +97,10 @@ function createHarness(
         ok: true,
         command,
         requestId: commands.length,
-        response: {},
+        response:
+          command[0] === "get_property" && command[1] === "user-data/kunai-open-error"
+            ? { data: await harnessOptions.initialError }
+            : {},
       } satisfies MpvIpcCommandResult;
     },
     sendUnchecked(command) {
@@ -165,8 +169,8 @@ async function waitForSettled(predicate: () => boolean): Promise<void> {
 }
 
 describe("PersistentMpvSession single pending load owner", () => {
-  async function createLoadedSession() {
-    const harness = createHarness();
+  async function createLoadedSession(initialError?: Promise<string>) {
+    const harness = createHarness({ initialError });
     const session = await PersistentMpvSession.create({
       stream: createStream(),
       options: { displayTitle: "Episode 1", primarySubtitle: null },
@@ -177,6 +181,35 @@ describe("PersistentMpvSession single pending load owner", () => {
     });
     return { harness, session };
   }
+
+  test("a missed first-open failure is available even to a late waiter", async () => {
+    const { harness, session } = await createLoadedSession(Promise.resolve("loading failed"));
+    try {
+      await flushAsyncWork();
+      expect(pendingLoadOwners(session)).toBe(0);
+      expect(await session.waitForCurrentPlayback()).toMatchObject({ endReason: "error" });
+      expect(harness.commands.some(([name]) => name === "loadfile")).toBe(false);
+    } finally {
+      harness.endProcess();
+      await session.close();
+    }
+  });
+
+  test("a late bridge reply cannot end a file that already loaded", async () => {
+    const reply = Promise.withResolvers<string>();
+    const { harness, session } = await createLoadedSession(reply.promise);
+    try {
+      const playback = session.waitForCurrentPlayback();
+      harness.callbacks().onFileLoaded?.({ observedAt: 1 });
+      reply.resolve("loading failed");
+      await flushAsyncWork();
+      harness.callbacks().onEndFile({ reason: "quit", observedAt: 2 });
+      expect(await playback).toMatchObject({ endReason: "quit" });
+    } finally {
+      harness.endProcess();
+      await session.close();
+    }
+  });
 
   test("the initial argv-loaded file has a pending owner that the first file-loaded consumes", async () => {
     const { harness } = await createLoadedSession();

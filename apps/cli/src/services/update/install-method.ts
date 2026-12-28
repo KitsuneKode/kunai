@@ -65,11 +65,20 @@ export function detectInstallMethod(input: DetectInstallMethodInput = {}): Insta
       : { kind: "npm-global", label: "npm global", packageRoot: managedContext.packageRoot };
   }
 
+  // A `bun build --compile` binary presents its virtual entrypoint as
+  // `/$bunfs/root/…main.js` (POSIX) or `B:\~BUN\root\main.js` (Windows) — the
+  // `.js` suffix below would otherwise misclassify a flat release binary as
+  // "unknown" and degrade `kunai upgrade` to manual guidance.
+  const bunfsEntrypoint =
+    comparableEntrypoint.startsWith("/$bunfs/") || comparableEntrypoint.includes("/~bun/");
+
   const isScriptEntrypoint =
     comparableEntrypoint.endsWith(".js") || comparableEntrypoint.endsWith(".ts");
   if (
-    isSourceCheckout(cwd, path, fileExists) ||
-    (isScriptEntrypoint && isSourceCheckout(entrypoint, path, fileExists))
+    !input.packagedBinary &&
+    !bunfsEntrypoint &&
+    isScriptEntrypoint &&
+    (isSourceCheckout(cwd, path, fileExists) || isSourceCheckout(entrypoint, path, fileExists))
   ) {
     return { kind: "source", label: "Source checkout" };
   }
@@ -81,13 +90,6 @@ export function detectInstallMethod(input: DetectInstallMethodInput = {}): Insta
   if (comparableEntrypoint.includes("/node_modules/@kitsunekode/kunai/")) {
     return { kind: "npm-global", label: "npm global" };
   }
-
-  // A `bun build --compile` binary presents its virtual entrypoint as
-  // `/$bunfs/root/…main.js` (POSIX) or `B:\~BUN\root\main.js` (Windows) — the
-  // `.js` suffix below would otherwise misclassify a flat release binary as
-  // "unknown" and degrade `kunai upgrade` to manual guidance.
-  const bunfsEntrypoint =
-    comparableEntrypoint.startsWith("/$bunfs/") || comparableEntrypoint.includes("/~bun/");
 
   if (
     input.packagedBinary ||

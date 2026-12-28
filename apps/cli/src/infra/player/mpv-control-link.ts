@@ -46,6 +46,15 @@ export class MpvControlLink {
     return opened;
   }
 
+  /** Recover an end-file missed before IPC connected, without blocking a healthy start. */
+  async recoverOpenError(session: MpvIpcSession, onError: (error: string) => void): Promise<void> {
+    const reply = await session
+      .send(["get_property", "user-data/kunai-open-error"], 1000)
+      .catch(() => null);
+    if (reply?.ok && typeof reply.response.data === "string" && reply.response.data)
+      onError(reply.response.data);
+  }
+
   /** From here on the session is the link, and keys pressed in mpv's window reach the app. */
   use(session: MpvIpcSession): void {
     this.deps.install(session);

@@ -33,6 +33,7 @@ export function detailsActions(
     readonly play: boolean;
     readonly watchlist: boolean;
     readonly queue: boolean;
+    readonly queued?: boolean;
     readonly download: boolean;
     readonly trailer: boolean;
     readonly trailerOn?: boolean;
@@ -43,7 +44,7 @@ export function detailsActions(
   const actions: DetailsAction[] = [];
   if (can.play) actions.push({ id: "play", label: "Play" });
   if (can.watchlist) actions.push({ id: "watchlist", label: "Save" });
-  if (can.queue) actions.push({ id: "queue", label: "Up Next" });
+  if (can.queue) actions.push({ id: "queue", label: can.queued ? "Remove from Queue" : "Queue" });
   if (can.download) actions.push({ id: "download", label: "Download" });
   if (can.trailer && sheet?.trailerUrl) {
     actions.push({ id: "trailer", label: can.trailerOn ? "Stop trailer" : "Trailer" });

@@ -235,12 +235,21 @@ const NOTE_TRIES = `(() => {
 
 async function playSomething(title: string): Promise<void> {
   await step(`Plays ${title}`, async () => {
-    await page(`location.assign("/?q=${encodeURIComponent(title)}") ?? true`);
+    // The previous search can still be visible during navigation, and loading
+    // placeholders also match .grid .card. Only click a real result on the new page.
+    await page(`window.before = true; location.assign("/?q=${encodeURIComponent(title)}") ?? true`);
     await until(
-      "a result",
-      isTrue(
-        `(() => { const card = document.querySelector(".grid .card"); card?.click(); return !!card; })()`,
-      ),
+      "a matching search result",
+      isTrue(`(() => {
+        if (window.before) return false;
+        const query = new URLSearchParams(location.search).get("q")?.trim().toLowerCase();
+        if (!query) return false;
+        const card = [...document.querySelectorAll("#view .found button.card")].find(
+          (node) => node.querySelector("strong")?.textContent.trim().toLowerCase() === query
+        );
+        card?.click();
+        return !!card;
+      })()`),
     );
     await until("its page", isTrue(`!!document.querySelector(".title .go")`));
     await page(NOTE_TRIES);

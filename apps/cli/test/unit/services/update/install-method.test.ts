@@ -154,6 +154,21 @@ describe("install method detection", () => {
     ).toBe("binary");
   });
 
+  test("opening the installed binary in a checkout does not make it a source build", () => {
+    const files = new Set(["/repo/package.json", "/repo/apps/cli/src/main.ts", "/repo/.git"]);
+    for (const entrypoint of ["/$bunfs/root/main.js", "/bin/kunai"]) {
+      expect(
+        detectInstallMethod({
+          cwd: "/repo",
+          platform: "linux",
+          entrypoint,
+          execPath: "/bin/kunai",
+          fileExists: (file) => files.has(file),
+        }).kind,
+      ).toBe("binary");
+    }
+  });
+
   test("detects bun and npm global installs without running package managers", () => {
     expect(
       detectInstallMethod({

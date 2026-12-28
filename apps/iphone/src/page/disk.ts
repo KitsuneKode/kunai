@@ -6,11 +6,21 @@ import { ask, onScriptBack, toBase64 } from "./bridge";
  */
 export const HOME = "/kunai";
 
-const KEPT: ReadonlyMap<string, string> = new Map([
-  [`${HOME}/.config/kunai/config.json`, "settings.json"],
-  [`${HOME}/.local/share/kunai/kunai-data.sqlite`, "library.sqlite"],
-  [`${HOME}/.cache/kunai/kunai-cache.sqlite`, "cache.sqlite"],
-]);
+type PersistentFile = {
+  path: string;
+  name: string;
+  writing?: Promise<void>;
+  dirty?: boolean;
+};
+const library: PersistentFile = {
+  path: HOME + "/.local/share/kunai/kunai-data.sqlite",
+  name: "library.sqlite",
+};
+const kept: PersistentFile[] = [
+  library,
+  { path: HOME + "/.config/kunai/config.json", name: "settings.json" },
+  { path: HOME + "/.cache/kunai/kunai-cache.sqlite", name: "cache.sqlite" },
+];
 /** Losing it costs a slower next start, so a big one is not worth writing. */
 const MAX_CACHE_BYTES = 6_000_000;
 
@@ -18,36 +28,54 @@ export const files = new Map<string, Uint8Array<ArrayBuffer>>();
 
 export async function openDisk(): Promise<void> {
   await Promise.all(
-    [...KEPT].map(async ([path, name]) => {
+    kept.map(async ({ path, name }) => {
       const { status, bytes } = await ask({ read: name });
       if (status === 200) files.set(path, bytes);
     }),
   );
 }
 
-let writing: Promise<unknown> = Promise.resolve();
-/** What the script was stopped before it could keep. */
-const unkept = new Set<string>();
-
+// A large disposable cache must never hold up an explicit library save.
+// Serialize per file and coalesce changes made while an earlier copy is in flight.
 export function put(path: string, bytes: Uint8Array<ArrayBuffer>): void {
   files.set(path, bytes);
-  const name = KEPT.get(path);
-  if (!name || (name === "cache.sqlite" && bytes.length > MAX_CACHE_BYTES)) return;
-  // One after another, so an older copy never lands on a newer one.
-  writing = writing.then(async () => {
-    unkept.delete(path);
-    await ask({ write: name, data: toBase64(files.get(path) ?? bytes) }).catch(() =>
-      unkept.add(path),
-    );
-  });
+  const file = kept.find((entry) => entry.path === path);
+  if (!file || (file.name === "cache.sqlite" && bytes.length > MAX_CACHE_BYTES)) return;
+  file.dirty = true;
+  send(file);
 }
 
-onScriptBack(() => {
-  for (const path of unkept) {
-    const bytes = files.get(path);
-    if (bytes) put(path, bytes);
-  }
-});
+function send(file: PersistentFile) {
+  if (file.writing || !file.dirty) return;
+  file.writing = drain(file);
+}
 
-/** Done when everything handed over so far is on the phone. */
-export const written = () => writing;
+async function drain(file: PersistentFile) {
+  try {
+    while (file.dirty) {
+      const latest = files.get(file.path);
+      if (!latest) break;
+      const answer = await ask({ write: file.name, data: toBase64(latest) });
+      if (answer.status !== 200) break;
+      if (files.get(file.path) === latest) file.dirty = false;
+    }
+  } catch {
+    // Keep the newest bytes in memory until the host answers again.
+  } finally {
+    delete file.writing;
+  }
+}
+
+export function retryWrites(): void {
+  for (const file of kept) send(file);
+}
+onScriptBack(retryWrites);
+
+export async function written(): Promise<void> {
+  await Promise.all(kept.map((file) => file.writing));
+}
+
+export async function librarySaved(): Promise<boolean> {
+  await library.writing;
+  return !library.dirty;
+}

@@ -475,9 +475,8 @@ describe("TMDB host failure and recovery", () => {
       timers,
       budget: { maxTotalMirrorWaitMs: 2_500, perMirrorTimeoutMs: 1_500 },
     });
-    const flush = async () => {
-      for (let step = 0; step < 8; step += 1) await Promise.resolve();
-    };
+    // Wait for the complete promise chain between attempts, independent of its depth.
+    const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
     const fireNext = async () => {
       await flush();
       const next = pending.entries().next().value;

@@ -72,7 +72,14 @@ function headlessRuntime(): PersistentMpvSessionRuntime {
     which: () => binary("mpv"),
     spawn(command, options) {
       const separator = command.indexOf("--");
-      const headless = ["--force-window=no", "--vo=null", "--ao=null", "--really-quiet"];
+      // Exercise the HTTP open itself, independent of any installed yt-dlp hook.
+      const headless = [
+        "--ytdl=no",
+        "--force-window=no",
+        "--vo=null",
+        "--ao=null",
+        "--really-quiet",
+      ];
       const cmd =
         separator === -1
           ? [...command, ...headless]
@@ -221,6 +228,7 @@ nativeTest(
     expect(endReason).toBe("error");
     expect(events.map((event) => event.type)).not.toContain("mpv-in-process-reconnect");
     // The preflight and mpv's own open; no reload on top.
+    expect(hits).toBeGreaterThan(0);
     expect(hits).toBeLessThanOrEqual(2);
   },
   30_000,

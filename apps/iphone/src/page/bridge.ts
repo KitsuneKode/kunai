@@ -67,13 +67,25 @@ export function onScriptBack(back: () => void): void {
  */
 function watch(): void {
   ticking ??= setInterval(() => {
+    // Scriptable and WebKit can suspend independently. Hidden time says
+    // nothing about a host's ability to answer once both are visible.
+    if (typeof document !== "undefined" && document.hidden) {
+      quiet = 0;
+      return;
+    }
     quiet += 1;
-    if (handed) {
+    if (handed || !take) {
       if (quiet >= AWAY_SECONDS) giveUp();
     } else if (waiting.size === 0) rest();
     // It may have stopped after it came back, with an answer still to give.
     else if (quiet >= CHECK_SECONDS) give(STILL_THERE);
   }, 1_000);
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    quiet = 0;
+  });
 }
 
 function rest(): void {
@@ -113,6 +125,7 @@ export function ask(question: Question): Promise<Answer> {
   return new Promise((done, failed) => {
     waiting.set(id, { done, failed });
     questions.push(JSON.stringify({ id, ...question }));
+    watch();
     hand();
   });
 }
@@ -137,10 +150,12 @@ export const scriptSide = {
     headers: Readonly<Record<string, string>>,
     url: string,
   ): void {
+    if (waiting.has(id)) quiet = 0;
     waiting.get(id)?.done({ status, bytes: fromBase64(data), headers, url });
     waiting.delete(id);
   },
   fail(id: number, reason: string): void {
+    if (waiting.has(id)) quiet = 0;
     waiting.get(id)?.failed(new TypeError(reason));
     waiting.delete(id);
   },

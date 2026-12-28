@@ -88,10 +88,21 @@ const manifestOf = (id: string) => ({
   runtimePorts: [],
 });
 
-/** A pack with one source that answers with `says`. */
+// Keep the program fixed. Bun emits the fixture as a literal from a JSON
+// compiler definition, so names and error messages never become source text.
 function script(says: string, id = "vidlink"): string {
-  return `kunaiHost.provide(async () => [{ providerId: "${id}", manifest: ${JSON.stringify(manifestOf(id))},
-    resolve: async () => { throw new Error(decodeURIComponent("${encodeURIComponent(says)}")); } }]);`;
+  const compiler = new Bun.Transpiler({
+    loader: "js",
+    define: { FIXTURE: JSON.stringify({ id, manifest: manifestOf(id), says }) },
+  });
+  return compiler.transformSync(`
+    const fixture = FIXTURE;
+    kunaiHost.provide(async () => [{
+      providerId: fixture.id,
+      manifest: fixture.manifest,
+      resolve: async () => { throw new Error(fixture.says); }
+    }]);
+  `);
 }
 
 function publish(
@@ -137,6 +148,13 @@ test("a signed newer pack is downloaded, runs, and is still there on the next st
   requests = [];
   expect((await updateSourcePack(store())).status).toBe("current");
   expect(requests).toEqual(["sources.json"]);
+});
+
+test("a source fixture keeps quotes and line breaks as data", async () => {
+  const words = 'Line one "in quotes"\nLine two \\\\';
+  publish(2000, script(words));
+  expect((await updateSourcePack(store())).status).toBe("updated");
+  expect(await answer((await loadActiveSourcePack(store()))?.modules)).toBe(words);
 });
 
 test("nothing runs unless the release key signed exactly those bytes", async () => {

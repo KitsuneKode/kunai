@@ -106,6 +106,11 @@ function rowOf(statement: Statement): Row {
 }
 
 const opened = new Set<Database>();
+export function settleLibrary(): void {
+  for (const database of opened)
+    if (database.filename.endsWith("/kunai-data.sqlite")) database.settle();
+}
+
 export function settleAll(): void {
   for (const database of opened) database.settle();
 }

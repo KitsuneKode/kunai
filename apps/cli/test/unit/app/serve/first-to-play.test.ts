@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 
 import { firstToPlay, type Look } from "@/app/serve/first-to-play";
 
@@ -87,4 +87,36 @@ test("cancelling a lookup releases its spare and never starts a queued provider"
   await expect(found).rejects.toThrow("closed");
   expect(asked).toEqual(["spare", "hang"]);
   expect(dropped).toEqual(["slow"]);
+});
+
+test("the final stalled source expires without waiting for the whole player deadline", async () => {
+  jest.useFakeTimers();
+  const outer = new AbortController();
+  let ended = false;
+  const late = Promise.withResolvers<Look<string>>();
+  const dropped: string[] = [];
+  const result = firstToPlay(
+    ["last"],
+    () => late.promise,
+    (stream) => dropped.push(stream),
+    outer.signal,
+    {
+      ...pace,
+      attemptMs: 8000,
+    },
+  );
+  const settled = result.finally(() => {
+    ended = true;
+  });
+  try {
+    jest.advanceTimersByTime(8000);
+    await Promise.resolve();
+    expect(ended).toBe(true);
+    expect(await settled).toBeNull();
+  } finally {
+    late.resolve({ found: "late", best: true });
+    jest.useRealTimers();
+    await settled;
+  }
+  expect(dropped).toEqual(["late"]);
 });

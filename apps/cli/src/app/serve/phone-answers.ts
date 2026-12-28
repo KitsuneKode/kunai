@@ -249,6 +249,18 @@ export function createPhoneAnswers(
     if (!request) return refuse(NOT_FOUND, 404);
     const playing = await playback.play(request);
     if (playing) return json(playing);
+    const asked = playback.asked(device);
+    if (
+      asked.length &&
+      asked.every(({ state }) => state === "timeout" || state === "unreachable")
+    ) {
+      return refuse(
+        body.source
+          ? "This source didn’t respond. Try another source."
+          : "The sources didn’t respond. Retry or use the web player if available.",
+        503,
+      );
+    }
     return refuse(
       body.source
         ? "This source had no stream this phone can play. Choose another one."
