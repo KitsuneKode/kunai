@@ -1,5 +1,7 @@
 import { defineProviderManifest } from "@kunai/core";
 
+import { localStreamPolicy } from "../shared/local-stream-policy";
+
 export const ANIMESALT_PROVIDER_ID = "animesalt" as const;
 
 export const animesaltManifest = defineProviderManifest({
@@ -12,34 +14,5 @@ export const animesaltManifest = defineProviderManifest({
   mediaKinds: ["anime"],
   catalogIdentity: "anilist",
   capabilities: ["source-resolve", "subtitle-resolve", "quality-ranked"],
-  runtimePorts: [
-    {
-      runtime: "direct-http",
-      operations: ["resolve-stream", "resolve-subtitles", "health-check"],
-      browserSafe: false,
-      relaySafe: false,
-      localOnly: true,
-    },
-  ],
-  cachePolicy: {
-    ttlClass: "stream-manifest",
-    scope: "local",
-    keyParts: [
-      "provider",
-      ANIMESALT_PROVIDER_ID,
-      "media-kind",
-      "title",
-      "season",
-      "episode",
-      "audio",
-      "subtitle",
-      "quality",
-      "startup",
-      "source",
-      "stream",
-    ],
-    allowStale: true,
-  },
-  browserSafe: false,
-  relaySafe: false,
+  ...localStreamPolicy(ANIMESALT_PROVIDER_ID),
 });

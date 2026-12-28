@@ -153,7 +153,7 @@ describe("matching a title", () => {
 describe("piratexplayProviderModule", () => {
   test("resolves multi-audio 1080p HLS master with sniffed WEBVTT caption format", async () => {
     const requests: string[] = [];
-    let captionRedirect: RequestRedirect | undefined;
+    let captionRedirect: RequestInit["redirect"];
     const ctx = makeContext(async (url, init) => {
       requests.push(url);
       if (url.endsWith("sub.jpg")) captionRedirect = init?.redirect;

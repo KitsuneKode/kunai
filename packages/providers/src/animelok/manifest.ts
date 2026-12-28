@@ -1,5 +1,7 @@
 import { defineProviderManifest } from "@kunai/core";
 
+import { localStreamPolicy } from "../shared/local-stream-policy";
+
 export const ANIMELOK_PROVIDER_ID = "animelok" as const;
 
 export const animelokManifest = defineProviderManifest({
@@ -12,34 +14,5 @@ export const animelokManifest = defineProviderManifest({
   mediaKinds: ["anime"],
   catalogIdentity: "anilist",
   capabilities: ["source-resolve", "subtitle-resolve", "quality-ranked"],
-  runtimePorts: [
-    {
-      runtime: "direct-http",
-      operations: ["resolve-stream", "resolve-subtitles", "health-check"],
-      browserSafe: false,
-      relaySafe: false,
-      localOnly: true,
-    },
-  ],
-  cachePolicy: {
-    ttlClass: "stream-manifest",
-    scope: "local",
-    keyParts: [
-      "provider",
-      ANIMELOK_PROVIDER_ID,
-      "media-kind",
-      "title",
-      "season",
-      "episode",
-      "audio",
-      "subtitle",
-      "quality",
-      "startup",
-      "source",
-      "stream",
-    ],
-    allowStale: true,
-  },
-  browserSafe: false,
-  relaySafe: false,
+  ...localStreamPolicy(ANIMELOK_PROVIDER_ID),
 });
