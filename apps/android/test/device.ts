@@ -99,6 +99,8 @@ const PICKED_TEXT = [
 ];
 
 const isTrue = (expression: string) => () => page(expression);
+// The player keeps its own "covered" class while Android toggles picture-in-picture.
+const smallWindow = 'document.documentElement.classList.contains("small-window")';
 
 let steps = 0;
 async function step<T>(name: string, act: () => Promise<T>): Promise<void> {
@@ -185,14 +187,11 @@ async function run(): Promise<void> {
     await until("the small window", async () =>
       /windowingMode=pinned/i.test(await shell("dumpsys", "activity", "activities")),
     );
-    await until(
-      "the small layout",
-      isTrue(`document.documentElement.className === "small-window"`),
-    );
+    await until("the small layout", isTrue(smallWindow));
   });
   await step("Coming back closes the small window and Kunai is still on", async () => {
     await openApp();
-    await until("the whole page", isTrue(`document.documentElement.className === ""`));
+    await until("the whole page", isTrue(`!${smallWindow}`));
   });
   await step("Closing the film takes the controls away", async () => {
     await page("KunaiApp.closed() ?? true");
@@ -263,13 +262,11 @@ async function playSomething(title: string): Promise<void> {
     await shell("input", "keyevent", "KEYCODE_HOME");
     await until(
       "a picture that moves outside the app",
-      isTrue(
-        `document.documentElement.className === "small-window" && document.getElementById("video").currentTime > window.left + 3`,
-      ),
+      isTrue(`${smallWindow} && document.getElementById("video").currentTime > window.left + 3`),
     );
   });
   await openApp();
-  await until("the whole page", isTrue(`document.documentElement.className === ""`));
+  await until("the whole page", isTrue(`!${smallWindow}`));
   await page("history.back() ?? true");
 }
 
