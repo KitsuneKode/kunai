@@ -118,9 +118,7 @@ export async function showCalendar(view, signal) {
     const notes = [];
     if (data.stale) notes.push(notice("Offline. Showing your last saved calendar.", drawing.show));
     else if (data.missing && data.missing.length > 0)
-      notes.push(
-        notice(`Some schedules did not load (${data.missing.join(", ")}).`, drawing.show),
-      );
+      notes.push(notice(`Some schedules did not load (${data.missing.join(", ")}).`, drawing.show));
     if (data.groups.length === 0) {
       body.replaceChildren(
         ...notes,

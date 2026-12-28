@@ -1,4 +1,10 @@
 import {
+  loadCalendarResults,
+  readSavedCalendar,
+  type CalendarResultBundle,
+} from "@/app/search/calendar-results";
+import type { Container } from "@/container";
+import {
   calendarEntries,
   calendarPart,
   calendarWhen,
@@ -6,13 +12,7 @@ import {
   yoursToday,
   type CalendarTabId,
   type CalendarTies,
-} from "@/app-shell/lists/calendar-model";
-import {
-  loadCalendarResults,
-  readSavedCalendar,
-  type CalendarResultBundle,
-} from "@/app/search/calendar-results";
-import type { Container } from "@/container";
+} from "@/domain/calendar/calendar-entries";
 import type { CalendarItem } from "@/domain/calendar/calendar-item";
 import type { SearchResult } from "@/domain/types";
 import { isFinished } from "@/services/continuation/history-progress";

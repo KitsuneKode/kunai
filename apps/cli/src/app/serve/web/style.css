@@ -209,9 +209,7 @@ input::-webkit-search-cancel-button {
   white-space: nowrap;
 }
 .calendar-copy small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
 }
 .shelf-heading {
   justify-content: space-between;
@@ -235,7 +233,7 @@ input::-webkit-search-cancel-button {
   gap: var(--s2);
   padding: var(--s2) var(--s3);
   border-radius: var(--control);
-  background: var(--surface);
+  background: var(--raised);
 }
 .notice-row.read {
   opacity: 0.65;
@@ -317,7 +315,7 @@ input::-webkit-search-cancel-button {
   gap: 2px;
   padding: var(--s3);
   border-radius: var(--control);
-  background: var(--surface);
+  background: var(--raised);
 }
 .stat-card strong {
   font-size: var(--row);
@@ -348,6 +346,11 @@ input::-webkit-search-cancel-button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.stat-show-head small {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .stat-bar {
   display: block;

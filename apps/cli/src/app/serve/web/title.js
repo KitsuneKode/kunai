@@ -166,11 +166,13 @@ function draw(view, key, title, top, signal) {
           }
           busy = false;
         };
-        followBtn.addEventListener("click", () =>
-          void update(state === "following" ? "implicit" : "following"),
+        followBtn.addEventListener(
+          "click",
+          () => void update(state === "following" ? "implicit" : "following"),
         );
-        muteBtn.addEventListener("click", () =>
-          void update(state === "muted" ? "implicit" : "muted"),
+        muteBtn.addEventListener(
+          "click",
+          () => void update(state === "muted" ? "implicit" : "muted"),
         );
         paint();
         return [followBtn, muteBtn];

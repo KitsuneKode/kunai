@@ -153,6 +153,7 @@ export function syncSection(signal) {
   void ask("/api/sync", undefined, signal)
     .then((/** @type {PhoneSync} */ data) => {
       if (!signal.aborted) renderSync(data, container, status);
+      return undefined;
     })
     .catch((error) => {
       if (!signal.aborted) {

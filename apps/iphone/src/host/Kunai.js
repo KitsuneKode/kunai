@@ -174,9 +174,9 @@ async function answer(question) {
       );
       const chosen = Array.isArray(picked) ? picked[0] : picked;
       if (!chosen) return await say(`kunai.reply(${id}, 204, "", {}, "")`);
-      const text = files.readString(chosen);
+      const contents = files.readString(chosen);
       return await say(
-        `kunai.reply(${id}, 200, "${Data.fromString(text).toBase64String()}", {}, "")`,
+        `kunai.reply(${id}, 200, "${Data.fromString(contents).toBase64String()}", {}, "")`,
       );
     }
     if (open) {

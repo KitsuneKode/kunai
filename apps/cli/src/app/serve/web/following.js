@@ -95,9 +95,10 @@ export function openNotifications() {
   sheet("New episodes", content, () => controller.abort());
   void ask("/api/notifications", undefined, controller.signal)
     .then((/** @type {PhoneNotifications} */ data) => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return undefined;
       dispatchEvent(new CustomEvent("notificationschange", { detail: data.unreadCount }));
       renderNotifications(data, content);
+      return undefined;
     })
     .catch((error) => {
       if (!controller.signal.aborted)

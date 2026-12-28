@@ -131,9 +131,7 @@ function activeScope() {
 /** @param {HTMLElement} scope */
 function focusablesIn(scope) {
   return [
-    ...scope.querySelectorAll(
-      "a[href],button,input,select,summary,textarea,[tabindex='0']",
-    ),
+    ...scope.querySelectorAll("a[href],button,input,select,summary,textarea,[tabindex='0']"),
   ].filter(
     (/** @returns {node is HTMLElement} */ node) =>
       node instanceof HTMLElement &&
@@ -209,8 +207,7 @@ export function installKeys({ covered, dismiss }) {
 
     const player = document.getElementById("player");
     const scope = activeScope();
-    const playerOnTop =
-      player instanceof HTMLElement && !player.hidden && scope === player;
+    const playerOnTop = player instanceof HTMLElement && !player.hidden && scope === player;
 
     if (playerOnTop && handlePlayerKey(event, dismiss)) return;
 

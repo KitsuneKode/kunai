@@ -34,9 +34,10 @@ async function exportLibrary(status) {
     const match = /filename="([^"]+)"/.exec(header);
     const filename = match?.[1] ?? `kunai-library-${new Date().toISOString().slice(0, 10)}.json`;
 
-    const globalInside = /** @type {{ KunaiInside?: { exportFile?: (name: string, body: string) => Promise<boolean> } }} */ (
-      globalThis
-    ).KunaiInside;
+    const globalInside =
+      /** @type {{ KunaiInside?: { exportFile?: (name: string, body: string) => Promise<boolean> } }} */ (
+        globalThis
+      ).KunaiInside;
     if (globalInside?.exportFile) {
       const saved = await globalInside.exportFile(filename, content);
       status.className = saved ? "ok small" : "small dim";
@@ -91,11 +92,7 @@ async function previewAndConfirmImport(payload, status) {
     );
     const ignored =
       summary.ignoredFields && summary.ignoredFields.length > 0
-        ? h(
-            "p",
-            { class: "small dim" },
-            `Ignored for safety: ${summary.ignoredFields.join(", ")}.`,
-          )
+        ? h("p", { class: "small dim" }, `Ignored for safety: ${summary.ignoredFields.join(", ")}.`)
         : null;
     const errorLine = h("p", { class: "bad small", role: "alert", hidden: true });
     const confirm = h(
@@ -145,9 +142,9 @@ async function previewAndConfirmImport(payload, status) {
 
 /** @param {HTMLElement} status */
 async function pickAndImport(status) {
-  const globalInside = /** @type {{ KunaiInside?: { pickFile?: () => Promise<string | null> } }} */ (
-    globalThis
-  ).KunaiInside;
+  const globalInside =
+    /** @type {{ KunaiInside?: { pickFile?: () => Promise<string | null> } }} */ (globalThis)
+      .KunaiInside;
   if (globalInside?.pickFile) {
     try {
       const raw = await globalInside.pickFile();

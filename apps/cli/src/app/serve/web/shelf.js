@@ -212,11 +212,7 @@ export async function showShelf(view, signal) {
   const paintCount = (/** @type {number} */ count) => {
     alertsBtn.textContent = count > 0 ? `New episodes (${count})` : "New episodes";
   };
-  const statsBtn = h(
-    "button",
-    { class: "quiet", type: "button", click: openStats },
-    "Stats",
-  );
+  const statsBtn = h("button", { class: "quiet", type: "button", click: openStats }, "Stats");
   view.replaceChildren(
     h(
       "header",
@@ -237,6 +233,7 @@ export async function showShelf(view, signal) {
   void ask("/api/notifications", undefined, signal)
     .then((data) => {
       if (!signal.aborted && typeof data?.unreadCount === "number") paintCount(data.unreadCount);
+      return undefined;
     })
     .catch(() => {});
   try {

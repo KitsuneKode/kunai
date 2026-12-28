@@ -35,18 +35,9 @@ function renderStats(stats, body) {
   }
   const peak = Math.max(...stats.topShows.map((show) => show.totalSeconds), 1);
   const fact = (/** @type {string} */ label, /** @type {string} */ value) =>
-    h(
-      "div",
-      { class: "stat-card" },
-      h("strong", {}, value),
-      h("small", { class: "dim" }, label),
-    );
+    h("div", { class: "stat-card" }, h("strong", {}, value), h("small", { class: "dim" }, label));
   const streakLabel =
-    stats.streakDays > 0
-      ? `${stats.streakDays}d`
-      : stats.longestStreak > 0
-        ? `0d`
-        : "0d";
+    stats.streakDays > 0 ? `${stats.streakDays}d` : stats.longestStreak > 0 ? `0d` : "0d";
   body.replaceChildren(
     h(
       "div",
@@ -124,7 +115,11 @@ export function openStats() {
     );
     try {
       /** @type {PhoneStats} */
-      const stats = await ask(`/api/stats?range=${encodeURIComponent(range)}`, undefined, controller.signal);
+      const stats = await ask(
+        `/api/stats?range=${encodeURIComponent(range)}`,
+        undefined,
+        controller.signal,
+      );
       if (!controller.signal.aborted) renderStats(stats, body);
     } catch (error) {
       if (!controller.signal.aborted) {
