@@ -716,6 +716,42 @@ async function recoveryChecks(page) {
   assert.ok(Object.values(checks).every(Boolean));
 }
 
+// These are browser and fixture timings. The mock host has no real disk or network.
+async function measureStart(page, width) {
+  for (const launch of ["empty", "cached"]) {
+    await page.goto("https://kunai.invalid/", { waitUntil: "domcontentloaded" });
+    const play = page.locator(".lead .go");
+    await play.waitFor({ state: "visible" });
+    await play.evaluate((button) => {
+      performance.mark("home-visible");
+      button.addEventListener(
+        "click",
+        () => {
+          performance.mark("tap-play");
+          document
+            .querySelector("#video")
+            .requestVideoFrameCallback(() => performance.mark("first-frame"));
+        },
+        { capture: true, once: true },
+      );
+    });
+    await play.click();
+    await page.waitForFunction(() => performance.getEntriesByName("first-frame").length > 0);
+    const timing = await page.evaluate(() => {
+      const time = (name) => Math.round(performance.getEntriesByName(name)[0].startTime);
+      return {
+        filesAndSqliteMs: time("files"),
+        runtimeReadyMs: time("kunai"),
+        homeVisibleMs: time("home-visible"),
+        tapToRequestMs: time("fixture-play") - time("tap-play"),
+        tapToFirstFrameMs: time("first-frame") - time("tap-play"),
+      };
+    });
+    console.log(width, launch, "offline Home and video", timing);
+    assert.ok(await page.evaluate(() => Boolean(localStorage.getItem("kunai-home"))));
+  }
+}
+
 async function main() {
   const html = readFileSync(join(__dirname, "../../dist/page.html"));
   const dir = mkdtempSync(join(tmpdir(), "kunai-clip-"));
@@ -785,6 +821,7 @@ async function main() {
         }
         return route.abort();
       });
+      await measureStart(page, width);
       await recoveryChecks(page);
       await exercise(page, width, height);
       await regressions(page, clip, width, height);

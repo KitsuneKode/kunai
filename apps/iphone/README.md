@@ -78,7 +78,11 @@ and test the interface offline. The workspace pins playwright-core. Use an insta
 or Chromium and ffmpeg with libx264. The required CI test runs this on changes to the phone
 or its shared dependencies.
 It simulates the disk and catalog, blocks outside requests and decodes a synthetic clip.
-The separate Mac simulator script uses live sites.
+At each viewport the log records an empty and a cached Home. File and SQLite startup,
+runtime readiness and Home visibility are milliseconds since page navigation. The play
+request and first displayed frame are milliseconds since tapping Play. These timings cover
+the browser and fixture, without a live provider or Scriptable disk. The separate Mac
+simulator script uses live sites.
 
 Released phones take their files from the `iphone-page` branch. When Kunai closes, the script reads
 `kunai.signed` there. If its number is higher than the one the phone has, it fetches

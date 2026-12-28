@@ -177,6 +177,7 @@
           ),
         );
       case "/api/play":
+        performance.mark("fixture-play");
         window.plays.push(b);
         if (window.expired)
           return Response.json({ pair: true, error: "Pair again" }, { status: 401 });
