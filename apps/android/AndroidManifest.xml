@@ -7,10 +7,12 @@
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
   <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <uses-feature android:name="android.software.leanback" android:required="false" />
   <!-- extractNativeLibs: Android only runs a program it has unpacked itself. -->
   <application
     android:label="@string/app_name"
     android:icon="@mipmap/icon"
+    android:banner="@drawable/banner"
     android:theme="@style/Kunai"
     android:allowBackup="false"
     android:enableOnBackInvokedCallback="true"
@@ -26,6 +28,7 @@
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
       </intent-filter>
       <intent-filter android:label="@string/search_in">
         <action android:name="android.intent.action.PROCESS_TEXT" />

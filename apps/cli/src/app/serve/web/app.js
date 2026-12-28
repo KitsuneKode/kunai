@@ -9,7 +9,8 @@
 
 import { showCalendar } from "./calendar.js";
 import { leadCard, row } from "./cards.js";
-import { covered, sheet, reconcile, resetLayers } from "./layers.js";
+import { installKeys } from "./keys.js";
+import { covered, dismiss, sheet, reconcile, resetLayers } from "./layers.js";
 import { sources } from "./media.js";
 import { h, icon, message, need } from "./parts.js";
 import {
@@ -33,6 +34,7 @@ import { updatedNotice } from "./updates.js";
 
 const view = need("view", HTMLElement);
 const tabs = need("tabs", HTMLElement);
+installKeys({ covered, dismiss });
 
 /** @type {readonly { tab: Tab, label: string }[]} */
 const TABS = [

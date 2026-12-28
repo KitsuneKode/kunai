@@ -90,7 +90,7 @@ button {
   cursor: pointer;
 }
 :focus-visible {
-  outline: 2px solid var(--sakura);
+  outline: 3px solid var(--sakura);
   outline-offset: 3px;
 }
 .dim {
@@ -1439,6 +1439,14 @@ input[type="url"] {
   }
   .lead-picture img {
     object-position: 50% 35%;
+  }
+}
+@media (min-width: 75rem) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  }
+  .strip .card {
+    flex: 0 0 10.5rem;
   }
 }
 @media (orientation: landscape) and (max-height: 30rem) {
