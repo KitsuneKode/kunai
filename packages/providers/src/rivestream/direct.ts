@@ -29,7 +29,7 @@ import type {
 import { ProviderHttpError, providerJson } from "../runtime/fetch";
 import { resolveTmdbCatalogId } from "../shared/catalog-id";
 import {
-  expandHlsMasterInventory,
+  inspectPlaybackPlaylist,
   isHlsDeadHostStatus,
   type HlsLadderVariant,
 } from "../shared/hls-ladder";
@@ -1040,9 +1040,7 @@ async function resolveRivestreamProviderCandidate({
       if (!source.url || (!source.url.includes(".m3u8") && source.format !== "hls")) {
         return { source, variants: null as readonly HlsLadderVariant[] | null };
       }
-      const inventory = await expandHlsMasterInventory({
-        resolvesLocally: context.fetch?.resolvesLocally,
-        fetch: context.fetch?.fetch.bind(context.fetch) ?? fetch,
+      const inventory = await inspectPlaybackPlaylist(context, {
         masterUrl: source.url,
         headers: source.playbackHeaders ?? resolveRivestreamStreamHeaders(source.url),
         // The per-candidate controller aborts at candidateTimeoutMs — ladder

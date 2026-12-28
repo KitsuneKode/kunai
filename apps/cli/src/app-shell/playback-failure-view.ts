@@ -9,7 +9,7 @@ import type { ErrorDebugExcerpt } from "./error-debug-excerpt";
 import type { PlaybackFailureWaterfallModel } from "./playback-failure-waterfall";
 import { sanitizeTerminalText } from "./shell-text";
 
-export type FailureActionId = "retry" | "source" | "tracks" | "back";
+export type FailureActionId = "retry" | "source" | "add-source" | "tracks" | "back";
 
 export type FailureView = {
   readonly headline: string;
@@ -23,6 +23,7 @@ export type FailureView = {
 export const FAILURE_ACTION_LABELS = {
   retry: "Try again",
   source: "Another source",
+  "add-source": "Add a source",
   tracks: "Pick a stream",
   back: "Back",
 } as const satisfies Record<FailureActionId, string>;
@@ -35,7 +36,9 @@ export type FailureViewInput = {
   readonly source?: string;
   /** Every source that was asked, by name. */
   readonly asked?: readonly string[];
-  readonly can: Readonly<Record<Exclude<FailureActionId, "back">, boolean>>;
+  readonly can: Readonly<Record<"retry" | "source" | "tracks", boolean>> & {
+    readonly "add-source"?: boolean;
+  };
   /** The single install command for this machine, per tool; absent when unknown. */
   readonly commands?: {
     readonly player?: string | null;
@@ -150,14 +153,18 @@ export function failureHeadline(problem: PlaybackProblem): string {
 
 export function buildFailureView(input: FailureViewInput): FailureView {
   const { sourceFirst = false, local = false, ...said } = words(input);
+  const offerAddSource = input.problem?.cause === "no-stream" && input.can["add-source"] === true;
   const order: readonly Exclude<FailureActionId, "back">[] = sourceFirst
-    ? ["source", "retry", "tracks"]
-    : ["retry", "source", "tracks"];
+    ? ["source", ...(offerAddSource ? (["add-source"] as const) : []), "retry", "tracks"]
+    : ["retry", "source", ...(offerAddSource ? (["add-source"] as const) : []), "tracks"];
   return {
     headline: sanitizeTerminalText(said.headline),
     ...(said.line ? { line: sanitizeTerminalText(said.line) } : null),
     ...(said.command ? { command: said.command } : null),
-    actions: [...order.filter((id) => input.can[id] && (id === "retry" || !local)), "back"],
+    actions: [
+      ...order.filter((id) => Boolean(input.can[id]) && (id === "retry" || !local)),
+      "back",
+    ],
   };
 }
 

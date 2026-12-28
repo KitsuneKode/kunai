@@ -42,10 +42,14 @@ export const punkflixManifest = defineProviderManifest({
   },
   browserSafe: false,
   relaySafe: false,
+});
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const punkflixDocumentation = {
   notes: [
     "Unencrypted TMDB-addressed JSON API: GET punkflix.net/{movie|tv}/...json.",
     "Serves 720p-2160p fMP4 HLS on media.punkflix.net, frequently with multi-audio (hi/en, de/en) and WebVTT subtitles.",
     "Uses the VidCine web origin as Referer/Origin for HLS requests; segments carry fMP4 bytes with image/jpeg labels.",
     "Local HTTP only: no browser, credentials, or relay.",
   ],
-});
+} as const;

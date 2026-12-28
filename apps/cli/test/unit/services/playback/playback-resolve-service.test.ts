@@ -1198,6 +1198,83 @@ test("PlaybackResolveService can try a fresh source without deleting a playable 
   expect(result.stream?.url).toBe(cachedStream.url);
 });
 
+test("a fresh URL from a failed producer waits behind an untried source even after eviction", async () => {
+  const orders: string[][] = [];
+  const modules = ["primary", "backup", "next"].map((providerId) => ({
+    providerId,
+    manifest: createManifest(providerId, ["movie"]),
+  }));
+  const engine = createMockEngine(createResolvedEngineOutput("next"), {
+    modules,
+    onCandidateIds: (ids) => orders.push([...ids]),
+  });
+  for (const pinned of [false, true]) {
+    const service = new PlaybackResolveService({ engine, cacheStore: createMemoryCache(null) });
+    await service.resolve({
+      title,
+      episode: { season: 1, episode: 1 },
+      mode: "series",
+      providerId: "primary",
+      audioPreference: "original",
+      subtitlePreference: "none",
+      signal: new AbortController().signal,
+      failedStartupProviders: ["backup", "primary"],
+      keepPrimaryFirst: pinned,
+    });
+  }
+  expect(orders).toEqual([
+    ["next", "primary", "backup"],
+    ["primary", "backup", "next"],
+  ]);
+});
+test("automatic retries move the actual failed producer behind alternatives for this request only", async () => {
+  const modules = ["primary", "alternate", "other"].map((providerId) => ({
+    providerId,
+    manifest: createManifest(providerId, ["movie"]),
+  }));
+  const orders: string[][] = [];
+  const engine = createMockEngine(createResolvedEngineOutput("alternate"), {
+    modules,
+    onCandidateIds: (ids) => orders.push([...ids]),
+  });
+  for (const flags of [
+    {},
+    {
+      prefetchedStream: {
+        ...stream,
+        providerResolveResult: createResolvedProviderResult("alternate"),
+      },
+    },
+    { keepPrimaryFirst: true },
+    { recoveryMode: "manual" as const },
+    { selectedSourceId: "source:primary:a" },
+  ]) {
+    const cached = { ...stream, providerResolveResult: createResolvedProviderResult("primary") };
+    const service = new PlaybackResolveService({
+      engine,
+      cacheStore: createMemoryCache("prefetchedStream" in flags ? null : cached),
+    });
+    await service.resolve({
+      title,
+      episode: { season: 1, episode: 1 },
+      mode: "series",
+      providerId: "primary",
+      audioPreference: "original",
+      subtitlePreference: "none",
+      signal: new AbortController().signal,
+      blockedStreamUrls: [stream.url],
+      ...flags,
+    });
+  }
+  expect(orders).toEqual([
+    ["alternate", "other", "primary"],
+    ["primary", "other", "alternate"],
+    ["primary", "alternate", "other"],
+    ["primary"],
+    ["primary", "alternate", "other"],
+  ]);
+});
+
 test("PlaybackResolveService skips a blocked cached stream during recovery", async () => {
   const blockedStream = {
     ...stream,

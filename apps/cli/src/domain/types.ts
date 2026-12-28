@@ -6,6 +6,7 @@
 // =============================================================================
 
 import type {
+  EpisodeMark,
   ProviderArtworkInfo,
   ProviderExternalIds,
   ProviderLane,
@@ -115,6 +116,9 @@ export interface EpisodeInfo {
 
 export interface EpisodePickerOption {
   readonly index: number;
+  /** The show's own number, when a source's position in its list is not it. */
+  readonly number?: number;
+  readonly mark?: EpisodeMark;
   readonly label: string;
   readonly providerEpisodeIdentity?: ProviderEpisodeIdentity;
   readonly name?: string;
@@ -135,6 +139,13 @@ export type PlaybackSubtitleObservation = {
   readonly language?: string;
   readonly title?: string;
 };
+
+export interface DirectMediaAddress {
+  readonly url: string;
+  readonly audioUrl?: string;
+  readonly headers: Record<string, string>;
+  readonly expiresAt?: number;
+}
 
 export interface StreamInfo {
   /** File-local player observation; never provider extraction evidence. */
@@ -159,6 +170,11 @@ export interface StreamInfo {
   readonly ytdlRawOptions?: string;
   readonly isLive?: boolean;
   readonly liveStatus?: string;
+  readonly audioOnly?: boolean;
+  /** External audio track URL paired with a video-only direct stream (e.g. YouTube adaptive). */
+  readonly audioUrl?: string;
+  /** Resolved direct media addresses from the first yt-dlp lookup, with watch URL kept as fallback. */
+  readonly directMedia?: DirectMediaAddress;
   readonly providerResolveResult?: SharedProviderResolveResult;
   readonly cacheProvenance?:
     | "fresh"
@@ -218,6 +234,8 @@ export interface SearchResult {
   readonly artwork?: ProviderArtworkInfo;
   readonly languageEvidence?: readonly ProviderLanguageEvidence[];
   readonly durationSeconds?: number;
+  /** Where a pasted link asks this video to start. */
+  readonly startSeconds?: number;
   readonly channelTitle?: string;
   readonly channelId?: string;
   readonly viewCount?: number;
@@ -290,6 +308,13 @@ export function isDetachedHandoffResult(
 export interface PlaybackTimingSegment {
   readonly startMs: number | null;
   readonly endMs: number | null;
+  readonly label?: string;
+}
+
+export interface PlaybackChapter {
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly title: string;
 }
 
 export interface PlaybackTimingMetadata {
@@ -299,6 +324,10 @@ export interface PlaybackTimingMetadata {
   readonly recap: readonly PlaybackTimingSegment[];
   readonly credits: readonly PlaybackTimingSegment[];
   readonly preview: readonly PlaybackTimingSegment[];
+  /** YouTube SponsorBlock skip spans; kept apart from `credits` so outro never marks completion. */
+  readonly sponsor?: readonly PlaybackTimingSegment[];
+  /** Creator chapter markers (e.g. YouTube chapters) for player chapter navigation. */
+  readonly chapters?: readonly PlaybackChapter[];
 }
 
 // Metadata for UI display

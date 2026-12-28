@@ -9,9 +9,12 @@ import {
   type EpisodeMapRow,
   type SeenEpisode,
 } from "@/domain/media/episode-map";
+import { markOfEpisode, type EpisodeMarks } from "@/domain/media/episode-marks";
 import { fetchEpisodes, type EpisodeInfo } from "@/tmdb";
+import type { EpisodeMark } from "@kunai/types";
 import { useEffect, useMemo, useState } from "react";
 
+import type { DetailsSheetLocalContext } from "../browse-shell-props";
 import type { DetailsSheetModel } from "../details-sheet.model";
 import { labelColumns, visibleRows } from "./stage-episode-map";
 
@@ -27,6 +30,7 @@ export type EpisodeMap = {
   readonly selected: EpisodeAt | null;
   readonly pointed: EpisodeAt | null;
   readonly watched: (at: EpisodeAt) => boolean;
+  readonly mark: (at: EpisodeAt) => EpisodeMark | undefined;
   readonly about: (at: EpisodeAt) => EpisodeInfo | undefined;
   readonly select: (at: EpisodeAt) => void;
   readonly point: (at: EpisodeAt | null) => void;
@@ -56,11 +60,13 @@ function spansOf(page: EpisodeMapPage) {
 export type EpisodeMapPage = {
   readonly titleId: string;
   /** The catalog id with names and ratings per episode, when there is one. */
-  readonly tmdbId?: string;
+  readonly tmdbId: string | undefined;
   /** Numbered from 1 to the end without seasons, the way anime sources do it. */
   readonly oneRun: boolean;
   readonly sheet: DetailsSheetModel;
   readonly seen?: readonly SeenEpisode[];
+  readonly marksFor?: DetailsSheetLocalContext["marksFor"];
+  readonly marks?: EpisodeMarks | null;
 };
 
 export function useEpisodeMap(
@@ -138,6 +144,7 @@ export function useEpisodeMap(
     selected: shown.selected,
     pointed: shown.pointed,
     watched: (at) => done.has(`${at.season}:${at.episode}`),
+    mark: (at) => markOfEpisode(page?.marks, at),
     about: (at) => loaded.get(at.season)?.find(({ number }) => number === at.episode),
     select: (selected) => change({ selected }),
     point: (pointed) => change({ pointed }),

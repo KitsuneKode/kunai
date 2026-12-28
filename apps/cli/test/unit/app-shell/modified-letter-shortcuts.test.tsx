@@ -43,6 +43,7 @@ describe("unmodified letter shortcuts ignore Ctrl and Meta", () => {
     let backs = 0;
     const handle = render(
       <ShareQrShell
+        copied
         title="Dune"
         url="https://example.com/share/dune"
         shortCode="dune"

@@ -1,6 +1,7 @@
 // Up Next: what plays, in the order it plays
 
 import type { Container } from "@/container";
+import { episodeMarkWord } from "@/domain/media/episode-marks";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
 import { normalizeMediaKind } from "@/domain/media/media-presentation";
 import { isQueuedEpisode } from "@/domain/playback/resolve-next-up";
@@ -85,6 +86,7 @@ export function runningSeries(
     titleId: title.id,
     title: title.name,
     part: episodeNavigation.nextLabel,
+    note: episodeNavigation.skipNote ?? episodeMarkWord(episodeNavigation.nextMark),
     mediaKind: title.isAnime || state.mode === "anime" ? "anime" : "series",
   };
 }
@@ -301,7 +303,12 @@ export function UpNextList({
               title: item.series.title,
               part: item.series.part,
               kind: kindLabel(item.series.mediaKind),
-              facts: playing ? "You are watching this" : "You were watching this",
+              facts: [
+                playing ? "You are watching this" : "You were watching this",
+                item.series.note,
+              ]
+                .filter(Boolean)
+                .join(", "),
               art: {
                 titleId: item.series.titleId,
                 titleType: "series",

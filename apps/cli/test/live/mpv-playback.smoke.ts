@@ -12,6 +12,9 @@
  * headless mpv (`--vo=null --ao=null --frames=30`), 20s deadline. Prints one
  * redacted JSON line: no stream URLs, cookies, or /tmp paths.
  */
+import { isTerminalHlsHttpStatus } from "@/services/playback/hls-manifest-materializer";
+import { materializePlaybackMediaForPlayback } from "@/services/playback/playback-media-materializer";
+
 import { MPV_PLAYBACK_FIXTURES as FIXTURES } from "./mpv-playback-fixtures";
 import {
   buildMpvPlaybackRequest,
@@ -102,7 +105,9 @@ const language =
     ? container.config.animeLanguageProfile
     : fixture.mode === "youtube"
       ? container.config.youtubeLanguageProfile
-      : container.config.seriesLanguageProfile;
+      : fixture.title.type === "movie"
+        ? container.config.movieLanguageProfile
+        : container.config.seriesLanguageProfile;
 let resolveError: Error | null = null;
 const resolved = await resolveProviderSmokeStream({
   container,
@@ -147,14 +152,47 @@ if (!stream?.url) {
 }
 
 if (require4k && !stream.ytdlFormat) throw new Error("No YouTube 4K format resolved");
+// Use the same bounded HLS preparation as PlayerServiceImpl. Sending mpv
+// a raw master instead can make it open every language and quality first.
+const beforePrepare = Date.now();
+let refused = false;
+const media =
+  fixture.mode === "youtube"
+    ? { stream, kind: "none", cleanup: async () => {} }
+    : await materializePlaybackMediaForPlayback(
+        stream,
+        (reason, _detail, status) => {
+          if (
+            reason === "blocked-target" ||
+            (reason === "http-error" && isTerminalHlsHttpStatus(status))
+          )
+            refused = true;
+        },
+        undefined,
+        { audio: language.audio, quality: language.quality },
+      );
+const prepareDurationMs = Date.now() - beforePrepare;
+if (refused) {
+  await media.cleanup();
+  console.log(
+    JSON.stringify({
+      ...base,
+      ok: false,
+      prepareDurationMs,
+      error: "Playlist refused before playback",
+      isolatedProfile: true,
+    }),
+  );
+  process.exit(1);
+}
 const request = {
-  url: stream.url,
-  headers: stream.headers,
+  url: media.stream.url,
+  headers: media.stream.headers,
   frames,
   youtube4kFormat: require4k ? stream.ytdlFormat : undefined,
   timeoutMs: require4k ? 60_000 : undefined,
 };
-const mpv = await verifyStreamPlaysInMpv(request);
+const mpv = await verifyStreamPlaysInMpv(request).finally(media.cleanup);
 const { reportArgs } = buildMpvPlaybackRequest(request);
 // Decoded frames prove a video, not the right one. MoanaTV passed on a
 // fifteen second notice.
@@ -174,6 +212,7 @@ console.log(
       ? { error: `Sent a ${Math.round(mediaSeconds ?? 0)} s clip, not the title` }
       : null),
     mpv,
+    prepareDurationMs,
     requiredFrameSize: require4k ? "3840x2160" : undefined,
     mpvArgs: reportArgs,
     mpvUrlHost: base.streamHost,

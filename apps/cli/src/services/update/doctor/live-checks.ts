@@ -119,11 +119,15 @@ async function checkLane(
   };
 }
 
+export const OFFLINE_CHECKS: readonly LiveCheck[] = AREAS.map((area) => ({
+  area,
+  state: "skipped",
+  detail: "Offline mode is on",
+}));
+
 /** Whether titles can be found and played right now. Writes nothing. */
 export async function runLiveChecks(deps: LiveCheckDependencies): Promise<readonly LiveCheck[]> {
-  if (deps.config.offlineMode) {
-    return AREAS.map((area) => ({ area, state: "skipped", detail: "Offline mode is on" }));
-  }
+  if (deps.config.offlineMode) return OFFLINE_CHECKS;
   const checks = await Promise.all([
     checkCatalogs(deps),
     checkLane(deps, "series", "Film sources"),

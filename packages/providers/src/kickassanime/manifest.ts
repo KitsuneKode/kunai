@@ -50,6 +50,10 @@ export const kickassanimeManifest = defineProviderManifest({
   relayProfile: {
     upstreamHosts: ["kaa.al", "kaa.lt", "kickass-anime.ro", "krussdomi.com"],
   },
+});
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const kickassanimeDocumentation = {
   notes: [
     "2026-09-11: added as a second anime source independent of Miruro, and the only one that ships subtitles as separate tracks rather than burned in.",
     "Catalog is a plain JSON API: POST /api/fsearch {query, page}; GET /api/show/<slug>/episodes?ep=<page>&lang=<locale>; GET /api/show/<slug>/episode/ep-<n>-<epSlug> -> servers. Locales: ja-JP is sub, en-US is dub; dub coverage is often partial (Naruto: 2 of 220).",
@@ -61,4 +65,4 @@ export const kickassanimeManifest = defineProviderManifest({
     "Only the HLS lanes are used: the servers list rotated VidStreaming to CatStream on the same cat-player page (2026-10-04), and both names stay playable. BirdStream serves DASH with many subtitle languages, but its manifest answered 404 for the title tested; the doubled slash in its URL (https:////bl.krussdomi.com) is normalized if it is ever enabled. CatStream's manifest now arrives protocol-relative (//bl.krussdomi.com/…), pinned to https by the same normalizer.",
     "The domain rotates (kaa.to -> kaa.mx -> kickass-anime.ro -> kaa.lt). kickass-anime.ro still 301s to the current one and is asked when kaa.lt stops answering at connection level. Its redirect is read by hand (redirect: manual) and accepted only for an https `kaa.<tld>` / `kickass-anime.<tld>` host: an old alias can lapse and be bought, and following it blindly would hand the new owner the API base and every stream URL behind it.",
   ],
-});
+} as const;

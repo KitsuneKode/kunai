@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import type { ClientRequest } from "node:http";
+import { Agent } from "node:https";
 import { Readable, Writable } from "node:stream";
 
 import { RelayValidationError } from "../src/forward-headers";
@@ -686,4 +687,23 @@ test("an address that never finishes connecting gives way to the next one", asyn
   const response = await transport("https://upstream.example.test/");
   expect(await response.text()).toBe("ok");
   expect(attempts).toEqual(["93.184.216.34", "93.184.216.35"]);
+});
+
+test("keeps connections open for reads only", async () => {
+  const agents: RelayNodeRequestOptions["agent"][] = [];
+  const agent = new Agent({ keepAlive: true });
+  const transport = createPinnedRelayTransport({
+    resolveAddresses: async () => [publicAddress],
+    request: inspectRequest((options) => {
+      agents.push(options.agent);
+    }),
+    maxRequestBodyBytes: 1024,
+    maxResponseBodyBytes: 1024,
+    agent,
+  });
+  await transport("https://api.example.com/x");
+  await transport("https://api.example.com/x", { method: "POST", body: "q" });
+  await transport("http://api.example.com/x");
+  expect(agents).toEqual([agent, false, false]);
+  agent.destroy();
 });

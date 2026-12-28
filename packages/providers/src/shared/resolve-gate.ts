@@ -1,9 +1,14 @@
-import type { ProviderRuntimeContext, StreamCandidate } from "@kunai/types";
+import {
+  httpStatusToResolveErrorCode,
+  type ProviderRuntimeContext,
+  type StreamCandidate,
+} from "@kunai/types";
 
+import { takePlaylist } from "./playlists-just-read";
+import { streamUrlHost } from "./refusal-classification";
 import { runStreamHealthCheck, STREAM_HEALTH_DEFAULTS } from "./stream-health";
 import {
   isStreamReachableForResolve,
-  streamUrlHost,
   type StreamReachabilityProbeResult,
 } from "./stream-reachability";
 
@@ -39,6 +44,14 @@ export function resolveGateBudgetMs(
   return Math.max(1, Math.min(preferredMs, affordable));
 }
 
+/** A refused media request is different from an empty catalog. */
+export function mediaRefusalCode(probe?: StreamReachabilityProbeResult) {
+  const status = probe?.status === "unreachable" ? probe.httpStatus : undefined;
+  if (status === 401 || status === 403 || status === 429)
+    return httpStatusToResolveErrorCode(status);
+  return "not-found";
+}
+
 export type CandidateStreamVerdict =
   | { readonly accepted: true; readonly verified: boolean }
   | {
@@ -61,7 +74,7 @@ export type CandidateStreamVerdict =
  * timeout, a non-definitive error, or a skipped probe is not evidence of a
  * dead stream — treating it as one trades a working source for a slow link,
  * and playback preflight still runs before mpv receives the handoff.
- * `requireDirectMedia` is the exception: there only positive direct-media
+ * `requireVerifiedMedia` is the exception: there only positive media
  * evidence accepts, because inconclusive answers are exactly what a rotating
  * or challenged addon endpoint looks like.
  */
@@ -70,14 +83,15 @@ export async function verifyCandidateStream({
   context,
   signal,
   timeoutMs = STREAM_HEALTH_DEFAULTS.resolveGateTimeoutMs,
-  requireDirectMedia,
+  requireVerifiedMedia,
 }: {
-  readonly stream: Pick<StreamCandidate, "url" | "headers">;
+  readonly stream: Pick<StreamCandidate, "url" | "headers"> &
+    Partial<Pick<StreamCandidate, "protocol">>;
   readonly context: ProviderRuntimeContext;
   readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
-  /** Strict addon media proof: only positive direct-media evidence verifies. */
-  readonly requireDirectMedia?: boolean;
+  /** Strict addon media proof: only positive media evidence verifies. */
+  readonly requireVerifiedMedia?: boolean;
 }): Promise<CandidateStreamVerdict> {
   const url = stream.url?.trim();
   if (!url) return { accepted: false, reason: "candidate has no stream url" };
@@ -91,14 +105,16 @@ export async function verifyCandidateStream({
     // when metadata goes through DoH, so the probed and played requests agree.
     fetchImpl: (context.fetch?.probeFetch ?? context.fetch?.fetch)?.bind(context.fetch),
     resolvesLocally: context.fetch?.resolvesLocally,
-    requireDirectMedia,
+    requireVerifiedMedia,
+    playlist: takePlaylist(context, url, stream.headers),
+    expectHls: stream.protocol === "hls",
     timeoutMs,
     signal: signal ?? context.signal,
   });
 
   const probe = health.probe;
   if (probe?.status === "reachable") return { accepted: true, verified: true };
-  if (!requireDirectMedia && (!probe || isStreamReachableForResolve(probe))) {
+  if (!requireVerifiedMedia && (!probe || isStreamReachableForResolve(probe))) {
     return { accepted: true, verified: false };
   }
   return {
@@ -107,6 +123,53 @@ export async function verifyCandidateStream({
       probe?.status === "unreachable" ? probe.reason : `stream probe ${probe?.status ?? "skipped"}`,
     ...(probe ? { probe } : null),
   };
+}
+
+/** Past this a stream still being checked gets the next one checked beside it. */
+const SLOW_CHECK_MS = 1_500;
+
+/**
+ * Checks streams in order of preference and hands back each verdict as it comes.
+ * The next check starts when one ends or takes long, so a slow first server no
+ * longer holds up a good second one. Leaving the loop stops whatever still runs.
+ */
+export async function* checkStreamsInTurn<TStream>(
+  nextStream: () => TStream | undefined,
+  check: (stream: TStream, signal: AbortSignal) => Promise<CandidateStreamVerdict>,
+  parentSignal: AbortSignal | undefined,
+  slowMs: number = SLOW_CHECK_MS,
+): AsyncGenerator<{ readonly stream: TStream; readonly verdict: CandidateStreamVerdict }> {
+  const stop = new AbortController();
+  const signal = parentSignal ? AbortSignal.any([parentSignal, stop.signal]) : stop.signal;
+  const running = new Set<
+    Promise<{ readonly stream: TStream; readonly verdict: CandidateStreamVerdict }>
+  >();
+  const slow = Symbol("slow");
+  try {
+    for (;;) {
+      const stream = nextStream();
+      if (stream !== undefined) {
+        const job = check(stream, signal).then((verdict) => ({ stream, verdict }));
+        running.add(job);
+        // Its outcome is read below; this only keeps a stopped one quiet.
+        job.then(undefined, () => undefined);
+      }
+      if (running.size === 0) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const patience = new Promise<typeof slow>((resolve) => {
+        if (stream !== undefined) timer = setTimeout(() => resolve(slow), slowMs);
+      });
+      const first = await Promise.race([
+        patience,
+        ...[...running].map((job) => job.then((done) => ({ job, done }))),
+      ]).finally(() => clearTimeout(timer));
+      if (first === slow) continue;
+      running.delete(first.job);
+      yield first.done;
+    }
+  } finally {
+    stop.abort();
+  }
 }
 
 export type VerifiedStreamSelection<TStream> =
@@ -124,6 +187,7 @@ export type VerifiedStreamSelection<TStream> =
   | {
       readonly accepted: false;
       readonly reason: string;
+      readonly probe?: StreamReachabilityProbeResult;
       /** Present on failure too, so a caller can tell whether prior proof is still usable. */
       readonly refusals: ReadonlySet<string>;
     };
@@ -160,27 +224,38 @@ export async function selectVerifiedStream<
   /**
    * Strict opt-in: only a positively verified probe accepts — an accepted but
    * unverified verdict (timeout, skipped, non-definitive refusal) rejects.
-   * This is deliberately not `requireDirectMedia`: that mode's URL denylist
-   * refuses HLS playlists outright, while this gate keeps the standard HLS
-   * probe, which already answers `reachable` only on positive segment evidence.
+   * Unlike `requireVerifiedMedia`, this keeps the standard provider probe
+   * without byte-level verification on direct files.
    */
   readonly requireVerifiedStream?: boolean;
 }): Promise<VerifiedStreamSelection<TStream>> {
   let firstReason: string | undefined;
+  let firstProbe: StreamReachabilityProbeResult | undefined;
   let probes = 0;
   const refusals = new Set<string>();
 
-  for (const stream of streams) {
-    if (isStreamRefused(stream, refusals)) continue;
-    if (maxProbes !== undefined && probes >= maxProbes) break;
+  const waiting = [...streams];
+  // Evidence against a host counts for every stream not yet started.
+  const nextStream = (): TStream | undefined => {
+    if (maxProbes !== undefined && probes >= maxProbes) return undefined;
+    const at = waiting.findIndex((stream) => !isStreamRefused(stream, refusals));
+    if (at === -1) return undefined;
     probes += 1;
-
-    const verdict = await verifyCandidateStream({
+    return waiting.splice(0, at + 1).at(-1);
+  };
+  const check = (stream: TStream, checkSignal: AbortSignal) =>
+    verifyCandidateStream({
       stream,
       context,
-      ...(signal === undefined ? null : { signal }),
+      signal: checkSignal,
       ...(timeoutMs === undefined ? null : { timeoutMs }),
     });
+
+  for await (const { stream, verdict } of checkStreamsInTurn(
+    nextStream,
+    check,
+    signal ?? context.signal,
+  )) {
     if (verdict.accepted) {
       if (!requireVerifiedStream || verdict.verified) {
         return { accepted: true, stream, verified: verdict.verified, refusals };
@@ -191,7 +266,10 @@ export async function selectVerifiedStream<
       continue;
     }
 
-    firstReason ??= verdict.reason;
+    if (firstReason === undefined) {
+      firstReason = verdict.reason;
+      firstProbe = verdict.probe;
+    }
     const probe = verdict.probe?.status === "unreachable" ? verdict.probe : undefined;
     if (probe?.refusalScope === "host") {
       // A playlist can fail on an absolute variant or segment host different
@@ -213,6 +291,7 @@ export async function selectVerifiedStream<
   return {
     accepted: false,
     reason: firstReason ?? "candidate has no stream url",
+    ...(firstProbe ? { probe: firstProbe } : null),
     refusals,
   };
 }

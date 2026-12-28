@@ -84,6 +84,8 @@ function buildTitleFromCatalogAnchor(ref: PlaybackTargetRef): TitleInfo {
     name: ref.title ?? id,
     externalIds,
     ...(ref.kind === "anime" ? { isAnime: true as const } : {}),
+    // A link that names an episode plays that one, whatever was watched last.
+    ...(buildEpisode(ref) ? { launchSource: "picked" as const } : {}),
   };
 }
 

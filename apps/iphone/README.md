@@ -16,6 +16,7 @@ the script can, so the script fetches for the page and keeps its files.
 | `src/page/kunai.ts`      | Puts Kunai together without the terminal, mpv or downloads                  |
 | `src/page/plain-file.ts` | Plays an MP4 or MKV whose site only answers Kunai, a piece at a time        |
 | `src/page/stand-ins/`    | `bun:sqlite`, `node:crypto` and `node:fs` as far as those parts need them   |
+| `src/signed-copy.ts`     | What the release workflow signs                                             |
 | `check.js`               | One minute on a real iPhone: which of these things its Safari really allows |
 
 It needs iOS 17.1 or newer. Older versions give a page no way to play video in pieces.
@@ -23,7 +24,7 @@ It needs iOS 17.1 or newer. Older versions give a page no way to play video in p
 ## Install
 
 [kunai.kitsunekode.in/phone](https://kunai.kitsunekode.in/phone) has a button for each
-step. It serves `src/host/Kunai.js` as a `.scriptable` file, which Scriptable adds.
+step. It serves the script as a `.scriptable` file, which Scriptable adds.
 
 Without the site: in Scriptable, tap `+`, paste this and tap the play button. It adds a script called
 Kunai and opens it.
@@ -42,8 +43,10 @@ c.writeString(
 Safari.open("scriptable:///run/Kunai");
 ```
 
-For an icon on the Home Screen, open the script's settings and choose Add to Home
-Screen. For what you were watching, add a Scriptable widget and pick Kunai as its script.
+For an icon on the Home Screen, open
+[kunai.kitsunekode.in/phone/open](https://kunai.kitsunekode.in/phone/open) in Safari and add that
+page. Do not use Add to Home Screen in the script's settings, or a Shortcut with Run Script: iOS
+stops a script that a Shortcut started, and then nothing plays. For what you were watching, add a Scriptable widget and pick Kunai as its script.
 
 ## Build and try
 
@@ -52,6 +55,16 @@ bun run --cwd apps/iphone page   # dist/page.html, Kunai.js, version.txt
 bun run --cwd apps/iphone test
 ```
 
-Phones take those three files from the `iphone-page` branch. A phone that finds
-another `version.txt` there fetches the rest when Kunai closes and uses it from the
-next start.
+Phones take their files from the `iphone-page` branch. When Kunai closes, the script reads
+`kunai.signed` there. If its number is higher than the one the phone has, it fetches
+`page.html` and `Kunai.js`, and uses them from the next start only when the release key signed
+them. `version.txt` is for scripts from before that check.
+
+The check is `src/host/signature.ts`. After a change to it, run `bun run signature`, which
+packs it into `signature.min.js`. It stands after the script in every copy.
+
+## Publish
+
+Run the `iPhone release` workflow on `main` and approve it. It builds the page, signs it
+with the release key and puts it on `iphone-page` with `kunai.signed`: the signature, a
+number that only goes up, and the SHA-256 of `page.html` and `Kunai.js`.

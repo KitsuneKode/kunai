@@ -1,12 +1,13 @@
 import type { StreamInfo } from "@/domain/types";
 import { materializeDeferredMediaDocument } from "@/services/playback/deferred-media-materializer";
 import {
-  checkStremioPlaybackPreflight,
   isStremioPlayback,
+  type checkStremioPlaybackPreflight,
 } from "@/services/playback/stream-health-check";
 
+import { prepareAddonStreamTarget } from "../addon-stream-relay";
 import type { PlayerOptions } from "../PlayerService";
-import { getSharedStreamGateway, type GatewaySession } from "../stream-gateway";
+import { getSharedStreamGateway, type GatewaySession, type StreamGateway } from "../stream-gateway";
 import { VlcLaunchError, type StreamAddress } from "./vlc-runtime";
 
 type GatewaySessionFactory = ReturnType<typeof getSharedStreamGateway>["registerSession"];
@@ -16,6 +17,10 @@ export async function prepareVlcTarget(
   stream: StreamInfo,
   options: Pick<PlayerOptions, "localPlaybackSource" | "abortSignal">,
   cleanups: Array<() => Promise<void> | void>,
+  deps?: {
+    readonly checkAddonPreflight?: typeof checkStremioPlaybackPreflight;
+    readonly openAddonGateway?: () => StreamGateway;
+  },
 ): Promise<{
   readonly url: string;
   readonly subtitle?: string;
@@ -26,12 +31,28 @@ export async function prepareVlcTarget(
   if (options.localPlaybackSource) {
     return subtitle ? { url: stream.url, subtitle } : { url: stream.url };
   }
-  // Addon streams get mpv's strict direct-media check before VLC sees them.
+  // Every addon stream (with or without headers) goes through a dedicated
+  // guarded loopback relay so VLC never receives an addon's own URL.
+  // `address` stays on the real upstream URL so `streamStillAnswers` rechecks
+  // through the guard.
   if (isStremioPlayback(stream)) {
-    const preflight = await checkStremioPlaybackPreflight(stream, options.abortSignal);
-    if (preflight.status !== "reachable") {
+    const prepared = await prepareAddonStreamTarget({
+      stream,
+      abortSignal: options.abortSignal,
+      relaySubtitles: subtitle ? [subtitle] : [],
+      checkPreflight: deps?.checkAddonPreflight,
+      openGateway: deps?.openAddonGateway,
+    });
+    if (!prepared.ok) {
+      if (prepared.aborted) throw new DOMException("playback aborted", "AbortError");
       throw new VlcLaunchError("unsupported-stream", "Addon stream failed playback preflight.");
     }
+    cleanups.push(() => prepared.target.stop());
+    return {
+      url: prepared.target.url,
+      subtitle: prepared.target.subtitle,
+      address: prepared.target.upstream,
+    };
   }
   let document: Parameters<GatewaySessionFactory>[0]["document"];
   if (stream.deferredLocator?.trim()) {

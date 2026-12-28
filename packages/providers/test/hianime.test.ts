@@ -598,26 +598,33 @@ describe("hianime module resolve", () => {
     expect(result.failures[0]).toMatchObject({ code: "not-found", retryable: false });
   });
 
-  test("flags a collapsed ladder in the trace", async () => {
-    clearHianimeCachesForTest();
-    const result = await hianimeProviderModule.resolve(
-      {
-        title: { id: "naruto-1335", kind: "anime", title: "Naruto" },
-        episode: { episode: 1 },
-        mediaKind: "anime",
-        intent: "play",
-        allowedRuntimes: ["direct-http"],
-      },
-      stubContext((url) => {
-        if (url.endsWith("master.m3u8")) return "this is not a playlist";
-        return happyRouter(url);
-      }),
-    );
-    expect(result.status).toBe("resolved");
-    if (result.status !== "resolved") throw new Error("expected resolved");
-    expect(result.streams.map((stream) => stream.qualityLabel)).toEqual(["auto"]);
-    expect(result.trace.events?.map((event) => event.type)).toContain("ladder:fallback");
-  });
+  test.each([
+    ["media playlist", "#EXTM3U\n#EXTINF:5,\nseg.ts\n", "resolved"],
+    ["error page", "this is not a playlist", "exhausted"],
+  ] as const)(
+    "a collapsed ladder with a %s is checked before playback",
+    async (_, body, expected) => {
+      clearHianimeCachesForTest();
+      const result = await hianimeProviderModule.resolve(
+        {
+          title: { id: "naruto-1335", kind: "anime", title: "Naruto" },
+          episode: { episode: 1 },
+          mediaKind: "anime",
+          intent: "play",
+          allowedRuntimes: ["direct-http"],
+        },
+        stubContext((url) => {
+          if (url.endsWith("master.m3u8")) return body;
+          if (url.endsWith("seg.ts")) return new Response(new Uint8Array(2048));
+          return happyRouter(url);
+        }),
+      );
+      expect(result.status).toBe(expected);
+      if (result.status !== "resolved") return;
+      expect(result.streams.map((stream) => stream.qualityLabel)).toEqual(["auto"]);
+      expect(result.trace.events?.map((event) => event.type)).toContain("ladder:fallback");
+    },
+  );
 
   test("fails closed on unknown episodes and stale episode identities", async () => {
     clearHianimeCachesForTest();

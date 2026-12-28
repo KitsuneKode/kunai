@@ -13,6 +13,8 @@ export type RunningSeries = {
   readonly title: string;
   /** "S1 E6". */
   readonly part: string | undefined;
+  /** What Next goes past, or that the next episode is filler itself. */
+  readonly note?: string;
   readonly mediaKind: string;
 };
 

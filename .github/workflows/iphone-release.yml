@@ -1,0 +1,84 @@
+name: iPhone release
+
+# Publishes Kunai for the iPhone. Phones fetch these files from the iphone-page branch, so
+# the signature is what counts there: writing to that branch is not enough to change a phone.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: iphone-release
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  # Automated builds must never create analytics identities.
+  DO_NOT_TRACK: "1"
+
+jobs:
+  build:
+    name: Build the page
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-bun-monorepo
+        with:
+          turbo-cache-prefix: iphone-release
+          skip-turbo-cache: "true"
+      - run: bun run --cwd apps/iphone test
+      - run: bun run --cwd apps/iphone page
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # actions/upload-artifact@v7
+        with:
+          name: iphone-page
+          path: apps/iphone/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Sign and publish the page
+    needs: build
+    # The key is only ever used on what was reviewed and merged.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds the signing key, and waits for the owner's approval.
+    environment: release-production
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
+        with:
+          persist-credentials: false
+      # No dependencies are installed here: nothing but this repository's code sees the key.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # actions/download-artifact@v8
+        with:
+          name: iphone-page
+          path: apps/iphone/dist
+      - name: Sign the page
+        env:
+          KUNAI_CHECKSUM_SIGNING_KEY: ${{ secrets.KUNAI_CHECKSUM_SIGNING_KEY }}
+        run: bun apps/iphone/scripts/sign.ts
+      - name: Put it where phones look
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          target="$RUNNER_TEMP/iphone-page"
+          gh auth setup-git
+          git clone --quiet --depth 1 --branch iphone-page \
+            "https://github.com/$GITHUB_REPOSITORY.git" "$target"
+          cp apps/iphone/dist/{Kunai.js,page.html,version.txt,kunai.signed} "$target/"
+          cd "$target"
+          git add Kunai.js page.html version.txt kunai.signed
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Kunai for iPhone from ${GITHUB_SHA::9}"
+          git push --quiet origin HEAD:iphone-page

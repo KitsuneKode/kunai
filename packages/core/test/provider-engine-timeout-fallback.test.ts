@@ -140,6 +140,45 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+test.each(["blocked", "rate-limited"] as const)(
+  "a %s source yields to an untried fallback before retrying",
+  async (code) => {
+    const base = instantModule("refused");
+    const refused: CoreProviderModule = {
+      ...base,
+      async resolve(input, context) {
+        const result = await base.resolve(input, context);
+        return {
+          ...result,
+          status: "exhausted",
+          streams: [],
+          selectedStreamId: undefined,
+          failures: [
+            {
+              providerId: "refused",
+              code,
+              retryable: true,
+              at: context.now(),
+              message: "upstream refused playback",
+            },
+          ],
+        };
+      },
+    };
+    for (const hedgeDelayMs of [0, 100]) {
+      const events: ProviderEngineEvent[] = [];
+      const engine = engineWith([refused, instantModule("backup")], { hedgeDelayMs });
+      const { value } = await runWithFakeTime(
+        engine.resolveWithFallback(INPUT, ["refused", "backup"], undefined, (event) =>
+          events.push(event),
+        ),
+      );
+      expect(value.providerId).toBe("backup");
+      expect(attemptsStarted(events, "refused")).toBe(1);
+    }
+  },
+);
+
 test("sequential fallback moves on after a timeout instead of retrying the hung provider", async () => {
   const events: ProviderEngineEvent[] = [];
   const engine = engineWith([hungModule("hung"), instantModule("backup")]);

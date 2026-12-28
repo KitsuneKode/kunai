@@ -1,3 +1,5 @@
+import type { ProviderEpisodeOption } from "./episode-option";
+
 export type MediaKind = "movie" | "series" | "anime" | "video";
 
 export type ProviderLane = "anime" | "series" | "youtube";
@@ -7,7 +9,11 @@ export type YouTubeLiveStatus = "none" | "live" | "upcoming" | "post_live";
 /** The user-visible YouTube result kind; collections are not playable videos. */
 export type YouTubeResultKind = "video" | "short" | "playlist" | "channel";
 
+import type { ProviderHealthDelta } from "./provider-health";
+
+export type * from "./episode-option";
 export type * from "./provider-cycle";
+export type * from "./provider-health";
 export * from "./provider-http-error";
 export type * from "./release-new-season";
 export * from "./share";
@@ -471,27 +477,6 @@ export interface ResolveTrace {
   readonly failures: readonly ProviderFailure[];
 }
 
-export interface ProviderHealth {
-  readonly providerId: ProviderId;
-  readonly status: "healthy" | "degraded" | "down" | "unknown";
-  readonly checkedAt: string;
-  readonly medianResolveMs?: number;
-  readonly recentResolveMsSamples?: readonly number[];
-  readonly recentFailureRate?: number;
-  /** Outcomes backing `recentFailureRate`; consumers gate on sample depth before acting. */
-  readonly observations?: number;
-  readonly consecutiveFailures?: number;
-  readonly subtitleSuccessRate?: number;
-  readonly streamSurvivalRate?: number;
-}
-
-export interface ProviderHealthDelta {
-  readonly providerId: ProviderId;
-  readonly outcome: "success" | "failure" | "timeout" | "blocked" | "stalled";
-  readonly resolveMs?: number;
-  readonly at: string;
-}
-
 export type EndpointFailureClass = "route-dead" | "server-error" | "transient";
 
 export interface EndpointHealthFailureInfo {
@@ -805,19 +790,6 @@ export interface ProviderEpisodeListInput {
   readonly title: TitleIdentity;
   readonly preferredAudioLanguage?: string;
   readonly preferredSubtitleLanguage?: string;
-}
-
-export interface ProviderEpisodeOption {
-  readonly index: number;
-  readonly label: string;
-  readonly providerEpisodeIdentity?: ProviderEpisodeIdentity;
-  /** Canonical episode title when the provider catalog supplies one (separate from display label). */
-  readonly name?: string;
-  readonly detail?: string;
-  readonly totalEpisodeCount?: number;
-  readonly externalIds?: ProviderExternalIds;
-  readonly release?: ProviderReleaseInfo;
-  readonly artwork?: ProviderArtworkInfo;
 }
 
 export interface ProviderResolveResult extends ProviderSourceInventory {

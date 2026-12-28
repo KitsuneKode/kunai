@@ -1,0 +1,40 @@
+{
+  "ok": {
+    "server": "flixcloud",
+    "provider": "example-upstream",
+    "sources": [
+      {
+        "url": "/api/koi/proxy/m3u8?url=https%3A%2F%2Fmedia.example.test%2Fshow%2Fmaster.m3u8",
+        "quality": "auto"
+      },
+      {
+        "url": "https://embed.example.test/e/demo?v=1",
+        "type": "iframe",
+        "quality": "auto"
+      }
+    ],
+    "subtitles": [
+      {
+        "url": "https://subs.example.test/show/show_eng_4.ass",
+        "lang": "English (Signs & Songs)"
+      },
+      {
+        "url": "https://subs.example.test/show/show_eng_3.ass",
+        "lang": "English (Full Subtitles [Demo])"
+      },
+      {
+        "url": "https://subs.example.test/show/show.srt",
+        "lang": "English (Dubtitle(AI))"
+      },
+      {
+        "url": "https://subs.example.test/show/show_spa_8.ass",
+        "lang": "Spanish (Full)"
+      }
+    ]
+  },
+  "empty": {
+    "server": "flixcloud",
+    "sources": [],
+    "subtitles": []
+  }
+}

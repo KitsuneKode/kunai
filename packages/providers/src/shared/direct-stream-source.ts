@@ -14,7 +14,7 @@ import type {
 
 import { ProviderHttpError } from "../runtime/fetch";
 import { resolveTmdbCatalogId } from "./catalog-id";
-import { verifyCandidateStream } from "./resolve-gate";
+import { checkStreamsInTurn, verifyCandidateStream } from "./resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "./resolve-helpers";
 import { hasResolvableSeriesCoordinates } from "./series-coordinates";
 import {
@@ -192,23 +192,25 @@ export async function resolveDirectStreamSource(
       let gateFailure: ProviderFailure | undefined;
       let cancelled = false;
 
-      for (const candidate of streams.slice(0, RESOLVE_GATE_MAX_PROBES)) {
+      const waiting = streams.slice(0, RESOLVE_GATE_MAX_PROBES).filter(({ url }) => url);
+      const verdicts = checkStreamsInTurn(
         // A cancelled resolve must not keep spending probes, and must not be
         // recorded as a stream failure — the caller went away, the CDN is fine.
-        if (context.signal?.aborted) {
-          cancelled = true;
-          break;
-        }
-        if (!candidate.url) continue;
+        () => (context.signal?.aborted ? undefined : waiting.shift()),
+        (stream, signal) =>
+          verifyCandidateStream({
+            stream,
+            context,
+            signal,
+            ...(options.resolveGateTimeoutMs === undefined
+              ? null
+              : { timeoutMs: options.resolveGateTimeoutMs }),
+          }),
+        context.signal,
+      );
+      if (context.signal?.aborted) cancelled = true;
 
-        const verdict = await verifyCandidateStream({
-          stream: candidate,
-          context,
-          ...(options.resolveGateTimeoutMs === undefined
-            ? null
-            : { timeoutMs: options.resolveGateTimeoutMs }),
-        });
-
+      for await (const { stream: candidate, verdict } of verdicts) {
         // The abort may have landed while this probe was in flight. Its result
         // is then meaningless — the caller is gone — so it must not become a
         // stream failure or a verified selection.

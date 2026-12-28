@@ -1,15 +1,13 @@
 ---
 status: current
-lastReviewed: "2026-12-18T05:40:56Z"
+lastReviewed: "2026-12-26T12:15:00Z"
 ---
 
 # Stremio addons
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
-Stremio addons are experimental and off by default. Kunai ships none. Enable them in Settings → Sources → Experimental: Stremio addons or run kunai addons enable.
-
-> Stremio addons are third-party servers you choose. Kunai checks each addon stream, but mpv opens its own connection. A hostile addon server could answer mpv differently and reach a device on your network. Older FFmpeg versions may follow redirects. Downloads and Android handoff do not use addons.
+Stremio addons are experimental and off by default. Kunai ships none. Enable them in Settings → Sources → Experimental: Stremio addons or run `kunai addons enable`.
 
 Only install addons you trust.
 
@@ -28,71 +26,72 @@ An addon is an HTTPS server that answers two JSON requests. Nothing it sends is
 executed, and every field Kunai reads is schema-checked first
 (`packages/providers/src/stremio-addon/protocol.ts`).
 
-| Rule                    | Where it is enforced                                                                   |
-| ----------------------- | -------------------------------------------------------------------------------------- |
-| HTTPS, public host only | `parseStremioAddonUrl` on entry and on every load; redirects re-checked in `client.ts` |
-| Bounded responses       | `STREMIO_ADDON_LIMITS`: manifest 512 KiB, stream list 2 MiB, 200 streams read          |
-| Bounded time            | `STREMIO_ADDON_TIMEOUTS`, inside the shared per-attempt budget                         |
-| Direct links only       | `classifyAddonStreams` keeps public http(s) URLs and counts everything else by reason  |
-| Probed before success   | `verifyCandidateStream`, with the stream's own request headers                         |
-| Never relayed           | the manifest declares `relaySafe: false` and has no relay profile                      |
+| Rule                    | Where it is enforced                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| HTTPS, public host only | `parsePastedStremioAddonUrl` / `parseStremioAddonUrl` on entry and load; hops in `client.ts` |
+| Bounded responses       | `STREMIO_ADDON_LIMITS`: manifest 512 KiB, stream list 2 MiB, 200 streams read                |
+| Bounded time            | `STREMIO_ADDON_TIMEOUTS`, inside the shared per-attempt budget                               |
+| HTTP(S) media only      | `classifyAddonStreams` keeps public http(s) URLs, rejects DASH, and counts skipped kinds     |
+| Probed before success   | `verifyCandidateStream` (`requireVerifiedMedia`), with the stream's own request headers      |
+| Never metadata-relayed  | the manifest declares `relaySafe: false` and has no relay profile                            |
 
-Torrents (`infoHash`), YouTube ids, external pages, non-http schemes and
-private-address URLs are not playable. They are counted in a `source:skipped`
-trace event and named in the failure message, never dropped without a trace.
+Torrents (`infoHash`), YouTube ids, external pages, DASH manifests (`.mpd`),
+non-http schemes and private-address URLs are not playable. They are counted in
+a `source:skipped` trace event and named in the failure message, never dropped
+without a trace.
 
-## What an addon stream may be (experimental)
+## What an addon stream may be and how it plays
 
-In this experimental release, an addon stream is playable only when it is one self-contained
-direct media file: MP4-family (`ftyp`) or Matroska/WebM (`EBML`). HLS, DASH
-and every other playlist form are refused — a `.m3u8`/`.mpd` URL before any
-request is made, and playlist-shaped bodies (extensionless included) after one
-bounded read. Redirects are never followed: a redirecting answer is a refusal.
+An addon stream is playable when it proves either:
 
-The check is `requireDirectMedia` in `stream-reachability.ts`: one guarded GET
-asking for `bytes=0-4095` with the stream's own request headers and the normal
-DNS pinning, then positive identification of the file signature. It runs at
-the resolve gate (only verified files enter the inventory), again immediately
-before the first mpv spawn, before every persistent-session `loadfile`, and
-before an in-process reconnect reload. A fresh resolve attestation never skips
-the strict preflight, because the attestation covers the probed URL at resolve
-time, not this moment's answer. Supplied `Range`/`If-Range` request headers
-refuse the candidate rather than being overridden. A partial response must
-provide a valid Content-Range starting at byte zero, match the bytes actually
-received, and agree with Content-Length when supplied. An EBML header must
-carry a WebM or Matroska DocType; a complete MP4-family response must contain
-a recognized top-level box after ftyp and no truncated boxes.
+- a direct or guarded-redirecting video file: MP4-family (`ftyp`) or
+  Matroska/WebM (`EBML`), or
+- a verified HLS playlist (`#EXTM3U`) whose variant/media playlists, keys/maps,
+  and first real segment pass public-target guards and carry positive media
+  bytes (TS sync, fMP4, or ISO box evidence).
 
-Kunai applies the same restrictions to an addon's first file, each IPC
-replacement and each reconnect. It sets `stream-lavf-o=max_redirects=0`,
-`load-unsafe-playlists=no` and `tls-verify=yes` for that file. Persistent
-sessions also set `ytdl=no` per addon file. One-shot addon launches disable
-yt-dlp for the process.
+DASH (`.mpd`, `application/dash+xml`, `<MPD`) is refused with a clear reason.
+Timeouts and indeterminate responses stay refusals.
 
-Only FFmpeg consumes the lavf redirect limit. Kunai sets `curl-enabled=no`
-for the addon file even when the build defaults curl to off, since a user
-configuration can turn it on. Kunai omits that flag when the options list
-shows a build without curl. If the probe fails, Kunai still requests the
-flag and an older mpv may reject it. Ordinary files keep the user's backend
-selection. FFmpeg's HTTP protocol supports `max_redirects` in 8.1+ and the
-7.1.4 backport. Older versions can still follow redirects.
+The check is `requireVerifiedMedia` in `packages/providers/src/shared/stream-reachability.ts`
+(with container/playlist evidence helpers in `verified-media-evidence.ts`). It
+follows up to 3 redirects hop by hop through `fetchProbeTarget` (public hosts +
+DNS pinning on every hop, stripping sensitive headers across origins), and runs
+both at the resolve gate and immediately before playback handoff (first mpv
+spawn, persistent `loadfile`, in-process reconnect, and VLC launch). A fresh
+resolve attestation never skips the strict preflight.
 
-The initial persistent file's request headers are file-local, like each IPC
-replacement. mpv restores its baseline when the file ends. Addon streams are
-desktop-mpv-only in this experimental release: Android handoff refuses before launching a
-player or opening a gateway. Offline downloads refuse addon provenance,
-including a fallback, and ignore cached URLs with no recorded producer.
+Every desktop addon stream (direct files, redirecting files, and HLS playlists)
+for both `mpv` and VLC routes through Kunai's loopback `StreamGateway`
+(`apps/cli/src/infra/player/stream-gateway.ts`) via `prepareAddonStreamTarget`
+and `AddonRelaySlot` (`apps/cli/src/infra/player/addon-stream-relay.ts`):
 
-Residuals: the probe's request pins the checked address, but mpv resolves the
-original hostname again for its own connection. On supported builds there is
-no portable per-request way to pass the vetted address to mpv while keeping
-the original HTTP Host, TLS SNI and certificate checks. An mpv built against
-an FFmpeg without `max_redirects` can still follow a redirect at the lavf
-layer; the media response can also change between probe and playback. A
-user-configured proxy environment or third-party mpv scripts are outside
-Kunai's control. Kunai installs no proxy and no media relay for addons, and a
-passing preflight confirms the file answers — it is not end-to-end proof that
-mpv can decode and play it.
+- The gateway binds `127.0.0.1` on an ephemeral port with a 128-bit unguessable
+  token and `idleTimeout: 0`.
+- Every upstream request, redirect hop (max 3), rewritten HLS variant/segment,
+  key, and init map is fetched by Kunai through `fetchGuardedStreamTarget` with
+  DNS pinning and private-network refusal — the player never contacts remote
+  addon URLs directly, so mid-playback redirects or DNS rebinding to LAN or
+  loopback targets fail closed inside Kunai.
+- Progressive files and HLS segments stream incrementally without whole-segment
+  buffering, preserving HTTP `Range` / `206` seeking and multi-variant /
+  multi-audio HLS tracks.
+- Because the player only talks to `127.0.0.1`, obsolete mpv direct-confinement
+  flags (`stream-lavf-o=max_redirects=0`, `load-unsafe-playlists=no`,
+  `curl-enabled=no`, `tls-verify=yes`) are removed; `--ytdl=no` remains scoped
+  for loopback gateway URLs.
+- Each addon playback owns its own gateway slot; stopping, switching episodes,
+  or reconnecting tears down only the superseded gateway without clobbering a
+  live stream.
+
+Excluded paths remain refused:
+
+- **Downloads**: `PlaybackResolveWorkService` excludes addons on download
+  intent, and `DownloadService` rejects addon provenance at enqueue and after
+  resolve (`yt-dlp` does not run through `StreamGateway`).
+- **Android handoff**: `handoff-player-service.ts` refuses `stremio-` sources
+  before opening a gateway or launching an intent.
+- **Phone playback**: `phone-playback` sets `excludeStremioAddons: true`.
 
 ## Subtitles an addon offers
 
@@ -128,12 +127,14 @@ token, in the URL path. So:
   of the path.
 - Only the host is shown, logged, traced or put in an error. Client errors name
   the addon by host and strip any URL from transport messages.
-- `kunai addons list` and its JSON never print the URL. `add --stdin` keeps
-  it out of argv and shell history; prefer it for token-bearing URLs.
+- `kunai addons list`, `kunai addons add` capability summaries, Settings
+  confirmations, and JSON output never print the URL or gateway token.
+  `add --stdin` keeps it out of argv and shell history; prefer it for
+  token-bearing URLs.
 - The URL is stored in `config.json` as `stremioAddons[].url`. It is not in the
   credential vault.
 
-Configured URLs (with a path before manifest.json) may contain secrets in
+Configured URLs (with a path before `manifest.json`) may contain secrets in
 forms a scrubber cannot recognize. Kunai shows `addon @ host` for those
 installs and withholds arbitrary addon-supplied display text, including
 cached names and versions. Unconfigured addons may show sanitized names. The
@@ -142,25 +143,28 @@ and absolute URLs from addon text before interpretation.
 
 ## Lifecycle
 
-| Action                    | Takes effect                                                                                   |
-| ------------------------- | ---------------------------------------------------------------------------------------------- |
-| Enable                    | Next resolve for already-loaded addons; sessions started while off never loaded them — restart |
-| Disable                   | Next resolve, including in a running session; installed addons and the acknowledgement persist |
-| Add                       | Next start: the provider list is built once per run; a restart loads newly installed addons    |
-| Remove in the app         | Next resolve: each module re-reads the stored list (`isInstalled`)                             |
-| Remove via `kunai addons` | After restart for sessions that were already running                                           |
-| Reorder or switch         | Immediately, through `providerPriority` and `disabledProviders`                                |
+| Action                   | Takes effect                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| Enable / disable         | Next resolve in the running session (`syncStremioAddons`); installed list persists |
+| Add (Settings or CLI)    | Next resolve in the running session (`syncStremioAddons` + live `engine.modules`)  |
+| Remove (Settings or CLI) | Next resolve in the running session (`syncStremioAddons` + live `isInstalled`)     |
+| Reorder or switch        | Immediately, through `providerPriority` and `disabledProviders`                    |
+
+`ProviderEngine.registerModule` / `unregisterModule`, `ProviderRegistry.syncModules`,
+and `Container.syncStremioAddons` keep the live module set synchronized whenever
+Settings persists changes (`apply-settings-to-runtime.ts`) without restarting
+the app.
 
 A new addon is appended after the bundled providers, so it is a fallback until
 the user moves it. Removing one also removes its id from the default provider,
 the fallback order, the switches and per-title choices
 (`removeStremioAddonFromConfig`).
 
-Startup contacts no addon. The manifest is fetched on the first resolve and
-cached for 12 hours; the mapped IMDb id is cached for 30 days. The stream list
-is requested on every resolve. Recording a manifest display name only updates
-that entry in the current stored list; an entry another process removed is
-never re-added.
+Startup contacts no addon. The manifest is fetched on add (for inspection and
+confirmation) and on first resolve (cached for 12 hours); the mapped IMDb id is
+cached for 30 days. The stream list is requested on every resolve. Recording a
+manifest display name only updates that entry in the current stored list; an
+entry another process removed is never re-added.
 
 ## Entry points
 
@@ -171,33 +175,37 @@ never re-added.
   together. EOF or an empty answer refuses without recording consent;
   `disable` patches only the flag. While off, `add` refuses before reading
   stdin or contacting the addon, and `list`/`check` report the disabled status
-  without touching the network. `add` reads the
-  manifest first and refuses an address that is not an addon, needs
-  configuring, or cannot serve movie or series streams by IMDb id. With
-  `--stdin` the URL is read from standard input instead of argv, so a
-  token-bearing URL never reaches `ps` or shell history; the input is capped
-  and never echoed. The command rejects unsupported flags, including
-  `--dry-run`, before touching configuration. Manifest prefixes that match
-  only some IMDb IDs are accepted; the provider still checks each title
-  against the manifest.
-- Settings → Sources → Stremio addons, and the Experimental: Stremio addons
-  submenu beside it (`apps/cli/src/app-shell/settings/registry/addons.ts`).
-  Adding here does not contact the addon; an unconfigured addon's name is
-  recorded on first use.
+  without touching the network. `add` accepts `stremio://…`,
+  `https://…/manifest.json`, home URLs, and `/configure` links (via
+  `parsePastedStremioAddonUrl`), fetches the manifest, prints a one-line
+  capability summary (`inspectStremioAddonManifest`), and asks before keeping
+  in interactive terminals.
+- **Settings → Sources → Stremio addons** (`apps/cli/src/app-shell/settings/registry/addons.ts`),
+  with **Experimental: Stremio addons** beside it. Pasting any supported URL
+  runs `container.inspectStremioAddon`, shows the one-line manifest capability
+  summary, and asks **Keep source** / **Discard** (defaulting to **Discard**
+  when the addon has no streams or offers only torrents).
+- **Command palette `/add-source`** (`apps/cli/src/app-shell/workflows/provider-workflows.ts`)
+  and the **Add a source** (`a`) action on the film/series `no-stream` screen
+  (`apps/cli/src/app-shell/playback-failure-view.ts`), jumping straight to the
+  addon add row (or the opt-in toggle while addons are off).
 
 ## Code
 
-| Piece                                 | Path                                                       |
-| ------------------------------------- | ---------------------------------------------------------- |
-| Protocol schemas and limits           | `packages/providers/src/stremio-addon/protocol.ts`         |
-| URL rules, provider id, request paths | `packages/providers/src/stremio-addon/addon-url.ts`        |
-| Guarded HTTP client                   | `packages/providers/src/stremio-addon/client.ts`           |
-| Stream classification                 | `packages/providers/src/stremio-addon/streams.ts`          |
-| Provider module                       | `packages/providers/src/stremio-addon/module.ts`           |
-| Stored list helpers                   | `apps/cli/src/domain/provider/stremio-addons.ts`           |
-| Module factory, IMDb lookup           | `apps/cli/src/services/providers/stremio-addon-modules.ts` |
-| Registration                          | `apps/cli/src/container/bootstrap-providers.ts`            |
+| Piece                                   | Path                                                                                                           |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Protocol schemas, limits, inspection    | `packages/providers/src/stremio-addon/protocol.ts`                                                             |
+| URL rules, paste parser, provider id    | `packages/providers/src/stremio-addon/addon-url.ts`                                                            |
+| Guarded HTTP client                     | `packages/providers/src/stremio-addon/client.ts`                                                               |
+| Stream classification                   | `packages/providers/src/stremio-addon/streams.ts`                                                              |
+| Provider module                         | `packages/providers/src/stremio-addon/module.ts`                                                               |
+| Verified media & HLS probe evidence     | `packages/providers/src/shared/stream-reachability.ts`, `verified-media-evidence.ts`                           |
+| Loopback stream gateway & addon relay   | `apps/cli/src/infra/player/stream-gateway.ts`, `addon-stream-relay.ts`                                         |
+| Stored list helpers                     | `apps/cli/src/domain/provider/stremio-addons.ts`                                                               |
+| Module factory, IMDb lookup, inspection | `apps/cli/src/services/providers/stremio-addon-modules.ts`, `inspect-stremio-addon.ts`                         |
+| Live registration & sync                | `apps/cli/src/container/bootstrap-providers.ts`                                                                |
+| Settings & `/add-source` entry          | `apps/cli/src/app-shell/settings/registry/addons.ts`, `apps/cli/src/app-shell/workflows/provider-workflows.ts` |
 
 ## Downloads
 
-Downloads refuse addon streams: `DownloadService` rejects an addon provider id at enqueue (`DownloadEnqueueRejectedError` code `addon-source`) and again after resolve, so a fallback that lands on an addon is refused too. yt-dlp would fetch the URL with none of the playback confinement (direct-media check, pinned DNS, no redirects); lift this only when downloads share that guarded fetch.
+Downloads refuse addon streams: `DownloadService` rejects an addon provider id at enqueue (`DownloadEnqueueRejectedError` code `addon-source`) and again after resolve, so a fallback that lands on an addon is refused too. yt-dlp would fetch the URL outside `StreamGateway`; lift this only when downloads share that guarded fetch.

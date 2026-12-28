@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { DEFAULT_CONFIG } from "@kunai/config";
+import { PROVIDER_ROSTER } from "@kunai/providers/roster";
 
 import {
   buildReleaseProviderRouteCases,
@@ -260,16 +261,14 @@ describe("release provider signoff", () => {
 
 describe("release provider route derivation", () => {
   test("derives signoff providers from production defaults", () => {
-    const cases = buildReleaseProviderRouteCases(DEFAULT_CONFIG, [
-      "movy",
-      "anilight",
-      "anidb",
-      "youtube",
-    ]);
+    const cases = buildReleaseProviderRouteCases(
+      DEFAULT_CONFIG,
+      PROVIDER_ROSTER.map(({ id }) => id),
+    );
     expect(cases.map((route) => [route.lane, route.configuredProvider])).toEqual([
-      ["movie", "movy"],
-      ["series", "movy"],
-      ["anime", "anilight"],
+      ["movie", "vidrock"],
+      ["series", "vidrock"],
+      ["anime", "hianime"],
     ]);
   });
 

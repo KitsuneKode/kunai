@@ -25,7 +25,7 @@ import type {
 
 import { ProviderHttpError } from "../runtime/fetch";
 import { resolveTmdbCatalogId } from "../shared/catalog-id";
-import { expandHlsMasterInventory, isHlsDeadHostStatus } from "../shared/hls-ladder";
+import { inspectPlaybackPlaylist, isHlsDeadHostStatus } from "../shared/hls-ladder";
 import { requireEffectiveProviderHost } from "../shared/hotfix-runtime";
 import {
   cycleExhaustionFailure,
@@ -320,9 +320,7 @@ async function resolveMovyLaneCandidate({
         const expandSignal = parentSignal
           ? AbortSignal.any([parentSignal, expandTimeout])
           : expandTimeout;
-        const inventory = await expandHlsMasterInventory({
-          fetch: context.fetch?.fetch.bind(context.fetch) ?? fetch,
-          resolvesLocally: context.fetch?.resolvesLocally,
+        const inventory = await inspectPlaybackPlaylist(context, {
           masterUrl: source.url,
           headers: { referer: MOVY_REFERER, "user-agent": USER_AGENT },
           signal: expandSignal,

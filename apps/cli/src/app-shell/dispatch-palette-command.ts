@@ -1,5 +1,6 @@
 import { rememberFirstLane, setSessionLane, switchSessionMode } from "@/app/session/mode-switch";
 import type { Container } from "@/container";
+import { stremioAddonsEnabled } from "@/domain/provider/stremio-addons";
 import type { OverlayState } from "@/domain/session/SessionState";
 
 import { resolveHistorySelectionLaunch } from "./history-selection-launch";
@@ -26,6 +27,7 @@ export type PaletteCommandResult =
   | "stop-after-current"
   | "resume"
   | "next"
+  | "play-skipped"
   | "previous"
   | "next-season"
   | "replay"
@@ -101,6 +103,8 @@ export const PALETTE_WORKFLOW_ACTIONS: ReadonlySet<ShellAction> = new Set([
   "playlist-add",
   "queue-season",
   "sleep",
+  "together",
+  "leave-room",
   "mark-anime",
   "mark-series",
 ]);
@@ -239,6 +243,15 @@ export async function dispatchPaletteCommand(
   if (action === "history") return openRootHistorySelection(container, "history", workflows);
   if (action === "settings") {
     await workflows.openOverlay(container, { type: "settings" });
+    return "handled";
+  }
+  if (action === "add-source") {
+    await workflows.openOverlay(container, {
+      type: "settings",
+      initialSectionId: stremioAddonsEnabled(container.config.getRaw())
+        ? "stremioAddonAdd"
+        : "experimentalStremioAddons",
+    });
     return "handled";
   }
   if (action === "presence") {

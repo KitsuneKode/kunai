@@ -84,8 +84,7 @@ describe("Stremio addon settings", () => {
     expect(row(rows, "stremioAddonAdd", "text").summarize?.(DEFAULT_CONFIG)).toBe("none installed");
   });
 
-  test("the addons toggle tags the timing of the change it would make", () => {
-    // Off → on needs a restart to load addon modules; on → off is read at the next resolve.
+  test("the addons toggle applies on the next playback in both directions without a restart", () => {
     const off = row(
       addonSettingsRows(ctxFor(DEFAULT_CONFIG)),
       "experimentalStremioAddons",
@@ -97,7 +96,7 @@ describe("Stremio addon settings", () => {
       "submenu",
     );
 
-    expect(off.effectTiming).toBe("next-launch");
+    expect(off.effectTiming).toBe("next-playback");
     expect(on.effectTiming).toBe("next-playback");
   });
 
@@ -133,13 +132,18 @@ describe("Stremio addon settings", () => {
     expect(add.apply(ENABLED_CONFIG, "")).toBe(ENABLED_CONFIG);
   });
 
-  test("a bad URL or a duplicate is refused with a reason before anything is stored", () => {
+  test("accepts home and /configure URLs and refuses bad URLs or duplicates before storing", () => {
     const config = { ...ENABLED_CONFIG, stremioAddons: [{ url: B }] };
     const add = row(addonSettingsRows(ctxFor(config)), "stremioAddonAdd", "text");
 
     expect(add.validate("http://a.example.com/manifest.json")).toContain("https://");
-    expect(add.validate("https://a.example.com/")).toContain("/manifest.json");
-    expect(add.validate(B)).toBe("That addon is already installed.");
+    expect(add.validate("https://a.example.com/")).toBeNull();
+    expect(add.validate("https://a.example.com/configure/")).toBeNull();
+    expect(add.validate("stremio://a.example.com/")).toBeNull();
+    expect(add.validate(B)).toBe("That source is already installed.");
+    expect(add.validate("https://b.example.com/configure")).toBe(
+      "That source is already installed.",
+    );
   });
 
   test("each installed addon has a switch that removes it and puts it back", () => {
@@ -175,21 +179,10 @@ describe("Stremio addon settings", () => {
     expect(rows.some((candidate) => candidate.id === `stremioAddon:${idOf(B)}`)).toBe(true);
   });
 
-  test("an installed addon this session does not run yet is called out as waiting", () => {
+  test("no restart banner is shown because added sources take effect live", () => {
     const config = { ...ENABLED_CONFIG, stremioAddons: [{ url: B, name: "Beta" }] };
-
-    const waiting = addonSettingsRows(ctxFor(config));
-    const running = addonSettingsRows(
-      ctxFor(config, {
-        seriesProviderOptions: [
-          { value: "vidlink", label: "VidLink" },
-          { value: idOf(B), label: "Beta" },
-        ],
-      }),
-    );
-
-    expect(row(waiting, "stremioAddonsRestart", "status").detail).toContain("Beta");
-    expect(running.some((candidate) => candidate.id === "stremioAddonsRestart")).toBe(false);
+    const rows = addonSettingsRows(ctxFor(config));
+    expect(rows.some((candidate) => candidate.id === "stremioAddonsRestart")).toBe(false);
   });
 });
 
@@ -242,7 +235,7 @@ describe("experimental Stremio addons toggle", () => {
     // Off but already acknowledged (a past disable): guidance, not the warning.
     const disabled = submenu({ ...DEFAULT_CONFIG, stremioAddonsRiskAcknowledgedAt: ACK });
     expect(disabled.view.subtitle).not.toContain("third-party servers you choose");
-    expect(disabled.view.subtitle).toContain("Restart Kunai");
+    expect(disabled.view.subtitle).toContain("No restart needed");
 
     expect(submenu(ENABLED_CONFIG).view.subtitle).not.toContain("third-party servers you choose");
   });

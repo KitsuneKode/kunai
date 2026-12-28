@@ -8,6 +8,7 @@ import type { TitleDetail } from "@/domain/catalog/title-detail";
 import type { PostPlayState } from "@/domain/playback/post-play-state";
 import { formatTimestamp } from "@/services/continuation/history-progress";
 
+import { type EpisodeNotes, withSkippedKey } from "./episode-notes";
 import { formatRuntimeMinutes, minutesLeftLabel } from "./human-time";
 import { resolveKeybinding, resolvePostPlaybackBindingResult } from "./keybinding-runtime";
 import { resolvePostPlayContinueResult } from "./post-play-footer-actions";
@@ -84,6 +85,8 @@ export type PostPlayView = {
   readonly discoveryHeading: string;
   readonly discovery: readonly PostPlayDiscoveryCard[];
   readonly nextUpHero?: PostPlayNextUpHero;
+  /** What Next goes past because of the skip settings, and the key that plays it. */
+  readonly skipLine?: string;
   readonly celebration?: PostPlayCelebration;
 };
 
@@ -93,6 +96,7 @@ export type BuildPostPlayViewProps = {
   readonly title: string;
   readonly episodeLabel: string;
   readonly nextEpisodeLabel?: string;
+  readonly episodeNotes?: EpisodeNotes;
   /**
    * Head of the cross-title queue, if any. Surfaced as Up Next only when there is
    * no episode-chain next (series finished / movie), mirroring resolveNextUp's
@@ -149,8 +153,10 @@ function timeLeft(seconds: number): string {
   return minutesLeftLabel(seconds) ?? "Less than a minute left";
 }
 
-function buildUpNextMeta(titleDetail: TitleDetail | undefined, autoplayPaused = false): string {
+function buildUpNextMeta(props: BuildPostPlayViewProps): string {
+  const { titleDetail, autoplayPaused, episodeNotes } = props;
   return [
+    episodeNotes?.nextMark,
     formatRuntimeMinutes(titleDetail?.runtimeMinutes),
     autoplayPaused ? "autoplay off" : undefined,
   ]
@@ -163,12 +169,12 @@ function buildNextUpHero(
   props: BuildPostPlayViewProps,
   variant: "next-episode" | "next-season" | "queue-only",
 ): PostPlayNextUpHero | undefined {
-  const { nextEpisodeLabel, queueNextLabel, titleDetail, autoplayPaused } = props;
+  const { nextEpisodeLabel, queueNextLabel, autoplayPaused } = props;
   if (variant !== "queue-only" && nextEpisodeLabel) {
     return {
       kind: variant === "next-season" ? "next-season" : "next-episode",
       label: nextEpisodeLabel,
-      meta: buildUpNextMeta(titleDetail, autoplayPaused),
+      meta: buildUpNextMeta(props),
     };
   }
   if (queueNextLabel) {
@@ -225,6 +231,17 @@ function discoveryHeading(recs: readonly PlaybackRecommendationRailItem[]): stri
 // ── Main builder ──────────────────────────────────────────────────────────────
 
 export function buildPostPlayView(props: BuildPostPlayViewProps): PostPlayView {
+  const view = buildPostPlaySurface(props);
+  const { kind } = props.postPlayState;
+  // Only where Next is the question: not after a stop, and not when nothing started.
+  const asksNext = !props.resumeLabel && kind !== "did-not-start" && kind !== "external-handoff";
+  const { skipLine, skippedLabel } = props.episodeNotes ?? {};
+  return asksNext && skipLine
+    ? { ...view, skipLine: withSkippedKey(skipLine, skippedLabel) }
+    : view;
+}
+
+function buildPostPlaySurface(props: BuildPostPlayViewProps): PostPlayView {
   const {
     resumeLabel,
     postPlayState,
@@ -534,6 +551,7 @@ export function isPostPlayPlaybackRestartResult(
     result === "resume" ||
     result === "replay" ||
     result === "next" ||
+    result === "play-skipped" ||
     result === "previous" ||
     result === "next-season" ||
     result === "recover" ||

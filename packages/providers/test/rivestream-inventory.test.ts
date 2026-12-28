@@ -121,6 +121,7 @@ test("an unwrapped corsflix source keeps the wrapper's playback headers through 
       "User-Agent": "browser",
     }),
   )}`;
+  const requests: string[] = [];
   const master = [
     "#EXTM3U",
     '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="English",URI="audio.m3u8.png?exp=1"',
@@ -146,6 +147,7 @@ test("an unwrapped corsflix source keeps the wrapper's playback headers through 
           headers.get("origin") !== "https://vidrift.in"
         )
           return new Response("denied", { status: 403 });
+        requests.push(href);
         if (href === target) return new Response(master);
         if (href.includes("video_2160p.m3u8.png"))
           return new Response("#EXTM3U\n#EXTINF:4,\nsegment.ts\n");
@@ -161,6 +163,8 @@ test("an unwrapped corsflix source keeps the wrapper's playback headers through 
   const result = await rivestreamProviderModule.resolve(INPUT, context);
   expect(result.status).toBe("resolved");
   expect(result.streams).toHaveLength(1);
+  expect(requests.filter((url) => url === target)).toHaveLength(1);
+  expect(requests.some((url) => url.endsWith("segment.ts"))).toBe(true);
   expect(result.streams[0]?.url).toBe(target);
   expect(result.streams[0]?.qualityRank).toBe(2160);
   expect(result.streams[0]?.headers).toMatchObject({

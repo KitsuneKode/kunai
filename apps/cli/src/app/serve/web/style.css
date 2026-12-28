@@ -11,6 +11,7 @@
   --film: #ebc95c;
   --bad: #ff8a7a;
   --edge: max(1rem, env(safe-area-inset-left));
+  --tabs: 3.5rem;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: dark;
   background: var(--ground);
@@ -30,7 +31,7 @@
 body {
   margin: 0;
   min-height: 100dvh;
-  padding: env(safe-area-inset-top) 0 calc(2rem + env(safe-area-inset-bottom));
+  padding: env(safe-area-inset-top) 0 calc(var(--tabs) + 2rem + env(safe-area-inset-bottom));
 }
 [hidden] {
   display: none !important;
@@ -58,7 +59,8 @@ h2 {
   letter-spacing: -0.01em;
 }
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -122,27 +124,71 @@ input::placeholder {
 input::-webkit-search-cancel-button {
   filter: grayscale(1);
 }
-.lanes {
+/* Where a thumb reaches, on every page but the player. */
+#tabs {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 3;
   display: flex;
-  gap: 0.25rem;
-  padding: 0.1875rem;
-  border-radius: 0.75rem;
-  background: var(--surface);
+  padding: 0 max(0.5rem, env(safe-area-inset-left)) env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+  background: var(--ground);
 }
-.lanes button {
+#tabs a {
   flex: 1;
-  min-height: 2.5rem;
-  border-radius: 0.5625rem;
-  text-align: center;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.125rem;
+  height: var(--tabs);
   color: var(--dim);
-  transition:
-    background-color 160ms var(--out),
-    color 160ms var(--out);
-}
-.lanes [aria-pressed="true"] {
-  background: var(--raised);
-  color: var(--ink);
+  font-size: 0.6875rem;
   font-weight: 600;
+  text-decoration: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#tabs [aria-current] {
+  color: var(--ink);
+}
+#tabs [aria-current] .icon {
+  color: var(--sakura);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 4rem;
+  padding: 0.75rem var(--edge);
+}
+.step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+}
+.heading .step {
+  margin-left: -0.75rem;
+}
+.genres {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.625rem;
+  padding: 0 var(--edge);
+}
+.genres button {
+  min-height: 3.5rem;
+  padding: 0 1rem;
+  border-radius: 0.75rem;
+  background: var(--raised);
+  font-weight: 600;
+  transition: transform 160ms var(--out);
+}
+.genres button:active {
+  transform: scale(0.97);
 }
 
 .row {
@@ -181,7 +227,7 @@ input::-webkit-search-cancel-button {
   min-width: 0;
   transition: transform 160ms var(--out);
 }
-.card:active,
+button.card:active,
 .go:active,
 .quiet:active {
   transform: scale(0.97);
@@ -206,6 +252,17 @@ input::-webkit-search-cancel-button {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+img {
+  opacity: 0;
+  transition: opacity 220ms var(--out);
+}
+img.in {
+  opacity: 1;
+}
+.old {
+  opacity: 0.45;
+  transition: opacity 160ms var(--out);
 }
 .card strong {
   display: -webkit-box;
@@ -241,11 +298,37 @@ input::-webkit-search-cancel-button {
   justify-items: start;
   padding: 2rem var(--edge);
 }
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 var(--edge) 0.75rem;
+  padding-left: 1rem;
+  border-radius: 0.75rem;
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+.notice button {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font-weight: 600;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .go,
 .quiet {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.375rem;
   min-height: 3rem;
   padding: 0 1.25rem;
   border-radius: 0.75rem;
@@ -263,10 +346,68 @@ input::-webkit-search-cancel-button {
   opacity: 0.55;
 }
 
-.hero {
-  position: relative;
-  padding: 0.5rem var(--edge) 0;
+.icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
+.icon.play {
+  fill: currentcolor;
+  stroke: none;
+}
+
+/* What to watch first: one large picture, its name and one button. */
+.lead {
+  position: relative;
+  margin: 0 var(--edge);
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--raised);
+}
+.lead-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  max-height: 62vh;
+}
+.lead-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.lead-words {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 0.5rem;
+  padding: 6rem 1rem 1rem;
+  background: linear-gradient(transparent, rgb(11 11 10 / 0.82) 45%, rgb(11 11 10 / 0.96));
+  pointer-events: none;
+}
+.lead-words .dim {
+  color: #d6d2c8;
+}
+.lead-words .actions {
+  margin-top: 0.375rem;
+  pointer-events: auto;
+}
+.lead-words .go {
+  flex: 1;
+}
+.lead-meter {
+  position: relative;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 0.125rem;
+}
+
 .backdrop {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -275,24 +416,174 @@ input::-webkit-search-cancel-button {
   background: var(--surface);
 }
 .backdrop img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 .back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 var(--edge);
-  color: var(--dim);
+  position: absolute;
+  top: 0.5rem;
+  left: max(0.5rem, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: rgb(11 11 10 / 0.7);
 }
 .title {
   display: grid;
   gap: 0.75rem;
   padding: 1rem var(--edge) 0;
 }
-.title .go {
+.title > .go {
   width: 100%;
+}
+.quiet[aria-pressed="true"] .icon {
+  color: var(--sakura);
+}
+.face {
+  flex: 0 0 5.25rem;
+  font-size: 0.8125rem;
+  text-align: center;
+  scroll-snap-align: start;
+}
+.photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  margin-bottom: 0.5rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--dim);
+}
+.photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.face strong,
+.face small {
+  display: block;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.face strong {
+  font-weight: 600;
+}
+.face small {
+  color: var(--dim);
+}
+
+/* A watched title, and the question before it goes. */
+.kept {
+  position: relative;
+  min-width: 0;
+}
+.kept .card {
+  width: 100%;
+}
+.remove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--ink);
+}
+.remove .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.375rem;
+  border-radius: 50%;
+  background: rgb(11 11 10 / 0.8);
+}
+.sure {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 0.625rem;
+  background: var(--raised);
+  text-align: center;
+}
+.sure .go,
+.sure .quiet {
+  min-height: 2.75rem;
+  padding: 0;
+}
+.sure .quiet {
+  background: var(--line);
+}
+
+.options {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0 var(--edge);
+}
+.options > p {
+  margin-top: 0.75rem;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  font-weight: 600;
+}
+.choice small {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.choice select {
+  max-width: 60%;
+  min-height: 2.75rem;
+  padding: 0 2.25rem 0 0.875rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--raised)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9a59b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 0.625rem center / 1.125rem;
+  text-overflow: ellipsis;
+  appearance: none;
+  -webkit-appearance: none;
+}
+[role="switch"] {
+  position: relative;
+  flex: none;
+  width: 3.25rem;
+  height: 2rem;
+  margin: 0;
+  border-radius: 1rem;
+  background: var(--line);
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background-color 160ms var(--out);
+}
+[role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 200ms var(--out);
+}
+[role="switch"]:checked {
+  background: var(--sakura);
+}
+[role="switch"]:checked::before {
+  background: #1b0a10;
+  transform: translateX(1.25rem);
 }
 .clamp {
   display: -webkit-box;
@@ -320,16 +611,40 @@ input::-webkit-search-cancel-button {
   color: var(--ink);
   font-weight: 600;
 }
+.ranges {
+  padding-top: 0.25rem;
+}
 .episode {
+  display: flex;
+  align-items: center;
+  padding-right: calc(var(--edge) - 0.625rem);
+}
+.episode-play,
+.bones .episode {
   display: grid;
   grid-template-columns: 7.5rem 1fr;
   gap: 0.875rem;
   align-items: center;
-  width: 100%;
+}
+.episode-play {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.25rem 0.5rem var(--edge);
+}
+.bones .episode {
   padding: 0.5rem var(--edge);
 }
-.episode:active {
+.episode:active,
+.episode.playing {
   background: var(--surface);
+}
+.tick {
+  color: var(--dim);
+  opacity: 0.6;
+}
+.tick[aria-pressed="true"] {
+  color: var(--sakura);
+  opacity: 1;
 }
 .still {
   position: relative;
@@ -350,18 +665,36 @@ input::-webkit-search-cancel-button {
   overflow-wrap: anywhere;
 }
 
+/* What scrolls by must not run into the clock. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 4;
+  height: env(safe-area-inset-top);
+  background: var(--ground);
+}
 #player {
   position: fixed;
   inset: 0;
   z-index: 5;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
   background: var(--ground);
 }
 #screen {
   position: relative;
+  z-index: 1;
+  padding-top: env(safe-area-inset-top);
   background: #000;
+}
+/* The film stays in view above the episodes. Held sideways, it is the whole screen. */
+@media (orientation: portrait) {
+  #screen {
+    position: sticky;
+    top: 0;
+  }
 }
 #screen video {
   display: block;
@@ -369,23 +702,159 @@ input::-webkit-search-cancel-button {
   aspect-ratio: 16 / 9;
   max-height: 100dvh;
 }
+#screen iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 100dvh;
+  border: 0;
+}
+#screen:has(iframe) :is(video, #cover, #skip) {
+  display: none;
+}
+#skip {
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: 3.75rem;
+}
+#skip .quiet {
+  background: rgb(29 28 26 / 0.92);
+}
 #cover {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
+  align-content: center;
+  justify-items: center;
+  gap: 0.75rem;
   padding: 1rem;
   background: #000;
-  color: var(--dim);
   text-align: center;
 }
 #cover:empty {
   display: none;
 }
+#cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#cover img.in {
+  opacity: 0.3;
+}
+#cover :not(img) {
+  position: relative;
+}
+.tap {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  background: var(--sakura);
+  color: #1b0a10;
+}
+.tap .icon {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.spin {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 3px solid rgb(245 243 238 / 0.25);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+.small-spin {
+  width: 1rem;
+  height: 1rem;
+  margin: 0.1875rem;
+  border-width: 2px;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.asked {
+  display: grid;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.asked li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+}
+.asked small {
+  margin-left: auto;
+  font-size: 0.875rem;
+  color: var(--dim);
+}
+.asked :is(.nothing, .unreachable, .unplayable) {
+  color: var(--dim);
+}
+.report {
+  width: 100%;
+  height: 9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: inherit;
+  font-size: 1rem;
+}
+
+/* The shape of what is coming, in the place it will take. */
+.bones {
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.5;
+  }
+}
+.bone {
+  display: block;
+  border-radius: 0.375rem;
+  background: var(--raised);
+}
+.bone.lead {
+  aspect-ratio: 4 / 5;
+  max-height: 62vh;
+  border-radius: 1rem;
+}
+.bone.poster,
+.bone.still {
+  border-radius: 0.5rem;
+}
+.bone.line {
+  height: 0.875rem;
+  margin-bottom: 0.5rem;
+}
+.bone.short {
+  width: 55%;
+}
+.bone.label {
+  width: 11rem;
+  margin: 0 var(--edge) 0.875rem;
+}
+
 #playing {
   display: grid;
   gap: 0.875rem;
-  padding: 1rem var(--edge) 2rem;
+  padding: 1rem var(--edge) 0.5rem;
+}
+#episodes {
+  padding-bottom: 2rem;
+}
+.choices {
+  display: grid;
+  border-block: 1px solid var(--line);
 }
 .actions {
   display: flex;
@@ -431,20 +900,47 @@ input::-webkit-search-cancel-button {
     color: var(--sakura);
   }
   .quiet:hover,
+  .genres button:hover,
   .seasons button:hover {
     background: var(--line);
   }
 }
 @media (min-width: 60rem) {
+  body {
+    padding-top: calc(var(--tabs) + 1rem);
+    padding-bottom: 2rem;
+  }
+  #tabs {
+    inset: 0 0 auto;
+    justify-content: center;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #tabs a {
+    flex: 0 0 7rem;
+  }
+  .bar {
+    top: var(--tabs);
+  }
+  .options,
+  .choices {
+    max-width: 40rem;
+  }
   #player {
     padding-inline: max(1rem, calc((100vw - 70rem) / 2));
+  }
+  .lead-picture {
+    aspect-ratio: 21 / 9;
+  }
+  .lead-words .go {
+    flex: none;
   }
   .title,
   .episode,
   .clamp {
     max-width: 48rem;
   }
-  .title .go {
+  .title > .go {
     width: auto;
     justify-self: start;
   }
@@ -465,12 +961,23 @@ input::-webkit-search-cancel-button {
   aspect-ratio: auto;
 }
 .small-window #playing,
+.small-window #episodes,
+.small-window #skip,
+.small-window #tabs,
 .small-window video::-webkit-media-controls {
   display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  .bones {
     transition: none !important;
+  }
+  .bones {
+    animation: none;
+  }
+  /* Still turning, as it says that Kunai is at work, only calmer. */
+  .spin {
+    animation-duration: 2s;
   }
 }

@@ -21,11 +21,6 @@ import {
   waitForRootLibraryPlaybackLaunch,
 } from "@/app-shell/root-library-playback-bridge";
 import { openDiagnosticsOverlay, openRootOwnedOverlay } from "@/app-shell/root-overlay-bridge";
-import {
-  alignSessionToShareTarget,
-  noteShareTarget,
-} from "@/app/bootstrap/apply-resolved-share-target";
-import { resolveShareTarget } from "@/app/bootstrap/resolve-share-target";
 import { titleInfoFromSearchResult } from "@/app/bootstrap/title-info";
 import { mapAnimeDiscoveryResultToProviderNative } from "@/app/discover/anime-provider-mapping";
 import { chooseSearchResultTitle } from "@/app/search/browse-option-mappers";
@@ -34,9 +29,7 @@ import { isTitleLevelContent } from "@/domain/media/content-kind";
 import { presentMedia } from "@/domain/media/media-presentation";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import { isPlaybackSessionActive } from "@/domain/session/SessionState";
-import { parsePlaybackTargetRef } from "@/domain/share/playback-target-ref";
 import type { EpisodeInfo as PlaybackEpisodeInfo, SearchResult, TitleInfo } from "@/domain/types";
-import { readClipboard } from "@/infra/clipboard";
 import { openExternalUrlAndWait, defaultKunaiDocsUrl } from "@/infra/shell/open-external-url";
 import {
   buildDiagnosticEvent,
@@ -283,7 +276,7 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
   "mark-unwatched": (c) => handleMarkUnwatched(c),
   "mark-season-watched": (c) => handleMarkSeasonWatched(c),
   "mark-up-to-episode": (c) => handleMarkUpToEpisode(c),
-  watch: (c) => handleWatch(c),
+  watch: async (c) => (await import("./watch-link-workflow")).openCopiedLink(c),
   watchlist: (c) => openListScreen(c, { type: "saved", view: "watchlist" }),
   favorites: (c) => openListScreen(c, { type: "saved", view: "favorites" }),
   playlists: (c) => openListScreen(c, { type: "queue", view: "playlists" }),
@@ -292,6 +285,8 @@ const actionHandlers: Record<string, ActionHandler | undefined> = {
   "playlist-add": (c) => handlePlaylistAdd(c),
   "queue-season": (c) => handleQueueSeason(c),
   sleep: async (c) => (await import("./sleep-workflow")).chooseSleepTimer(c),
+  together: async (c) => (await import("./together-workflow")).openWatchTogether(c),
+  "leave-room": async (c) => (await import("./together-workflow")).leaveRoom(c),
   stats: (c) => handleStats(c),
   sync: (c) => handleSync(c),
   "sync-connect-anilist": (c) => handleSyncConnectAniList(c),
@@ -1226,33 +1221,6 @@ async function handleMarkUpToEpisode(container: Container): Promise<"handled"> {
     note: `Marked ${count} ${count === 1 ? "episode" : "episodes"} as watched, up to episode ${throughEpisode}.`,
   });
   return "handled";
-}
-
-/** Open a Kunai app link, HTTPS share link, or compact code from the clipboard. */
-async function handleWatch(container: Container): Promise<ShellWorkflowResult> {
-  const clip = await readClipboard();
-  const ref = clip ? parsePlaybackTargetRef(clip) : null;
-  if (!ref) {
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: "No Kunai share link on the clipboard. Copy an https://, kunai://, or k1 code, then run /watch.",
-    });
-    return "handled";
-  }
-  const resolved = await resolveShareTarget(ref, container);
-  noteShareTarget(container, resolved);
-  // The same lane step as `--open` and protocol links, for both branches.
-  alignSessionToShareTarget(container, resolved, ref);
-  if (resolved.searchQuery) {
-    container.stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: resolved.searchQuery });
-    return "handled";
-  }
-  return {
-    type: "history-entry",
-    title: resolved.title,
-    episode: resolved.episode,
-    ...(resolved.startSeconds !== undefined ? { startSeconds: resolved.startSeconds } : {}),
-  };
 }
 
 // ─── Stats ──────────────────────────────────────────────────────────────────────

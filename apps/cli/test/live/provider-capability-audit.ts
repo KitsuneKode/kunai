@@ -58,6 +58,9 @@ const MOVIE_PROVIDER_IDS = [
   "vidrock",
   "cineruv",
   "modiplay",
+  "imovies",
+  "cyneva",
+  "vumeto",
 ] as const;
 const ANIME_PROVIDER_IDS = [
   "hianime",
@@ -69,6 +72,9 @@ const ANIME_PROVIDER_IDS = [
   "anidap",
   "anizone",
   "piratexplay",
+  "animelok",
+  "animesalt",
+  "koianime",
 ] as const;
 const YOUTUBE_PROVIDER_IDS = ["youtube"] as const;
 const ALL_PROVIDER_IDS = [
@@ -98,6 +104,8 @@ type SeriesFixture = {
 type AnimeFixture = {
   readonly key: string;
   readonly query: string;
+  /** For sources that have no search and go by this id. */
+  readonly anilistId: string;
   readonly episode: number;
   readonly expectation:
     | "long-running-continuity"
@@ -146,18 +154,21 @@ const ANIME_FIXTURES: readonly AnimeFixture[] = [
   {
     key: "one-piece-e2",
     query: "One Piece",
+    anilistId: "21",
     episode: 2,
     expectation: "long-running-continuity",
   },
   {
     key: "one-piece-e1159",
     query: "One Piece",
+    anilistId: "21",
     episode: 1159,
     expectation: "long-running-high-episode",
   },
   {
     key: "dandadan-e2",
     query: "Dandadan",
+    anilistId: "171018",
     episode: 2,
     expectation: "recent-continuity",
   },
@@ -625,6 +636,7 @@ async function auditAnimeCase(
     id: fixture.query,
     type: "series" as const,
     name: fixture.query,
+    externalIds: { anilistId: fixture.anilistId },
   };
   const audioPreference = audio === "dub" ? "en" : "original";
   const episodeList =
@@ -900,7 +912,7 @@ async function probeSelectedStream(
     const probe = await probeStreamReachability({
       url: stream.url,
       headers: stream.headers,
-      requireDirectMedia: !playlist,
+      requireVerifiedMedia: !playlist,
       timeoutMs: 5_000,
     });
     const reachable = smokeStreamReachable(probe);

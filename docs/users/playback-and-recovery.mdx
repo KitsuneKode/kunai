@@ -97,9 +97,13 @@ or Esc keeps playing from where it loaded.
 | `skipCredits`             | Auto-skip credits when timing exists (**default on**)   |
 | `skipRecap`               | Auto-skip recaps (**default off**)                      |
 | `skipPreview`             | Auto-skip previews (**default off**)                    |
+| `skipFillerEpisodes`      | Next goes past filler episodes (**default off**)        |
+| `skipRecapEpisodes`       | Next goes past recap episodes (**default off**)         |
 | `/toggle-autoplay`        | Play the next episode by itself, or not, until you quit |
 | `/toggle-autoskip`        | Skip intros by itself, or not, until you quit           |
 | `/stop-after-current`     | Finish current episode then stop chain                  |
+
+`skipRecap` jumps over the recap inside an episode; `skipRecapEpisodes` goes past whole episodes. [How filler works](/docs/users/anime#filler-and-recaps).
 
 Autoskip needs IntroDB (TMDB-keyed) and/or AniSkip (MAL-keyed, anime mode). Not every title has timing. Episode numbers in the UI are **1-based**; providers adapt internally.
 

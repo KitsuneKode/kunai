@@ -155,6 +155,7 @@ export function ErrorShell({
   onResolve,
   onRetry,
   onProviders,
+  onAddSource,
   onOpenTracks,
 }: {
   /** What was being played. */
@@ -166,6 +167,7 @@ export function ErrorShell({
   onResolve: () => void;
   onRetry?: () => void;
   onProviders?: () => void;
+  onAddSource?: () => void;
   onOpenTracks?: () => void;
 }) {
   const [selected, setSelected] = React.useState(0);
@@ -173,6 +175,7 @@ export function ErrorShell({
   const run = (id: FailureActionId | undefined) => {
     if (id === "retry") onRetry?.();
     else if (id === "source") onProviders?.();
+    else if (id === "add-source") onAddSource?.();
     else if (id === "tracks") onOpenTracks?.();
     else onResolve();
   };
@@ -187,6 +190,7 @@ export function ErrorShell({
     } else if (input.toLowerCase() === "d") setDetailed((shown) => !shown);
     else if (input.toLowerCase() === "r") onRetry?.();
     else if (input.toLowerCase() === "p") onProviders?.();
+    else if (input.toLowerCase() === "a") onAddSource?.();
     else if (input.toLowerCase() === "o") onOpenTracks?.();
   });
 

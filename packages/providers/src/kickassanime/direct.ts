@@ -30,6 +30,7 @@ import {
   detectHlsMasterDynamicRange,
   parseHlsMasterAudioRenditions,
   parseHlsMasterMaxHeight,
+  readPlaybackMaster,
   type HlsAudioRendition,
 } from "../shared/hls-ladder";
 import { getEffectiveProviderMirrors } from "../shared/hotfix-runtime";
@@ -270,31 +271,6 @@ export function selectKaaAudio(
     language,
     ...(fallback?.name ? { nativeLabel: fallback.name } : {}),
   };
-}
-
-async function fetchMasterPlaylist(
-  context: ProviderRuntimeContext,
-  url: string,
-  headers: Record<string, string>,
-): Promise<string | null> {
-  try {
-    const response = await requester(context)(url, {
-      headers,
-      signal: directStreamFetchSignal(context.signal, KAA_FETCH_TIMEOUT_MS),
-    });
-    if (!response.ok) return null;
-    const body = await response.text();
-    // A 204 or an HTML error page is not a readable manifest.
-    return body.includes("#EXTM3U") ? body : null;
-  } catch (error) {
-    // An abort is not an unreadable manifest — swallowing it lets the gate
-    // probe an already-dead signal and ship a stream on a cancelled resolve.
-    if (context.signal?.aborted) throw error;
-    // A master this adapter cannot read is not yet a dead stream: the resolve
-    // gate decides that, and only the audio naming is lost when it passes.
-    // Returning null — not throwing — keeps those distinct.
-    return null;
-  }
 }
 
 async function fetchPlayerPage(
@@ -592,24 +568,13 @@ export const kickassanimeProviderModule: CoreProviderModule = {
     }
 
     const headers = kaaStreamHeaders(server.src);
-    const master = await fetchMasterPlaylist(context, player.manifest, headers);
-    if (master === null) {
-      // The adapter could not read the manifest but would still ship that URL —
-      // mpv retries the identical request. A definitive gate refusal is proof
-      // the manifest host is dead; a timeout or non-definitive answer is not,
-      // which keeps the old "mpv fetches it again" leniency.
-      const verdict = await verifyCandidateStream({
-        stream: { url: player.manifest, headers },
-        context,
-        signal: context.signal,
-      });
-      if (!verdict.accepted) {
-        // Retryable on purpose, unlike the sibling not-founds above: a re-resolve
-        // re-fetches the player page and mints a fresh signed manifest URL, so a
-        // refusal caused by a stale signature genuinely can succeed next try.
-        return fail("not-found", `KickAssAnime manifest is unreachable (${verdict.reason})`, true);
-      }
-    }
+    const master = await readPlaybackMaster(
+      context,
+      player.manifest,
+      headers,
+      KAA_FETCH_TIMEOUT_MS,
+    );
+    context.signal?.throwIfAborted();
     const renditions = master ? parseHlsMasterAudioRenditions(master) : [];
     const selected = selectKaaAudio(renditions, audio.catalogMode);
     // The rendition group is the whole audio story: sub is the DEFAULT track,
@@ -736,6 +701,7 @@ export const kickassanimeProviderModule: CoreProviderModule = {
       providerId: KICKASSANIME_PROVIDER_ID,
       selectedStreamId: selection.selected.id,
       selectionDecision: selection.decision,
+      streamReachabilityVerified: verdict.verified || undefined,
       sources,
       streams: [stream],
       variants,

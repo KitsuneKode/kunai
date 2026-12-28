@@ -3,7 +3,7 @@ import { isJsonObject, isJsonString, type LooseJsonValue } from "@kunai/types";
 
 import { DEFAULT_CONFIG } from "./defaults";
 import { kitsuneProviderRelayConfigSchema } from "./schema";
-import type { KitsuneConfig } from "./types";
+import type { KitsuneConfig, WatchTogetherConfig } from "./types";
 
 export function parseProviderRelayConfig(value: unknown): ProviderRelayConfig {
   const parsed = kitsuneProviderRelayConfigSchema.safeParse(value);
@@ -66,6 +66,20 @@ export function parseKitsuneConfigPartial<T>(value: T): Partial<KitsuneConfig> {
 const mergeObjectField = <T extends object>(base: T, value: unknown): T =>
   isJsonObject(value) ? { ...base, ...(value as Partial<T>) } : base;
 
+/** Names and addresses here go to a server, so a value of the wrong kind never gets through. */
+function mergeWatchTogether<T>(base: WatchTogetherConfig, value: T): WatchTogetherConfig {
+  if (!isJsonObject(value)) return base;
+  const { name, server, wait, hideTitle } = value;
+  const flag = (given: LooseJsonValue, otherwise: boolean) =>
+    given === true || (given !== false && otherwise);
+  return {
+    name: isJsonString(name) ? name : base.name,
+    server: isJsonString(server) ? server : base.server,
+    wait: flag(wait, base.wait),
+    hideTitle: flag(hideTitle, base.hideTitle),
+  };
+}
+
 function mergeSyncConfig(base: KitsuneConfig["sync"], partial: unknown): KitsuneConfig["sync"] {
   if (!isJsonObject(partial)) return base;
   const { anilist, tmdb, ...rest } = partial;
@@ -110,6 +124,7 @@ export function mergeKitsuneConfig(
       partial.seriesLanguageProfile,
     ),
     movieLanguageProfile: mergeObjectField(base.movieLanguageProfile, partial.movieLanguageProfile),
+    watchTogether: mergeWatchTogether(base.watchTogether, partial.watchTogether),
     youtubeMetadata: mergeObjectField(base.youtubeMetadata, partial.youtubeMetadata),
     titleProviderPreferences: mergeObjectField(
       base.titleProviderPreferences,

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import {
   allMangaEpisodeMetadataCacheKey,
+  animeEpisodeMark,
   clearAnimeMetadataCacheForTest,
   enrichEpisodeOptionsWithAnimeMetadata,
   episodeMetadataTitleCoverage,
@@ -15,16 +16,19 @@ import {
   shouldSkipExternalEpisodeMetadataEnrichment,
   type AnimeEpisodeMetadata,
 } from "../src/shared/anime-metadata";
+import { createJikanEpisodeClient } from "../src/shared/jikan-episodes";
 
 afterEach(() => {
   clearAnimeMetadataCacheForTest();
 });
 
 describe("anime metadata helpers", () => {
-  test("formatAnimeEpisodeLabel adds filler badge", () => {
-    expect(formatAnimeEpisodeLabel(1, "Ryomen Sukuna", { filler: true })).toBe(
-      "Episode 1 · Ryomen Sukuna · Filler",
-    );
+  test("a source's own filler flag is a mark, not a word in the title", () => {
+    expect(formatAnimeEpisodeLabel(1, "Ryomen Sukuna")).toBe("Episode 1 · Ryomen Sukuna");
+    expect(animeEpisodeMark({ isFiller: true })).toBe("filler");
+    expect(animeEpisodeMark({ isRecap: true })).toBe("recap");
+    expect(animeEpisodeMark({ isFiller: false })).toBeUndefined();
+    expect(animeEpisodeMark(undefined)).toBeUndefined();
   });
 
   test("parseAllMangaEpisodeNumber reads detail episode string", () => {
@@ -106,103 +110,70 @@ describe("anime metadata helpers", () => {
   });
 });
 
-/**
- * A failed page must not be cached as a complete catalog.
- *
- * `fetchJson` returns null for a non-OK response *or* a thrown request, so a
- * transient 429 mid-pagination used to fall through to `rows = []`, set
- * `hasNext` false, and return the pages gathered so far as though pagination
- * had finished. The caller then wrote that under the full-pass key with a
- * **30-day** TTL, freezing incomplete titles, air dates and filler flags for a
- * month.
- */
-describe("episode metadata pagination completeness", () => {
-  const MAL_ID = "5678";
-
-  function jikanPage(episodes: readonly number[], hasNext: boolean): Response {
-    return new Response(
-      JSON.stringify({
-        data: episodes.map((n) => ({ mal_id: n, title: `Episode ${n}`, filler: false })),
-        pagination: { has_next_page: hasNext },
-      }),
-      { status: 200, headers: { "Content-Type": "application/json" } },
-    );
+/** A list cut short must not be remembered as the whole one: the cache keeps it for a month. */
+describe("episode titles from MyAnimeList", () => {
+  function clientWith(answer: (page: number) => Response) {
+    let calls = 0;
+    const client = createJikanEpisodeClient({
+      fetch: async (url) => {
+        calls += 1;
+        return answer(Number(new URL(url).searchParams.get("page")));
+      },
+      sleep: async () => undefined,
+    });
+    return { client, calls: () => calls };
   }
 
-  test("a page failure is not remembered as a finished catalog", async () => {
-    const originalFetch = globalThis.fetch;
-    let jikanCalls = 0;
-    try {
-      globalThis.fetch = (async (input: string | URL | Request) => {
-        const url = String(input instanceof Request ? input.url : input);
-        if (!url.includes("jikan")) {
-          return new Response(JSON.stringify({ data: { Media: { streamingEpisodes: [] } } }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-        jikanCalls += 1;
-        // Page 1 succeeds and promises more; page 2 is rate limited.
-        if (url.includes("page=1")) return jikanPage([1, 2], true);
-        return new Response("rate limited", { status: 429 });
-      }) as unknown as typeof fetch;
+  function page(episodes: readonly number[], hasNext: boolean): Response {
+    return Response.json({
+      data: episodes.map((n) => ({ mal_id: n, title: `Title ${n}`, filler: n === 2 })),
+      pagination: { has_next_page: hasNext },
+    });
+  }
 
-      const first = await fetchAnimeEpisodeMetadataByNumber({ malId: MAL_ID });
-      // The partial data is still useful for this call.
-      expect(first.get(1)?.title).toBe("Episode 1");
-      expect(first.get(3)).toBeUndefined();
-      const callsAfterFirst = jikanCalls;
+  test("a missing page is asked for again next time", async () => {
+    let limited = true;
+    const { client } = clientWith((number) => {
+      if (number === 1) return page([1, 2], true);
+      return limited ? new Response("slow down", { status: 429 }) : page([3, 4], false);
+    });
+    const first = await fetchAnimeEpisodeMetadataByNumber(
+      { malId: "5678" },
+      undefined,
+      "full",
+      client,
+    );
+    expect(first.get(1)?.title).toBe("Title 1");
+    expect(first.get(3)).toBeUndefined();
 
-      // The registry recovers. A second call must go back to the network
-      // rather than serving the truncated catalog from a 30-day cache.
-      globalThis.fetch = (async (input: string | URL | Request) => {
-        const url = String(input instanceof Request ? input.url : input);
-        if (!url.includes("jikan")) {
-          return new Response(JSON.stringify({ data: { Media: { streamingEpisodes: [] } } }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-        jikanCalls += 1;
-        if (url.includes("page=1")) return jikanPage([1, 2], true);
-        return jikanPage([3, 4], false);
-      }) as unknown as typeof fetch;
-
-      const second = await fetchAnimeEpisodeMetadataByNumber({ malId: MAL_ID });
-      expect(jikanCalls).toBeGreaterThan(callsAfterFirst);
-      expect(second.get(3)?.title).toBe("Episode 3");
-      expect(second.get(4)?.title).toBe("Episode 4");
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    limited = false;
+    const second = await fetchAnimeEpisodeMetadataByNumber(
+      { malId: "5678" },
+      undefined,
+      "full",
+      client,
+    );
+    expect(second.get(1)?.title).toBe("Title 1");
+    expect(second.get(4)?.title).toBe("Title 4");
   });
 
-  test("a catalog that really did finish is cached and not refetched", async () => {
-    const originalFetch = globalThis.fetch;
-    let jikanCalls = 0;
-    try {
-      globalThis.fetch = (async (input: string | URL | Request) => {
-        const url = String(input instanceof Request ? input.url : input);
-        if (!url.includes("jikan")) {
-          return new Response(JSON.stringify({ data: { Media: { streamingEpisodes: [] } } }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
-        jikanCalls += 1;
-        return jikanPage([1, 2], false);
-      }) as unknown as typeof fetch;
+  test("a whole list is kept", async () => {
+    const { client, calls } = clientWith(() => page([1, 2], false));
+    const ids = { malId: "9999" };
+    await fetchAnimeEpisodeMetadataByNumber(ids, undefined, "full", client);
+    const again = await fetchAnimeEpisodeMetadataByNumber(ids, undefined, "full", client);
+    expect(again.get(2)?.title).toBe("Title 2");
+    expect(calls()).toBe(1);
+  });
 
-      const first = await fetchAnimeEpisodeMetadataByNumber({ malId: "9999" });
-      expect(first.get(2)?.title).toBe("Episode 2");
-      const callsAfterFirst = jikanCalls;
-
-      // Completeness still earns the cache — this fix must not disable it.
-      const second = await fetchAnimeEpisodeMetadataByNumber({ malId: "9999" });
-      expect(jikanCalls).toBe(callsAfterFirst);
-      expect(second.get(2)?.title).toBe("Episode 2");
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+  test("its filler flags never reach a source's list unmatched", async () => {
+    const { client } = clientWith(() => page([1, 2], false));
+    const metadata = await fetchAnimeEpisodeMetadataByNumber(
+      { malId: "9999" },
+      undefined,
+      "full",
+      client,
+    );
+    expect(animeEpisodeMark(metadata.get(2))).toBeUndefined();
   });
 });

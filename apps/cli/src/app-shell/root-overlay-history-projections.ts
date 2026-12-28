@@ -4,6 +4,10 @@ import type { HistoryReleaseSignal } from "@/domain/continuation/history-bucket"
 import type { ContinueHistoryRelease } from "@/domain/continuation/history-reconciliation";
 import { projectionFromViewDecision } from "@/services/continuation/continuation-policy";
 import { continuationSignalsForHistoryEntry } from "@/services/continuation/history-continuation-signals";
+import {
+  historyEpisodeSkip,
+  type HistoryEpisodeSkip,
+} from "@/services/continuation/history-episode-skip";
 import { historyContentType } from "@/services/continuation/history-progress";
 import { continueReleaseFromProjection } from "@/services/continuation/release-next-episode";
 import type { ReleaseProgressProjection } from "@/services/storage/storage-read-models";
@@ -32,10 +36,11 @@ export function findDiagnosticsSpanIdNearScroll(
 export function readCachedHistoryNextReleases(
   entries: ReadonlyArray<[string, RootHistorySelection["entry"]]>,
   cachedProgress: ReadonlyMap<string, ReleaseProgressProjection>,
+  skip?: HistoryEpisodeSkip,
 ): NonNullable<HistoryPickerOptionsContext["nextReleases"]> {
   const releases = new Map<string, ContinueHistoryRelease>();
   for (const [titleId, entry] of entries) {
-    const release = continueReleaseFromProjection(cachedProgress.get(titleId), entry);
+    const release = continueReleaseFromProjection(cachedProgress.get(titleId), entry, skip);
     if (release) releases.set(titleId, release);
   }
   return releases;
@@ -92,6 +97,7 @@ export function readCachedHistoryProjections(
     });
   }
   const projections = new Map();
+  const skip = historyEpisodeSkip(container);
   // One read for the whole list: a query per title is most of the wait on a long history.
   const rowsByTitle = Map.groupBy(
     container.historyRepository.listByTitleIds(titleIds),
@@ -99,7 +105,7 @@ export function readCachedHistoryProjections(
   );
   for (const [titleId, entry] of entries) {
     const releaseProgress = cachedProgress.get(titleId);
-    const nextRelease = continueReleaseFromProjection(releaseProgress, entry);
+    const nextRelease = continueReleaseFromProjection(releaseProgress, entry, skip);
     const policy = policies.get(titleId);
     const offline =
       policy || nextReadyByTitle.has(titleId)

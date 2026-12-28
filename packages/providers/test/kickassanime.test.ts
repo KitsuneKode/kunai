@@ -529,7 +529,7 @@ describe("kickassanimeProviderModule", () => {
       const controller = new AbortController();
       const result = await kickassanimeProviderModule.resolve(resolveInput(), {
         ...contextWith((url, init) => {
-          if (new URL(url).hostname === "hls.krussdomi.com" && init?.redirect === "manual") {
+          if (new URL(url).pathname.endsWith("/playlist.m3u8")) {
             if (outcome === "cancelled") controller.abort();
             return new Response("fixture refusal", { status: 403 });
           }
@@ -612,10 +612,14 @@ describe("kickassanimeProviderModule", () => {
   });
 
   test("resolves sub to the HLS manifest with the headers each hop needs, and its tracks", async () => {
+    const requests: string[] = [];
     const result = await kickassanimeProviderModule.resolve(
       resolveInput(),
-      contextWith(catalogRoute()),
+      contextWith(catalogRoute(), requests),
     );
+    expect(requests.filter((request) => request.endsWith("/master.m3u8"))).toHaveLength(1);
+    expect(requests.some((request) => request.endsWith("/seg-0.ts"))).toBe(true);
+    expect(result.streamReachabilityVerified).toBe(true);
     expect(result.status).toBe("resolved");
     const [stream] = result.streams;
     expect(stream).toMatchObject({
@@ -688,7 +692,7 @@ describe("kickassanimeProviderModule", () => {
     // The gate probed the manifest URL after the HTML body failed the #EXTM3U
     // sniff — the ship decision no longer rests on HTTP 200 alone.
     expect(manifestHits.length).toBeGreaterThanOrEqual(2);
-    expect(["resolved", "exhausted"]).toContain(result.status);
+    expect(result.status).toBe("exhausted");
   });
 
   test("a resolve that starts cancelled reports cancelled, not a network failure", async () => {
@@ -726,12 +730,19 @@ describe("kickassanimeProviderModule", () => {
     // A 5xx is non-definitive: mpv retries the identical request, so the old
     // leniency stays for inconclusive answers while 404s fail closed.
     const base = catalogRoute({ master: null });
+    const requests: string[] = [];
     const route: Route = (url) =>
       new URL(url).hostname === "hls.krussdomi.com"
         ? new Response("upstream error", { status: 500 })
         : base(url, undefined);
-    const result = await kickassanimeProviderModule.resolve(resolveInput(), contextWith(route));
+    const result = await kickassanimeProviderModule.resolve(
+      resolveInput(),
+      contextWith(route, requests),
+    );
     expect(result.status).toBe("resolved");
+    expect(result.streamReachabilityVerified).not.toBe(true);
+    // One inventory read, followed by one gate with its single retry.
+    expect(requests.filter((url) => url.endsWith("/master.m3u8"))).toHaveLength(3);
     expect(result.streams[0]).toMatchObject({ presentation: "sub", qualityLabel: "auto" });
   });
 

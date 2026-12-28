@@ -118,5 +118,31 @@ export function youtubeSettingsRows(_ctx: SettingsRegistryContext): SettingRowDe
       apply: (config, value) => mergeYoutubeField(config, "sponsorblockRemove", value),
       validate: () => null,
     },
+    {
+      kind: "boolean",
+      id: "youtubeMetadataAudioOnly",
+      effectTiming: "next-playback",
+      configKeys: ["youtubeMetadata"],
+      label: "Audio only",
+      detail: "Play YouTube sound without video for music and podcasts",
+      read: (config) => readYoutubeMetadata(config).audioOnly === true,
+      write: (config, value) => ({
+        ...config,
+        youtubeMetadata: { ...readYoutubeMetadata(config), audioOnly: value },
+      }),
+    },
+    {
+      kind: "boolean",
+      id: "youtubeMetadataDearrow",
+      effectTiming: "immediate",
+      configKeys: ["youtubeMetadata"],
+      label: "DeArrow titles",
+      detail: "Replace clickbait YouTube titles with community titles",
+      read: (config) => readYoutubeMetadata(config).dearrow === true,
+      write: (config, value) => ({
+        ...config,
+        youtubeMetadata: { ...readYoutubeMetadata(config), dearrow: value },
+      }),
+    },
   ];
 }

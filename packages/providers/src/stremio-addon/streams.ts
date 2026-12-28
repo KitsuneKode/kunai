@@ -25,6 +25,8 @@ export type UnsupportedAddonStreamKind =
   | "unsupported-scheme"
   /** A `url` on a loopback, LAN or otherwise private host. */
   | "private-address"
+  /** A DASH manifest (`.mpd` / `dash+xml`); refused until segment-level proof exists. */
+  | "dash"
   /** The entry failed validation or names no stream at all. */
   | "invalid";
 
@@ -34,6 +36,7 @@ export const UNSUPPORTED_ADDON_STREAM_LABELS = {
   "external-page": "external page",
   "unsupported-scheme": "unsupported URL scheme",
   "private-address": "private address",
+  dash: "DASH stream",
   invalid: "invalid entry",
 } as const satisfies Record<UnsupportedAddonStreamKind, string>;
 
@@ -180,6 +183,7 @@ export function classifyAddonStreams(
     const labelText = [name, description, filename].filter(Boolean).join(" ");
     const quality = readQuality(labelText);
     const { protocol, container } = inferProtocol(parsedUrl, stream, filename);
+    if (protocol === "dash") return reject("dash");
     // The schema admits a number or nothing, so "present" is the whole question.
     const videoSize = stream.behaviorHints?.videoSize ?? undefined;
 

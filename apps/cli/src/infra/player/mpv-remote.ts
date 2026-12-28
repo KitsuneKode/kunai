@@ -21,6 +21,10 @@ export async function moveMpv(
       return (await say(["seek", move.by, "relative"])) ? {} : null;
     case "go":
       return (await say(["seek", move.to, "absolute"])) ? {} : null;
+    case "hold":
+      return (await say(["set_property", "pause", move.paused])) ? {} : null;
+    case "rate":
+      return (await say(["set_property", "speed", move.rate])) ? { speed: move.rate } : null;
     case "volume": {
       await say(["set_property", "mute", false]);
       // mpv keeps this inside its own limits, which the user may have changed.

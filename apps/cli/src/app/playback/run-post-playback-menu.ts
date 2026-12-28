@@ -129,9 +129,7 @@ export type PostPlaybackMenuDeps = {
     meta?: Record<string, unknown>,
   ) => PlaybackSessionState;
 
-  readonly runAutoNextCountdown: (
-    episode: EpisodeInfo,
-  ) => Promise<"continue" | "cancelled" | "skipped">;
+  readonly runAutoNextCountdown: (episode: EpisodeInfo) => Promise<EpisodeInfo | null>;
   readonly navigatePlaybackEpisode: (
     episode: EpisodeInfo,
     options?: {
@@ -242,9 +240,8 @@ export async function runPostPlaybackMenu(
         endedNearNaturalEnd: nearNaturalEpisodeEnd,
       });
     if (nearEndVoluntaryQuit && episodeAvailability.nextEpisode) {
-      const postPlayNextEpisode = episodeAvailability.nextEpisode;
-      const countdownResult = await deps.runAutoNextCountdown(postPlayNextEpisode);
-      if (countdownResult !== "cancelled" && !signal.aborted) {
+      const postPlayNextEpisode = await deps.runAutoNextCountdown(episodeAvailability.nextEpisode);
+      if (postPlayNextEpisode && !signal.aborted) {
         logger.info("Post-play auto-next advancing after near-end quit", {
           titleId: title.id,
           nextSeason: postPlayNextEpisode.season,
@@ -263,7 +260,7 @@ export async function runPostPlaybackMenu(
         );
         break postPlayback;
       }
-      if (countdownResult === "cancelled") {
+      if (!postPlayNextEpisode) {
         // Declining this advance skips the prompt for the episode but must not
         // flip the session autoplay preference — quitting is not "pause
         // autoplay". Mirror whatever the user actually set (a toggles it).

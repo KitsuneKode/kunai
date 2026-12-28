@@ -7,28 +7,28 @@
 class Kunai < Formula
   desc "Terminal-first streaming CLI for anime, series, and movies, played in mpv"
   homepage "https://kunai.kitsunekode.in"
-  version "0.5.0"
+  version "0.6.0"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/KitsuneKode/kunai/releases/download/v0.5.0/kunai-darwin-arm64.tar.gz"
-      sha256 "24f5dde6df82f90fe6f618fc28e96d3954742d0477434ed8173274a1236433ba"
+      url "https://github.com/KitsuneKode/kunai/releases/download/v0.6.0/kunai-darwin-arm64.tar.gz"
+      sha256 "ce15be0ab3a429f553eb7a9cdcb73ed09c808cf99797fe0d117401cf1fd9fe61"
     end
     on_intel do
-      url "https://github.com/KitsuneKode/kunai/releases/download/v0.5.0/kunai-darwin-x64.tar.gz"
-      sha256 "cc6953dfaf299ed6ba3ef6f59cb188f802d637fe14f26fe2b245509959a3bc76"
+      url "https://github.com/KitsuneKode/kunai/releases/download/v0.6.0/kunai-darwin-x64.tar.gz"
+      sha256 "e3733b56718cba90b0a05b8056f71a93f40d37a4bdfddd520a622f07949f0472"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/KitsuneKode/kunai/releases/download/v0.5.0/kunai-linux-arm64.tar.gz"
-      sha256 "246c4d28dce093f4fa7f571527303b23005856470a67246b115474f552c57edb"
+      url "https://github.com/KitsuneKode/kunai/releases/download/v0.6.0/kunai-linux-arm64.tar.gz"
+      sha256 "bf51cbba07c17952aebfe1cf5fbcb430dccbdd30cc17988bc01bfa8b1aa14bd2"
     end
     on_intel do
-      url "https://github.com/KitsuneKode/kunai/releases/download/v0.5.0/kunai-linux-x64.tar.gz"
-      sha256 "e29b28f50ffb5b990693aba2fd182a7538a787e8ef5b6310aac1fdc4c5295330"
+      url "https://github.com/KitsuneKode/kunai/releases/download/v0.6.0/kunai-linux-x64.tar.gz"
+      sha256 "0d2f35159f0b90e521cbcd182f15ef08b6bb46c520f349cd54170744fbb24014"
     end
   end
 

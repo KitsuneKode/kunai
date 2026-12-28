@@ -20,6 +20,9 @@ import {
 } from "@/domain/playback/progress-engage-policy";
 import type { EpisodeInfo, PlaybackResult, StreamInfo, TitleInfo } from "@/domain/types";
 import { createStreamGateway, type StreamGateway } from "@/infra/player/stream-gateway";
+import { AniSkipTimingSource } from "@/infra/timing/AniSkipTimingSource";
+import { IntroDbTimingSource } from "@/infra/timing/IntroDbTimingSource";
+import { PlaybackTimingAggregator } from "@/infra/timing/PlaybackTimingAggregator";
 import { PlaybackHistoryLedger } from "@/services/continuation/playback-history-ledger";
 import { readBoundedBody } from "@/services/network/bounded-body";
 import type {
@@ -27,6 +30,7 @@ import type {
   PlaybackResolveOutput,
 } from "@/services/playback/PlaybackResolveService";
 import type { PlaybackResolveWorkRequest } from "@/services/playback/PlaybackResolveWorkService";
+import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
 import {
   mergeSubtitleTracks,
   resolveSubtitlesByTmdbId,
@@ -37,9 +41,22 @@ import { blockedLiteralTargetReason } from "@kunai/core";
 import { isStremioAddonProviderId } from "@kunai/providers";
 import type { HistoryProgress } from "@kunai/storage";
 
+import { firstToPlay, type Look, type Pace } from "./first-to-play";
+import { elsewhere, NO_GATEWAY } from "./phone-elsewhere";
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
+import { type BrowserMedia, browserMedia, opensAlone } from "./phone-opens";
+import { type Place, quickestPlace } from "./phone-quickest";
+import { bestFirst, whyNothing } from "./phone-sources";
 import { toWebVtt } from "./phone-subtitles";
-import type { PhonePlay, PhoneProgress, PhoneSubtitle } from "./phone-types";
+import type {
+  PhoneAsked,
+  PhoneAudio,
+  PhoneElsewhere,
+  PhonePlay,
+  PhoneProgress,
+  PhoneSkip,
+  PhoneSubtitle,
+} from "./phone-types";
 
 /** Streams looked at for one Play before saying none of them suits a browser. */
 const MAX_STREAMS = 5;
@@ -54,8 +71,6 @@ const SUBTITLE_SEARCH_MS = 5_000;
 const COME_BACK_MS = 30 * 60_000;
 const MAX_SUBTITLE_BYTES = 4 * 1_024 * 1_024;
 
-type BrowserMedia = "hls" | "file";
-
 export type PhoneRequest = {
   readonly device: string;
   readonly known: KnownTitle;
@@ -65,6 +80,10 @@ export type PhoneRequest = {
   readonly start: number;
   /** The session the browser could not play, so its stream is not offered again. */
   readonly failed?: string;
+  /** The one source to ask, when someone picked it. */
+  readonly source?: string;
+  /** What an anime should speak this time, whatever the settings say. */
+  readonly audio?: PhoneAudio;
   readonly signal: AbortSignal;
 };
 
@@ -75,7 +94,7 @@ type Session = {
   readonly episode: EpisodeInfo;
   readonly providerId: string;
   readonly streamUrl: string;
-  readonly gateway: StreamGateway;
+  readonly gateway: Pick<StreamGateway, "respond" | "stop">;
   readonly token: string;
   readonly subtitleUrls: readonly string[];
   readonly blocked: readonly string[];
@@ -97,6 +116,9 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
     Pick<
       Container["config"],
       | "autoNext"
+      | "skipCredits"
+      | "skipIntro"
+      | "skipRecap"
       | "favoriteSources"
       | "getRaw"
       | "quitNearEndThresholdMode"
@@ -107,8 +129,13 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
     readonly resolve: (
       input: PlaybackResolveInput,
       request: PlaybackResolveWorkRequest,
-    ) => Promise<Pick<PlaybackResolveOutput, "stream" | "providerId">>;
+    ) => Promise<
+      Pick<PlaybackResolveOutput, "stream" | "providerId"> &
+        Partial<Pick<PlaybackResolveOutput, "attempts">>
+    >;
   };
+  /** What was found out about each source before, here. */
+  readonly providerHealth?: Pick<Container["providerHealth"], "get" | "set">;
   readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible" | "getMetadata">;
   readonly diagnosticsService: Pick<Container["diagnosticsService"], "record">;
 };
@@ -116,39 +143,54 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
 export type PhonePlaybackOptions = {
   readonly openGateway?: () => StreamGateway;
   readonly searchSubtitles?: typeof resolveSubtitlesByTmdbId;
+  readonly timing?: Pick<PlaybackTimingAggregator, "resolve">;
   readonly openingLimitMs?: number;
-  /** Only when the page runs on the machine Kunai runs on, so both reach the same addresses. */
-  readonly direct?: boolean;
+  /**
+   * Only when the page runs on the machine Kunai runs on, so both reach the same
+   * addresses. Names the sources to ask first: those whose streams a phone's own
+   * player usually opens. Every other source comes after them.
+   */
+  readonly direct?: { readonly first: readonly string[]; readonly get?: typeof fetch };
+  readonly race?: Pace;
   /** Told after the history has it, so a watch on the phone reaches AniList and Trakt too. */
   readonly onSaved?: (titleId: string, saved: HistoryProgress) => void;
 };
 
-/** What the first bytes and the type say, for the two things a phone browser plays by itself. */
-export function browserMedia(contentType: string, head: Uint8Array): BrowserMedia | null {
-  const text = new TextDecoder("latin1").decode(head);
-  if (
-    /mpegurl/i.test(contentType) ||
-    text
-      .replace(/^\u00ef\u00bb\u00bf/, "")
-      .trimStart()
-      .startsWith("#EXTM3U")
-  )
-    return "hls";
-  // ISO media (MP4) names itself in its fifth to eighth byte. Matroska, DASH and FLV do not play.
-  return text.slice(4, 8) === "ftyp" ? "file" : null;
-}
-
-/** The address a page can open by itself. One whose source wants headers only answers Kunai. */
-export function directAddress({
-  url,
-  headers,
-}: Pick<StreamInfo, "url" | "headers">): string | undefined {
-  const wanted = new Headers(headers);
-  const picky = wanted.has("referer") || wanted.has("origin") || wanted.has("cookie");
-  return url.startsWith("https://") && !picky ? url : undefined;
-}
-
 const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
+
+/** Sources asked at once, and how far apart they start, when the phone opens streams itself. */
+const RACE = { nextAfterMs: 2_500, patienceMs: 6_000, atOnce: 3 } as const;
+const MAX_RACING = 9;
+const READY_SOURCES = 2;
+
+/** A stream that was opened and answers with something this phone can play. */
+type Opened = {
+  readonly gateway: StreamGateway;
+  readonly mediaUrl: string;
+  readonly subtitleUrls: readonly string[];
+  readonly kind: BrowserMedia;
+  readonly token: string;
+};
+type Found = {
+  readonly stream: StreamInfo;
+  readonly providerId: string;
+  readonly opened: Opened;
+  /** Its own address, when the phone's player can open that without Kunai. */
+  readonly direct?: string;
+};
+/** What a Play has asked so far. A retry goes on from the one before it. */
+type Trail = { readonly blocked: string[]; readonly asked: Set<string> };
+
+const communityTiming = new PlaybackTimingAggregator([IntroDbTimingSource, AniSkipTimingSource]);
+
+/** What the chosen stream speaks. A source without a dub answers with the original. */
+function spoken({ providerResolveResult, audioLanguages }: StreamInfo): PhoneAudio {
+  const chosen = providerResolveResult?.streams.find(
+    ({ id }) => id === providerResolveResult.selectedStreamId,
+  );
+  const says = chosen?.presentation ?? (audioLanguages?.includes("en") ? "dub" : "sub");
+  return says === "dub" ? "dub" : "original";
+}
 
 /** The language's name, else what the source calls the track. */
 function languageLabel(language: string | undefined, display: string | undefined): string {
@@ -206,91 +248,277 @@ export class PhonePlayback {
   private readonly devices = new Map<string, Session>();
   /** The newest Play per device: an older one still looking must not replace it. */
   private readonly newest = new Map<string, PhoneRequest>();
+  private readonly looking = new Map<string, Map<string, PhoneAsked>>();
 
   constructor(
     private readonly container: PhoneContainer,
     private readonly options: PhonePlaybackOptions = {},
   ) {}
 
+  /** The sources asked for the newest Play, in order, and what each one had. */
+  asked(device: string): readonly PhoneAsked[] {
+    return [...(this.looking.get(device)?.values() ?? [])];
+  }
+
+  private tell(device: string, id: string, state: PhoneAsked["state"]): void {
+    const source = this.container.providerRegistry.getMetadata(id)?.name ?? id;
+    this.looking.get(device)?.set(id, { source, state });
+  }
+
   async play(request: PhoneRequest): Promise<PhonePlay | null> {
     const { device, title, episode, signal } = request;
     this.newest.set(device, request);
+    this.looking.set(device, new Map());
     const before = this.devices.get(device);
     const retry = before !== undefined && before.id === request.failed;
-    const blocked = retry ? [...before.blocked, before.streamUrl] : [];
-    const askedSources = new Set(retry ? before.askedSources : []);
-    const sources = this.sourcesFor(request, askedSources);
-    for (let tried = 0; tried < MAX_STREAMS; tried += 1) {
+    const trail: Trail = {
+      blocked: retry ? [...before.blocked, before.streamUrl] : [],
+      asked: new Set(retry ? before.askedSources : []),
+    };
+    const found = this.options.direct
+      ? await this.race(request, trail, this.options.direct)
+      : await this.oneByOne(request, trail);
+    if (!found) return null;
+    const { stream, opened } = found;
+    if (signal.aborted) {
+      opened.gateway.stop();
       signal.throwIfAborted();
+    }
+    if (this.newest.get(device) !== request) {
+      opened.gateway.stop();
+      return null;
+    }
+    this.stop(device);
+    const session: Session = {
+      ...this.newSession(request, found.providerId),
+      id: crypto.randomUUID(),
+      streamUrl: stream.url,
+      gateway: opened.gateway,
+      token: opened.token,
+      subtitleUrls: opened.subtitleUrls,
+      blocked: trail.blocked,
+      askedSources: [...trail.asked],
+    };
+    this.devices.set(device, session);
+    return {
+      session: session.id,
+      media: opened.mediaUrl,
+      direct: found.direct,
+      kind: opened.kind,
+      title: title.name,
+      detail:
+        title.type === "series" ? seasonEpisodeCode(episode.season, episode.episode) : undefined,
+      poster: title.posterUrl,
+      start: request.start,
+      source:
+        this.container.providerRegistry.getMetadata(found.providerId)?.name ?? found.providerId,
+      sourceId: found.providerId,
+      sources: this.sourcesOf(request).map((id) => ({
+        id,
+        name: this.container.providerRegistry.getMetadata(id)?.name ?? id,
+      })),
+      audio: request.known.lane === "anime" ? spoken(stream) : undefined,
+      showSubtitles: Boolean(stream.subtitle),
+      autoNext: this.container.config.autoNext,
+      subtitles: phoneSubtitles(stream).map(({ label, language }, index): PhoneSubtitle => ({
+        src: `/s/${session.id}/${index}`,
+        label,
+        language,
+      })),
+    };
+  }
+
+  /** Another site's player instead of a stream. What it reports is kept like any other play. */
+  elsewhere(request: PhoneRequest): PhoneElsewhere | null {
+    const { device, known, title, episode, start, providerId } = request;
+    const { config } = this.container;
+    const audio = playbackAudioPreference({ mode: modeOf(known.lane), title, config });
+    const address = elsewhere(title, known, episode, {
+      start,
+      audio: request.audio ?? (audio === "dub" || audio === "en" ? "dub" : "original"),
+    });
+    if (!address) return null;
+    // A search that is still going must not take its place.
+    this.newest.set(device, request);
+    this.stop(device);
+    const id = crypto.randomUUID();
+    this.devices.set(device, {
+      ...this.newSession(request, providerId),
+      id,
+      streamUrl: address,
+      gateway: NO_GATEWAY,
+      token: "",
+      subtitleUrls: [],
+      blocked: [],
+      askedSources: [],
+    });
+    const detail =
+      title.type === "series" ? seasonEpisodeCode(episode.season, episode.episode) : undefined;
+    return { session: id, address, title: title.name, detail, start, autoNext: config.autoNext };
+  }
+
+  /** Where people usually skip ahead, for what a device is playing. */
+  async skips(device: string, id: string, signal: AbortSignal): Promise<readonly PhoneSkip[]> {
+    const session = this.devices.get(device);
+    if (session?.id !== id) return [];
+    const { title, episode, known, providerId } = session;
+    const mode =
+      known.lane === "anime" ? "anime" : title.type === "movie" ? "movie" : ("series" as const);
+    const timing = await (this.options.timing ?? communityTiming).resolve(
+      title,
+      episode,
+      mode,
+      signal,
+      { providerId },
+    );
+    if (!timing) return [];
+    const { skipIntro, skipRecap, skipCredits } = this.container.config;
+    const alone = { intro: skipIntro, recap: skipRecap, credits: skipCredits, preview: false };
+    return (["recap", "intro", "credits", "preview"] as const).flatMap((kind) =>
+      timing[kind].flatMap(({ startMs, endMs }): readonly PhoneSkip[] => {
+        const from = (startMs ?? 0) / 1_000;
+        return endMs && endMs / 1_000 > from
+          ? [{ kind, from, to: endMs / 1_000, alone: alone[kind] }]
+          : [];
+      }),
+    );
+  }
+
+  /** Every source that may have a title. */
+  private sourcesOf({ title, known }: PhoneRequest): readonly string[] {
+    return this.container.providerRegistry
+      .getCompatible(title, modeOf(known.lane))
+      .map(({ metadata }) => metadata.id)
+      .filter((id) => !isStremioAddonProviderId(id));
+  }
+
+  /** Asks a source and then the next, the way Kunai does for mpv. */
+  private async oneByOne(request: PhoneRequest, { blocked, asked }: Trail): Promise<Found | null> {
+    const sources = this.sourcesFor(request, asked);
+    const unplayable = new Set<string>();
+    for (let tried = 0; tried < MAX_STREAMS; tried += 1) {
+      request.signal.throwIfAborted();
       const [source] = sources;
       if (!source) return null;
+      this.tell(request.device, source, "asking");
       const found = await this.resolve({ ...request, providerId: source }, [...blocked]);
       // Asked for one source, the finder may fall back to another.
-      const askedBefore = sources.length > 1 && askedSources.has(found.providerId);
-      askedSources.add(source).add(found.providerId);
+      const askedBefore = sources.length > 1 && asked.has(found.providerId);
+      asked.add(source).add(found.providerId);
       if (!found.stream || askedBefore || blocked.includes(found.stream.url)) {
+        const why = found.stream ? "nothing" : whyNothing(found.attempts);
+        this.tell(request.device, source, unplayable.has(source) ? "unplayable" : why);
         sources.shift();
         continue;
       }
       const stream = await this.withSubtitles(found.stream, request);
-      // A generated document is always DASH, which no phone browser opens by itself.
-      const opened = stream.deferredLocator?.trim() ? null : await this.open(stream, signal);
-      if (!opened) {
-        blocked.push(stream.url);
-        continue;
-      }
-      if (signal.aborted) {
-        opened.gateway.stop();
-        signal.throwIfAborted();
-      }
-      if (this.newest.get(device) !== request) {
-        opened.gateway.stop();
-        return null;
-      }
-      this.stop(device);
-      const subtitles = phoneSubtitles(stream);
-      const session: Session = {
-        id: crypto.randomUUID(),
-        known: request.known,
-        title,
-        episode,
-        providerId: found.providerId,
-        streamUrl: stream.url,
-        gateway: opened.gateway,
-        token: opened.token,
-        subtitleUrls: opened.subtitleUrls,
-        blocked,
-        askedSources: [...askedSources],
-        ledger: this.newLedger(),
-        tracking: false,
-        position: request.start,
-        duration: 0,
-        paused: false,
-        heard: 0,
-      };
-      this.devices.set(device, session);
-      return {
-        session: session.id,
-        media: opened.mediaUrl,
-        direct: this.options.direct ? directAddress(stream) : undefined,
-        kind: opened.kind,
-        title: title.name,
-        detail:
-          title.type === "series" ? seasonEpisodeCode(episode.season, episode.episode) : undefined,
-        poster: title.posterUrl,
-        start: request.start,
-        source:
-          this.container.providerRegistry.getMetadata(found.providerId)?.name ?? found.providerId,
-        showSubtitles: Boolean(stream.subtitle),
-        autoNext: this.container.config.autoNext,
-        subtitles: subtitles.map(({ label, language }, index): PhoneSubtitle => ({
-          src: `/s/${session.id}/${index}`,
-          label,
-          language,
-        })),
-      };
+      const opened = await this.open(stream, request.signal);
+      if (opened) return { stream, providerId: found.providerId, opened };
+      blocked.push(stream.url);
+      unplayable.add(source);
+      this.tell(request.device, source, "unplayable");
     }
     return null;
+  }
+
+  private raceOrder(request: PhoneRequest, first: readonly string[]): readonly string[] {
+    const { providerId, source } = request;
+    const compatible = new Set(this.sourcesOf(request));
+    const ids = [...new Set(source ? [source] : [...first, providerId, ...compatible])];
+    return bestFirst(
+      ids.filter((id) => compatible.has(id)),
+      first,
+      this.container.providerHealth,
+    ).slice(0, MAX_RACING);
+  }
+
+  /**
+   * Finds a stream before Play is tapped, so the tap has less to wait for. One source at a
+   * time, and two at the most: most titles that are opened are only looked at.
+   */
+  async ready(request: PhoneRequest): Promise<void> {
+    const { direct } = this.options;
+    const sources = direct
+      ? this.raceOrder(request, direct.first).slice(0, READY_SOURCES)
+      : [request.providerId];
+    for (const providerId of sources) {
+      if (request.signal.aborted) return;
+      const { stream } = await this.resolve({ ...request, providerId }, [], {
+        alone: direct !== undefined,
+        early: true,
+      });
+      if (stream) return;
+    }
+  }
+
+  /** Asks several sources at once, for the first stream the phone's own player opens. */
+  private race(
+    request: PhoneRequest,
+    { blocked, asked }: Trail,
+    { first, get }: NonNullable<PhonePlaybackOptions["direct"]>,
+  ): Promise<Found | null> {
+    const { device } = request;
+    const { providerHealth } = this.container;
+    const order = this.raceOrder(request, first);
+    // What was asked before may still have another version, after the ones that were not.
+    const places = [
+      ...order.filter((id) => !asked.has(id)),
+      ...order.filter((id) => asked.has(id)),
+    ];
+    const look = async (id: string, signal: AbortSignal): Promise<Look<Found> | null> => {
+      this.tell(device, id, "asking");
+      let had: PhoneAsked["state"] = "nothing";
+      try {
+        const answer = await this.resolve({ ...request, providerId: id, signal }, blocked, {
+          alone: true,
+        });
+        asked.add(id);
+        const { stream: bare } = answer;
+        if (!bare) had = whyNothing(answer.attempts);
+        if (!bare || blocked.includes(bare.url)) return null;
+        const limit = AbortSignal.any([
+          signal,
+          AbortSignal.timeout(this.options.openingLimitMs ?? OPENING_LIMIT_MS),
+        ]);
+        const opens = (at: Place) => opensAlone(at, limit, get).catch(() => null);
+        const [subtitled, { place, alone }] = await Promise.all([
+          this.withSubtitles(bare, { ...request, signal }),
+          quickestPlace(bare, blocked, opens),
+        ]);
+        const stream = place === bare ? subtitled : { ...subtitled, ...place };
+        const opened = alone ? this.register(stream, alone.kind) : await this.open(stream, signal);
+        if (!opened) {
+          if (signal.aborted) return null;
+          had = "unplayable";
+          // Finding a stream already counted for this source, and nobody can watch this one.
+          if (providerHealth) {
+            const at = new Date().toISOString();
+            recordPlaybackStreamOutcome(providerHealth, { providerId: id, survived: false, at });
+          }
+          blocked.push(stream.url);
+          return null;
+        }
+        const direct = alone ? stream.url : undefined;
+        return {
+          found: { stream, providerId: answer.providerId, opened, direct },
+          best: alone?.quick === true,
+          poor: alone?.quick === false,
+        };
+      } finally {
+        if (!signal.aborted) this.tell(device, id, had);
+      }
+    };
+    return firstToPlay(
+      places,
+      async (id, signal) => {
+        const answer = await look(id, signal);
+        if (answer && !signal.aborted) this.tell(device, id, "found");
+        return answer;
+      },
+      ({ opened }) => opened.gateway.stop(),
+      request.signal,
+      this.options.race ?? RACE,
+    );
   }
 
   /**
@@ -370,21 +598,18 @@ export class PhonePlayback {
    * Where to ask, in order. A stream that would not start is often a slow site,
    * and its next file is as slow, so what was asked before comes after the others.
    */
-  private sourcesFor(
-    { title, known, providerId }: PhoneRequest,
-    asked: ReadonlySet<string>,
-  ): string[] {
+  private sourcesFor(request: PhoneRequest, asked: ReadonlySet<string>): string[] {
+    const { providerId, source } = request;
+    if (source) return this.sourcesOf(request).includes(source) ? [source] : [];
     if (asked.size === 0) return [providerId];
-    const others = this.container.providerRegistry
-      .getCompatible(title, modeOf(known.lane))
-      .map(({ metadata }) => metadata.id)
-      .filter((id) => !asked.has(id) && !isStremioAddonProviderId(id));
+    const others = this.sourcesOf(request).filter((id) => !asked.has(id));
     return [...others.slice(0, MAX_STREAMS - 1), providerId];
   }
 
   private resolve(
-    { title, episode, known, providerId, signal }: PhoneRequest,
+    { title, episode, known, providerId, source, audio, signal }: PhoneRequest,
     blocked: readonly string[],
+    { alone = false, early = false } = {},
   ) {
     const { config } = this.container;
     const mode = modeOf(known.lane);
@@ -395,18 +620,21 @@ export class PhonePlayback {
         episode,
         mode,
         providerId,
-        audioPreference: playbackAudioPreference(profile),
+        audioPreference: audio ?? playbackAudioPreference(profile),
         subtitlePreference: playbackSubtitlePreference(profile),
         qualityPreference: playbackQualityPreference(profile),
         startupPriority: config.startupPriority,
         favoriteSourceNames: config.favoriteSources,
-        recoveryMode: config.recoveryMode,
+        // In a race the others are already being asked, and a picked source stands alone.
+        recoveryMode: alone || source ? "manual" : config.recoveryMode,
         preferFreshStream: blocked.length > 0,
         blockedStreamUrls: blocked,
         excludeStremioAddons: true,
         signal,
       },
-      { intentKind: "playback", budgetLane: "user-blocking" },
+      early
+        ? { intentKind: "prefetch", budgetLane: "background" }
+        : { intentKind: "playback", budgetLane: "user-blocking" },
     );
   }
 
@@ -444,14 +672,29 @@ export class PhonePlayback {
     return { ...stream, subtitleList, subtitle: chosen ?? stream.subtitle };
   }
 
-  /** Opens a stream for a browser, or closes it again when a browser could not play it. */
-  private async open(stream: StreamInfo, signal: AbortSignal) {
+  private register(stream: StreamInfo, kind: BrowserMedia): Opened | null {
+    const { gateway, mediaUrl, subtitleUrls } = this.mount(stream);
+    const token = mediaUrl.split("/")[2];
+    if (token) return { gateway, mediaUrl, subtitleUrls, kind, token };
+    gateway.stop();
+    return null;
+  }
+
+  private mount(stream: StreamInfo) {
     const gateway = this.options.openGateway?.() ?? createStreamGateway({ mounted: true });
-    const { mediaUrl, subtitleUrls } = gateway.registerSession({
+    const session = gateway.registerSession({
       url: stream.url,
       headers: stream.headers,
       subtitles: phoneSubtitles(stream).map(({ url }) => url),
     });
+    return { gateway, ...session };
+  }
+
+  /** Opens a stream for a browser, or closes it again when a browser could not play it. */
+  private async open(stream: StreamInfo, signal: AbortSignal): Promise<Opened | null> {
+    // A generated document is always DASH, which no phone browser opens by itself.
+    if (stream.deferredLocator?.trim()) return null;
+    const { gateway, mediaUrl, subtitleUrls } = this.mount(stream);
     const limit = AbortSignal.any([
       signal,
       AbortSignal.timeout(this.options.openingLimitMs ?? OPENING_LIMIT_MS),
@@ -490,6 +733,12 @@ export class PhonePlayback {
     }
     await reader.cancel().catch(() => {});
     return browserMedia(answer.headers.get("content-type") ?? "", Uint8Array.from(head));
+  }
+
+  private newSession({ known, title, episode, start }: PhoneRequest, providerId: string) {
+    const ledger = this.newLedger();
+    const quiet = { tracking: false, position: start, duration: 0, paused: false, heard: 0 };
+    return { known, title, episode, providerId, ledger, ...quiet };
   }
 
   private newLedger(): PlaybackHistoryLedger {

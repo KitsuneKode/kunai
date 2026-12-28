@@ -3,6 +3,7 @@ import { openSessionProviderPicker } from "@/app-shell/provider-picker-overlay";
 import { openRootOwnedOverlay } from "@/app-shell/root-overlay-bridge";
 import type { Container } from "@/container";
 import { toggleProviderSwitch } from "@/domain/provider/provider-switches";
+import { stremioAddonsEnabled } from "@/domain/provider/stremio-addons";
 
 import { persistSettingsDraft } from "../settings/persist";
 
@@ -68,8 +69,22 @@ async function handleProvidersHub(container: Container): Promise<"handled"> {
   return "handled";
 }
 
+async function handleAddSource(container: Container): Promise<"handled"> {
+  await openRootOwnedOverlay(container, {
+    type: "settings",
+    initialSectionId: stremioAddonsEnabled(container.config.getRaw())
+      ? "stremioAddonAdd"
+      : "experimentalStremioAddons",
+  });
+  return "handled";
+}
+
 /** `/sources` shows the lanterns; `/providers` holds the order, switches and updates. */
-export const sourceActions = { provider: handleProviderPicker, providers: handleProvidersHub };
+export const sourceActions = {
+  provider: handleProviderPicker,
+  providers: handleProvidersHub,
+  "add-source": handleAddSource,
+};
 
 /** See which sources are in use, check for fixes, or undo the last update. */
 async function handleSourceUpdates(container: Container): Promise<"handled"> {

@@ -1,6 +1,7 @@
 import { Hero } from "@/components/home/hero";
 import { InstallBox } from "@/components/home/install-box";
 import { KindButton } from "@/components/home/kind-button";
+import { Phones } from "@/components/home/phones";
 import { SendLink } from "@/components/home/send-link";
 import { ShareMoment } from "@/components/home/share-moment";
 import { SourceLine } from "@/components/home/source-line";
@@ -27,12 +28,9 @@ export default function HomePageShell() {
           </p>
           <div className="hero__phone">
             <Link className="button button--ink" href="/phone" prefetch={false}>
-              Get it on your iPhone
+              Get it on your phone
             </Link>
             <SendLink />
-            <Link className="link" href="/docs/users/android" prefetch={false}>
-              Try it on Android (experimental)
-            </Link>
           </div>
           <InstallBox id="install">
             Free and open source, no account. You also need{" "}
@@ -84,6 +82,23 @@ export default function HomePageShell() {
               See the latest check
             </Link>
           </p>
+        </div>
+      </section>
+
+      <section className="band pocket" aria-labelledby="pocket">
+        <div className="band__in">
+          <Phones />
+          <div>
+            <h2 id="pocket" className="big big--2">
+              Also on your phone
+            </h2>
+            <p className="lead">
+              Kunai runs on an iPhone or an Android phone by itself. No computer has to be on.
+            </p>
+            <Link className="button button--ink" href="/phone" prefetch={false}>
+              Get it on your phone
+            </Link>
+          </div>
         </div>
       </section>
 

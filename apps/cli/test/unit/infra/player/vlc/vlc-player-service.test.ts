@@ -240,6 +240,16 @@ describe("VlcPlayerService", () => {
     expect((await playing).endReason).toBe("error");
   });
 
+  test("closing VLC while it is still opening is a quit, not a broken source", async () => {
+    const h = harness(() => ({ state: "opening", time: 0, length: 0, information: {} }));
+    const playing = h.service.play(STREAM, h.options);
+    await h.vlc.spawned;
+    for (let i = 0; i < 4; i += 1) await h.vlc.poll();
+    expect(types(h.events)).toContain("ipc-connected");
+    await h.vlc.exit(0);
+    expect((await playing).endReason).not.toBe("error");
+  });
+
   test("Kunai's stop sends pl_stop, ends the process, and reads as a quit", async () => {
     const h = harness((step) => status({ position: step * 2, length: 1400, displayed: step * 20 }));
     const playing = h.service.play(STREAM, h.options);
@@ -310,6 +320,95 @@ describe("VlcPlayerService", () => {
     await expect(missing.service.play(STREAM, missing.options)).rejects.toBeInstanceOf(
       VlcLaunchError,
     );
+  });
+
+  test("plays fresh YouTube direct media without calling findYoutubeMedia and falls back on open error", async () => {
+    let findCalls = 0;
+    const vlcDirect = fakeVlc((step) =>
+      step === 0
+        ? { state: "stopped", time: 0, length: 0, information: {} }
+        : status({ position: 60, length: 60, displayed: 60 }),
+    );
+    const serviceDirect = new VlcPlayerService({
+      playerControl: {
+        setActive: () => {},
+        getActive: () => null,
+        nextCurrentPlayback: async () => true,
+        previousCurrentPlayback: async () => true,
+        pickSourceCurrentPlayback: async () => true,
+        pickQualityCurrentPlayback: async () => true,
+        cycleAudioCurrentPlayback: async () => true,
+        refreshCurrentPlayback: async () => true,
+      },
+      runtime: vlcDirect.runtime,
+      findYoutubeMedia: async () => {
+        findCalls += 1;
+        return null;
+      },
+    });
+    const ytStream: StreamInfo = {
+      url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      headers: {},
+      requiresYtdl: true,
+      timestamp: 1_000_000,
+      directMedia: {
+        url: "https://rr2---sn-a.googlevideo.com/videoplayback?itag=137",
+        audioUrl: "https://rr2---sn-a.googlevideo.com/videoplayback?itag=251",
+        headers: {},
+        expiresAt: 10_000_000,
+      },
+    };
+    const playing = serviceDirect.play(ytStream, {
+      url: ytStream.url,
+      displayTitle: "YT Video",
+    });
+    await vlcDirect.spawned;
+    await vlcDirect.poll();
+    await vlcDirect.poll();
+    await vlcDirect.exit(0);
+    const result = await playing;
+    expect(result.endReason).toBe("eof");
+    expect(findCalls).toBe(0);
+    expect(vlcDirect.argv()).toContain("https://rr2---sn-a.googlevideo.com/videoplayback?itag=137");
+    expect(vlcDirect.argv()).toContain(
+      ":input-slave=https://rr2---sn-a.googlevideo.com/videoplayback?itag=251",
+    );
+
+    // When the direct URL is expired, VLC falls back straight to findYoutubeMedia -> mpv/error.
+    let expiredFindCalls = 0;
+    const vlcExpired = fakeVlc(() => null);
+    const serviceExpired = new VlcPlayerService({
+      playerControl: {
+        setActive: () => {},
+        getActive: () => null,
+        nextCurrentPlayback: async () => true,
+        previousCurrentPlayback: async () => true,
+        pickSourceCurrentPlayback: async () => true,
+        pickQualityCurrentPlayback: async () => true,
+        cycleAudioCurrentPlayback: async () => true,
+        refreshCurrentPlayback: async () => true,
+      },
+      runtime: vlcExpired.runtime,
+      findYoutubeMedia: async () => {
+        expiredFindCalls += 1;
+        return null;
+      },
+    });
+    await expect(
+      serviceExpired.play(
+        {
+          ...ytStream,
+          directMedia: {
+            url: "https://rr2---sn-a.googlevideo.com/videoplayback?itag=137",
+            audioUrl: "https://rr2---sn-a.googlevideo.com/videoplayback?itag=251",
+            headers: {},
+            expiresAt: 500_000,
+          },
+        },
+        { url: ytStream.url, displayTitle: "YT Expired" },
+      ),
+    ).rejects.toBeInstanceOf(VlcLaunchError);
+    expect(expiredFindCalls).toBe(1);
   });
 });
 

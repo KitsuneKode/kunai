@@ -8,6 +8,7 @@ import {
   kaizokuFilmsProviderModule,
   kaizokuProviderModule,
   kickassanimeProviderModule,
+  koianimeProviderModule,
   movyProviderModule,
   vidrockProviderModule,
   miruroProviderModule,
@@ -41,6 +42,7 @@ export const relayProviderModules = [
   kaizokuProviderModule,
   kaizokuFilmsProviderModule,
   piratexplayProviderModule,
+  koianimeProviderModule,
 ] as const;
 
 export const relayRegistry = buildProviderRelayRegistry(relayProviderModules);

@@ -1,6 +1,6 @@
 import type { PhoneInside } from "@/app/serve/phone-types";
 
-import { fromBase64, scriptSide } from "./bridge";
+import { ask, fromBase64, scriptSide } from "./bridge";
 import { openDisk } from "./disk";
 import { answerWith } from "./globals";
 import { openSqlite } from "./stand-ins/sqlite";
@@ -8,6 +8,7 @@ import { openSqlite } from "./stand-ins/sqlite";
 const inside: PhoneInside = {
   player: () => import("hls.js"),
   playFile: async (...given) => (await import("./plain-file")).playFile(...given),
+  openOutside: (address) => void ask({ open: address }),
 };
 
 /** The script around the page calls these by name. */

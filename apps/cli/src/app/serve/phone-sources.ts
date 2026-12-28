@@ -1,0 +1,39 @@
+import type { Container } from "@/container";
+import type { PlaybackResolveOutput } from "@/services/playback/PlaybackResolveService";
+import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
+import { orderProviderCandidates } from "@/services/playback/provider-ordering";
+
+import type { PhoneAsked } from "./phone-types";
+
+const NOT_REACHED = new Set(["network-error", "timeout", "provider-unavailable"]);
+
+/** Why a source had nothing: its site could not be reached, or it does not have this title. */
+export function whyNothing(
+  attempts: PlaybackResolveOutput["attempts"] | undefined,
+): PhoneAsked["state"] {
+  const codes = (attempts ?? []).flatMap(({ failure }) => (failure ? [failure.code] : []));
+  return codes.length > 0 && codes.every((code) => NOT_REACHED.has(code))
+    ? "unreachable"
+    : "nothing";
+}
+
+/**
+ * The order to ask in, from what this phone found out before: sources that keep failing go
+ * last, because a network that blocks a site does so every time. Among the ones its own
+ * player opens, those that have worked come first, the quickest at the top.
+ */
+export function bestFirst(
+  ids: readonly string[],
+  opensAlone: readonly string[],
+  health: Pick<Container["providerHealth"], "get"> | undefined,
+): readonly string[] {
+  const known = ids.map((id) => {
+    const found = resolveEffectiveProviderHealth(health?.get(id));
+    // A quick source that plays only through Kunai must not get ahead of these.
+    return [
+      id,
+      found && !opensAlone.includes(id) ? { ...found, stored: undefined } : found,
+    ] as const;
+  });
+  return orderProviderCandidates(ids, Object.fromEntries(known));
+}

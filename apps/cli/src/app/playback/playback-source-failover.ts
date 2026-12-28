@@ -119,7 +119,7 @@ export function planStartupFailover(input: {
     return { kind: "advance-source", sourceId: nextSourceId };
   }
 
-  if (input.hasFallbackProvider && input.providerHopUsed !== true) {
+  if (input.hasFallbackProvider) {
     return { kind: "fallback-provider" };
   }
 

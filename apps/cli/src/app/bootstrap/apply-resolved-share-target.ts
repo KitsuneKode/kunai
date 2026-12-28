@@ -45,13 +45,14 @@ export function applyResolvedShareSideEffects(
 /**
  * The lane a share link plays in — every lane, not only anime. A YouTube or
  * TMDB link opened in another lane used to keep the recipient's previous mode
- * and provider. Shared by `--open`, protocol handoff and `/watch`.
+ * and provider. A room in the link is kept to ask about. Shared by `--open`, protocol handoff and `/watch`.
  */
 export function alignSessionToShareTarget(
   container: Container,
   resolved: ResolvedShareTarget,
   ref: PlaybackTargetRef,
 ): void {
+  if (ref.room) container.watchTogether.invite(ref.room);
   const hintedProviderId = ref.hint?.providerId?.trim();
   alignSessionLane(container, {
     mode: resolved.mode,

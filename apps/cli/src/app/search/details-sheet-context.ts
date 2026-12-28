@@ -1,6 +1,11 @@
 import type { Container } from "@/container";
 import type { SeenEpisode } from "@/domain/media/episode-map";
 import type { SearchResult } from "@/domain/types";
+import {
+  titlePageMarksSource,
+  type EpisodeMarksSource,
+  type TitlePageEpisodes,
+} from "@/services/catalog/episode-marks-source";
 import { isFinished } from "@/services/continuation/history-progress";
 
 /** The details sheet's local inputs (structurally its history and availability). */
@@ -18,6 +23,8 @@ export type DetailsSheetContext = {
     readonly subs: readonly string[];
   } | null;
   readonly seen: readonly SeenEpisode[];
+  /** The filler and recap marks for the episodes the page shows. */
+  readonly marksFor: (shown: TitlePageEpisodes) => EpisodeMarksSource | null;
 };
 
 /**
@@ -27,7 +34,10 @@ export type DetailsSheetContext = {
  * "Your progress" and "Where" never appeared (Neon features review #4).
  */
 export function detailsSheetContextFor(
-  container: Pick<Container, "historyRepository" | "downloadService" | "providerRegistry">,
+  container: Pick<
+    Container,
+    "historyRepository" | "downloadService" | "providerRegistry" | "episodeMarks" | "connectivity"
+  >,
   title: Pick<SearchResult, "id" | "type" | "title" | "isAnime" | "externalIds">,
 ): DetailsSheetContext {
   const watched = container.historyRepository
@@ -58,6 +68,7 @@ export function detailsSheetContextFor(
   return {
     history,
     availability: providers.length > 0 || offline ? { providers, offline, subs: [] } : null,
+    marksFor: (shown) => titlePageMarksSource(container, title, shown),
     seen: watched.flatMap((row) => {
       const episode = row.episode ?? row.absoluteEpisode;
       return episode ? [{ season: row.season ?? 1, episode, done: isFinished(row) }] : [];

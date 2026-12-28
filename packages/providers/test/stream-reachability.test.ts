@@ -847,7 +847,7 @@ describe("direct-media probes", () => {
     probeStreamReachability({
       url: "https://cdn.example/movie.mp4",
       fetchImpl: async () => response(init?.status ?? 200, body, init?.headers),
-      requireDirectMedia: true,
+      requireVerifiedMedia: true,
     });
 
   /** EBML element: pre-encoded id bytes + 1-byte size + payload. */
@@ -1021,7 +1021,7 @@ describe("direct-media probes", () => {
           status: 206,
           headers: { "content-range": "bytes 0-4095/8192" },
         }),
-      requireDirectMedia: true,
+      requireVerifiedMedia: true,
     });
     expect(probe.status).toBe("unreachable");
   });
@@ -1056,6 +1056,175 @@ describe("direct-media probes", () => {
       headers: { "content-range": "bytes 1-5/8192" },
     });
     expect(probe.status).toBe("reachable");
+  });
+
+  const tsSegment = () => {
+    const buf = new Uint8Array(188 * 6);
+    for (let i = 0; i < 6; i += 1) buf[i * 188] = 0x47;
+    return buf;
+  };
+
+  test("follows redirects hop by hop through the guard for direct media files", async () => {
+    const requested: string[] = [];
+    const probe = await probeStreamReachability({
+      url: "https://addon.example/stream/1",
+      requireVerifiedMedia: true,
+      fetchImpl: async (url) => {
+        requested.push(url);
+        if (url === "https://addon.example/stream/1") {
+          return response(302, "", { location: "https://cdn.example/video.mp4" });
+        }
+        return response(200, FTYP_MDAT);
+      },
+    });
+    expect(probe).toEqual({ status: "reachable" });
+    expect(requested).toEqual(["https://addon.example/stream/1", "https://cdn.example/video.mp4"]);
+  });
+
+  test.each([
+    ["127.0.0.1", "http://127.0.0.1/secret.mp4"],
+    ["192.168.1.5", "http://192.168.1.5/secret.mp4"],
+    ["local name", "http://router.local/secret.mp4"],
+  ])("blocks a file redirect to %s without requesting it", async (_label, target) => {
+    const requested: string[] = [];
+    const probe = await probeStreamReachability({
+      url: "https://addon.example/stream/1",
+      requireVerifiedMedia: true,
+      fetchImpl: async (url) => {
+        requested.push(url);
+        return response(302, "", { location: target });
+      },
+    });
+    expect(probe.status).toBe("unreachable");
+    expect(requested).toEqual(["https://addon.example/stream/1"]);
+  });
+
+  test("blocks a hostname whose DNS resolves to a private address without requesting it", async () => {
+    const requested: string[] = [];
+    const probe = await probeStreamReachability({
+      url: "https://addon.example/stream/1",
+      requireVerifiedMedia: true,
+      resolveAddresses: async (host) =>
+        host === "rebind.example" ? ["192.168.1.10"] : ["93.184.216.34"],
+      fetchImpl: async (url) => {
+        requested.push(url);
+        return response(302, "", { location: "https://rebind.example/movie.mp4" });
+      },
+    });
+    expect(probe.status).toBe("unreachable");
+    expect(requested).toHaveLength(1);
+  });
+
+  test("accepts an HLS master playlist backed by a real MPEG-TS segment", async () => {
+    const requested: string[] = [];
+    const probe = await probeStreamReachability({
+      url: "https://cdn.example/master.m3u8",
+      requireVerifiedMedia: true,
+      fetchImpl: async (url) => {
+        requested.push(url);
+        if (url === "https://cdn.example/master.m3u8") {
+          return response(
+            200,
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=1280x720\n720p/index.m3u8\n",
+          );
+        }
+        if (url === "https://cdn.example/720p/index.m3u8") {
+          return response(200, "#EXTM3U\n#EXTINF:4.0,\nseg0.ts\n");
+        }
+        if (url === "https://cdn.example/720p/seg0.ts") {
+          return response(206, tsSegment(), { "content-type": "video/mp2t" });
+        }
+        return response(404);
+      },
+    });
+    expect(probe).toEqual({ status: "reachable" });
+    expect(requested).toEqual([
+      "https://cdn.example/master.m3u8",
+      "https://cdn.example/720p/index.m3u8",
+      "https://cdn.example/720p/seg0.ts",
+    ]);
+  });
+
+  test("accepts an extensionless URL that redirects to an HLS playlist", async () => {
+    const probe = await probeStreamReachability({
+      url: "https://addon.example/play/42",
+      requireVerifiedMedia: true,
+      fetchImpl: async (url) => {
+        if (url === "https://addon.example/play/42") {
+          return response(302, "", { location: "https://cdn.example/stream.m3u8" });
+        }
+        if (url === "https://cdn.example/stream.m3u8") {
+          return response(200, "#EXTM3U\n#EXTINF:4.0,\nseg0.ts\n", {
+            "content-type": "application/vnd.apple.mpegurl",
+          });
+        }
+        return response(206, tsSegment(), { "content-type": "video/mp2t" });
+      },
+    });
+    expect(probe).toEqual({ status: "reachable" });
+  });
+
+  test("refuses an unencrypted HLS playlist whose segment has no media sync bytes", async () => {
+    const probe = await probeStreamReachability({
+      url: "https://cdn.example/index.m3u8",
+      requireVerifiedMedia: true,
+      fetchImpl: async (url) => {
+        if (url.endsWith(".m3u8")) return response(200, "#EXTM3U\n#EXTINF:4.0,\nseg0.ts\n");
+        return response(200, "not media bytes ".repeat(100), { "content-type": "text/plain" });
+      },
+    });
+    expect(probe.status).toBe("unreachable");
+  });
+
+  test.each([
+    ["127.0.0.1 segment", "http://127.0.0.1/seg.ts"],
+    ["192.168 segment", "http://192.168.0.5/seg.ts"],
+  ])("never requests an HLS playlist's %s", async (_label, segUri) => {
+    const requested: string[] = [];
+    const probe = await probeStreamReachability({
+      url: "https://cdn.example/index.m3u8",
+      requireVerifiedMedia: true,
+      fetchImpl: async (url) => {
+        requested.push(url);
+        return response(200, `#EXTM3U\n#EXTINF:4.0,\n${segUri}\n`);
+      },
+    });
+    expect(probe.status).toBe("unreachable");
+    expect(requested).toEqual(["https://cdn.example/index.m3u8"]);
+  });
+
+  test("never requests an HLS segment whose host resolves to a private IP", async () => {
+    const requested: string[] = [];
+    const probe = await probeStreamReachability({
+      url: "https://cdn.example/index.m3u8",
+      requireVerifiedMedia: true,
+      resolveAddresses: async (host) =>
+        host === "internal.example" ? ["127.0.0.1"] : ["93.184.216.34"],
+      fetchImpl: async (url) => {
+        requested.push(url);
+        return response(200, "#EXTM3U\n#EXTINF:4.0,\nhttps://internal.example/seg.ts\n");
+      },
+    });
+    expect(probe.status).toBe("unreachable");
+    expect(requested).toHaveLength(1);
+  });
+
+  test("refuses DASH manifests with a clear reason without fetching .mpd URLs", async () => {
+    const requested: string[] = [];
+    const probe = await probeStreamReachability({
+      url: "https://cdn.example/master.mpd",
+      requireVerifiedMedia: true,
+      fetchImpl: async (url) => {
+        requested.push(url);
+        return response(200, "<MPD/>", { "content-type": "application/dash+xml" });
+      },
+    });
+    expect(requested).toEqual([]);
+    expect(probe).toMatchObject({
+      status: "unreachable",
+      definitive: true,
+      reason: "DASH streams are not supported for addons",
+    });
   });
 });
 

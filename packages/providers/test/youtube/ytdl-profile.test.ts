@@ -7,7 +7,9 @@ describe("buildYoutubeYtdlProfile", () => {
     const profile = buildYoutubeYtdlProfile({ qualityLabel: "1080p" });
     expect(profile.formatSelector).toContain("bv*[height<=?1080]");
     expect(profile.mpvFormat).toBe(profile.formatSelector);
-    expect(profile.mpvScriptOpts).toBe("ytdlautoformat-domains=");
+    expect(profile.mpvScriptOpts).toBe(
+      "ytdlautoformat-domains=,ytdl_hook-exclude=%19%%.googlevideo%.com/",
+    );
   });
 
   test("adds cookies and download merge flags", () => {

@@ -193,6 +193,7 @@ export interface BootstrapPlanInput {
   readonly mode: string;
   readonly route?: string;
   readonly shareAction?: string;
+  readonly room?: string;
   readonly download: boolean;
   readonly setup: boolean;
 }
@@ -238,6 +239,7 @@ export function formatBootstrapPlan(input: BootstrapPlanInput): readonly string[
   if (input.shareAction) {
     lines.push(`  share link:  ${input.shareAction}`);
   }
+  if (input.room) lines.push(`  room:        ${input.room} (asks before joining)`);
 
   // Surface the same drops the launch path reports, so a dry run explains why a
   // flag will be ignored instead of leaving the user to discover it at runtime.

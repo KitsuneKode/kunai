@@ -14,6 +14,7 @@ export function buildPlaybackStatsSnapshot(state: PlayerStatsState): PlaybackSta
     cacheAheadSeconds: sample.demuxerCacheDurationSeconds,
     cacheSpeedBytesPerSecond: sample.cacheSpeedBytesPerSecond,
     bufferingPercent: sample.cacheBufferingState,
+    paused: sample.paused,
     seeking: sample.seeking,
     pausedForCache: sample.pausedForCache,
     voConfigured: sample.voConfigured,

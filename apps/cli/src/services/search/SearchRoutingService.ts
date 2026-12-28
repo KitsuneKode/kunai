@@ -14,6 +14,7 @@ import {
 } from "@/services/catalog/catalog-source-ledger";
 import { searchWikidataTmdbTitles } from "@/services/catalog/wikidata-search";
 import type { ProviderRegistry } from "@/services/providers/ProviderRegistry";
+import { applyDeArrowTitles } from "@/services/youtube/dearrow";
 
 import { enrichAnimeSearchResultsWithAniList } from "./anime-metadata";
 import { askInTurn } from "./ask-in-turn";
@@ -24,6 +25,7 @@ export type SearchRoutingContext = {
   providerId: string;
   animeLanguageProfile: import("@/services/persistence/ConfigService").MediaLanguageProfile;
   youtubeLanguageProfile?: import("@/services/persistence/ConfigService").MediaLanguageProfile;
+  youtubeDearrow?: boolean;
   signal?: AbortSignal;
   searchRegistry: Pick<SearchRegistry, "getDefault" | "getForProvider">;
   providerRegistry: ProviderRegistry;
@@ -100,7 +102,7 @@ export async function searchTitles(
       quality: "1080p",
     };
     const evidence = classifySearchEvidence(intent, provider.metadata.id, context.mode);
-    const results = applyLocalSearchFilters(
+    const filteredResults = applyLocalSearchFilters(
       (
         await provider.search(
           query,
@@ -115,6 +117,9 @@ export async function searchTitles(
       intent,
       evidence,
     );
+    const results = context.youtubeDearrow
+      ? await applyDeArrowTitles(filteredResults, { signal: context.signal })
+      : filteredResults;
 
     return {
       results: withResolvedSearchLane(results, resolvedLane),

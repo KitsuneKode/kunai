@@ -11,12 +11,15 @@ import {
 } from "./mpv-ipc";
 import type { createPlaybackOutputGate } from "./playback-output-gate";
 import type { createPlaybackWatchdog } from "./playback-watchdog";
+import type { StreamGateway } from "./stream-gateway";
 
 export type PersistentMpvSessionRuntime = {
   /** Injectable event source for deterministic playback lifecycle tests. */
   createPlaybackWatchdog?: typeof createPlaybackWatchdog;
   /** Injectable strict addon preflight; production uses checkStremioPlaybackPreflight. */
   checkAddonPreflight?: typeof checkStremioPlaybackPreflight;
+  /** Injectable gateway factory for addon relay tests; production uses createStreamGateway. */
+  openAddonGateway?: () => StreamGateway;
   /** Guarded subtitle download seam; production uses fetchRemoteSubtitle. */
   downloadSubtitle?: typeof fetchRemoteSubtitle;
   /** One output gate per playback cycle; tests inject a short decode grace. */

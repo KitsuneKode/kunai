@@ -8,34 +8,25 @@ import { GUIDE_SECTIONS, type GuideSection } from "./guide-model";
  * here falls behind the one in package.json.
  */
 export const WHATS_NEW: { readonly version: string; readonly sections: readonly GuideSection[] } = {
-  version: "0.5.0",
+  version: "0.6.0",
   sections: [
     {
-      title: "Try these",
+      title: "On your phone",
       entries: [
-        { command: "provider", says: "See which sources play today, and switch to one" },
-        { command: "up-next", says: "Keeps its titles after a restart, and is on the home screen" },
-        { command: "playlists", says: "Play a list, shuffle it, or carry on where you were" },
-        { command: "calendar", says: "Opens on today, with the titles you follow first" },
-        { command: "search", says: "Go to the first screen from anywhere. Ctrl+G does it too" },
-        { command: "call-kanna", says: "Kanna walks about in Kitty and Ghostty. Click to pet her" },
-        { command: "welcome", says: "Watch the new opening, and pick your colors" },
+        { command: "docs", says: "Read how to watch on an iPhone or Android phone" },
+        { command: "continue", says: "Go on here where you stopped on the phone" },
       ],
     },
     {
-      title: "While it's playing",
+      title: "In your player",
       entries: [
-        { command: "help", says: "Space, the arrows and the timeline now control the player" },
-        { command: "sleep", says: "Fades the sound, stops, and keeps your place" },
-        { command: "source", says: "Sources, quality, audio and subtitles are one list" },
+        { command: "settings", says: "VLC works on a Mac now, and ? in it opens Kunai's menu" },
+        { command: "next", says: "Stays in the same window with older mpv versions too" },
       ],
     },
     {
       title: "Looking after it",
-      entries: [
-        { command: "setup", says: "Checks that this computer can play, and says how to fix it" },
-        { command: "update", says: "Shows the new version as it downloads" },
-      ],
+      entries: [{ command: "update", says: "The next one downloads only what changed" }],
     },
   ],
 };

@@ -1,4 +1,4 @@
-import { runLiveChecks, type LiveCheck } from "./live-checks";
+import { OFFLINE_CHECKS, runLiveChecks, type LiveCheck } from "./live-checks";
 
 /** A question every catalog can answer, small enough to come back fast. */
 const FILM_QUESTION = "/movie/550";
@@ -20,7 +20,7 @@ export async function checkLive(): Promise<readonly LiveCheck[]> {
     { getKunaiPaths },
     bootstrap,
     { createProviderPrioritySnapshot },
-    { createSourceUpdates },
+    { createSourceUpdates, loadAddedSources },
     { sourcePackStore },
     tmdb,
     { postAniListGraphql },
@@ -43,6 +43,8 @@ export async function checkLive(): Promise<readonly LiveCheck[]> {
     config.DEFAULT_CONFIG,
     config.parseKitsuneConfigPartial(saved),
   );
+  // Before any source update is loaded: one that fails is written down as refused.
+  if (settings.offlineMode) return OFFLINE_CHECKS;
   tmdb.setTmdbUserKeySource(() => settings.tmdbApiKey);
 
   const dohResolver = bootstrap.createProviderDnsResolver(
@@ -50,11 +52,14 @@ export async function checkLive(): Promise<readonly LiveCheck[]> {
     () => undefined,
   );
   core.setProviderDohResolver(dohResolver);
+  const bundled = await bootstrap.loadProductionProviderModules(
+    createProviderPrioritySnapshot(settings),
+  );
+  const store = sourcePackStore();
   const { modules } = createSourceUpdates({
-    bundled: await bootstrap.loadProductionProviderModules(
-      createProviderPrioritySnapshot(settings),
-    ),
-    store: sourcePackStore(),
+    bundled,
+    added: await loadAddedSources(store, bundled),
+    store,
     automatic: () => false,
     offline: () => true,
   });

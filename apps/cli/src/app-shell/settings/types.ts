@@ -59,6 +59,17 @@ type PersistedSettingRowMetadata = {
   readonly configKeys: readonly (keyof KitsuneConfig)[];
 };
 
+export type TextSettingInspectResult =
+  | {
+      readonly ok: true;
+      /** One-line description shown before asking the user to keep or discard. */
+      readonly summary: string;
+      readonly canonicalValue: string;
+      readonly displayName?: string;
+      readonly defaultKeep: boolean;
+    }
+  | { readonly ok: false; readonly reason: string };
+
 export type SettingRowDef = SettingRowMetadata &
   (
     | {
@@ -112,8 +123,18 @@ export type SettingRowDef = SettingRowMetadata &
          * show beside the label, in place of "configured" / "not set".
          */
         readonly summarize?: (config: KitsuneConfig) => string;
-        readonly apply: (config: KitsuneConfig, value: string) => KitsuneConfig;
+        readonly apply: (
+          config: KitsuneConfig,
+          value: string,
+          displayName?: string,
+        ) => KitsuneConfig;
         readonly validate: (value: string) => string | null;
+        /** Optional async check + confirmation before persisting a pasted value. */
+        readonly inspect?: (
+          value: string,
+          ctx: SettingsRegistryContext,
+          signal: AbortSignal,
+        ) => Promise<TextSettingInspectResult>;
         readonly envOverride?: string;
         readonly gate?: SettingGate;
       })
@@ -174,6 +195,14 @@ export type SettingRowDef = SettingRowMetadata &
       }
   );
 
+export type SettingsTextConfirm = {
+  readonly summary: string;
+  readonly canonicalValue: string;
+  readonly displayName?: string;
+  readonly defaultKeep: boolean;
+  readonly choiceIndex: number;
+};
+
 export type SettingsInputMode =
   | { readonly active: false }
   | {
@@ -181,6 +210,8 @@ export type SettingsInputMode =
       readonly settingId: string;
       readonly buffer: string;
       readonly seed: string;
+      readonly checking?: boolean;
+      readonly confirm?: SettingsTextConfirm;
     };
 
 export type SettingsUiState = {

@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { createKaizokuClient, KAIZOKU_API_ORIGIN } from "../kaizoku/client";
 import { resolveTmdbCatalogId } from "../shared/catalog-id";
+import { firstThenSoon } from "../shared/first-then-soon";
 import {
   resolveMultiSourceProvider,
   type MultiSourceResolvePayload,
@@ -119,7 +120,15 @@ async function askRound(
   servers: readonly string[],
 ): Promise<MultiSourceResolvePayload> {
   const [answers, tracks] = await Promise.all([
-    Promise.allSettled(servers.map((server) => askServer(context, request, server))),
+    firstThenSoon(
+      servers.map((server) =>
+        askServer(context, request, server).then(
+          (value) => ({ value }),
+          (reason: unknown) => ({ reason }),
+        ),
+      ),
+      (answer) => "value" in answer && answer.value.streams.length > 0,
+    ),
     fetchVdrkSubtitles({
       mediaKind: request.season === undefined ? "movie" : "series",
       tmdbId: request.tmdbId,
@@ -129,12 +138,11 @@ async function askRound(
     }),
   ]);
   const results = answers.flatMap((answer) =>
-    answer.status === "fulfilled" && answer.value.streams.length > 0 ? [answer.value] : [],
+    answer && "value" in answer && answer.value.streams.length > 0 ? [answer.value] : [],
   );
   // When no server of the round had it, a refusal says more than "nothing here".
   if (results.length === 0) {
-    const failed = answers.find((answer) => answer.status === "rejected");
-    if (failed) throw failed.reason;
+    for (const answer of answers) if (answer && "reason" in answer) throw answer.reason;
   }
   const own = results.flatMap((result) => result.subtitles);
   const covered = new Set(own.map((row) => row.language));

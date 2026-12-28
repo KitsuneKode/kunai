@@ -73,6 +73,27 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "Dune (2021)",
   },
   {
+    provider: "imovies",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "imovies"],
+    playbackCommand: mpvPlayback("imovies"),
+    media: "movie",
+    fixture: "Dune (2021)",
+  },
+  {
+    provider: "cyneva",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "cyneva"],
+    playbackCommand: mpvPlayback("cyneva"),
+    media: "movie",
+    fixture: "Dune (2021)",
+  },
+  {
+    provider: "vumeto",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "vumeto"],
+    playbackCommand: mpvPlayback("vumeto"),
+    media: "movie",
+    fixture: "Dune (2021)",
+  },
+  {
     provider: "hianime",
     command: ["bun", "test/live/hianime-naruto.smoke.ts"],
     playbackCommand: mpvPlayback("hianime"),
@@ -123,6 +144,20 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "Naruto E01",
   },
   {
+    provider: "animelok",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "animelok"],
+    playbackCommand: mpvPlayback("animelok"),
+    media: "anime",
+    fixture: "Naruto E01",
+  },
+  {
+    provider: "animesalt",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "animesalt"],
+    playbackCommand: mpvPlayback("animesalt"),
+    media: "anime",
+    fixture: "Naruto E01",
+  },
+  {
     provider: "anidap",
     command: ["bun", "test/live/provider-batch1.smoke.ts", "anidap"],
     playbackCommand: mpvPlayback("anidap"),
@@ -135,6 +170,13 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     playbackCommand: mpvPlayback("anizone"),
     media: "anime",
     fixture: "One Piece E01 (AES-128 HLS, multi-audio + softsubs)",
+  },
+  {
+    provider: "koianime",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "koianime"],
+    playbackCommand: mpvPlayback("koianime"),
+    media: "anime",
+    fixture: "Frieren E01 (dual-audio HLS + ASS/SRT softsubs)",
   },
   {
     provider: "allanime",

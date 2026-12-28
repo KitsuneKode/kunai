@@ -1,11 +1,24 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-26"
 ---
 
 # Provider: AnimeGG
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live latency measurement and fix (2026-12-25)
+
+- **Baseline sweep (`providers:sweep animegg`):** `10/12`, median `13.4 s`.
+  - Misses: `Attack on Titan` (HTTP 404 on `/attack-on-titan-episode-1` because `/series/attack-on-titan` links `/shingeki-no-kyojin-episode-1` through `-25`) and `Solo Leveling` (search returns both `ore-dake-level-up-na-ken` and `ore-dake-level-up-na-ken-korean-dub` with `Solo Leveling` in `altNames`).
+- **Bun per-step timing (5 titles):** HTML fetches took `0.78–1.89 s`, while the resolve-gate `HEAD` probe followed 3 hops (`www.animegg.org/play/...` -> `vidcache.net:8161` -> `s*.vidcache.net:8166`) for `1.51–3.06 s` (56–74% of total resolve time).
+- **A/B `mpv` load-time benchmark:**
+  - `Naruto E1`: `/play` URL loaded in `9.37 s`; final `vidcache` URL loaded in `3.94 s` (`-5.4 s`).
+  - `Cowboy Bebop E5`: `/play` URL loaded in `7.78 s`; final `vidcache` URL loaded in `4.01 s` (`-3.8 s`).
+- **Changes made:**
+  - `packages/providers/src/animegg/direct.ts` now follows `/play/` `3xx` redirects once (`HEAD`, `redirect: "manual"`, HTTPS-only, max 4 hops) before calling `selectVerifiedStream`, so `mpv` opens the final `s*.vidcache.net` host directly.
+  - On HTTP 404 for `/${slug}-episode-${episode}`, `direct.ts` now fetches `/series/${slug}` and reads the matching `class="anm_det_pop"` link via `parseAnimeggEpisodePath` in `site.ts`.
+- **Re-sweep caveat:** immediately after the benchmark, `www.animegg.org` entered an HTTP 502 / timeout wave (`3/12`, 8 × HTTP 502; subsequent 3-title probe timed out at 12 s), so the post-edit speedup and `Attack on Titan` fix are verified by unit tests (`packages/providers/test/animegg.test.ts`), not yet by a fresh green sweep.
 
 ## Live verification (2026-12-22)
 

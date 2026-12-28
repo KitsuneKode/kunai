@@ -16,6 +16,18 @@ export type QuitNearEndBehavior = "continue" | "pause";
 
 export type QuitNearEndThresholdMode = "credits-or-90-percent" | "percent-only" | "seconds-only";
 
+/** What Kunai brings along to a room when people watch together. */
+export type WatchTogetherConfig = {
+  /** The name others see. */
+  name: string;
+  /** `host:port` for rooms made here. Empty uses Syncplay's public servers. */
+  server: string;
+  /** New rooms stop for someone whose video is loading. */
+  wait: boolean;
+  /** Send a code in place of the title. */
+  hideTitle: boolean;
+};
+
 export type PresenceProvider = "off" | "discord";
 
 export type PresencePrivacy = "full" | "private";
@@ -84,8 +96,12 @@ export interface YouTubeMetadataConfig {
   readonly extractorArgs?: string;
   /** Proof of Origin (PO) token passed to yt-dlp to unlock DASH streams. */
   readonly poToken?: string;
-  /** Comma-separated SponsorBlock categories passed to yt-dlp on play/download (e.g. sponsor,intro). */
+  /** Comma-separated SponsorBlock categories passed to yt-dlp on download and used for native streaming skips (e.g. sponsor,intro). */
   readonly sponsorblockRemove?: string;
+  /** Play YouTube audio without opening video decode (music, podcasts). */
+  readonly audioOnly?: boolean;
+  /** Opt-in DeArrow crowdsourced titles on YouTube search results. */
+  readonly dearrow?: boolean;
 }
 
 /** One Stremio addon the user added. */
@@ -194,6 +210,10 @@ export interface KitsuneConfig {
   plainMode: boolean;
   powerSaverMode: boolean;
   skipRecap: boolean;
+  /** Next goes past episodes MyAnimeList lists as filler. */
+  skipFillerEpisodes: boolean;
+  /** The same for whole recap episodes; `skipRecap` is the part inside an episode. */
+  skipRecapEpisodes: boolean;
   skipIntro: boolean;
   skipPreview: boolean;
   skipCredits: boolean;
@@ -224,6 +244,7 @@ export interface KitsuneConfig {
   presencePrivacy: PresencePrivacy;
   presenceDiscordClientId: string;
   presenceDiscordOpenUrl: string;
+  watchTogether: WatchTogetherConfig;
   videasySessionToken: string;
   providerRelay: ProviderRelayConfig;
   videasySessionExpiresAt: number;

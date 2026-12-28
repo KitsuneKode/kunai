@@ -19,6 +19,7 @@ export const SEARCH_BROWSE_COMMAND_IDS = [
   "downloads",
   "notifications",
   "history",
+  "add-source",
   // Every way in has its way out on the same surface: /follow without
   // /unfollow and /mute was a one-way door from Browse.
   "unfollow",

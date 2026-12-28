@@ -37,7 +37,7 @@ import { playTrailer } from "@/app/search/details-trailer";
 import { loadSearchRoute } from "@/app/search/load-search-route";
 import { resolveOfflineSearchResponse } from "@/app/search/offline-search";
 import { resolvePlaybackTitleFromSearchSelection } from "@/app/search/optimistic-playback-start";
-import { prefetchBrowseEntrySelection } from "@/app/search/prefetch-browse-entry";
+import { prefetchRestedRow } from "@/app/search/prefetch-browse-entry";
 import { buildSearchEmptyMessage } from "@/app/search/search-empty-message";
 import {
   buildSearchFailureNote,
@@ -636,9 +636,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // Dedupe per result: re-resting on a row the session already warmed
           // must not re-pay the Cloudflare-gated anime fetch.
           onPrefetchOption: (result, signal) => {
-            if (this.dwellPrefetchedResultIds.has(result.id)) return;
-            this.dwellPrefetchedResultIds.add(result.id);
-            void prefetchBrowseEntrySelection({
+            prefetchRestedRow(this.dwellPrefetchedResultIds, {
               container,
               result,
               fallbackMode: stateManager.getState().mode,

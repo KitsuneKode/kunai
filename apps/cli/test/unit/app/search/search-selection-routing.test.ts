@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 
+import { consumeShareBootstrapStartSeconds } from "@/app/bootstrap/share-bootstrap-start";
 import {
   applySearchSelectionSessionRouting,
   resolveShellModeForSearchResult,
@@ -62,4 +63,13 @@ test("applySearchSelectionSessionRouting switches mode and default youtube provi
   );
 
   expect(transitions).toEqual([{ type: "SET_MODE", mode: "youtube", provider: "youtube" }]);
+});
+
+test("a pasted link's start time goes with the video that is picked", () => {
+  // SAFETY: routing only reads the mode when the row already belongs to it.
+  const container = { stateManager: { getState: () => ({ mode: "youtube" }) } } as never;
+  applySearchSelectionSessionRouting(container, youtubeResult);
+  expect(consumeShareBootstrapStartSeconds()).toBeUndefined();
+  applySearchSelectionSessionRouting(container, { ...youtubeResult, startSeconds: 90 });
+  expect(consumeShareBootstrapStartSeconds()).toBe(90);
 });

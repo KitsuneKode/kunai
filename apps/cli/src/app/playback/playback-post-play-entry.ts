@@ -77,9 +77,7 @@ export type CreatePostPlaybackMenuDepsInput = {
     event: PlaybackSessionPhaseEvent,
     meta?: Record<string, unknown>,
   ) => PlaybackSessionState;
-  readonly runAutoNextCountdown: (
-    episode: EpisodeInfo,
-  ) => Promise<"continue" | "cancelled" | "skipped">;
+  readonly runAutoNextCountdown: (episode: EpisodeInfo) => Promise<EpisodeInfo | null>;
   readonly navigatePlaybackEpisode: (
     episode: EpisodeInfo,
     options?: {

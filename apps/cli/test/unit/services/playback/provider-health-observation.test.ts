@@ -5,6 +5,8 @@ import {
   nextFailureRate,
   nextObservations,
 } from "@/services/playback/provider-health-observation";
+import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
+import type { ProviderHealth } from "@kunai/types";
 
 describe("nextFailureRate", () => {
   test("a first-ever failure is not reported as total failure", () => {
@@ -199,4 +201,27 @@ describe("computeProviderHealthUpdate", () => {
     expect(current.recentResolveMsSamples).toEqual([200, 210, 220, 230, 240, 250, 260]);
     expect(current.medianResolveMs).toBe(230);
   });
+});
+
+test("checks that succeed don't keep old player failures alive", () => {
+  const minute = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString();
+  let health: ProviderHealth = {
+    providerId: "p",
+    status: "healthy",
+    checkedAt: minute(1),
+    streamSurvivalRate: 0.35,
+    streamObservedAt: minute(1),
+  };
+  const checkAt = (n: number) => {
+    health = computeProviderHealthUpdate(health, {
+      providerId: "p",
+      outcome: "success",
+      at: minute(n),
+    });
+    return resolveEffectiveProviderHealth(health, new Date(minute(n)))?.effectiveStatus;
+  };
+  expect(checkAt(31)).toBe("degraded");
+  expect(health.streamSurvivalRate).toBe(0.35);
+  expect(checkAt(61)).toBe("healthy");
+  expect(health.streamSurvivalRate).toBeUndefined();
 });

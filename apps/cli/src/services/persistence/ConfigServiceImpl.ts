@@ -16,7 +16,6 @@ import {
   type StremioAddonConfigEntry,
 } from "@kunai/config";
 import { migrateLegacyProviderId } from "@kunai/providers";
-import { normalizeRelayBaseUrl as normalizeRelayBaseUrlValue } from "@kunai/relay";
 import {
   isJsonObject,
   isJsonString,
@@ -48,6 +47,7 @@ import {
   normalizeRunwayTarget,
   normalizeStartupPriority,
   normalizeStringList,
+  normalizeTitleProviderPreferences,
   normalizeVideasySessionExpiresAt,
   isExpiredVideasySession,
 } from "./config-scalar-normalizers";
@@ -82,9 +82,11 @@ import {
   shouldMigrateInheritedAnimeDefaults,
   shouldMigrateInheritedSeriesDefaults,
 } from "./provider-defaults-history";
+import { normalizeProviderRelayConfig } from "./provider-relay-config";
 import { relayHostForDebug } from "./relay-host-for-debug";
 import type { TuningConfig } from "./tuning";
 import { resolveTuning } from "./tuning";
+import { normalizeYoutubeMetadata } from "./youtube-config";
 
 function normalizeSeriesProvider<T>(value: T, fallback = DEFAULT_CONFIG.provider): string {
   // Config JSON is untrusted at load: a number or object here must degrade to
@@ -128,80 +130,6 @@ function normalizeLanguageProfile<T>(profile: T): KitsuneConfig["animeLanguagePr
     subtitle: normalizeSubtitlePreference(profile.subtitle),
     quality: normalizeQualityPreference(profile.quality),
   };
-}
-
-function normalizeTitleProviderPreferences(
-  value: Record<string, string> | undefined,
-): Record<string, string> {
-  if (!isJsonObject(value)) return {};
-  const normalized: Record<string, string> = {};
-  for (const [titleId, providerId] of Object.entries(value)) {
-    if (!isJsonString(providerId)) continue;
-    const trimmedTitleId = titleId.trim();
-    const trimmedProviderId = providerId.trim();
-    if (!trimmedTitleId || !trimmedProviderId) continue;
-    normalized[trimmedTitleId] = trimmedProviderId;
-  }
-  return normalized;
-}
-
-function normalizeProviderRelayConfig<T>(value: T): ProviderRelayConfig {
-  if (!value || typeof value !== "object") return DEFAULT_CONFIG.providerRelay;
-  const raw = value as Partial<ProviderRelayConfig>;
-  const baseUrl = normalizeRelayBaseUrl(raw.baseUrl);
-  const providers: Record<string, { enabled?: boolean }> = {};
-  if (raw.providers && typeof raw.providers === "object") {
-    for (const [providerId, providerConfig] of Object.entries(raw.providers)) {
-      if (!providerId.trim() || !providerConfig || typeof providerConfig !== "object") continue;
-      providers[providerId.trim()] = {
-        ...(typeof providerConfig.enabled === "boolean"
-          ? { enabled: providerConfig.enabled }
-          : null),
-      };
-    }
-  }
-  return {
-    ...(typeof raw.enabled === "boolean" ? { enabled: raw.enabled } : null),
-    baseUrl,
-    token: normalizeOptionalSecret(raw.token),
-    fallbackToDirect: raw.fallbackToDirect !== false,
-    providers,
-  };
-}
-
-function normalizeRelayBaseUrl<T>(value: T): string {
-  if (typeof value !== "string") return "";
-  return normalizeRelayBaseUrlValue(value) ?? "";
-}
-
-/**
- * The config schema validates `providerRelay` only and preserves the rest verbatim,
- * so a hand-edited `config.json` can put a number or an object where a string
- * belongs. `.trim()` on that throws inside `load()`, which takes down startup for a
- * field nothing critical depends on.
- */
-function trimmedConfigString<T>(value: T): string | undefined {
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function normalizeYoutubeMetadata(
-  value: KitsuneConfig["youtubeMetadata"] | undefined,
-): KitsuneConfig["youtubeMetadata"] {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return { ...DEFAULT_CONFIG.youtubeMetadata };
-  }
-  const entries = {
-    instanceUrl: trimmedConfigString(value.instanceUrl),
-    pipedApiUrl: trimmedConfigString(value.pipedApiUrl),
-    cookiesFromBrowser: trimmedConfigString(value.cookiesFromBrowser),
-    cookiesFile: trimmedConfigString(value.cookiesFile),
-    extractorArgs: trimmedConfigString(value.extractorArgs),
-    poToken: trimmedConfigString(value.poToken),
-    sponsorblockRemove: trimmedConfigString(value.sponsorblockRemove),
-  };
-  return Object.fromEntries(
-    Object.entries(entries).filter(([, entry]) => entry !== undefined),
-  ) as KitsuneConfig["youtubeMetadata"];
 }
 
 export class ConfigServiceImpl implements ConfigService {
@@ -838,6 +766,14 @@ export class ConfigServiceImpl implements ConfigService {
     return this.config.skipRecap;
   }
 
+  get skipFillerEpisodes(): boolean {
+    return this.config.skipFillerEpisodes;
+  }
+
+  get skipRecapEpisodes(): boolean {
+    return this.config.skipRecapEpisodes;
+  }
+
   get skipIntro(): boolean {
     return this.config.skipIntro;
   }
@@ -900,6 +836,10 @@ export class ConfigServiceImpl implements ConfigService {
 
   get presenceDiscordOpenUrl(): string {
     return this.config.presenceDiscordOpenUrl;
+  }
+
+  get watchTogether(): KitsuneConfig["watchTogether"] {
+    return this.config.watchTogether;
   }
 
   get videasySessionToken(): string {

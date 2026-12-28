@@ -27,6 +27,8 @@ Kunai adds the search, your history, playlists and quality choices around that.
 
 `kunai --setup` shows whether both are there.
 
+Kunai looks each video up once with yt-dlp and hands mpv or VLC the media addresses it found, along with subtitles and chapters. Resting the highlight on a video in search results starts that lookup early. If a found address expires after a long pause or stops working after a network change, Kunai falls back to yt-dlp playback automatically.
+
 ## What you can play
 
 | Kind      | How                                                       |
@@ -46,6 +48,19 @@ kunai -y --quality 720p -S "live coding"
 ```
 
 To keep a choice, set the YouTube quality in `/settings`.
+
+## Listen without the picture
+
+Turn on Audio only in `/settings`, under Sources and then YouTube. It stays on until you turn it off.
+
+## Chapters, sponsors and titles
+
+A video's own chapters show in mpv. Two more settings sit next to Audio only:
+
+- SponsorBlock skips the parts you name, such as `sponsor,intro`.
+- DeArrow titles replaces clickbait titles with ones its community wrote.
+
+Both are off until you turn them on.
 
 ## When YouTube stops working
 

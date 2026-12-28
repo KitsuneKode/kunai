@@ -8,7 +8,9 @@ Your computer runs Kunai, and the phone opens it as a web page. There is nothing
 phone. What you watch there goes into the same history, so you can stop on the phone and go on at the
 computer.
 
-No computer at hand? [Put Kunai on the iPhone itself](/phone).
+No computer at hand? [Put Kunai on the phone itself](/phone).
+
+<Phones />
 
 ## Connect a phone
 
@@ -30,15 +32,33 @@ works.
 ## What you can do there
 
 - Go on with what you were watching, and play what is in Up Next.
-- Search films, series and anime.
-- Pick a season and an episode, with subtitles where the source has them.
+- Search films, series and anime together, or pick a genre.
+- Save a title to **My list**, and mark episodes as watched. Both are shared with the computer.
+- Pick a season and an episode, see who is in it, watch the trailer, and find more like it.
+- Change the subtitles, the speed, the source, and Japanese or English audio for anime while you
+  watch.
+- Skip the intro and the credits, where Kunai knows when they start and end.
 - Choose **Try another version** when the picture or the sound is wrong.
 
-When an episode ends, the next one starts, unless you turned that off in `/settings`. YouTube,
-downloads and settings are not on the phone yet.
+- See which episodes of an anime are filler or a recap.
+
+**Settings** holds the subtitle language, the anime audio, playing the next episode, and skipping
+intros, filler episodes and recap episodes. These are the same settings as on the computer, so a change counts for both. YouTube and
+downloads are not on the phone yet.
 
 Some sources send a kind of video only a player such as mpv can open. Kunai checks before it answers,
 and looks for one the phone can play. A title can therefore play on the computer and not on the phone.
+
+While it looks, the player lists the sources it is asking. If none of them has the title, you can try
+again, or copy a report of what was tried and add it to
+[an issue](https://github.com/KitsuneKode/kunai/issues).
+
+**Use the web player** shows up when no source works, or when the search takes more than ten seconds. It
+opens the player of another site, vidora.ac, inside the page. That site then sees which title you watch,
+and its picture and subtitle settings are its own. Kunai keeps it from opening other windows, and still
+saves your place. The Android app does not have it.
+
+A film that is still in cinemas usually has no source yet. Its page says when it came out.
 
 ## Who can use it
 
@@ -46,8 +66,8 @@ and looks for one the phone can play. A title can therefore play on the computer
 a phone has to connect first, with the link or the code.
 
 - The code stops working after five wrong tries. A new one is made each time you start.
-- Anyone who connects can search, watch and see your history. They cannot change settings or reach
-  your files.
+- Anyone who connects can search and watch, see and change your history and your list, and change the
+  settings above. They cannot reach your files or any other setting.
 - Kunai refuses every address outside a home network, even if your router lets one through.
 - The page uses plain `http`, as other devices on a home network do. Someone else on the same Wi-Fi
   could read what passes, so do not use `--wifi` in a café or a hotel.

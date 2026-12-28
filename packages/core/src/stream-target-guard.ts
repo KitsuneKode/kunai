@@ -1,5 +1,7 @@
 import { lookup } from "node:dns/promises";
 
+import { firstAnswer } from "./first-answer";
+
 export type StreamReachabilityFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 const MAX_PROBE_REDIRECT_HOPS = 3;
@@ -182,6 +184,28 @@ function addressesToTry(addresses: readonly string[]): readonly string[] {
 }
 
 /**
+ * The address that last answered for a host. DNS hands the same addresses back
+ * in a new order each time, so every step of a check opened a new connection.
+ * It is only a preference among addresses that were looked up and checked again.
+ */
+const lastAnswered = new Map<string, string>();
+const LAST_ANSWERED_MAX = 64;
+
+function answeredFirst(host: string, addresses: readonly string[]): readonly string[] {
+  const known = lastAnswered.get(host);
+  if (!known || !addresses.includes(known)) return addressesToTry(addresses);
+  const [other] = addressesToTry(addresses.filter((address) => address !== known));
+  return other ? [known, other] : [known];
+}
+
+function rememberAnswered(host: string, address: string): void {
+  lastAnswered.delete(host);
+  lastAnswered.set(host, address);
+  const oldest = lastAnswered.keys().next().value;
+  if (lastAnswered.size > LAST_ANSWERED_MAX && oldest) lastAnswered.delete(oldest);
+}
+
+/**
  * Which hop a probe failed on. After a redirect the failing host is the
  * redirect target, not the URL the caller asked for, and refusal evidence must
  * name the host that actually failed. Recorded beside the error rather than by
@@ -224,6 +248,13 @@ export function isGuardedPlatformFetch(fetchImpl: StreamReachabilityFetch): bool
   return fetchImpl === platformFetch;
 }
 
+/** Past this an address that said nothing gets company from the host's other one. */
+const QUIET_ADDRESS_MS = 1_500;
+
+function discardBody(response: Response): void {
+  void response.body?.cancel().catch(() => undefined);
+}
+
 /**
  * One probe request, following redirects by hand so each hop is re-validated.
  * `redirect: "manual"` keeps a trusted Location header from steering the probe
@@ -261,6 +292,7 @@ export async function fetchProbeTarget(options: {
       return blocked(literalBlocked);
     }
     let requestTargets: readonly string[] = [target];
+    let triedAddresses: readonly string[] = [];
     let requestInit: RequestInit & { proxy?: false; tls?: { serverName: string } } =
       headersInit === options.init.headers
         ? options.init
@@ -286,7 +318,8 @@ export async function fetchProbeTarget(options: {
           return blocked(`${reason} (DNS answer for ${host})`);
         }
       }
-      requestTargets = addressesToTry(addresses).map((address) => {
+      triedAddresses = answeredFirst(host, addresses);
+      requestTargets = triedAddresses.map((address) => {
         const pinned = new URL(target);
         pinned.hostname = address.includes(":") ? `[${address}]` : address;
         return pinned.toString();
@@ -306,24 +339,26 @@ export async function fetchProbeTarget(options: {
     if (signal?.aborted || options.remaining() <= 0) {
       return { kind: "timeout" };
     }
-    let response: Response | undefined;
-    for (const [index, requestTarget] of requestTargets.entries()) {
-      try {
-        response = await options.fetchImpl(requestTarget, {
-          ...requestInit,
-          redirect: "manual",
-          signal: signal ?? null,
-        });
-        break;
-      } catch (error) {
-        // An address that refuses says nothing about the host's other one.
-        const another = index + 1 < requestTargets.length;
-        if (another && !signal?.aborted && options.remaining() > 0) continue;
-        if (error instanceof Error) probeFailureTargets.set(error, target);
-        throw error;
-      }
+    let response: Response;
+    try {
+      // An address that refuses or hangs says nothing about the host's other one.
+      response = await firstAnswer(
+        requestTargets.map((requestTarget, index) => async (attemptSignal: AbortSignal) => {
+          const answer = await options.fetchImpl(requestTarget, {
+            ...requestInit,
+            redirect: "manual",
+            signal: attemptSignal,
+          });
+          const address = triedAddresses[index];
+          if (address) rememberAnswered(new URL(target).hostname, address);
+          return answer;
+        }),
+        { quietMs: QUIET_ADDRESS_MS, signal, discard: discardBody },
+      );
+    } catch (error) {
+      if (error instanceof Error) probeFailureTargets.set(error, target);
+      throw error;
     }
-    if (!response) return { kind: "timeout" };
     if (options.followRedirects !== false && REDIRECT_STATUSES.has(response.status)) {
       const location = response.headers.get("location");
       if (location && hop < MAX_PROBE_REDIRECT_HOPS) {

@@ -16,6 +16,7 @@ export type LaunchDryRunArgs = BootstrapArgs & {
   readonly download: boolean;
   readonly setup: boolean;
   readonly initialRoute?: string;
+  readonly join?: string;
 };
 
 export type LaunchDryRunShare = {
@@ -55,6 +56,7 @@ export async function formatLaunchDryRunPlan(
         hasExplicitTarget: Boolean(intent.query || intent.directTitle || pendingShareLaunch),
       }),
     shareAction: pendingShareLaunch?.action,
+    room: pendingShareLaunch?.ref.room?.name ?? args.join,
     download: args.download,
     setup: args.setup,
   });

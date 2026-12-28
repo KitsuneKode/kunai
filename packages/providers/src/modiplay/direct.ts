@@ -2,7 +2,11 @@ import type { CoreProviderModule } from "@kunai/core";
 import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
 
 import { resolveTmdbCatalogId } from "../shared/catalog-id";
-import { parseHlsMasterMaxHeight, parseHlsMasterRenditions } from "../shared/hls-ladder";
+import {
+  parseHlsMasterMaxHeight,
+  parseHlsMasterRenditions,
+  readPlaybackMaster,
+} from "../shared/hls-ladder";
 import {
   resolveMultiSourceProvider,
   type MultiSourceResolvePayload,
@@ -98,18 +102,12 @@ async function fetchPayload(
   };
   let qualityHint: string | undefined;
   let audioLanguages: readonly string[] | undefined;
-  try {
-    const masterText = await (
-      await get(context, extracted.masterUrl, "master", {
-        headers: { ...headers, Accept: "application/vnd.apple.mpegurl,*/*" },
-      })
-    ).text();
+  const masterText = await readPlaybackMaster(context, extracted.masterUrl, headers, 6000);
+  if (masterText) {
     const maxHeight = parseHlsMasterMaxHeight(masterText);
     if (maxHeight) qualityHint = `${maxHeight}p`;
     const renditions = parseHlsMasterRenditions(masterText, extracted.masterUrl);
     if (renditions.audioLanguages.length > 0) audioLanguages = renditions.audioLanguages;
-  } catch {
-    // Let the shared resolve gate classify reachability on the master URL itself.
   }
 
   return {

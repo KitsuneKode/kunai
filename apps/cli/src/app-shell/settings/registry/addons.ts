@@ -32,34 +32,26 @@ function knownAddons(ctx: SettingsRegistryContext): InstalledStremioAddon[] {
 /**
  * Stremio addons: sources the user installs by URL. Kunai ships none.
  *
- * The provider list is built once per run, so an addon added here is used from
- * the next start; the status row says so while one is waiting. Removing an
- * addon is honoured on the next title.
+ * Enabling, adding, and removing take effect in the running session at the
+ * next resolve, with no restart.
  */
 export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[] {
   const addons = knownAddons(ctx);
-  const running = new Set(ctx.seriesProviderOptions.map((option) => option.value));
-  const waiting = readInstalledStremioAddons(ctx.config.stremioAddons).filter(
-    (addon) => !running.has(addon.providerId),
-  );
-
   const globallyOff = !stremioAddonsEnabled(ctx.config);
   return [
     {
       kind: "submenu",
       id: "experimentalStremioAddons",
-      // The tag describes what the next change would do: turning addons off is
-      // read at the next resolve, turning them on needs a restart to load them.
-      effectTiming: globallyOff ? "next-launch" : "next-playback",
+      effectTiming: "next-playback",
       label: "Experimental: Stremio addons",
       detail: "Servers other people run, which you choose. Off until you turn it on",
       configKeys: ["experimentalStremioAddons", "stremioAddonsRiskAcknowledgedAt"],
       summarize: (config) => (stremioAddonsEnabled(config) ? "On" : "Off"),
       subtitle: (config) =>
         stremioAddonsEnabled(config)
-          ? "Turning it off counts from the next video. New addons load when Kunai starts."
+          ? "Turning it off applies from the next video."
           : config.stremioAddonsRiskAcknowledgedAt
-            ? "Restart Kunai after turning addons on."
+            ? "Applies from the next video. No restart needed."
             : STREMIO_ADDONS_RISK_WARNING,
       // The first choice is always "keep" — Enter on the default selection
       // can never switch the feature, only an explicit move to Enable does.
@@ -91,29 +83,30 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
       id: "subheading:stremio-addons",
       label: "Stremio addons",
       detail:
-        "Sources for films and series that you add yourself. Kunai comes with none, and plays only their direct video links",
+        "Sources for films and series that you add yourself. Kunai ships none and plays their HTTP streams through a local relay",
       configKeys: ["stremioAddons"],
     },
     {
       kind: "text",
       id: "stremioAddonAdd",
-      effectTiming: "next-launch",
+      effectTiming: "next-playback",
       configKeys: ["stremioAddons"],
-      label: "Add an addon",
-      detail: "Paste its address. It goes to the end of your series and films order",
-      placeholder: "Paste the addon's https://…/manifest.json address, then press Enter",
+      label: "Add a source",
+      detail:
+        "Paste a Stremio addon address (stremio://, home, /configure, or /manifest.json). Goes to the end of your order",
+      placeholder: "Paste the source address, then press Enter",
       // A configured addon's URL can hold an account token, so it is masked
       // as it is typed and never shown again.
       sensitive: true,
-      // Nothing is stored in this row: each Enter adds one addon to the list.
+      // Nothing is stored in this row: each confirmed paste adds one source.
       read: () => "",
       summarize: (config) => {
         const count = readInstalledStremioAddons(config.stremioAddons).length;
         return count === 0 ? "none installed" : `${count} installed`;
       },
-      apply: (config, value) => {
+      apply: (config, value, displayName) => {
         if (!value.trim() || !stremioAddonsEnabled(config)) return config;
-        const result = addStremioAddon(config.stremioAddons, value);
+        const result = addStremioAddon(config.stremioAddons, value, displayName);
         return result.ok ? { ...config, stremioAddons: result.entries } : config;
       },
       validate: (value) => {
@@ -123,13 +116,33 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
         if (!value.trim()) return null;
         const result = addStremioAddon(ctx.config.stremioAddons, value);
         if (!result.ok) return result.reason;
-        return result.added ? null : "That addon is already installed.";
+        return result.added ? null : "That source is already installed.";
+      },
+      inspect: async (value, inspectCtx, signal) => {
+        if (!inspectCtx.container.inspectStremioAddon) {
+          return { ok: false, reason: "The source could not be checked right now." };
+        }
+        const inspected = await inspectCtx.container.inspectStremioAddon(value, { signal });
+        if (!inspected.ok) return inspected;
+        if (inspected.inspection.kind === "needs-configuration") {
+          return {
+            ok: false,
+            reason: inspected.inspection.unusableReason ?? inspected.inspection.summary,
+          };
+        }
+        return {
+          ok: true,
+          summary: inspected.inspection.summary,
+          canonicalValue: inspected.addon.manifestUrl,
+          displayName: inspected.manifestName,
+          defaultKeep: inspected.inspection.kind === "playable",
+        };
       },
     },
     ...addons.map((addon): SettingRowDef => ({
       kind: "boolean",
       id: `stremioAddon:${addon.providerId}`,
-      effectTiming: "next-launch",
+      effectTiming: "next-playback",
       configKeys: [
         "stremioAddons",
         "provider",
@@ -146,16 +159,5 @@ export function addonSettingsRows(ctx: SettingsRegistryContext): SettingRowDef[]
         return result.ok ? { ...config, stremioAddons: result.entries } : config;
       },
     })),
-    ...(waiting.length > 0 && !globallyOff
-      ? [
-          {
-            kind: "status",
-            id: "stremioAddonsRestart",
-            label: "Restart Kunai to use new addons",
-            detail: `Waiting for the next start: ${waiting.map((addon) => addon.displayName).join(", ")}`,
-            tone: "info",
-          } satisfies SettingRowDef,
-        ]
-      : []),
   ];
 }

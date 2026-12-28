@@ -86,10 +86,12 @@ describe("youtube ytdl options", () => {
     expect(raw).toContain(`extractor-args=%${value.length}%${value}`);
   });
 
-  test("buildYoutubeMpvScriptOpts disables ytdlautoformat overrides", () => {
-    expect(buildYoutubeMpvScriptOpts()).toBe("ytdlautoformat-domains=");
+  test("buildYoutubeMpvScriptOpts disables ytdlautoformat overrides and excludes googlevideo from ytdl_hook", () => {
+    expect(buildYoutubeMpvScriptOpts()).toBe(
+      "ytdlautoformat-domains=,ytdl_hook-exclude=%19%%.googlevideo%.com/",
+    );
     expect(joinMpvScriptOpts("foo=bar", buildYoutubeMpvScriptOpts())).toBe(
-      "foo=bar,ytdlautoformat-domains=",
+      "foo=bar,ytdlautoformat-domains=,ytdl_hook-exclude=%19%%.googlevideo%.com/",
     );
   });
 

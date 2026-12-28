@@ -100,6 +100,7 @@ describe("runHeadlessSearchJson", () => {
         getDefaultForMode: () => animeProvider,
         getMetadata: (id: string) => (id === "hianime" ? animeProvider.metadata : undefined),
         setPriority: () => {},
+        syncModules: () => {},
       },
       searchRegistry: {
         getDefault: () => ({

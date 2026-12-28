@@ -11,6 +11,7 @@ import { describe, expect, it } from "bun:test";
 
 import type { Container } from "@/container";
 import { DEFAULT_CONFIG } from "@kunai/config";
+import { PROVIDER_ROSTER } from "@kunai/providers/roster";
 
 import { createAgentSession, type AgentSession } from "./agent-driver";
 import { onBrowse } from "./frame-match";
@@ -109,36 +110,42 @@ async function withPicker(
 
 describe("agent wiring · provider picker", () => {
   it("every row states where it stands, and one line carries the keys", async () => {
-    await withPicker("provider-picker-wide", 140, async (s) => {
+    await withPicker("provider-picker-wide", 160, async (s) => {
       const frame = s.frame();
 
-      // Stores: the one in use, a clean resolve, a failure streak, nothing recorded.
-      expect(stateOf(frame, "Movy")).toBe("in use");
-      expect(stateOf(frame, "VidLink")).toMatch(/^worked \dm ago$/);
-      expect(stateOf(frame, "Rivestream")).toMatch(/^down$|^not working/);
-      expect(stateOf(frame, "VidRock")).toBe("not tried yet");
+      // The fixture only changes the first choice to Movy. The former first
+      // choice is still available after the configured fallbacks.
+      const order = [
+        ...new Set(["movy", ...DEFAULT_CONFIG.providerPriority, DEFAULT_CONFIG.provider]),
+      ];
+      const series = PROVIDER_ROSTER.filter(({ lane }) => lane === "series");
+      expect(order.toSorted()).toEqual(series.map(({ id }) => id).sort());
+      expect(frame).toContain("1 of " + series.length + " lit");
+
+      // Every source must have its own state under its name, in user order.
+      // A down source stays in place even when another source worked recently.
+      let previous = -1;
+      for (const id of order) {
+        const entry = series.find((row) => row.id === id);
+        if (!entry) throw new Error("missing provider " + id);
+        const name = (await entry.load()).manifest.displayName;
+        const position = frame.indexOf(name);
+        expect(position).toBeGreaterThan(previous);
+        previous = position;
+        const state = stateOf(frame, name);
+        if (id === "movy") expect(state).toBe("in use");
+        else if (id === "vidlink") expect(state).toMatch(/^worked \dm ago$/);
+        else if (id === "rivestream") expect(state).toMatch(/^(down|not working, 1\dm ago)$/);
+        else expect(state).toBe("not tried yet");
+      }
       // Retired Videasy is gone from the shipped production roster.
       expect(frame).not.toContain("Videasy");
       // The engine family is not a name either site is known by.
       expect(frame).not.toContain("P-Stream");
 
-      // Every shipped film and series source: the first choice plus its fallbacks.
-      const shipped = new Set([DEFAULT_CONFIG.provider, ...DEFAULT_CONFIG.providerPriority]);
-      expect(frame).toContain(`1 of ${shipped.size} lit`);
-      expect(frame.match(/not tried yet|worked \dm ago|down|in use/g)).toHaveLength(shipped.size);
       for (const key of ["Enter keep", "Space try it", "Tab try all", "/ commands", "Esc back"]) {
         expect(frame.split(key)).toHaveLength(2);
       }
-
-      // Picker order stays the configured order: being down does not sink
-      // Rivestream below a source that is healthy or was never checked.
-      const places = ["VidLink", "Rivestream", "ModiPlay"].map((name) => frame.indexOf(name));
-      expect(DEFAULT_CONFIG.providerPriority.slice(-3)).toEqual([
-        "vidlink",
-        "rivestream",
-        "modiplay",
-      ]);
-      expect(places).toEqual(places.toSorted((left, right) => left - right));
     });
   }, 30_000);
 
@@ -160,7 +167,7 @@ describe("agent wiring · provider picker", () => {
   }, 30_000);
 
   it("Space tries the source in focus and shows how it went", async () => {
-    await withPicker("provider-picker-try", 140, async (s) => {
+    await withPicker("provider-picker-try", 160, async (s) => {
       s.press(" ");
       // This drive has no network, so an honest answer is the only right one.
       await s.waitForFrame((f) => stateOf(f, "Movy").includes("no answer"), "Movy was tried");

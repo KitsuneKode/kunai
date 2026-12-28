@@ -230,6 +230,80 @@ const INHERITED_ANIME_DEFAULTS: readonly {
       ["anizone", "kaizoku", "anidap", "kickassanime", "hianime", "animegg", "allanime", "miruro"],
     ],
   },
+  // Revision 21 shipped in v0.5.0. Revision 22 adds KOIanime behind PirateXPlay.
+  {
+    revision: 21,
+    animeProvider: "anilight",
+    priorities: [
+      [
+        "anizone",
+        "kaizoku",
+        "anidap",
+        "kickassanime",
+        "piratexplay",
+        "hianime",
+        "animegg",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
+  // Revision 23 orders the lane by how fast the servers send, and leads with AniZone.
+  {
+    revision: 22,
+    animeProvider: "anilight",
+    priorities: [
+      [
+        "anizone",
+        "kaizoku",
+        "anidap",
+        "kickassanime",
+        "piratexplay",
+        "koianime",
+        "hianime",
+        "animegg",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
+  {
+    revision: 23,
+    animeProvider: "anizone",
+    priorities: [
+      [
+        "animegg",
+        "anidap",
+        "hianime",
+        "kaizoku",
+        "koianime",
+        "kickassanime",
+        "anilight",
+        "piratexplay",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
+  {
+    revision: 24,
+    animeProvider: "anizone",
+    priorities: [
+      [
+        "hianime",
+        "koianime",
+        "kaizoku",
+        "kickassanime",
+        "anilight",
+        "animegg",
+        "anidap",
+        "piratexplay",
+        "animelok",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {
@@ -352,6 +426,64 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     revision: 19,
     provider: "movy",
     priorities: [["vidrock", "cineruv", "vidlink", "rivestream", "modiplay"]],
+  },
+  // Revisions 20-21 added PunkFlix and Kaizoku. Revision 22 adds iMovies.
+  ...[20, 21].map((revision) => ({
+    revision,
+    provider: "movy",
+    priorities: [
+      ["vidrock", "punkflix", "kaizoku-films", "cineruv", "vidlink", "rivestream", "modiplay"],
+    ],
+  })),
+  // Revision 23 leads with VidRock and orders the rest by how fast the servers send.
+  {
+    revision: 22,
+    provider: "movy",
+    priorities: [
+      [
+        "vidrock",
+        "punkflix",
+        "kaizoku-films",
+        "cineruv",
+        "vidlink",
+        "imovies",
+        "rivestream",
+        "modiplay",
+      ],
+    ],
+  },
+  {
+    revision: 23,
+    provider: "vidrock",
+    priorities: [
+      [
+        "cineruv",
+        "kaizoku-films",
+        "imovies",
+        "punkflix",
+        "movy",
+        "vidlink",
+        "rivestream",
+        "modiplay",
+      ],
+    ],
+  },
+  {
+    revision: 24,
+    provider: "vidrock",
+    priorities: [
+      [
+        "imovies",
+        "rivestream",
+        "cineruv",
+        "kaizoku-films",
+        "punkflix",
+        "movy",
+        "vidlink",
+        "cyneva",
+        "modiplay",
+      ],
+    ],
   },
 ];
 

@@ -20,13 +20,20 @@ const row = (id: string, lane: CheckRow["lane"], waitMs?: number): CheckRow => (
 
 test("a source plays only when the report says so; the wait runs to the first frame", () => {
   const report = {
-    results: [{ ok: true, resolveDurationMs: 3_000, mpv: { timeToFirstFrameMs: 700 } }],
+    results: [
+      {
+        ok: true,
+        resolveDurationMs: 3_000,
+        prepareDurationMs: 500,
+        mpv: { ok: true, frames: 30, timeToFirstFrameMs: 700 },
+      },
+    ],
   };
   expect(checkRow("movy", "series", report)).toEqual({
     id: "movy",
     lane: "series",
     plays: true,
-    waitMs: 3_700,
+    waitMs: 4_200,
   });
   expect(checkRow("movy", "series", { results: [{ ok: false, error: "HTTP 403\nbody" }] })).toEqual(
     {
@@ -37,6 +44,21 @@ test("a source plays only when the report says so; the wait runs to the first fr
     },
   );
   expect(checkRow("movy", "series", undefined).plays).toBe(false);
+});
+
+test("a resolved URL alone is not a playback result", () => {
+  const report = { results: [{ ok: true, streamResolved: true, streamReachable: true }] };
+  expect(checkRow("movy", "series", report).plays).toBe(false);
+});
+
+test("a slow partial decode is distinct from a player failure before the first frame", () => {
+  const problem = (frames: number, exitCode: number | null) =>
+    checkRow("movy", "series", {
+      results: [{ ok: false, mpv: { ok: false, frames, exitCode, reason: "sensitive output" } }],
+    }).problem;
+  expect(problem(9, null)).toBe("mpv timed out after 9 frames");
+  expect(problem(0, 2)).toBe("mpv exited with code 2 before the first frame");
+  expect(problem(1, 0)).toBe("mpv ended early after 1 frame");
 });
 
 test("working sources lead, fastest first", () => {

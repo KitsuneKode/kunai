@@ -4,17 +4,28 @@ import { readProgress } from "@/app/serve/phone-answers";
 import { createPhoneGate } from "@/app/serve/phone-gate";
 import type { PhoneRequest } from "@/app/serve/phone-playback";
 import { createPhoneHandler, listenForPhones } from "@/app/serve/phone-server";
+import { changeSettings, readSettings } from "@/app/serve/phone-settings";
 import type { PhoneProgress } from "@/app/serve/phone-types";
 import type { TitleInfo } from "@/domain/types";
+import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 
 const HOST = "192.168.1.20:8486";
 const FILM: TitleInfo = { id: "tmdb:9", type: "movie", name: "Demo Film" };
 
 function harness() {
   const gate = createPhoneGate({ port: () => 8486 });
+  let raw = structuredClone(DEFAULT_CONFIG);
+  const config = {
+    getRaw: () => raw,
+    update: async (partial: Partial<typeof raw>) => {
+      raw = { ...raw, ...partial };
+    },
+    save: async () => {},
+  };
   const played: PhoneRequest[] = [];
   const reports: PhoneProgress[] = [];
   const errors: string[] = [];
+  const changed: unknown[] = [];
   const handle = createPhoneHandler({
     gate,
     hosts: new Set([HOST]),
@@ -25,8 +36,12 @@ function harness() {
       search: async () => {
         throw new Error("secret path /home/someone");
       },
+      genre: async () => null,
+      similar: async () => null,
       title: async () => null,
       episodes: async () => null,
+      marks: async () => null,
+      around: async () => null,
       known: (key) => (key === "film" ? { title: FILM, lane: "screen" } : undefined),
       playable: async ({ title }, ref) => ({ title, episode: { ...ref } }),
       providerFor: () => "demo",
@@ -37,18 +52,34 @@ function harness() {
         played.push(request);
         return null;
       },
+      ready: async () => {},
+      elsewhere: () => null,
       media: async () => new Response("video"),
       subtitle: async () => new Response("WEBVTT"),
+      asked: () => [],
+      skips: async () => [],
       progress: (_device, report) => {
         reports.push(report);
         return true;
       },
     },
+    shelf: {
+      all: async () => ({ saved: [], watched: [] }),
+      save: ({ title }, present) => changed.push(["save", title.name, present]),
+      tick: async ({ title }, ref, watched) => {
+        changed.push(["tick", title.name, ref, watched]);
+      },
+      forget: ({ title }) => changed.push(["forget", title.name]),
+    },
+    settings: {
+      read: () => readSettings(config),
+      change: (body) => changeSettings(config, body),
+    },
   });
   let cookie = "";
   const ask = async (
     path: string,
-    body?: Record<string, string | number>,
+    body?: Record<string, string | number | boolean>,
     peer: string | undefined = "192.168.1.31",
   ) => {
     const answer = await handle(
@@ -63,7 +94,7 @@ function harness() {
     return answer;
   };
   const connect = () => ask("/api/pair", { secret: gate.secret });
-  return { gate, ask, connect, played, reports, errors };
+  return { gate, ask, connect, played, reports, errors, changed, settings: () => raw };
 }
 
 describe("before a phone connects", () => {
@@ -117,6 +148,49 @@ describe("after it connects", () => {
     await ask("/api/play", { key: "film", start: 0 });
     expect(played.map(({ start }) => start)).toEqual([321, 0]);
     expect((await ask("/api/play", { key: "../../etc/passwd" })).status).toBe(404);
+  });
+
+  test("My list, ticks and the history change only for a title Kunai showed", async () => {
+    const { ask, connect, changed } = harness();
+    expect((await ask("/api/save", { key: "film", on: true })).status).toBe(401);
+    await connect();
+    await ask("/api/save", { key: "film", on: true });
+    await ask("/api/watched", { key: "film", season: 2, episode: 4, on: false });
+    await ask("/api/forget", { key: "film" });
+    expect((await ask("/api/save", { key: "film", on: "yes" })).status).toBe(400);
+    expect((await ask("/api/forget", { key: "made up" })).status).toBe(404);
+    expect(changed).toEqual([
+      ["save", "Demo Film", true],
+      ["tick", "Demo Film", { season: 2, episode: 4 }, false],
+      ["forget", "Demo Film"],
+    ]);
+  });
+
+  test("a setting is kept for every kind of title, and nonsense changes nothing", async () => {
+    const { ask, connect, settings } = harness();
+    await connect();
+    const answer = await ask("/api/settings", { subtitles: "fr", animeAudio: "dub" });
+    expect(await answer.json()).toMatchObject({ subtitles: "fr", animeAudio: "dub" });
+    const { movieLanguageProfile, seriesLanguageProfile, animeLanguageProfile } = settings();
+    expect([movieLanguageProfile, seriesLanguageProfile].map(({ subtitle }) => subtitle)).toEqual([
+      "fr",
+      "fr",
+    ]);
+    expect(animeLanguageProfile).toMatchObject({ subtitle: "fr", audio: "dub" });
+    for (const on of [true, false]) {
+      const change = { skipFillerEpisodes: on, skipRecapEpisodes: on };
+      expect(await (await ask("/api/settings", change)).json()).toMatchObject(change);
+      expect(settings()).toMatchObject(change);
+    }
+    const before = settings();
+    for (const [name, value] of [
+      ["subtitles", "../x"],
+      ["animeAudio", "loud"],
+      ["autoNext", "on"],
+      ["skipFillerEpisodes", 1],
+    ] as const)
+      expect((await ask("/api/settings", { [name]: value })).status).toBe(400);
+    expect(settings()).toEqual(before);
   });
 
   test("a failure does not show the phone what broke inside", async () => {

@@ -180,7 +180,10 @@ export function resolvePlaybackResultDecision({
       ? "interrupted"
       : session.autoplayPauseReason;
 
-  const heuristicRefresh = result.suspectedDeadStream === true || didPlaybackFailToStart(result);
+  const heuristicRefresh =
+    result.suspectedDeadStream === true ||
+    result.endReason === "error" ||
+    didPlaybackFailToStart(result);
   const blockHeuristicRefreshOnCleanQuit =
     result.endReason === "quit" && (result.playerExitedCleanly ?? false);
 

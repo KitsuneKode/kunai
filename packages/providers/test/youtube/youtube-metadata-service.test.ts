@@ -91,3 +91,40 @@ test("in-memory metadata expires and live events stay fresh", async () => {
   now = 15 * 60 * 1000;
   expect(service.get("vod")).toBeNull();
 });
+
+describe("asking again with yt-dlp's own clients", () => {
+  const quick = "youtube:player_client=visionos,web";
+  const setup = (refusal: string, retryWithYtDlpClients: boolean) => {
+    const asked: (string | undefined)[] = [];
+    const service = createYoutubeMetadataService({
+      retryWithYtDlpClients,
+      extractOptions: { extractorArgs: quick },
+      extract: async (_url, options) => {
+        asked.push(options?.extractorArgs);
+        if (options?.extractorArgs) throw new Error(refusal);
+        return { id: "dQw4w9WgXcQ", title: "Found", formats: [] };
+      },
+    });
+    return { asked, ask: () => service.getOrFetch("dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ") };
+  };
+
+  test("a refused client is not the end of the video", async () => {
+    const { asked, ask } = setup("ERROR: Requested format is not available", true);
+    expect((await ask())?.title).toBe("Found");
+    expect(asked).toEqual([quick, undefined]);
+  });
+
+  test("a private video and a rate limit are not asked twice", async () => {
+    for (const refusal of ["ERROR: Private video", "HTTP Error 429: Too Many Requests"]) {
+      const { asked, ask } = setup(refusal, true);
+      await expect(ask()).rejects.toThrow();
+      expect(asked).toEqual([quick]);
+    }
+  });
+
+  test("clients the user chose are kept", async () => {
+    const { asked, ask } = setup("ERROR: Requested format is not available", false);
+    await expect(ask()).rejects.toThrow();
+    expect(asked).toEqual([quick]);
+  });
+});

@@ -140,7 +140,14 @@ async function run(): Promise<void> {
 
   await step("Opens to a page that is already connected", async () => {
     await openApp();
-    await until("the search box", isTrue(`!!document.querySelector("input[type=search]")`), 90);
+    // The tabs are in the page from the start, and hidden while it asks to be connected.
+    await until(
+      "the home page",
+      isTrue(
+        `!document.querySelector("#tabs").hidden && !!document.querySelector("#view button.card, #view .note")`,
+      ),
+      90,
+    );
     await until(
       "the words over the page to go",
       async () => !(await screen()).includes("Starting"),

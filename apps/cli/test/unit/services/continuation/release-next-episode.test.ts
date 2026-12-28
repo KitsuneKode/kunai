@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import type { HistoryEpisodeSkip } from "@/services/continuation/history-episode-skip";
 import { continueReleaseFromProjection } from "@/services/continuation/release-next-episode";
 import type { HistoryProgress, ReleaseProgressProjection } from "@kunai/storage";
 
@@ -116,5 +117,38 @@ describe("continueReleaseFromProjection", () => {
 
   test("no projection, no release", () => {
     expect(continueReleaseFromProjection(undefined, finished())).toBeNull();
+  });
+});
+
+describe("the skip settings on a continue row", () => {
+  const to = (episode: number | null, last = 10): HistoryEpisodeSkip => {
+    return () => ({
+      next: episode === null ? null : { season: 1, episode },
+      skipped: [{ season: 1, episode: 4, mark: "filler" }],
+      lastListed: { season: 1, episode: last },
+    });
+  };
+
+  test("continue at the first episode they leave in", () => {
+    expect(continueReleaseFromProjection(projection(), finished(), to(7))).toMatchObject({
+      status: "released",
+      episode: 7,
+    });
+  });
+
+  test("never offers an episode that has not aired", () => {
+    const release = continueReleaseFromProjection(projection(), finished(), to(11));
+    expect(release).toMatchObject({ status: "caught-up" });
+  });
+
+  test("are caught up when only filler is left", () => {
+    const release = continueReleaseFromProjection(projection(), finished(), to(null));
+    expect(release).toMatchObject({ status: "caught-up" });
+    expect(release?.episode).toBeUndefined();
+  });
+
+  test("offer an episode newer than the saved marks, which nobody called filler", () => {
+    const release = continueReleaseFromProjection(projection(), finished(), to(null, 8));
+    expect(release).toMatchObject({ status: "released", episode: 9 });
   });
 });

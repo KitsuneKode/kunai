@@ -8,6 +8,9 @@ export function mergeTimingMetadata(
   if (!primary) return secondary;
   if (!secondary) return primary;
 
+  const sponsor = preferUsable(primary.sponsor ?? [], secondary.sponsor ?? []);
+  const chapters = (primary.chapters?.length ? primary.chapters : secondary.chapters) ?? [];
+
   return {
     tmdbId: primary.tmdbId,
     type: primary.type,
@@ -15,6 +18,8 @@ export function mergeTimingMetadata(
     recap: preferUsable(primary.recap, secondary.recap),
     credits: preferUsable(primary.credits, secondary.credits),
     preview: preferUsable(primary.preview, secondary.preview),
+    ...(sponsor.length > 0 ? { sponsor } : undefined),
+    ...(chapters.length > 0 ? { chapters } : undefined),
   };
 }
 

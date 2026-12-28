@@ -24,7 +24,10 @@ import {
   elapsedMs,
   failureFromResolveError,
   isAttemptTimeoutError,
+  resolveFetchPort,
+  sleepWithAbort,
   withAttemptResolveMs,
+  type ProviderFetchPortFactory,
 } from "./provider-engine-helpers";
 import { isOfflineNetworkFailure } from "./provider-failure-classifier";
 import { resolveProviderIdAlias } from "./provider-id-aliases";
@@ -81,7 +84,7 @@ export interface ProviderEngineOptions {
   readonly extraCandidatesWhenStalled?: number;
 }
 
-export type ProviderFetchPortFactory = (providerId: ProviderId) => ProviderFetchPort | undefined;
+export type { ProviderFetchPortFactory } from "./provider-engine-helpers";
 
 export interface ProviderEngineResolveAttempt {
   readonly providerId: ProviderId;
@@ -126,7 +129,10 @@ const STALLED_AFTER_HEDGES = 3;
 
 export class ProviderEngine {
   private readonly modulesById = new Map<ProviderId, CoreProviderModule>();
-  readonly modules: readonly CoreProviderModule[];
+  private _modules: CoreProviderModule[];
+  get modules(): readonly CoreProviderModule[] {
+    return this._modules;
+  }
   private readonly maxAttempts: number;
   private readonly attemptTimeoutMs: number;
   private readonly retryDelayMs: number;
@@ -142,7 +148,7 @@ export class ProviderEngine {
   private readonly extraCandidatesWhenStalled: number;
 
   constructor(opts: ProviderEngineOptions) {
-    this.modules = opts.modules;
+    this._modules = [...opts.modules];
     this.maxAttempts = opts.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
     this.attemptTimeoutMs = opts.attemptTimeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.retryDelayMs = opts.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS;
@@ -167,6 +173,19 @@ export class ProviderEngine {
       }
       this.modulesById.set(module.providerId, module);
     }
+  }
+
+  /** Add a provider module live without restarting the engine. */
+  registerModule(module: CoreProviderModule): void {
+    if (this.modulesById.has(module.providerId)) return;
+    this.modulesById.set(module.providerId, module);
+    this._modules = [...this._modules, module];
+  }
+
+  /** Remove a provider module live so future lookups and resolves stop using it. */
+  unregisterModule(providerId: ProviderId): void {
+    if (!this.modulesById.delete(providerId)) return;
+    this._modules = this._modules.filter((module) => module.providerId !== providerId);
   }
 
   get(providerId: ProviderId): CoreProviderModule | undefined {
@@ -205,6 +224,7 @@ export class ProviderEngine {
     signal?: AbortSignal,
     observer?: ProviderEngineObserver,
     hasFallback?: () => boolean,
+    acceptResult?: (result: ProviderResolveResult) => boolean,
   ): Promise<ProviderResolveResult> {
     const resolvedProviderId = resolveProviderId(providerId);
     const module = this.modulesById.get(resolvedProviderId);
@@ -234,35 +254,54 @@ export class ProviderEngine {
         const finishedAt = this.now();
 
         if (result && isProviderResolveResultResolved(result)) {
-          const durationMs = elapsedMs(startedAt, finishedAt);
+          if (acceptResult && !acceptResult(result)) {
+            failure = {
+              providerId,
+              code: "expired",
+              message: `Provider ${providerId} returned only blocked streams`,
+              retryable: false,
+              at: finishedAt,
+            };
+            failureError = new ProviderResolveFailureError(failure);
+            observer?.({
+              type: "provider-attempt-failed",
+              providerId,
+              attempt,
+              at: finishedAt,
+              elapsedMs: elapsedMs(startedAt, finishedAt),
+              failure,
+            });
+          } else {
+            const durationMs = elapsedMs(startedAt, finishedAt);
+            observer?.({
+              type: "provider-attempt-succeeded",
+              providerId,
+              attempt,
+              at: finishedAt,
+              elapsedMs: durationMs,
+            });
+            return withAttemptResolveMs(result, durationMs);
+          }
+        } else {
+          failureError = result ? createProviderResolveFailureError(result) : null;
+          failure = failureError
+            ? failureError.failure
+            : {
+                providerId,
+                code: "not-found",
+                message: `Provider ${providerId} did not return a stream`,
+                retryable: true,
+                at: finishedAt,
+              };
           observer?.({
-            type: "provider-attempt-succeeded",
+            type: "provider-attempt-failed",
             providerId,
             attempt,
             at: finishedAt,
-            elapsedMs: durationMs,
+            elapsedMs: elapsedMs(startedAt, finishedAt),
+            failure,
           });
-          return withAttemptResolveMs(result, durationMs);
         }
-
-        failureError = result ? createProviderResolveFailureError(result) : null;
-        failure = failureError
-          ? failureError.failure
-          : {
-              providerId,
-              code: "not-found",
-              message: `Provider ${providerId} did not return a stream`,
-              retryable: true,
-              at: finishedAt,
-            };
-        observer?.({
-          type: "provider-attempt-failed",
-          providerId,
-          attempt,
-          at: finishedAt,
-          elapsedMs: elapsedMs(startedAt, finishedAt),
-          failure,
-        });
       } catch (error) {
         if (error instanceof ProviderResolveAbortError) throw error;
         const finishedAt = this.now();
@@ -286,7 +325,12 @@ export class ProviderEngine {
       const budgetSpent =
         (isOfflineNetworkFailure(failure) &&
           attempt >= Math.min(this.maxAttempts, OFFLINE_EVIDENCE_MAX_ATTEMPTS)) ||
-        (isAttemptTimeoutError(failureError) && hasFallback?.() === true);
+        // A challenge or throttle will not clear in the short retry delay.
+        // Give the next provider a turn while one remains.
+        ((isAttemptTimeoutError(failureError) ||
+          failure.code === "blocked" ||
+          failure.code === "rate-limited") &&
+          hasFallback?.() === true);
       if (attempt >= this.maxAttempts || !failure.retryable || budgetSpent) {
         if (failureError) throw failureError;
         throw new ProviderResolveFailureError({
@@ -309,7 +353,7 @@ export class ProviderEngine {
         delayMs: this.retryDelayMs,
       });
       if (this.retryDelayMs > 0) {
-        await this.sleepWithAbort(this.retryDelayMs, signal);
+        await sleepWithAbort(this.retryDelayMs, signal);
       }
     }
 
@@ -321,12 +365,13 @@ export class ProviderEngine {
     candidateIds: readonly ProviderId[],
     signal?: AbortSignal,
     observer?: ProviderEngineObserver,
+    acceptResult?: (result: ProviderResolveResult) => boolean,
   ): Promise<ProviderEngineResolveOutput> {
     const usable = candidateIds.filter((id): id is ProviderId => Boolean(id));
     if (this.hedgeDelayMs <= 0 || usable.length <= 1) {
-      return this.resolveSequentially(input, usable, signal, observer);
+      return this.resolveSequentially(input, usable, signal, observer, acceptResult);
     }
-    return this.resolveHedged(input, usable, signal, observer);
+    return this.resolveHedged(input, usable, signal, observer, acceptResult);
   }
 
   private async resolveSequentially(
@@ -334,6 +379,7 @@ export class ProviderEngine {
     candidateIds: readonly ProviderId[],
     signal?: AbortSignal,
     observer?: ProviderEngineObserver,
+    acceptResult?: (result: ProviderResolveResult) => boolean,
   ): Promise<ProviderEngineResolveOutput> {
     const attempts: ProviderEngineResolveAttempt[] = [];
     const offlineEvidence = new OfflineEvidenceTracker(this.consecutiveOfflineThreshold);
@@ -344,7 +390,14 @@ export class ProviderEngine {
 
       try {
         const queued = () => index + 1 < candidateIds.length;
-        const result = await this.resolve(input, providerId, signal, observer, queued);
+        const result = await this.resolve(
+          input,
+          providerId,
+          signal,
+          observer,
+          queued,
+          acceptResult,
+        );
         attempts.push({ providerId, result });
         return { result, providerId, attempts };
       } catch (error) {
@@ -426,6 +479,7 @@ export class ProviderEngine {
     candidateIds: readonly ProviderId[],
     signal?: AbortSignal,
     observer?: ProviderEngineObserver,
+    acceptResult?: (result: ProviderResolveResult) => boolean,
   ): Promise<ProviderEngineResolveOutput> {
     type SettlementBase = { readonly index: number; readonly providerId: ProviderId };
     type Settlement =
@@ -510,6 +564,7 @@ export class ProviderEngine {
         controller.signal,
         observer,
         () => offlineEvidence.verdict !== "offline" && nextIndex < candidateIds.length,
+        acceptResult,
       ).then(
         (result): Settlement => ({ kind: "success", index, providerId, result }),
         (error): Settlement => {
@@ -734,32 +789,9 @@ export class ProviderEngine {
     }
   }
 
-  private sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
-    if (signal?.aborted) throw this.abortError();
-    return new Promise<void>((resolve, reject) => {
-      const onAbort = () => {
-        clearTimeout(timer);
-        reject(this.abortError());
-      };
-      const timer = setTimeout(() => {
-        signal?.removeEventListener("abort", onAbort);
-        resolve();
-      }, ms);
-      signal?.addEventListener("abort", onAbort, { once: true });
-    });
-  }
-
   private abortError(): Error {
     return new ProviderResolveAbortError();
   }
-}
-
-function resolveFetchPort(
-  fetchPort: ProviderFetchPort | ProviderFetchPortFactory | undefined,
-  providerId: ProviderId,
-): ProviderFetchPort | undefined {
-  if (!fetchPort) return undefined;
-  return typeof fetchPort === "function" ? fetchPort(providerId) : fetchPort;
 }
 
 export function createProviderEngine(opts: ProviderEngineOptions): ProviderEngine {

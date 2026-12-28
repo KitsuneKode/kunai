@@ -143,7 +143,7 @@ export function createStremioAddonManifest(
       "A community addon installed by the user; Kunai ships none.",
       "Speaks the public Stremio addon protocol over HTTPS. Responses are data: nothing an addon sends is executed.",
       "Titles are asked for by IMDb id, mapped from the TMDB id through a catalog and never guessed from a name.",
-      "Only direct http(s) stream URLs become candidates, and each passes the shared resolve gate before it is reported.",
+      "Only direct http(s) media and HLS stream URLs become candidates, and each passes the shared resolve gate before it is reported.",
     ],
   });
 }
@@ -452,7 +452,7 @@ export function createStremioAddonProviderModule(
           stream: candidate,
           context,
           timeoutMs: probeBudgetMs,
-          requireDirectMedia: true,
+          requireVerifiedMedia: true,
         });
         // An abort that landed mid-probe makes its result meaningless.
         if (context.signal?.aborted) break;
