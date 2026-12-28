@@ -206,7 +206,9 @@ export async function playFile(
   address: string,
   start: number,
   onTrouble: () => void,
+  signal: AbortSignal,
 ): Promise<() => void> {
+  signal.throwIfAborted();
   const Source = Media();
   if (!Source) throw new Error("this phone needs iOS 17.1 or newer");
   const over = new AbortController();
@@ -218,17 +220,22 @@ export async function playFile(
   const link = URL.createObjectURL(media);
   const stop = () => {
     if (over.signal.aborted) return;
+    signal.removeEventListener("abort", stop);
     over.abort();
     input.dispose();
     URL.revokeObjectURL(link);
   };
+  // The user can switch sources before the first range or sourceopen arrives.
+  signal.addEventListener("abort", stop, { once: true });
   try {
     const { type, tracks } = await playable(input, Source);
     const length = await input.computeDuration([tracks.picture]);
     // Safari hands a page the video's memory only when AirPlay is off.
+    signal.throwIfAborted();
     video.disableRemotePlayback = true;
     video.src = link;
-    await happened(media, "sourceopen");
+    await Promise.race([happened(media, "sourceopen"), happened(signal, "abort")]);
+    signal.throwIfAborted();
     media.duration = length;
     const shelf = new Shelf(video, media.addSourceBuffer(type));
     void keepUp({ video, media, shelf, tracks, start, signal: over.signal }).catch(() => {

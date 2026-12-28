@@ -49,6 +49,7 @@ import type {
 } from "@kunai/types";
 
 import { resolveEffectiveProviderHealth } from "./provider-health-policy";
+import { orderAfterFailedStart } from "./provider-ordering";
 import { resolveProviderTotalDeadlineMs } from "./provider-resolve-budget-policy";
 import { planProviderCandidates } from "./ProviderCandidatePlanner";
 import type { ProviderEndpointHealthService } from "./ProviderEndpointHealthService";
@@ -291,7 +292,7 @@ export class PlaybackResolveService {
     return {
       stream:
         commit.action === "persist-and-return" ? { ...stream, cacheProvenance: provenance } : null,
-      providerId: input.providerId,
+      providerId: stream.providerResolveResult?.providerId ?? input.providerId,
       attempts: [],
       cacheStatus: "hit",
       cacheProvenance: provenance,
@@ -319,20 +320,22 @@ export class PlaybackResolveService {
         : null;
     const isAdmitted = (providerId: ProviderId) =>
       !admittedIds || admittedIds.has(resolveProviderId(providerId));
-    // Results replay under the input provider's slot even when another
-    // provider produced them, so an addon-produced artifact must be checked by
-    // provenance — `providerResolveResult.providerId` — not only by outer id.
-    const isAdmittedProducer = (providerId: ProviderId | undefined) =>
-      providerId === undefined || !isStremioAddonProviderId(providerId) || isAdmitted(providerId);
-    const providerAdmitted = isAdmitted(input.providerId);
-    // A fallback may have populated the primary's cache. Defer only the
-    // producer of a known failed URL, never every source under the cache key.
+    const canReuseStored = input.resolveIntent !== "refresh" && isAdmitted(input.providerId);
+    const pinned = input.keepPrimaryFirst || input.selectedSourceId || input.selectedStreamId;
+    const automatic = input.recoveryMode !== "manual" && !pinned;
     const failedProducers = new Set<ProviderId>(input.failedStartupProviders);
+    // A fallback can populate another provider's cache slot. Apply the same retry
+    // order to prefetch, cache and inventory before a fresh signed URL hides a failure.
+    const mayReplay = (id = input.providerId) =>
+      isAdmitted(id) &&
+      (automatic
+        ? !failedProducers.has(id)
+        : resolveProviderId(id) === resolveProviderId(input.providerId));
 
     if (
-      providerAdmitted &&
+      canReuseStored &&
       input.prefetchedStream &&
-      isAdmittedProducer(input.prefetchedStream.providerResolveResult?.providerId)
+      mayReplay(input.prefetchedStream.providerResolveResult?.providerId)
     ) {
       const prefetched = input.prefetchedStream;
       const blocked = isBlockedStreamUrl(prefetched.url, input.blockedStreamUrls);
@@ -342,7 +345,7 @@ export class PlaybackResolveService {
       if (!blocked && !stale) {
         return {
           stream: prefetched,
-          providerId: input.providerId,
+          providerId: prefetched.providerResolveResult?.providerId ?? input.providerId,
           attempts: [],
           cacheStatus: "prefetched",
           cacheProvenance: "prefetched",
@@ -364,11 +367,10 @@ export class PlaybackResolveService {
     const cacheKey = this.buildCacheKey(input, input.providerId);
     // Cache reads are best-effort: a failing store (disk full, corrupt DB) must
     // degrade to a live resolve rather than take the whole playback down.
-    let cachedStream = providerAdmitted ? await this.readCachedStream(cacheKey) : null;
+    let cachedStream = canReuseStored ? await this.readCachedStream(cacheKey) : null;
     let cacheBecameStale = false;
-    if (cachedStream && !isAdmittedProducer(cachedStream.providerResolveResult?.providerId)) {
-      // An addon-produced cache entry is dropped before any health probe when
-      // addons are off; the row is left in place so re-enabling finds it.
+    if (cachedStream && !mayReplay(cachedStream.providerResolveResult?.providerId)) {
+      // Leave the row intact for a later request or an explicit source choice.
       cachedStream = null;
     } else if (cachedStream?.deferredLocator) {
       await this.deleteCachedStream(cacheKey);
@@ -456,12 +458,12 @@ export class PlaybackResolveService {
       qualityPreference: input.qualityPreference,
       startupPriority: input.startupPriority,
     };
-    const inventoryEntry = providerAdmitted ? await this.readSourceInventory(inventoryInput) : null;
+    const inventoryEntry = canReuseStored ? await this.readSourceInventory(inventoryInput) : null;
     const inventoryResult = inventoryEntry?.inventory ?? null;
     if (
       inventoryResult &&
       inventoryMatchesSelection(inventoryResult, input) &&
-      isAdmittedProducer(inventoryResult.providerId)
+      mayReplay(inventoryResult.providerId)
     ) {
       if (providerResultHasDeferredStream(inventoryResult)) {
         await this.deleteSourceInventory(inventoryInput);
@@ -518,7 +520,7 @@ export class PlaybackResolveService {
                 commit.action === "persist-and-return"
                   ? { ...inventoryStream, cacheProvenance: "revalidated" }
                   : null,
-              providerId: input.providerId,
+              providerId: inventoryResult.providerId,
               attempts: [],
               cacheStatus: "hit",
               cacheProvenance: "revalidated",
@@ -637,17 +639,7 @@ export class PlaybackResolveService {
     // boundary too; the engine still owns all registered modules.
     const compatibleIds = candidatePlan.candidateIds.filter(isAdmitted);
     const originalLead = compatibleIds[0];
-    if (
-      failedProducers.size &&
-      recoveryMode !== "manual" &&
-      !input.keepPrimaryFirst &&
-      !input.selectedSourceId &&
-      !input.selectedStreamId
-    ) {
-      // Preserve the remaining order. A refreshed link from the failed provider
-      // stays available if the other sources cannot play.
-      compatibleIds.sort((a, b) => Number(failedProducers.has(a)) - Number(failedProducers.has(b)));
-    }
+    if (failedProducers.size && automatic) orderAfterFailedStart(compatibleIds, failedProducers);
 
     input.onFeedback?.({
       detail: compatibleIds[0]
@@ -754,7 +746,10 @@ export class PlaybackResolveService {
       const stream = resolvedStream;
 
       if (stream) {
-        if (!providerResultHasDeferredStream(engineResult.result)) {
+        if (
+          !engineResult.result.inventoryIncomplete &&
+          !providerResultHasDeferredStream(engineResult.result)
+        ) {
           await this.persistSourceInventory(
             { ...inventoryInput, providerId: engineResult.providerId ?? input.providerId },
             engineResult.result,
@@ -782,11 +777,7 @@ export class PlaybackResolveService {
         const commitDecision = this.resolveCommitDecision(input, resolveSignal);
 
         if (commitDecision.action !== "discard") {
-          await this.persistResolvedStream(
-            input,
-            engineResult.providerId ?? input.providerId,
-            stream,
-          );
+          await this.persistResolvedStream(input, resolvedProviderId, stream);
         }
 
         if (commitDecision.action === "persist-and-return") {
@@ -836,7 +827,7 @@ export class PlaybackResolveService {
       input.onEvent?.({ type: "fresh-source-failed-using-cache", providerId: input.providerId });
       return {
         stream: { ...cachedStream, cacheProvenance: "cached" },
-        providerId: input.providerId,
+        providerId: cachedStream.providerResolveResult?.providerId ?? input.providerId,
         attempts: engineResult.attempts.map((a) => ({
           providerId: a.providerId,
           stream: null,
@@ -887,7 +878,7 @@ export class PlaybackResolveService {
     providerId: string,
     stream: StreamInfo,
   ): Promise<void> {
-    if (stream.deferredLocator) return;
+    if (stream.deferredLocator || stream.providerResolveResult?.inventoryIncomplete) return;
     const persistKey = this.buildCacheKey(input, providerId);
     try {
       await this.deps.cacheStore.set(persistKey, stream);

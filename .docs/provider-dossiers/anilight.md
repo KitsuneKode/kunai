@@ -1,11 +1,22 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-28T16:20:46Z"
 ---
 
 # AniLight dossier
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
+
+## Mirror recovery (2026-12-28)
+
+A failed primary request used to discard a usable backup, and a stalled mirror
+could consume the entire 12-second resolution budget. Automatic starts now
+start probing after 800 ms if the other mirror is still pending. A failed
+probe keeps the second mirror in play. A verified early result is marked
+incomplete and stays out of the stream and source inventory caches. Explicit
+refresh, pinned choices and quality-first mode wait for both responses. The normal media probe
+still checks the selected stream. Fixture tests cover a missing primary, a
+stalled primary and a missing backup.
 
 ## Identity and lane
 

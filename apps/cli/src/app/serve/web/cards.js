@@ -31,6 +31,12 @@ export function cardButton(card, resume = false) {
     "button",
     {
       class: "card",
+      "data-kind": card.kind,
+      "aria-label": [
+        resume ? "Continue" : "Details",
+        card.title,
+        card.detail ?? KINDS[card.kind],
+      ].join(", "),
       type: "button",
       click: () =>
         resume ? void start(card.key, card.episode) : go({ view: "title", key: card.key }),
@@ -66,7 +72,7 @@ export function leadCard(card) {
   const open = () => go({ view: "title", key: card.key });
   return h(
     "section",
-    { class: "lead", "aria-label": card.title },
+    { class: "lead", "data-kind": card.kind, "aria-label": card.title },
     h(
       "button",
       { class: "lead-picture", type: "button", "aria-label": `About ${card.title}`, click: open },

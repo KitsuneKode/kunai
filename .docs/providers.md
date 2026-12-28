@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-28T11:31:44Z"
+lastReviewed: "2026-12-28T16:20:46Z"
 ---
 
 # Kunai — Provider Guide
@@ -32,8 +32,20 @@ status page reads the published file hourly and falls back to the copy in the
 repository. If the scheduled sweep itself breaks, the workflow opens one issue.
 
 Before a release, or when users report failures, run `bun run providers:check`.
-It plays a few seconds from every source on your own network and exits 1 when
-fewer than ten play.
+It checks one fixture per source on your network. A full run requires ten
+distinct film/TV providers, ten anime providers and YouTube. A requested lane
+must meet its own target. Individual provider IDs are diagnostic.
+
+Use `bun run --cwd apps/cli providers:sweep` to measure coverage across titles. On the twelve
+fixtures in each lane, ten separate providers must each start at least five
+films and five TV episodes, or ten anime titles, within the Balanced startup
+budget. Run `bun run --cwd apps/cli providers:sweep app` separately for automatic playback with
+fallback. Every scheduled title must start in budget. Missing results count
+against the original list. These are startup checks, not full watches.
+
+PirateXPlay, Anime Salt and AnimeLok share Ravok. After one of them fails to
+start, automatic retries try independent hosts first. A manual choice stays
+in control. A cached fallback is credited to the provider that produced it.
 
 `generatedAt` is the actual sweep observation time and advances after a new
 sweep even when every provider stays healthy. A daily freshness update is
@@ -432,7 +444,7 @@ Provider priority is user-configurable:
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
   New profiles start with `vidrock`. The fallback order in
-  `packages/config/src/defaults.ts` is `["imovies", "rivestream", "cyneva", "punkflix", "movy", "kaizoku-films", "cineruv", "modiplay", "vumeto", "vidlink"]`.
+  `packages/config/src/defaults.ts` is `["imovies", "kaizoku-films", "punkflix", "movy", "cyneva", "rivestream", "cineruv", "vumeto", "modiplay", "vidlink"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
@@ -869,9 +881,8 @@ check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and req
 decode of the requested frame count. Record a skipped player check as unverified.
 
 `hianime` is the **default** anime provider (`animeProvider: "hianime"`,
-`animeProviderPriority: ["anizone", "kaizoku", "koianime", "piratexplay", "kickassanime", "animesalt", "anilight", "animelok", "animegg", "anidap", "allanime", "miruro"]`,
-provider-defaults revision 25). Revision 25 puts AniZone and Kaizoku first in anime fallback,
-and iMovies and RiveStream first for film and TV fallback. Cyneva uses its TMDB proxy and
+`animeProviderPriority: ["kaizoku", "koianime", "anizone", "anilight", "kickassanime", "animegg", "piratexplay", "animesalt", "animelok", "anidap", "allanime", "miruro"]`,
+provider-defaults revision 26). Kaizoku and KOIanime lead anime fallback. The first film and TV alternatives are iMovies, Kaizoku Films and PunkFlix. Cyneva uses its TMDB proxy and
 AnimeLok looks up a Ravok player by AniList episode. They share some upstream servers
 with other providers. Custom orders and disabled providers remain in effect.
 

@@ -649,7 +649,7 @@ describe("ConfigServiceImpl", () => {
       expect((await ConfigServiceImpl.load(custom)).animeProviderPriority).toEqual(customOrder);
     });
 
-    test("revision 24 moves only untouched revision 23 fallback lists", async () => {
+    test("only unchanged revision 23 fallback lists inherit the latest order", async () => {
       const shipped = {
         provider: "vidrock",
         providerPriority: [
@@ -679,7 +679,7 @@ describe("ConfigServiceImpl", () => {
       };
       const config = await ConfigServiceImpl.load(new MemoryConfigStore(shipped));
       expect(config.animeProvider).toBe("hianime");
-      expect(config.animeProviderPriority[0]).toBe("anizone");
+      expect(config.animeProviderPriority[0]).toBe("kaizoku");
       expect(config.providerPriority[0]).toBe("imovies");
       const custom = {
         ...shipped,

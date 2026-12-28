@@ -5,10 +5,11 @@
  */
 
 import { cardButton, grid } from "./cards.js";
+import { dismiss, sheet } from "./layers.js";
 import { h, icon, message } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
 import { problem, searchBones } from "./states.js";
-import { ask, listed } from "./talk.js";
+import { ask } from "./talk.js";
 
 /** Asks once more in its own place, because the history does not come back. @param {PhoneCard} card */
 function watchedCard(card) {
@@ -19,10 +20,12 @@ function watchedCard(card) {
   );
   const whole = h("div", { class: "kept" }, cardButton(card), remove);
   remove.addEventListener("click", () => {
+    /** @type {HTMLElement|null} */
+    let destination = null;
     const words = h("p", { class: "small", role: "status" }, "Remove it, and your place in it?");
     const sure = h(
       "div",
-      { class: "sure" },
+      { class: "source" },
       words,
       h(
         "button",
@@ -32,7 +35,16 @@ function watchedCard(card) {
           click: async () => {
             try {
               await ask("/api/forget", { key: card.key });
+              // This mutation affects only the history grid. Keep the other cards mounted.
+              if (!whole.isConnected) return;
+              const neighbor = whole.nextElementSibling ?? whole.previousElementSibling;
+              destination =
+                neighbor?.querySelector("button.card") ?? document.querySelector("#view h1");
+              const section = whole.closest("section");
               whole.remove();
+              if (!neighbor) section?.remove();
+              if (sure.isConnected) dismiss();
+              else if (document.activeElement === document.body) destination?.focus();
             } catch (error) {
               words.classList.add("bad");
               words.textContent = message(error);
@@ -41,9 +53,12 @@ function watchedCard(card) {
         },
         "Remove",
       ),
-      h("button", { class: "quiet", type: "button", click: () => sure.remove() }, "Keep"),
+      h("button", { class: "quiet", type: "button", click: dismiss }, "Keep"),
     );
-    whole.append(sure);
+    sheet("Remove " + card.title + "?", sure, () => {
+      // The underlying shelf becomes focusable after the layer has unwound.
+      if (destination) queueMicrotask(() => destination?.focus());
+    });
   });
   return whole;
 }
@@ -55,9 +70,11 @@ function watchedCard(card) {
 export async function showShelf(view, signal) {
   document.title = "My list | Kunai";
   const body = h("div", {}, searchBones());
-  view.replaceChildren(h("header", { class: "heading" }, h("h1", {}, "My list")), body);
+  view.replaceChildren(
+    h("header", { class: "heading" }, h("h1", { tabindex: "-1" }, "My list")),
+    body,
+  );
   try {
-    await listed();
     /** @type {PhoneShelf} */
     const { saved, watched } = await ask("/api/shelf", undefined, signal);
     if (signal.aborted) return;
@@ -74,7 +91,7 @@ export async function showShelf(view, signal) {
             h(
               "section",
               { class: "row" },
-              h("h2", {}, "Watched"),
+              h("h2", {}, "History"),
               h("div", { class: "grid" }, ...watched.map(watchedCard)),
             ),
           ]

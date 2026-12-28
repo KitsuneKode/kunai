@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { browserMedia } from "@/app/serve/phone-opens";
-import { phoneSubtitles } from "@/app/serve/phone-playback";
-import { toWebVtt } from "@/app/serve/phone-subtitles";
+import { phoneSubtitles, toWebVtt } from "@/app/serve/phone-subtitles";
 import { drawQrCode, qrCode } from "@/app/serve/qr-code";
 
 const bytes = (text: string) => new TextEncoder().encode(text);

@@ -110,9 +110,17 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
   /** @type {PhoneMarks["marks"]} */
   let marks = [];
   let newest = 0;
+  let activeSeason = seasons.includes(at.season) ? at.season : (seasons[0] ?? 1);
+  let activePart = 0;
   let redraw = () => {};
   /** @param {number} season */
-  const load = async (season) => {
+  const load = async (season, refresh = false) => {
+    activeSeason = season;
+    if (!refresh) {
+      activePart = 0;
+      redraw = () => {};
+      list.replaceChildren(episodeBones());
+    }
     newest += 1;
     const mine = newest;
     const stale = () => signal.aborted || mine !== newest;
@@ -121,7 +129,6 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
         "aria-pressed",
         String(button.getAttribute("data-season") === String(season)),
       );
-    list.replaceChildren(episodeBones());
     try {
       const episodes = await episodesOf(key, season, signal);
       if (stale()) return;
@@ -132,6 +139,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
       const parts = h("div", { class: "seasons ranges", role: "group", "aria-label": "Episodes" });
       /** @param {number} part */
       const draw = (part) => {
+        activePart = part;
         for (const [index, button] of [...parts.children].entries())
           button.setAttribute("aria-pressed", String(index === part));
         redraw = () => draw(part);
@@ -160,13 +168,13 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
           h(
             "button",
             { type: "button", click: () => draw(part) },
-            `${first?.episode} to ${(last ?? episodes.at(-1))?.episode}`,
+            `${first?.episode} to ${(last ?? episodes[episodes.length - 1])?.episode}`,
           ),
         );
       }
       const here = count > 0 ? episodes.findIndex((episode) => same(episode, at)) : 0;
       list.replaceChildren(...(count > 0 ? [parts] : []), rows);
-      const part = Math.max(0, Math.floor(here / PART));
+      const part = Math.max(0, refresh ? Math.min(activePart, count - 1) : Math.floor(here / PART));
       draw(part);
       const chosen = parts.children[part];
       if (chosen instanceof HTMLElement) parts.scrollLeft = chosen.offsetLeft - 16;
@@ -184,7 +192,15 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
         ),
       ),
     );
-  void load(seasons.includes(at.season) ? at.season : (seasons[0] ?? 1));
+  void load(activeSeason);
+  if (!playing)
+    addEventListener(
+      "librarychange",
+      (event) => {
+        if (event instanceof CustomEvent && event.detail === key) void load(activeSeason, true);
+      },
+      { signal },
+    );
   // The list does not wait for this, and is as good without it.
   const mark = async () => {
     const found = await marksOf(key, signal).catch(() => null);

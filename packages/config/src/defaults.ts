@@ -46,38 +46,37 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // VidRock kept up on 6 of 6 titles. Movy, the default before it, sent 114 to 396 kB/s.
   provider: "vidrock",
   // HiAnime started four sampled titles in under seven seconds each.
-  // AniZone remains first fallback for networks unable to reach HiAnime.
+  // Kaizoku and KOIanime each started all twelve titles in the December 28 sweep.
   animeProvider: "hianime",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
-  // holds the *rest* of the order, not the lane default. Titles whose server kept
-  // up on 2026-12-26: Cineruv 6 of 6, Kaizoku Films 3 of 4, iMovies 2 of 2, PunkFlix
-  // 2 of 6. VidLink's key service refused half of the requests.
+  // holds the rest of the order. The first three backups each started at least
+  // five of six movies and five of six episodes on 2026-12-28.
   providerPriority: [
     "imovies",
-    "rivestream",
-    "cyneva",
+    "kaizoku-films",
     "punkflix",
     "movy",
-    "kaizoku-films",
+    "cyneva",
+    "rivestream",
     "cineruv",
-    "modiplay",
     "vumeto",
+    "modiplay",
     "vidlink",
   ],
   // Ordering, not an allowlist: every registered anime module stays reachable.
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
   animeProviderPriority: [
-    "anizone",
     "kaizoku",
     "koianime",
-    "piratexplay",
-    "kickassanime",
-    "animesalt",
+    "anizone",
     "anilight",
-    "animelok",
+    "kickassanime",
     "animegg",
+    "piratexplay",
+    "animesalt",
+    "animelok",
     "anidap",
     "allanime",
     "miruro",
@@ -111,7 +110,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 23 puts the sources first whose servers keep up with the picture.
   // Revision 24 promotes fallbacks that reached a picture sooner and adds two secondary routes.
   // Revision 25 prioritizes providers that reached decoded frames on multiple titles.
-  providerDefaultsRevision: 25,
+  // Revision 26 promotes backups with broad decoded playback and separates shared host failures.
+  providerDefaultsRevision: 26,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

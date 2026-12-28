@@ -1,11 +1,11 @@
 /**
  * The settings that matter on a phone.
  *
- * @import { PhoneSettings } from "../phone-types"
+ * @import { PhoneAudio, PhonePlay, PhoneSettings } from "../phone-types"
  */
 
 import { h, message } from "./parts.js";
-import { drawing } from "./places.js";
+import { drawing, settle } from "./places.js";
 import { problem } from "./states.js";
 import { ask, inside } from "./talk.js";
 
@@ -34,8 +34,10 @@ export function choice(label, chosen, options, change) {
   let kept = chosen;
   select.addEventListener("change", async () => {
     const wish = select.value;
+    select.disabled = true;
     if ((await change(wish)) === false) select.value = kept;
     else kept = wish;
+    select.disabled = false;
   });
   return h("label", { class: "choice" }, h("span", {}, label), select);
 }
@@ -46,7 +48,11 @@ export function choice(label, chosen, options, change) {
  */
 export async function showSettings(view, signal) {
   document.title = "Settings | Kunai";
-  const body = h("div", { class: "options" });
+  const body = h(
+    "div",
+    { class: "options" },
+    h("p", { class: "dim", role: "status" }, "Loading settings…"),
+  );
   view.replaceChildren(h("header", { class: "heading" }, h("h1", {}, "Settings")), body);
   const said = h("p", { class: "bad small", role: "alert" });
   /** @param {Partial<PhoneSettings>} change */
@@ -66,8 +72,10 @@ export async function showSettings(view, signal) {
     let kept = on;
     box.addEventListener("change", async () => {
       const wish = box.checked;
+      box.disabled = true;
       if (await change(wish)) kept = wish;
       else box.checked = kept;
+      box.disabled = false;
     });
     return h(
       "label",
@@ -82,6 +90,7 @@ export async function showSettings(view, signal) {
     if (signal.aborted) return;
     const known = LANGUAGES.includes(now.subtitles) || now.subtitles === "none";
     body.replaceChildren(
+      h("h2", {}, "Language"),
       choice(
         "Subtitles",
         now.subtitles,
@@ -102,6 +111,7 @@ export async function showSettings(view, signal) {
         ],
         (audio) => save({ animeAudio: audio === "dub" ? "dub" : "original" }),
       ),
+      h("h2", {}, "Playback"),
       toggle("Play the next episode", "Starts by itself when one ends", now.autoNext, (autoNext) =>
         save({ autoNext }),
       ),
@@ -132,7 +142,99 @@ export async function showSettings(view, signal) {
           : "These belong to the Kunai you are connected to, so they change there too.",
       ),
     );
+    settle();
   } catch (error) {
     if (!signal.aborted) body.replaceChildren(problem(message(error), drawing.show));
   }
+}
+
+/**
+ * @param {PhonePlay} play
+ * @param {HTMLVideoElement} video
+ * @param {string | undefined} played
+ * @param {(wish: { source?: string, audio?: PhoneAudio }) => void} pick
+ * @param {() => void} swap
+ */
+export function playbackChoices(play, video, played, pick, swap) {
+  const audioTracks =
+    /** @type {{audioTracks?: ArrayLike<{label:string,language:string,enabled:boolean}>}} */ (video)
+      .audioTracks;
+  const embedded = Array.from(audioTracks ?? []);
+  const tracks = [...video.textTracks];
+  const shown = tracks.findIndex(({ mode }) => mode === "showing");
+  const chosen = video.readyState > 0 ? shown : play.showSubtitles ? 0 : -1;
+  // After the ones Kunai found come those the film brings itself.
+  const subtitleNames = tracks.flatMap(({ kind, label, language }, index) =>
+    kind === "metadata" || kind === "chapters"
+      ? []
+      : [
+          /** @type {const} */ ([
+            String(index),
+            play.subtitles[index]?.label || label || language || "In the video",
+          ]),
+        ],
+  );
+  return h(
+    "div",
+    { class: "choices" },
+    subtitleNames.length > 0
+      ? choice("Subtitles", String(chosen), [["-1", "Off"], ...subtitleNames], (value) => {
+          for (const [index, track] of [...video.textTracks].entries()) {
+            if (track.kind !== "metadata")
+              track.mode = index === Number(value) ? "showing" : "disabled";
+          }
+        })
+      : null,
+    embedded.length > 1
+      ? choice(
+          "Audio track",
+          String(embedded.findIndex((track) => track.enabled)),
+          embedded.map((track, index) => [
+            String(index),
+            track.label || track.language || "Track " + (index + 1),
+          ]),
+          (value) => embedded.forEach((track, index) => (track.enabled = index === Number(value))),
+        )
+      : null,
+    play.audio
+      ? choice(
+          "Audio",
+          play.audio,
+          [
+            ["original", "Japanese"],
+            ["dub", "English dub"],
+          ],
+          (audio) => pick({ audio: audio === "dub" ? "dub" : "original" }),
+        )
+      : null,
+    play.sources.length > 1
+      ? choice(
+          "Source",
+          play.sourceId,
+          play.sources.map(
+            ({ id, name }) =>
+              /** @type {const} */ ([id, played === id ? name + " · Played" : name]),
+          ),
+          (source) => pick({ source }),
+        )
+      : null,
+    choice(
+      "Speed",
+      String(video.playbackRate),
+      [0.75, 1, 1.25, 1.5, 2].map(
+        (rate) => /** @type {const} */ ([String(rate), rate === 1 ? "Normal" : `${rate} times`]),
+      ),
+      (rate) => {
+        video.defaultPlaybackRate = video.playbackRate = Number(rate);
+      },
+    ),
+    h(
+      "button",
+      {
+        class: "quiet",
+        click: swap,
+      },
+      "Try another version",
+    ),
+  );
 }

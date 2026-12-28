@@ -30,6 +30,7 @@ import type {
   PlaybackResolveOutput,
 } from "@/services/playback/PlaybackResolveService";
 import type { PlaybackResolveWorkRequest } from "@/services/playback/PlaybackResolveWorkService";
+import { orderAfterFailedStart } from "@/services/playback/provider-ordering";
 import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
 import {
   mergeSubtitleTracks,
@@ -37,7 +38,6 @@ import {
   resolveWyzieApiKey,
   selectAutomaticSubtitle,
 } from "@/subtitle";
-import { blockedLiteralTargetReason } from "@kunai/core";
 import { isStremioAddonProviderId } from "@kunai/providers";
 import type { HistoryProgress } from "@kunai/storage";
 
@@ -46,8 +46,8 @@ import { elsewhere, NO_GATEWAY } from "./phone-elsewhere";
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia, opensAlone } from "./phone-opens";
 import { type Place, quickestPlace } from "./phone-quickest";
-import { bestFirst, whyNothing } from "./phone-sources";
-import { toWebVtt } from "./phone-subtitles";
+import { bestFirst, browserSources, spoken, whyNothing } from "./phone-sources";
+import { phoneSubtitles, toWebVtt } from "./phone-subtitles";
 import type {
   PhoneAsked,
   PhoneAudio,
@@ -64,7 +64,6 @@ const MAX_STREAMS = 5;
 const PROBE_BYTES = 1_024;
 /** A source that answers and then sends nothing is given up after this, for the next one. */
 const OPENING_LIMIT_MS = 10_000;
-const MAX_SUBTITLES = 12;
 /** How long a film may wait for subtitles its source did not send. */
 const SUBTITLE_SEARCH_MS = 5_000;
 /** How long a page that ended or closed can still play the same address. */
@@ -80,6 +79,8 @@ export type PhoneRequest = {
   readonly start: number;
   /** The session the browser could not play, so its stream is not offered again. */
   readonly failed?: string;
+  /** A pinned source that just timed out before it could start a session. */
+  readonly avoid?: string;
   /** The one source to ask, when someone picked it. */
   readonly source?: string;
   /** What an anime should speak this time, whatever the settings say. */
@@ -100,6 +101,7 @@ type Session = {
   readonly blocked: readonly string[];
   /** Sources asked so far. Another version comes from the rest first. */
   readonly askedSources: readonly string[];
+  readonly failedSources: readonly string[];
   readonly ledger: PlaybackHistoryLedger;
   tracking: boolean;
   position: number;
@@ -156,11 +158,9 @@ export type PhonePlaybackOptions = {
   readonly onSaved?: (titleId: string, saved: HistoryProgress) => void;
 };
 
-const languageNames = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" });
-
 /** Sources asked at once, and how far apart they start, when the phone opens streams itself. */
-const RACE = { nextAfterMs: 2_500, patienceMs: 6_000, atOnce: 3 } as const;
-const MAX_RACING = 9;
+const RACE = { nextAfterMs: 1_000, patienceMs: 2_000, atOnce: 3 } as const;
+const MAX_RACING = 10;
 const READY_SOURCES = 2;
 
 /** A stream that was opened and answers with something this phone can play. */
@@ -179,52 +179,13 @@ type Found = {
   readonly direct?: string;
 };
 /** What a Play has asked so far. A retry goes on from the one before it. */
-type Trail = { readonly blocked: string[]; readonly asked: Set<string> };
+type Trail = {
+  readonly blocked: string[];
+  readonly asked: Set<string>;
+  readonly failed: Set<string>;
+};
 
 const communityTiming = new PlaybackTimingAggregator([IntroDbTimingSource, AniSkipTimingSource]);
-
-/** What the chosen stream speaks. A source without a dub answers with the original. */
-function spoken({ providerResolveResult, audioLanguages }: StreamInfo): PhoneAudio {
-  const chosen = providerResolveResult?.streams.find(
-    ({ id }) => id === providerResolveResult.selectedStreamId,
-  );
-  const says = chosen?.presentation ?? (audioLanguages?.includes("en") ? "dub" : "sub");
-  return says === "dub" ? "dub" : "original";
-}
-
-/** The language's name, else what the source calls the track. */
-function languageLabel(language: string | undefined, display: string | undefined): string {
-  const named =
-    language && /^[a-z]{2,3}(?:-[a-z0-9]+)*$/i.test(language) && languageNames.of(language);
-  return named || display?.trim() || "Subtitles";
-}
-
-/** One subtitle per language, the chosen one first, from addresses the gateway will open. */
-export function phoneSubtitles(
-  stream: Pick<StreamInfo, "subtitle" | "subtitleList">,
-): readonly { readonly url: string; readonly label: string; readonly language: string }[] {
-  const tracks = stream.subtitleList ?? [];
-  const chosen = stream.subtitle;
-  const ordered = chosen
-    ? [
-        tracks.find((track) => track.url === chosen) ?? { url: chosen },
-        ...tracks.filter((track) => track.url !== chosen),
-      ]
-    : tracks;
-  const seen = new Set<string>();
-  return ordered
-    .map((track) => ({
-      url: track.url,
-      language: track.language ?? "und",
-      label: languageLabel(track.language, track.display),
-    }))
-    .filter(({ url, label }) => {
-      if (blockedLiteralTargetReason(url) !== null || seen.has(label)) return false;
-      seen.add(label);
-      return true;
-    })
-    .slice(0, MAX_SUBTITLES);
-}
 
 function resultOf(session: Session, ended: boolean): PlaybackResult {
   return {
@@ -274,7 +235,13 @@ export class PhonePlayback {
     const trail: Trail = {
       blocked: retry ? [...before.blocked, before.streamUrl] : [],
       asked: new Set(retry ? before.askedSources : []),
+      failed: new Set(retry ? [...before.failedSources, before.providerId] : []),
     };
+    if (!request.source && request.avoid && this.sourcesOf(request).includes(request.avoid)) {
+      trail.asked.add(request.avoid);
+      trail.failed.add(request.avoid);
+    }
+    if (retry) this.stop(device);
     const found = this.options.direct
       ? await this.race(request, trail, this.options.direct)
       : await this.oneByOne(request, trail);
@@ -298,6 +265,7 @@ export class PhonePlayback {
       subtitleUrls: opened.subtitleUrls,
       blocked: trail.blocked,
       askedSources: [...trail.asked],
+      failedSources: [...trail.failed],
     };
     this.devices.set(device, session);
     return {
@@ -351,6 +319,7 @@ export class PhonePlayback {
       subtitleUrls: [],
       blocked: [],
       askedSources: [],
+      failedSources: [],
     });
     const detail =
       title.type === "series" ? seasonEpisodeCode(episode.season, episode.episode) : undefined;
@@ -393,17 +362,28 @@ export class PhonePlayback {
   }
 
   /** Asks a source and then the next, the way Kunai does for mpv. */
-  private async oneByOne(request: PhoneRequest, { blocked, asked }: Trail): Promise<Found | null> {
-    const sources = this.sourcesFor(request, asked);
+  private async oneByOne(
+    request: PhoneRequest,
+    { blocked, asked, failed }: Trail,
+  ): Promise<Found | null> {
+    const sources = browserSources(this.sourcesOf(request), request, asked, failed);
     const unplayable = new Set<string>();
     for (let tried = 0; tried < MAX_STREAMS; tried += 1) {
       request.signal.throwIfAborted();
-      const [source] = sources;
+      // Multiple files from one source may consume more than one turn.
+      const last = tried === MAX_STREAMS - 1;
+      const source =
+        last && !request.source && sources.includes(request.providerId)
+          ? request.providerId
+          : sources[0];
       if (!source) return null;
       this.tell(request.device, source, "asking");
-      const found = await this.resolve({ ...request, providerId: source }, [...blocked]);
+      const found = await this.resolve({ ...request, providerId: source }, [...blocked], {
+        alone: last && source === request.providerId,
+        failed,
+      });
       // Asked for one source, the finder may fall back to another.
-      const askedBefore = sources.length > 1 && asked.has(found.providerId);
+      const askedBefore = !last && sources.length > 1 && asked.has(found.providerId);
       asked.add(source).add(found.providerId);
       if (!found.stream || askedBefore || blocked.includes(found.stream.url)) {
         const why = found.stream ? "nothing" : whyNothing(found.attempts);
@@ -416,6 +396,7 @@ export class PhonePlayback {
       if (opened) return { stream, providerId: found.providerId, opened };
       blocked.push(stream.url);
       unplayable.add(source);
+      failed.add(found.providerId);
       this.tell(request.device, source, "unplayable");
     }
     return null;
@@ -429,7 +410,7 @@ export class PhonePlayback {
       ids.filter((id) => compatible.has(id)),
       first,
       this.container.providerHealth,
-    ).slice(0, MAX_RACING);
+    );
   }
 
   /**
@@ -454,7 +435,7 @@ export class PhonePlayback {
   /** Asks several sources at once, for the first stream the phone's own player opens. */
   private race(
     request: PhoneRequest,
-    { blocked, asked }: Trail,
+    { blocked, asked, failed }: Trail,
     { first, get }: NonNullable<PhonePlaybackOptions["direct"]>,
   ): Promise<Found | null> {
     const { device } = request;
@@ -465,13 +446,25 @@ export class PhonePlayback {
       ...order.filter((id) => !asked.has(id)),
       ...order.filter((id) => asked.has(id)),
     ];
+    if (!request.source) orderAfterFailedStart(places, failed);
     const look = async (id: string, signal: AbortSignal): Promise<Look<Found> | null> => {
       this.tell(device, id, "asking");
+      const timedOut = () => {
+        if (
+          signal.reason?.name === "TimeoutError" &&
+          !request.signal.aborted &&
+          this.newest.get(device) === request
+        )
+          this.tell(device, id, "unreachable");
+      };
+      signal.addEventListener("abort", timedOut, { once: true });
       let had: PhoneAsked["state"] = "nothing";
       try {
         const answer = await this.resolve({ ...request, providerId: id, signal }, blocked, {
           alone: true,
+          failed,
         });
+        if (signal.aborted) return null;
         asked.add(id);
         const { stream: bare } = answer;
         if (!bare) had = whyNothing(answer.attempts);
@@ -485,6 +478,7 @@ export class PhonePlayback {
           this.withSubtitles(bare, { ...request, signal }),
           quickestPlace(bare, blocked, opens),
         ]);
+        if (signal.aborted) return null;
         const stream = place === bare ? subtitled : { ...subtitled, ...place };
         const opened = alone ? this.register(stream, alone.kind) : await this.open(stream, signal);
         if (!opened) {
@@ -496,6 +490,7 @@ export class PhonePlayback {
             recordPlaybackStreamOutcome(providerHealth, { providerId: id, survived: false, at });
           }
           blocked.push(stream.url);
+          failed.add(answer.providerId);
           return null;
         }
         const direct = alone ? stream.url : undefined;
@@ -505,14 +500,16 @@ export class PhonePlayback {
           poor: alone?.quick === false,
         };
       } finally {
-        if (!signal.aborted) this.tell(device, id, had);
+        signal.removeEventListener("abort", timedOut);
+        if (!signal.aborted && this.newest.get(device) === request) this.tell(device, id, had);
       }
     };
     return firstToPlay(
-      places,
+      places.slice(0, MAX_RACING),
       async (id, signal) => {
         const answer = await look(id, signal);
-        if (answer && !signal.aborted) this.tell(device, id, "found");
+        if (answer && !signal.aborted && this.newest.get(device) === request)
+          this.tell(device, id, "found");
         return answer;
       },
       ({ opened }) => opened.gateway.stop(),
@@ -581,6 +578,11 @@ export class PhonePlayback {
     return this.finish(session, state === "ended");
   }
 
+  /** A cancelled start can arrive after the device has selected another session. */
+  release(device: string, id: string): void {
+    if (this.devices.get(device)?.id === id) this.stop(device);
+  }
+
   /** Ends what a device was playing, keeping its place. */
   stop(device: string): void {
     const session = this.devices.get(device);
@@ -594,22 +596,10 @@ export class PhonePlayback {
     for (const device of this.devices.keys()) this.stop(device);
   }
 
-  /**
-   * Where to ask, in order. A stream that would not start is often a slow site,
-   * and its next file is as slow, so what was asked before comes after the others.
-   */
-  private sourcesFor(request: PhoneRequest, asked: ReadonlySet<string>): string[] {
-    const { providerId, source } = request;
-    if (source) return this.sourcesOf(request).includes(source) ? [source] : [];
-    if (asked.size === 0) return [providerId];
-    const others = this.sourcesOf(request).filter((id) => !asked.has(id));
-    return [...others.slice(0, MAX_STREAMS - 1), providerId];
-  }
-
   private resolve(
     { title, episode, known, providerId, source, audio, signal }: PhoneRequest,
     blocked: readonly string[],
-    { alone = false, early = false } = {},
+    { alone = false, early = false, failed = new Set<string>() } = {},
   ) {
     const { config } = this.container;
     const mode = modeOf(known.lane);
@@ -629,6 +619,7 @@ export class PhonePlayback {
         recoveryMode: alone || source ? "manual" : config.recoveryMode,
         preferFreshStream: blocked.length > 0,
         blockedStreamUrls: blocked,
+        failedStartupProviders: source ? undefined : [...failed],
         excludeStremioAddons: true,
         signal,
       },
@@ -738,7 +729,8 @@ export class PhonePlayback {
   private newSession({ known, title, episode, start }: PhoneRequest, providerId: string) {
     const ledger = this.newLedger();
     const quiet = { tracking: false, position: start, duration: 0, paused: false, heard: 0 };
-    return { known, title, episode, providerId, ledger, ...quiet };
+    // Bound unattended URLs even when a device disconnects before acknowledging Play.
+    return { known, title, episode, providerId, ledger, leftAt: Date.now(), ...quiet };
   }
 
   private newLedger(): PlaybackHistoryLedger {

@@ -6,11 +6,11 @@
 
 import { grid } from "./cards.js";
 import { h, icon, message } from "./parts.js";
-import { addressOf, drawing, go, here, settle } from "./places.js";
+import { drawing, go, here, returnToSearch, settle } from "./places.js";
 import { problem, searchBones } from "./states.js";
 import { ask } from "./talk.js";
 
-const TYPING_MS = 350;
+const TYPING_MS = 210;
 
 /** Names as the catalogs know them, and as people read them. @type {Record<PhoneLane, [string, string][]>} */
 const GENRES = {
@@ -46,7 +46,7 @@ const LANES = { screen: "Films and series", anime: "Anime" };
 const input = h("input", {
   type: "search",
   name: "q",
-  placeholder: "Films, series and anime",
+  placeholder: "Search titles",
   "aria-label": "Search",
   enterkeyhint: "search",
   autocomplete: "off",
@@ -57,25 +57,36 @@ const body = h("div");
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let typing;
 
+// Opening a result retains the search view. Cancel the uncommitted edit
+// before a title gets its own history entry.
+export function cancelTyping() {
+  if (typing === undefined) return;
+  clearTimeout(typing);
+  typing = undefined;
+  input.value = here().query ?? "";
+}
+
 /** Goes to what is in the search box. While typing, one step back leaves the whole search. */
 function search() {
   clearTimeout(typing);
+  typing = undefined;
   const query = input.value.trim();
   const before = here().query ?? "";
   if (query === before) return;
-  if (!before && query) return go({ view: "search", query });
-  history.replaceState(null, "", addressOf({ view: "search", query }));
-  drawing.show();
+  if (!query) return returnToSearch();
+  if (!before) return go({ view: "search", query });
+  go({ view: "search", query }, true);
 }
 
 input.addEventListener("input", () => {
   clearTimeout(typing);
   const { length } = input.value.trim();
-  if (length !== 1) typing = setTimeout(search, length === 0 ? 0 : TYPING_MS);
+  typing = setTimeout(search, length === 0 ? 0 : TYPING_MS);
 });
 const bar = h(
   "header",
   { class: "bar" },
+  h("h1", {}, "Search"),
   h(
     "form",
     {
@@ -113,10 +124,13 @@ const genres = (lane) =>
 export async function showSearch(view, query, signal) {
   document.title = query ? `${query} | Kunai` : "Search | Kunai";
   // Letters still waiting to be searched must not pull someone back from another page.
-  signal.addEventListener("abort", () => clearTimeout(typing), { once: true });
-  if (document.activeElement !== input) input.value = query;
+  signal.addEventListener("abort", cancelTyping, { once: true });
+  if (input.value.trim() !== query || document.activeElement !== input) input.value = query;
   // Moving the box would close the keyboard someone is typing on.
-  if (bar.parentElement !== view) view.replaceChildren(bar, body);
+  if (bar.parentElement !== view) {
+    view.replaceChildren(bar, body);
+    if (!query) input.focus({ preventScroll: true });
+  }
   if (!query) {
     body.classList.remove("old");
     body.replaceChildren(genres("screen"), genres("anime"));
@@ -218,7 +232,12 @@ const heading = (title) =>
     { class: "heading" },
     h(
       "button",
-      { class: "step", type: "button", "aria-label": "Back", click: () => history.back() },
+      {
+        class: "step",
+        type: "button",
+        "aria-label": "Back",
+        click: returnToSearch,
+      },
       icon("back"),
     ),
     h("h1", {}, title),

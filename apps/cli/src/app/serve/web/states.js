@@ -1,11 +1,12 @@
 /**
  * What the phone page shows while something is on its way, and when it did not come.
  *
- * @import { PhoneAsked } from "../phone-types"
+ * @import { PhoneAsked, PhoneAround, PhoneAudio, PhoneEpisodeRef, PhoneElsewhere, PhonePlay } from "../phone-types"
  */
 
-import { h, icon } from "./parts.js";
-import { report } from "./talk.js";
+import { dismiss } from "./layers.js";
+import { code, h, icon } from "./parts.js";
+import { app, cards, report } from "./talk.js";
 
 const bone = (/** @type {string} */ name) => h("span", { class: `bone ${name}` });
 
@@ -127,4 +128,115 @@ export function reportButton() {
     }
   });
   return button;
+}
+
+/**
+ * The actions below the picture, including the ones available before it starts.
+ * @param {HTMLElement} playing
+ * @param {{key:string, ref?:PhoneEpisodeRef | undefined, play:PhonePlay|null, asked:Map<string,PhoneAsked>, near:PhoneAround, audio:PhoneAudio|undefined, outside:PhoneElsewhere|null}} now
+ * @param {{start:(key:string,ref:PhoneEpisodeRef)=>void, retry:()=>void, playOutside:()=>void, options:()=>void, notes:(HTMLElement|string)[]}} actions
+ * @param {string} [trouble]
+ */
+export function playbackPanel(
+  playing,
+  now,
+  { start, retry, playOutside, options, notes },
+  trouble,
+) {
+  const { key, ref, play, asked, near, audio, outside } = now;
+  const { before, after } = near;
+  const title = play?.title ?? cards.get(key)?.title ?? "";
+  const from = outside ? new URL(outside.address).host : play?.source;
+  const detail = [play?.detail ?? (ref && code(ref)), from && `from ${from}`];
+  const list = (play || outside) && !trouble ? [] : [...asked.values()];
+  // The Android app lends its page a bridge, which every frame in it could call.
+  const pending = !play && !outside && !trouble;
+  const mayLeave = !app && (!play || Boolean(trouble)) && !outside;
+  const expanded = playing.querySelector("details")?.open;
+  playing.classList.toggle("recovery", Boolean(trouble));
+  playing.replaceChildren(
+    h(
+      "div",
+      {},
+      h("h2", {}, title),
+      h("p", { class: "small dim" }, detail.filter(Boolean).join(", ")),
+    ),
+    trouble ? h("p", { class: "bad", role: "alert" }, trouble) : "",
+    h(
+      "div",
+      { class: "actions" },
+      trouble && h("button", { class: "go", type: "button", click: retry }, "Try again"),
+      mayLeave &&
+        h(
+          "button",
+          {
+            class: "quiet",
+            type: "button",
+            hidden: pending,
+            "data-wait": pending,
+            click: () => void playOutside(),
+          },
+          "Use the web player",
+        ),
+      outside &&
+        h("button", { class: "quiet", type: "button", click: retry }, "Find a stream instead"),
+      !trouble &&
+        before &&
+        h(
+          "button",
+          { class: "quiet", type: "button", click: () => void start(key, before) },
+          icon("before"),
+          code(before),
+        ),
+      !trouble &&
+        after &&
+        h(
+          "button",
+          { class: "quiet", type: "button", click: () => void start(key, after) },
+          code(after),
+          icon("after"),
+        ),
+
+      h(
+        "button",
+        { class: "quiet", type: "button", click: dismiss },
+        play || outside || trouble ? "Close" : "Cancel",
+      ),
+    ),
+    ...notes,
+    play && !trouble && audio === "dub" && play.audio === "original"
+      ? h("p", { class: "small" }, "No dub found here, so this is the original.")
+      : "",
+    play && !trouble
+      ? h(
+          "button",
+          { class: "quiet options-button", click: options },
+          icon("settings"),
+          "Playback options",
+        )
+      : "",
+    pending || list.length > 0 || trouble
+      ? h(
+          "details",
+          { open: expanded, hidden: pending && !list.length },
+          h("summary", {}, "Source details"),
+          (pending || list.length > 0) && askedList(list),
+          trouble && reportButton(),
+        )
+      : "",
+    mayLeave || outside
+      ? h(
+          "p",
+          { class: "small dim", hidden: pending, "data-wait": pending },
+          "The web player is a page from vidora.ac. Its picture and subtitle settings are its own.",
+        )
+      : "",
+    pending
+      ? h(
+          "p",
+          { class: "small dim", role: "status", hidden: true, "data-wait": true },
+          "Still looking for a playable stream…",
+        )
+      : "",
+  );
 }

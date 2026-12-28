@@ -6,8 +6,8 @@
 
 import { factsOf, KINDS, row } from "./cards.js";
 import { episodeList } from "./episodes.js";
+import { sheet } from "./layers.js";
 import { clock, code, flips, h, icon, message, picture } from "./parts.js";
-import { drawing, go, settle } from "./places.js";
 import { start } from "./player.js";
 import { problem, titleBones } from "./states.js";
 import { art, ask, askKnown, cards, openOutside } from "./talk.js";
@@ -21,17 +21,11 @@ const STAYS_MS = 400;
  * @param {AbortSignal} signal
  */
 export async function showTitle(view, key, signal) {
-  const back = h(
-    "button",
-    {
-      class: "back",
-      type: "button",
-      "aria-label": "Back",
-      click: () => (history.length > 1 ? history.back() : go({ view: "home" })),
-    },
-    icon("back"),
+  const top = h(
+    "div",
+    { class: "backdrop" },
+    picture(art.get(key) ?? cards.get(key)?.poster, true),
   );
-  const top = h("div", { class: "backdrop" }, picture(art.get(key), true), back);
   const rest = h("div", {}, titleBones());
   // What the list already said is drawn at once.
   const card = cards.get(key);
@@ -49,7 +43,7 @@ export async function showTitle(view, key, signal) {
       : []),
     rest,
   );
-  scrollTo(0, 0);
+
   document.title = `${card?.title ?? "Title"} | Kunai`;
   try {
     /** @type {PhoneTitle} */
@@ -57,7 +51,8 @@ export async function showTitle(view, key, signal) {
     if (signal.aborted) return;
     draw(view, key, title, top, signal);
   } catch (error) {
-    if (!signal.aborted) rest.replaceChildren(problem(message(error), drawing.show));
+    if (!signal.aborted)
+      rest.replaceChildren(problem(message(error), () => void showTitle(view, key, signal)));
   }
 }
 
@@ -99,28 +94,67 @@ const face = ({ name, role, photo }) =>
  * @param {AbortSignal} signal
  */
 function draw(view, key, title, top, signal) {
-  const { card, next, seasons, trailer } = title;
+  const { card, seasons, trailer } = title;
+  let next = title.next;
   document.title = `${card.title} | Kunai`;
   cards.set(key, card);
   if (title.backdrop && !art.has(key)) {
-    art.set(key, title.backdrop);
-    top.prepend(picture(title.backdrop, true) ?? "");
+    const backdrop = title.backdrop;
+    const wide = picture(backdrop, true);
+    // Keep the poster until the backdrop is usable. A failed image must not
+    // leave an empty rectangle above the title or poison the player artwork.
+    wide?.addEventListener(
+      "load",
+      () => {
+        if (signal.aborted) return;
+        art.set(key, backdrop);
+        top.replaceChildren(wide);
+      },
+      { once: true },
+    );
   }
   const series = seasons.length > 0;
-  const resuming = next.resumeSeconds > 0;
-  const label = series
-    ? `${resuming ? "Continue" : "Play"} ${code(next)}`
-    : resuming
-      ? `Continue from ${clock(next.resumeSeconds)}`
-      : "Play";
-  const overview = title.overview
-    ? h(
-        "p",
-        { class: "clamp dim", click: () => overview?.classList.toggle("clamp") },
-        title.overview,
-      )
-    : null;
+  const primary = h("button", {
+    class: "go",
+    type: "button",
+    click: () => void start(key, series ? next : undefined),
+  });
+  const restart = h(
+    "button",
+    {
+      class: "quiet",
+      type: "button",
+      click: () => void start(key, series ? next : undefined, 0),
+    },
+    "Play from the start",
+  );
+  // A series whose seasons did not load is still a series.
+  const watched =
+    series || card.kind === "series"
+      ? null
+      : toggle(title.finished === true, ["Watched", "Watched"], (on) =>
+          ask("/api/watched", { key, on }),
+        );
+  /** @param {PhoneTitle} latest */
+  const updateActions = (latest) => {
+    next = latest.next;
+    const resuming = next.resumeSeconds > 0;
+    const label = series
+      ? (resuming ? "Continue " : "Play ") + code(next)
+      : resuming
+        ? "Continue from " + clock(next.resumeSeconds)
+        : "Play";
+    primary.replaceChildren(icon("play"), label);
+    restart.hidden = !resuming;
+    watched?.sync(latest.finished === true);
+  };
+  updateActions(title);
+  const overview = title.overview ? h("p", { class: "dim synopsis" }, title.overview) : null;
   const similar = h("div");
+  const episodes = series
+    ? episodeList({ key, seasons, at: next, signal, choose: (episode) => void start(key, episode) })
+    : null;
+
   view.replaceChildren(
     top,
     h(
@@ -131,25 +165,15 @@ function draw(view, key, title, top, signal) {
         "p",
         { class: "small dim" },
         h("span", { class: card.kind }, KINDS[card.kind]),
-        ...[...title.facts, ...title.genres.slice(0, 3)].map((fact) => `, ${fact}`),
+        ...[...title.facts, ...title.genres.slice(0, 2)].map((fact) => ` · ${fact}`),
       ),
       title.note ? h("p", { class: "small" }, title.note) : null,
-      h(
-        "button",
-        { class: "go", type: "button", click: () => void start(key, series ? next : undefined) },
-        icon("play"),
-        label,
-      ),
+      primary,
       h(
         "div",
         { class: "actions" },
         toggle(title.saved, ["My list", "On my list"], (on) => ask("/api/save", { key, on })),
-        // A series whose seasons did not load is still a series.
-        series || card.kind === "series"
-          ? null
-          : toggle(title.finished === true, ["Watched", "Watched"], (on) =>
-              ask("/api/watched", { key, on }),
-            ),
+        watched,
         trailer
           ? h(
               "button",
@@ -157,29 +181,22 @@ function draw(view, key, title, top, signal) {
               "Trailer",
             )
           : null,
-        resuming
-          ? h(
-              "button",
-              {
-                class: "quiet",
-                type: "button",
-                click: () => void start(key, series ? next : undefined, 0),
-              },
-              "Play from the start",
-            )
-          : null,
+        restart,
       ),
       overview,
     ),
-    ...(series
+    ...(episodes
       ? [
-          episodeList({
-            key,
-            seasons,
-            at: next,
-            choose: (episode) => void start(key, episode),
-            signal,
-          }),
+          h(
+            "div",
+            { class: "episode-link" },
+            h(
+              "button",
+              { class: "quiet", click: () => sheet("Episodes", episodes) },
+              icon("list"),
+              "Episodes · " + seasons.length + (seasons.length === 1 ? " season" : " seasons"),
+            ),
+          ),
         ]
       : []),
     ...(title.cast.length > 0
@@ -194,7 +211,22 @@ function draw(view, key, title, top, signal) {
       : []),
     similar,
   );
-  settle();
+
+  let refresh = 0;
+  addEventListener(
+    "librarychange",
+    async (event) => {
+      if (!(event instanceof CustomEvent) || event.detail !== key) return;
+      const request = ++refresh;
+      /** @type {PhoneTitle|null} */
+      const latest = await askKnown("/api/title?" + new URLSearchParams({ key }), signal).catch(
+        () => null,
+      );
+      if (!latest || signal.aborted || request !== refresh) return;
+      updateActions(latest);
+    },
+    { signal },
+  );
   void addSimilar(similar, key, signal);
   // Someone who stays on the page will probably tap Play, so Kunai looks for the stream now.
   setTimeout(() => {

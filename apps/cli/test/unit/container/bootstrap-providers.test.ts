@@ -81,6 +81,8 @@ describe("production provider defaults", () => {
       { id: "animegg", streams: 2, ms: 5_615 },
       // Dune reached 32 decoded frames in the revision 24 fallback check.
       { id: "imovies", streams: 1, ms: 5_233 },
+      // One Piece E1 on 2026-12-28: one verified stream decoded 32 frames.
+      { id: "kaizoku", streams: 1, ms: 6_121 },
     ];
     const qualified = new Set(
       resolved

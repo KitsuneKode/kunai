@@ -8,6 +8,49 @@ import {
 } from "@/services/persistence/provider-defaults-history";
 
 describe("provider-defaults-history", () => {
+  test("revision 25 only migrates exact inherited lists", () => {
+    const saved = {
+      providerDefaultsRevision: 25,
+      provider: "vidrock",
+      providerPriority: [
+        "imovies",
+        "rivestream",
+        "cyneva",
+        "punkflix",
+        "movy",
+        "kaizoku-films",
+        "cineruv",
+        "modiplay",
+        "vumeto",
+        "vidlink",
+      ],
+      animeProvider: "hianime",
+      animeProviderPriority: [
+        "anizone",
+        "kaizoku",
+        "koianime",
+        "piratexplay",
+        "kickassanime",
+        "animesalt",
+        "anilight",
+        "animelok",
+        "animegg",
+        "anidap",
+        "allanime",
+        "miruro",
+      ],
+    };
+    expect(shouldMigrateInheritedAnimeDefaults(saved)).toBe(true);
+    expect(shouldMigrateInheritedSeriesDefaults(saved)).toBe(true);
+    expect(shouldMigrateInheritedAnimeDefaults({ ...saved, animeProvider: "kaizoku" })).toBe(false);
+    expect(
+      shouldMigrateInheritedSeriesDefaults({
+        ...saved,
+        providerPriority: saved.providerPriority.toReversed(),
+      }),
+    ).toBe(false);
+  });
+
   test("revision 24 only migrates exact inherited lists", () => {
     const saved = {
       providerDefaultsRevision: 24,

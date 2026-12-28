@@ -12,7 +12,7 @@ export type CheckRow = {
   readonly problem?: string;
 };
 
-export const FLOOR = { total: 10, series: 4, anime: 4, youtube: 1 } as const;
+export const FLOOR = { series: 10, anime: 10, youtube: 1 } as const;
 
 /** Report progress without printing decoder output, which can contain stream URLs. */
 function playbackProblem(mpv: JsonValue | undefined): string {
@@ -33,7 +33,7 @@ function playbackProblem(mpv: JsonValue | undefined): string {
 /** Reads the one row of a single-source matrix report. */
 export function checkRow(id: string, lane: ProviderLane, report: JsonValue | undefined): CheckRow {
   const row = isJsonObject(report) && Array.isArray(report.results) ? report.results[0] : undefined;
-  if (!isJsonObject(row))
+  if (!isJsonObject(row) || row.provider !== id || row.skipped === true)
     return { id, lane, plays: false, problem: "the check itself did not run" };
   if (row.ok !== true || strongestSmokeEvidence(row) !== "playback") {
     const problem = isJsonString(row.error) ? row.error.split("\n")[0] : undefined;
@@ -60,15 +60,58 @@ export function formatCheck(rows: readonly CheckRow[]): string {
   return [...lines, `${rows.filter((row) => row.plays).length} of ${rows.length} play`].join("\n");
 }
 
-export function floorProblems(rows: readonly CheckRow[]): readonly string[] {
+export function floorProblems(
+  rows: readonly CheckRow[],
+  lanes: readonly ProviderLane[] = ["series", "anime", "youtube"],
+): readonly string[] {
   const playing = rows.filter((row) => row.plays);
   const problems: string[] = [];
-  if (playing.length < FLOOR.total)
-    problems.push(`Only ${playing.length} sources play; the floor is ${FLOOR.total}.`);
-  for (const lane of ["series", "anime", "youtube"] as const) {
-    const count = playing.filter((row) => row.lane === lane).length;
+  for (const lane of lanes) {
+    const count = new Set(playing.filter((row) => row.lane === lane).map((row) => row.id)).size;
     if (count < FLOOR[lane])
-      problems.push(`Only ${count} ${lane} sources play; the floor is ${FLOOR[lane]}.`);
+      problems.push(`Only ${count} ${lane} sources play. Need ${FLOOR[lane]}.`);
   }
   return problems;
+}
+
+/** A complete sweep uses 6 films, 6 TV episodes and 12 anime titles.
+ * Missing results stay in the denominator even if a worker exits early. */
+export function sweepScores(
+  lane: "series" | "anime",
+  sources: readonly string[],
+  titles: readonly { readonly name: string; readonly type: string }[],
+  answers: readonly {
+    readonly source: string;
+    readonly title: string;
+    readonly plays: boolean;
+    readonly waitMs?: number;
+  }[],
+  limitMs: number,
+) {
+  const expected = new Map(titles.map(({ name, type }) => [name, type]));
+  return [...new Set(sources)].map((id) => {
+    const seen = new Set<string>();
+    let films = 0;
+    for (const answer of answers) {
+      if (
+        answer.source !== id ||
+        !answer.plays ||
+        !expected.has(answer.title) ||
+        seen.has(answer.title)
+      )
+        continue;
+      if (
+        answer.waitMs === undefined ||
+        !Number.isFinite(answer.waitMs) ||
+        answer.waitMs < 0 ||
+        answer.waitMs > limitMs
+      )
+        continue;
+      seen.add(answer.title);
+      if (expected.get(answer.title) === "movie") films++;
+    }
+    const starts = seen.size;
+    const qualified = lane === "anime" ? starts >= 10 : films >= 5 && starts - films >= 5;
+    return { id, starts, qualified };
+  });
 }

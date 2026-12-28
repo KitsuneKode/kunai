@@ -483,6 +483,52 @@ describe("on the phone itself", () => {
     }) as typeof fetch;
   const race = { nextAfterMs: 5, patienceMs: 40, atOnce: 3 };
 
+  test.each([true, false])(
+    "a pinned timeout yields to another provider (direct %s)",
+    async (direct) => {
+      const { play, asked } = harness({
+        sources: ["demo", "other"],
+        streams: [
+          { ...stream(B), from: "demo" },
+          { ...stream(C), from: "other" },
+        ],
+        files: { [B]: MP4, [C]: MP4 },
+        direct: direct ? { first: ["demo"], get: site({ [B]: MP4, [C]: MP4 }) } : undefined,
+        race,
+      });
+      const answer = await play({ avoid: "demo", start: 123 });
+      expect(asked[0]?.providerId).toBe("other");
+      expect(answer).toMatchObject({ sourceId: "other", start: 123 });
+    },
+  );
+
+  test.each([true, false])(
+    "a failed catalog yields to a different player, but a manual choice still wins (direct %s)",
+    async (direct) => {
+      const sources = ["piratexplay", "animelok", "animesalt", "kaizoku"];
+      const { play, asked } = harness({
+        sources,
+        streams: [
+          { ...stream(A), from: "piratexplay" },
+          { ...stream(B), from: "animelok" },
+          { ...stream(C), from: "kaizoku" },
+        ],
+        files: { [A]: MP4, [B]: MP4, [C]: MP4 },
+        direct: direct
+          ? { first: sources, get: site({ [A]: MP4, [B]: MP4, [C]: MP4 }) }
+          : undefined,
+        race,
+      });
+      const first = await play({ providerId: "piratexplay" });
+      expect(first?.sourceId).toBe("piratexplay");
+      const retry = await play({ providerId: "piratexplay", failed: first?.session, start: 37 });
+      expect(retry).toMatchObject({ sourceId: "kaizoku", start: 37 });
+      expect(asked[1]?.failedStartupProviders).toEqual(["piratexplay"]);
+      const manual = await play({ providerId: "piratexplay", source: "animelok" });
+      expect(manual?.sourceId).toBe("animelok");
+    },
+  );
+
   test("a stream its own player opens wins over one that needs Kunai", async () => {
     const { play, phone } = harness({
       sources: ["picky", "open"],
@@ -633,4 +679,38 @@ describe("on the phone itself", () => {
     // Nothing is being played, so there is nothing to show either.
     expect(phone.asked("phone")).toEqual([]);
   });
+});
+
+test("the fifth attempt can still play a different file from the configured source", async () => {
+  const { play, asked } = harness({
+    sources: ["demo", "a", "b", "c", "d", "e", "f"],
+    streams: [
+      { ...stream(B), from: "demo" },
+      { ...stream(C), from: "demo" },
+    ],
+    files: { [B]: MP4, [C]: MP4 },
+  });
+  const first = await play();
+  const second = await play({ failed: first?.session });
+  expect(second?.sourceId).toBe("demo");
+  expect(asked.at(-1)?.recoveryMode).toBe("manual");
+  expect(asked.map((item) => item.providerId)).toEqual(["demo", "a", "b", "c", "d", "demo"]);
+});
+
+test("release before the first picture revokes just that device session without recording progress", async () => {
+  const { play, phone, row } = harness({ streams: [stream(B)], files: { [B]: MP4 } });
+  const first = await play();
+  if (!first) throw new Error("missing first session");
+  const status = async (media: string) =>
+    (await phone.media(new Request("http://phone" + media))).status;
+  phone.release("other", first.session);
+  expect(await status(first.media)).toBe(200);
+  phone.release("phone", first.session);
+  expect(await status(first.media)).toBe(404);
+  expect(row()).toBeFalsy();
+  const second = await play();
+  if (!second) throw new Error("missing second session");
+  phone.release("phone", first.session);
+  expect(await status(second.media)).toBe(200);
+  phone.close();
 });

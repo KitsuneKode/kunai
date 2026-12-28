@@ -801,6 +801,8 @@ export interface ProviderResolveResult extends ProviderSourceInventory {
   readonly healthDelta?: ProviderHealthDelta;
   /** Set when the provider already probed the selected stream URL during resolve. */
   readonly streamReachabilityVerified?: boolean;
+  /** A playable result that did not collect every mirror. Never cache it as the full list. */
+  readonly inventoryIncomplete?: boolean;
 }
 
 export function isProviderResolveResultResolved(
@@ -811,9 +813,7 @@ export function isProviderResolveResultResolved(
 } {
   return (
     result.status === "resolved" &&
-    // A stream with neither a url nor a deferred locator cannot play — a
-    // result made only of those is exhausted wearing a resolved status, and
-    // accepting it would stop the fallback chain at a provider with nothing.
+    // Missing URLs and locators must not stop fallback just because the status says resolved.
     result.streams.some((stream) => Boolean(stream.url ?? stream.deferredLocator))
   );
 }
