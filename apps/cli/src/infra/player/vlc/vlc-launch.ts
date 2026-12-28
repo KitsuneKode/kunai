@@ -177,6 +177,16 @@ export function buildVlcInPlayQuery(item: VlcItem): string {
   return `command=in_play&input=${encodeURIComponent(vlcInputUri(item.url))}${options}`;
 }
 
+function usesDummyVout(args: readonly string[]): boolean {
+  return args.some(
+    (arg, index) =>
+      arg === "--vout=dummy" ||
+      arg === "--vout=vdummy" ||
+      ((arg === "--vout" || arg === "-V") &&
+        (args[index + 1] === "dummy" || args[index + 1] === "vdummy")),
+  );
+}
+
 /**
  * argv for one VLC session. VLC keeps its own interface (the user's GUI); Kunai
  * only adds a loopback control interface and pins the behaviours that would
@@ -186,6 +196,14 @@ export function buildVlcArgs(
   input: VlcLaunchInput,
   platform: NodeJS.Platform = process.platform,
 ): string[] {
+  const extra = input.extraArgs ?? [];
+  // `--vout=dummy` accepts hardware surfaces (`VDV0`) with no display pipeline,
+  // which intermittently deadlocks NVIDIA VDPAU inside libavcodec on Linux
+  // (`vlc 3.0.24` / `libavcodec.so.63`). Keep dummy output on software decode
+  // unless the caller explicitly asked for a hardware decoder.
+  const disableHwForDummyVout =
+    usesDummyVout(extra) &&
+    !extra.some((arg) => arg === "--avcodec-hw" || arg.startsWith("--avcodec-hw="));
   return [
     "--extraintf=http",
     "--http-host=127.0.0.1",
@@ -210,7 +228,8 @@ export function buildVlcArgs(
     ...(platform === "darwin"
       ? []
       : ["--no-one-instance", "--no-playlist-enqueue", "--no-qt-privacy-ask"]),
-    ...(input.extraArgs ?? []),
+    ...(disableHwForDummyVout ? ["--avcodec-hw=none"] : []),
+    ...extra,
     input.url,
     ...vlcItemOptions(input),
   ];
