@@ -75,6 +75,7 @@ export type StreamHealthCheckInput = {
   /** This address's playlist, when it was read a moment ago. */
   readonly playlist?: ReadPlaylist;
   readonly expectHls?: boolean;
+  readonly sampleClock?: () => number;
 };
 
 export type StreamHealthResult = {
@@ -160,6 +161,7 @@ export async function runStreamHealthCheck(
     resolveAddresses: input.resolveAddresses,
     requireVerifiedMedia: input.requireVerifiedMedia,
     playlist: input.playlist,
+    sampleClock: input.sampleClock,
     expectHls: input.expectHls,
     timeoutMs: plan.timeoutMs,
     signal: input.signal,
@@ -167,7 +169,8 @@ export async function runStreamHealthCheck(
 
   if (
     input.phase === "resolve-gate" &&
-    !(input.requireVerifiedMedia && input.signal?.aborted) &&
+    !input.sampleClock &&
+    !input.signal?.aborted &&
     shouldRetryResolveGateProbe(probe)
   ) {
     probe = await probeStreamReachability({

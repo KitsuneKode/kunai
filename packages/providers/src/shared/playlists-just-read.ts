@@ -48,3 +48,28 @@ function requestKey(url: string, headers: Readonly<Record<string, string>> | und
     .sort();
   return JSON.stringify([url, sent]);
 }
+
+// Hand only a verified candidate its own guarded read. Object identity keeps
+// it out of saved inventories, other sessions and reselected sibling streams.
+const verified = new WeakMap<object, { key: string; playlist: ReadPlaylist; at: number }>();
+
+export function keepVerifiedPlaylist(
+  candidate: object,
+  url: string,
+  headers: Record<string, string> | undefined,
+  playlist: ReadPlaylist,
+) {
+  verified.set(candidate, { key: requestKey(url, headers), playlist, at: Date.now() });
+}
+
+export function takeVerifiedPlaylist(
+  candidate: object | undefined,
+  url: string,
+  headers: Record<string, string>,
+): ReadPlaylist | undefined {
+  if (!candidate) return;
+  const read = verified.get(candidate);
+  verified.delete(candidate);
+  if (read && Date.now() - read.at <= STILL_FRESH_MS && read.key === requestKey(url, headers))
+    return read.playlist;
+}

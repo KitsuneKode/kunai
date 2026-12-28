@@ -4,7 +4,7 @@ import {
   type StreamCandidate,
 } from "@kunai/types";
 
-import { takePlaylist } from "./playlists-just-read";
+import { keepVerifiedPlaylist, takePlaylist } from "./playlists-just-read";
 import { streamUrlHost } from "./refusal-classification";
 import { runStreamHealthCheck, STREAM_HEALTH_DEFAULTS } from "./stream-health";
 import {
@@ -74,7 +74,8 @@ export type CandidateStreamVerdict =
  * timeout, a non-definitive error, or a skipped probe is not evidence of a
  * dead stream — treating it as one trades a working source for a slow link,
  * and playback preflight still runs before mpv receives the handoff.
- * `requireVerifiedMedia` is the exception: there only positive media
+ * Automatic races need a responsive media body before they can cancel a backup.
+ * With `requireVerifiedMedia` only positive media
  * evidence accepts, because inconclusive answers are exactly what a rotating
  * or challenged addon endpoint looks like.
  */
@@ -96,6 +97,10 @@ export async function verifyCandidateStream({
   const url = stream.url?.trim();
   if (!url) return { accepted: false, reason: "candidate has no stream url" };
 
+  // A second probe on the same server delays a working backup. Keep single
+  // provider and strict addon checks on their original budgets.
+  const measure = context.onStreamPace && !requireVerifiedMedia;
+  const playlist = takePlaylist(context, url, stream.headers);
   const health = await runStreamHealthCheck({
     phase: "resolve-gate",
     url,
@@ -106,15 +111,20 @@ export async function verifyCandidateStream({
     fetchImpl: (context.fetch?.probeFetch ?? context.fetch?.fetch)?.bind(context.fetch),
     resolvesLocally: context.fetch?.resolvesLocally,
     requireVerifiedMedia,
-    playlist: takePlaylist(context, url, stream.headers),
+    playlist,
     expectHls: stream.protocol === "hls",
-    timeoutMs,
+    timeoutMs: measure ? Math.min(timeoutMs, 2_500) : timeoutMs,
+    sampleClock: measure ? () => Date.parse(context.now()) : undefined,
     signal: signal ?? context.signal,
   });
 
   const probe = health.probe;
-  if (probe?.status === "reachable") return { accepted: true, verified: true };
-  if (!requireVerifiedMedia && (!probe || isStreamReachableForResolve(probe))) {
+  if (probe?.status === "reachable") {
+    if (measure && playlist) keepVerifiedPlaylist(stream, url, stream.headers, playlist);
+    if (probe.quick !== undefined) context.onStreamPace?.(url, probe.quick);
+    return { accepted: true, verified: true };
+  }
+  if (!measure && !requireVerifiedMedia && (!probe || isStreamReachableForResolve(probe))) {
     return { accepted: true, verified: false };
   }
   return {

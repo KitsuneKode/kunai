@@ -5,6 +5,7 @@
  */
 import type { StreamInfo } from "@/domain/types";
 import { readBoundedBody } from "@/services/network/bounded-body";
+import { videoKeepsUp, VIDEO_SAMPLE_BYTES } from "@kunai/core";
 
 export type BrowserMedia = "hls" | "file";
 
@@ -14,16 +15,8 @@ const IPHONE =
 const START_BYTES = 64 * 1_024;
 /** A site that sends the whole playlist anyway may send this much. */
 const PLAYLIST_BYTES = 4 * 1_024 * 1_024;
-/** Enough video to tell how fast its server is. A quick one sends this in a blink. */
-const TASTE_BYTES = 512 * 1_024;
 /** A server that needs longer than this for a taste is a slow one. */
 const TASTE_LIMIT_MS = 4_000;
-/** Video must come this much quicker than it plays, or it stops again and again. */
-const HEADROOM = 1.25;
-/** Nothing shows before the first piece is there, and some are 20 seconds of video. */
-const FIRST_PIECE_MS = 6_000;
-/** What a taste of a file, which does not say how long it plays, may take. */
-const FILE_TASTE_MS = 1_500;
 /** A list of qualities, the list of pieces in one of them, then a piece. */
 const MAX_STEPS = 4;
 
@@ -58,12 +51,12 @@ async function taste(
   { seconds, now }: { readonly seconds?: number; readonly now: () => number },
 ): Promise<boolean | null> {
   const begun = now();
-  const answer = await ask(address, TASTE_BYTES);
+  const answer = await ask(address, VIDEO_SAMPLE_BYTES);
   if (!answer.ok || !answer.body) return null;
   let got = 0;
   const reader = answer.body.getReader();
   try {
-    while (got < TASTE_BYTES) {
+    while (got < VIDEO_SAMPLE_BYTES) {
       signal.throwIfAborted();
       const { done, value } = await reader.read();
       if (done) break;
@@ -72,15 +65,7 @@ async function taste(
   } finally {
     void reader.cancel().catch(() => {});
   }
-  const took = now() - begun;
-  if (!seconds) return took * HEADROOM <= FILE_TASTE_MS;
-  const whole = Number(
-    answer.headers.get("content-range")?.split("/")[1] ??
-      answer.headers.get("content-length") ??
-      got,
-  );
-  const part = Math.min(1, got / (whole || got));
-  return took * HEADROOM <= seconds * 1_000 * part && took <= FIRST_PIECE_MS * part;
+  return videoKeepsUp(answer.headers, got, now() - begun, seconds);
 }
 
 /**

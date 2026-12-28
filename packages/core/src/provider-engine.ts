@@ -105,13 +105,6 @@ export interface ProviderEngineResolveOutput {
   readonly attempts: readonly ProviderEngineResolveAttempt[];
 }
 
-/** Writable draft of {@link ProviderEngineResolveAttempt} for staged construction. */
-type MutableFailureAttempt = {
-  providerId: ProviderId;
-  failure: ProviderFailure;
-  result?: ProviderResolveResult;
-};
-
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_RETRY_DELAY_MS = 250;
@@ -225,6 +218,7 @@ export class ProviderEngine {
     observer?: ProviderEngineObserver,
     hasFallback?: () => boolean,
     acceptResult?: (result: ProviderResolveResult) => boolean,
+    onStreamPace?: ProviderRuntimeContext["onStreamPace"],
   ): Promise<ProviderResolveResult> {
     const resolvedProviderId = resolveProviderId(providerId);
     const module = this.modulesById.get(resolvedProviderId);
@@ -250,7 +244,13 @@ export class ProviderEngine {
       let failure: ProviderFailure | null = null;
       let failureError: ProviderResolveFailureError | null = null;
       try {
-        const result = await this.resolveWithTimeout(module, input, startedAt, signal);
+        const result = await this.resolveWithTimeout(
+          module,
+          input,
+          startedAt,
+          signal,
+          onStreamPace,
+        );
         const finishedAt = this.now();
 
         if (result && isProviderResolveResultResolved(result)) {
@@ -366,9 +366,15 @@ export class ProviderEngine {
     signal?: AbortSignal,
     observer?: ProviderEngineObserver,
     acceptResult?: (result: ProviderResolveResult) => boolean,
+    keepPrimaryFirst = false,
   ): Promise<ProviderEngineResolveOutput> {
     const usable = candidateIds.filter((id): id is ProviderId => Boolean(id));
-    if (this.hedgeDelayMs <= 0 || usable.length <= 1) {
+    if (
+      this.hedgeDelayMs <= 0 ||
+      usable.length <= 1 ||
+      keepPrimaryFirst ||
+      input.startupPriority === "quality-first"
+    ) {
       return this.resolveSequentially(input, usable, signal, observer, acceptResult);
     }
     return this.resolveHedged(input, usable, signal, observer, acceptResult);
@@ -406,16 +412,7 @@ export class ProviderEngine {
           break;
         }
 
-        const failure: ProviderFailure =
-          error instanceof ProviderResolveFailureError
-            ? error.failure
-            : {
-                providerId,
-                code: "unknown",
-                message: error instanceof Error ? error.message : String(error),
-                retryable: true,
-                at: this.now(),
-              };
+        const failure = failureFromResolveError(error, providerId, this.now());
 
         attempts.push({
           providerId,
@@ -483,7 +480,11 @@ export class ProviderEngine {
   ): Promise<ProviderEngineResolveOutput> {
     type SettlementBase = { readonly index: number; readonly providerId: ProviderId };
     type Settlement =
-      | (SettlementBase & { readonly kind: "success"; readonly result: ProviderResolveResult })
+      | (SettlementBase & {
+          readonly kind: "success";
+          readonly result: ProviderResolveResult;
+          readonly slow: boolean;
+        })
       | (SettlementBase & {
           readonly kind: "failure";
           readonly failure: ProviderFailure;
@@ -498,24 +499,25 @@ export class ProviderEngine {
       readonly settled: Promise<Settlement>;
     };
 
-    const indexedAttempts: Array<{ index: number; attempt: ProviderEngineResolveAttempt }> = [];
+    const attempts: ProviderEngineResolveAttempt[] = [];
+    const record = (outcome: Settlement) => {
+      const { providerId, index } = outcome;
+      if (outcome.kind === "aborted") attempts[index] = { providerId, aborted: true };
+      else
+        attempts[index] = {
+          providerId,
+          ...(outcome.result ? { result: outcome.result } : {}),
+          ...(outcome.kind === "failure" ? { failure: outcome.failure } : {}),
+        };
+    };
     const offlineEvidence = new OfflineEvidenceTracker(this.consecutiveOfflineThreshold);
     const inFlight = new Map<number, InFlight>();
     let nextIndex = 0;
+    let spare: Extract<Settlement, { kind: "success" }> | undefined;
+    let patience: ReturnType<typeof setTimeout> | undefined;
+    let takeSpare: Promise<"spare"> | undefined;
 
-    // Attempts settle out of order under hedging; callers still expect them in
-    // candidate order, same as the sequential path.
-    const orderedAttempts = (): ProviderEngineResolveAttempt[] =>
-      [...indexedAttempts].sort((left, right) => left.index - right.index).map((it) => it.attempt);
-
-    const hasAttemptAt = (index: number) => indexedAttempts.some((entry) => entry.index === index);
-
-    /**
-     * Aborts every in-flight candidate and hands back their settlement
-     * promises so the caller can await them and record what each candidate was
-     * doing when it got cancelled — the last act of the timeline is otherwise
-     * invisible to diagnostics and problem classification.
-     */
+    // Drain every launched slot, including cancellations, in candidate order.
     const abortAll = (reason?: unknown): Promise<Settlement>[] => {
       const pending = [...inFlight.values()].map((entry) => entry.settled);
       for (const entry of inFlight.values()) entry.controller.abort(reason);
@@ -527,26 +529,7 @@ export class ProviderEngine {
       pending: readonly Promise<Settlement>[],
     ): Promise<void> => {
       for (const settled of await Promise.allSettled(pending)) {
-        if (settled.status !== "fulfilled" || hasAttemptAt(settled.value.index)) continue;
-        const outcome = settled.value;
-        if (outcome.kind === "aborted") {
-          indexedAttempts.push({
-            index: outcome.index,
-            attempt: { providerId: outcome.providerId, aborted: true },
-          });
-        } else if (outcome.kind === "success") {
-          indexedAttempts.push({
-            index: outcome.index,
-            attempt: { providerId: outcome.providerId, result: outcome.result },
-          });
-        } else {
-          const attempt: MutableFailureAttempt = {
-            providerId: outcome.providerId,
-            failure: outcome.failure,
-          };
-          if (outcome.result) attempt.result = outcome.result;
-          indexedAttempts.push({ index: outcome.index, attempt });
-        }
+        if (settled.status === "fulfilled") record(settled.value);
       }
     };
 
@@ -558,6 +541,7 @@ export class ProviderEngine {
       const controller = new AbortController();
       if (signal?.aborted) controller.abort(signal.reason);
 
+      const slowUrls = new Set<string>();
       const settled: Promise<Settlement> = this.resolve(
         input,
         providerId,
@@ -565,22 +549,24 @@ export class ProviderEngine {
         observer,
         () => offlineEvidence.verdict !== "offline" && nextIndex < candidateIds.length,
         acceptResult,
+        (url, quick) => (quick ? slowUrls.delete(url) : slowUrls.add(url)),
       ).then(
-        (result): Settlement => ({ kind: "success", index, providerId, result }),
+        (result): Settlement => {
+          const chosen =
+            result.streams.find((s) => s.id === result.selectedStreamId) ?? result.streams[0];
+          return {
+            kind: "success",
+            index,
+            providerId,
+            result,
+            slow: !!chosen?.url && slowUrls.has(chosen.url),
+          };
+        },
         (error): Settlement => {
           if (controller.signal.aborted || signal?.aborted) {
             return { kind: "aborted", index, providerId };
           }
-          const failure: ProviderFailure =
-            error instanceof ProviderResolveFailureError
-              ? error.failure
-              : {
-                  providerId,
-                  code: "unknown",
-                  message: error instanceof Error ? error.message : String(error),
-                  retryable: true,
-                  at: this.now(),
-                };
+          const failure = failureFromResolveError(error, providerId, this.now());
           return {
             kind: "failure",
             index,
@@ -618,9 +604,10 @@ export class ProviderEngine {
         const hedgeDelayMs = full ? this.hedgeDelayMs * STALLED_AFTER_HEDGES : this.hedgeDelayMs;
 
         let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
-        const racers: Array<Promise<Settlement | "hedge">> = [...inFlight.values()].map(
+        const racers: Array<Promise<Settlement | "hedge" | "spare">> = [...inFlight.values()].map(
           (entry) => entry.settled,
         );
+        if (takeSpare) racers.push(takeSpare);
         if (canHedge) {
           racers.push(
             new Promise<"hedge">((resolve) => {
@@ -632,6 +619,7 @@ export class ProviderEngine {
         const outcome = await Promise.race(racers);
         if (hedgeTimer) clearTimeout(hedgeTimer);
 
+        if (outcome === "spare" || signal?.aborted) break;
         if (outcome === "hedge") {
           const slowest = [...inFlight.values()][0];
           const hedgedProviderId = launchNext();
@@ -650,31 +638,26 @@ export class ProviderEngine {
         inFlight.delete(outcome.index);
         const providerId = outcome.providerId;
 
-        if (outcome.kind === "aborted") {
-          indexedAttempts.push({
-            index: outcome.index,
-            attempt: { providerId, aborted: true },
-          });
-          continue;
-        }
-
+        record(outcome);
+        if (outcome.kind === "aborted") continue;
         if (outcome.kind === "success") {
-          indexedAttempts.push({
-            index: outcome.index,
-            attempt: { providerId, result: outcome.result },
-          });
+          if (outcome.slow) {
+            // Keep the first verified stream as a spare, as on the phone.
+            // Further slow replies must never restart this wait.
+            spare ??= outcome;
+            takeSpare ??= new Promise<"spare">((resolve) => {
+              patience = setTimeout(() => resolve("spare"), 1_200);
+            });
+            if (
+              inFlight.size < this.maxConcurrentCandidates &&
+              offlineEvidence.verdict !== "offline"
+            )
+              launchNext();
+            continue;
+          }
           await recordSettledAttempts(abortAll(new ProviderResolveAbortError()));
-          return { result: outcome.result, providerId, attempts: orderedAttempts() };
+          return { result: outcome.result, providerId, attempts };
         }
-
-        indexedAttempts.push({
-          index: outcome.index,
-          attempt: {
-            providerId,
-            failure: outcome.failure,
-            ...(outcome.result ? { result: outcome.result } : {}),
-          },
-        });
 
         if (offlineEvidence.record(providerId, outcome.failure) === "offline") {
           // An outstanding response may still prove connectivity. Only report
@@ -711,8 +694,11 @@ export class ProviderEngine {
         ...pendingFromAbort,
         ...abortAll(new ProviderResolveAbortError()),
       ]);
-      return { result: null, providerId: null, attempts: orderedAttempts() };
+      if (spare && !signal?.aborted)
+        return { result: spare.result, providerId: spare.providerId, attempts };
+      return { result: null, providerId: null, attempts };
     } finally {
+      clearTimeout(patience);
       signal?.removeEventListener("abort", onParentAbort);
       abortAll(new ProviderResolveAbortError());
     }
@@ -723,6 +709,7 @@ export class ProviderEngine {
     input: ProviderResolveInput,
     startedAt: string,
     signal?: AbortSignal,
+    onStreamPace?: ProviderRuntimeContext["onStreamPace"],
   ): Promise<ProviderResolveResult | null> {
     if (signal?.aborted) throw this.abortError();
 
@@ -740,9 +727,7 @@ export class ProviderEngine {
       retryPolicy: { maxAttempts: this.maxAttempts },
       fetch: resolveFetchPort(this.fetch, module.providerId),
       auth: this.auth,
-      // Cancelling an attempt says nothing about the endpoint. Hedged fallback
-      // aborts every losing candidate, so an unguarded port would let the
-      // provider's own catch blocks quarantine healthy-but-slower endpoints.
+      // A slower sibling losing a race says nothing about its endpoints.
       endpointHealth: this.endpointHealth
         ? guardEndpointHealthAgainstCancellation(this.endpointHealth, attemptSignal)
         : undefined,
@@ -751,7 +736,7 @@ export class ProviderEngine {
       emit: (event) => traceEvents.push(event),
     });
 
-    const operation = module.resolve(input, context);
+    const operation = module.resolve(input, onStreamPace ? { ...context, onStreamPace } : context);
     let timeout: ReturnType<typeof setTimeout> | null = null;
     let onAbortReject: (() => void) | null = null;
 

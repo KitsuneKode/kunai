@@ -1,5 +1,7 @@
 import {
   createDeadlineSignal,
+  videoKeepsUp,
+  VIDEO_SAMPLE_BYTES,
   fetchProbeTarget,
   probeFailureTarget,
   isGuardedPlatformFetch,
@@ -18,11 +20,8 @@ import {
   resolveHlsSegmentUrl,
 } from "./hls-manifest";
 import type { ReadPlaylist } from "./playlists-just-read";
-import {
-  isDefinitiveHttpStatus,
-  isDefinitiveNetworkError,
-  streamUrlHost,
-} from "./refusal-classification";
+import { hostUnreachable, probeHttpStatus } from "./probe-http-status";
+import { isDefinitiveHttpStatus, isDefinitiveNetworkError } from "./refusal-classification";
 import {
   hasFragmentedMp4Prefix,
   hasImageContainerMagic,
@@ -56,7 +55,7 @@ export {
 export type { ProbeFetchOutcome, StreamReachabilityFetch } from "@kunai/core";
 
 export type StreamReachabilityProbeResult =
-  | { readonly status: "reachable"; readonly contentType?: string }
+  | { readonly status: "reachable"; readonly contentType?: string; readonly quick?: boolean }
   | {
       readonly status: "unreachable";
       readonly reason: string;
@@ -97,6 +96,7 @@ export type ProbeStreamReachabilityInput = {
   readonly playlist?: ReadPlaylist;
   /** A declared HLS source can be extensionless and served as generic bytes. */
   readonly expectHls?: boolean;
+  readonly sampleClock?: () => number;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
 };
@@ -112,7 +112,7 @@ export async function probeStreamReachability(
   const fetchImpl = input.fetchImpl ?? fetch;
   const timeoutMs = input.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
   const deadline = Date.now() + timeoutMs;
-  const remaining = () => Math.max(100, deadline - Date.now());
+  const remaining = () => Math.max(input.sampleClock ? 0 : 100, deadline - Date.now());
   const headers = input.headers ?? {};
   // Injected fetches own their destinations; real fetches get DNS answers
   // re-validated so a public name cannot resolve to a private address.
@@ -135,44 +135,54 @@ export async function probeStreamReachability(
       remaining,
       input.signal,
       resolveNamesFor,
-      { resolveAddresses: input.resolveAddresses, playlist: input.playlist },
+      {
+        resolveAddresses: input.resolveAddresses,
+        playlist: input.playlist,
+        sampleClock: input.sampleClock,
+      },
     );
   }
 
-  try {
-    const head = await probeHttpStatus(fetchImpl, input.url, {
-      method: "HEAD",
-      headers,
-      remainingMs: remaining,
-      parentSignal: input.signal,
-      resolveNamesFor,
-      resolveAddresses: input.resolveAddresses,
-    });
-    if (head.status === "reachable") {
-      if (isHlsContentType(head.contentType)) {
-        return probeHlsManifest(
-          fetchImpl,
-          input.url,
-          headers,
-          remaining,
-          input.signal,
-          resolveNamesFor,
-          { resolveAddresses: input.resolveAddresses },
-        );
+  if (!input.sampleClock) {
+    try {
+      const head = await probeHttpStatus(fetchImpl, input.url, {
+        method: "HEAD",
+        headers,
+        remainingMs: remaining,
+        parentSignal: input.signal,
+        resolveNamesFor,
+        resolveAddresses: input.resolveAddresses,
+      });
+      if (head.status === "reachable") {
+        if (isHlsContentType(head.contentType)) {
+          return probeHlsManifest(
+            fetchImpl,
+            input.url,
+            headers,
+            remaining,
+            input.signal,
+            resolveNamesFor,
+            { resolveAddresses: input.resolveAddresses },
+          );
+        }
+        return head;
       }
-      return head;
+      if (head.status === "timeout") return head;
+      if (head.status === "unreachable" && head.definitive) return head;
+    } catch {
+      if (Date.now() >= deadline) return { status: "timeout" };
     }
-    if (head.status === "timeout") return head;
-    if (head.status === "unreachable" && head.definitive) return head;
-  } catch {
-    if (Date.now() >= deadline) return { status: "timeout" };
   }
 
   if (Date.now() >= deadline) return { status: "timeout" };
 
   const get = await probeHttpStatus(fetchImpl, input.url, {
     method: "GET",
-    headers: { ...headers, Range: "bytes=0-0" },
+    sampleClock: input.sampleClock,
+    headers: {
+      ...headers,
+      Range: input.sampleClock ? `bytes=0-${VIDEO_SAMPLE_BYTES - 1}` : "bytes=0-0",
+    },
     remainingMs: remaining,
     parentSignal: input.signal,
     resolveNamesFor,
@@ -187,7 +197,7 @@ export async function probeStreamReachability(
       remaining,
       input.signal,
       resolveNamesFor,
-      { resolveAddresses: input.resolveAddresses },
+      { resolveAddresses: input.resolveAddresses, sampleClock: input.sampleClock },
     );
   }
   return get;
@@ -196,6 +206,7 @@ export async function probeStreamReachability(
 export * from "./stream-reachability-policy";
 
 type HlsProbeOptions = {
+  readonly sampleClock?: () => number;
   readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
   readonly strictSegmentEvidence?: boolean;
   readonly credentialOrigin?: string | null;
@@ -333,6 +344,8 @@ async function probeLoadedHlsManifest(
     {
       resolveAddresses: options.resolveAddresses,
       strictSegmentEvidence: options.strictSegmentEvidence,
+      sampleClock: options.sampleClock,
+      seconds: Number(/#EXTINF:([\d.]+)/.exec(mediaPlaylistText)?.[1]) || undefined,
       encrypted: firstSegmentEncrypted(mediaPlaylistText, segmentPath),
     },
   );
@@ -429,6 +442,8 @@ async function probeHlsMediaSegment(
   options: {
     readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
     readonly strictSegmentEvidence?: boolean;
+    readonly sampleClock?: () => number;
+    readonly seconds?: number;
     readonly encrypted?: boolean;
   } = {},
 ): Promise<StreamReachabilityProbeResult> {
@@ -436,6 +451,7 @@ async function probeHlsMediaSegment(
     return { status: "timeout" };
   }
 
+  const started = options.sampleClock?.();
   const deadline = createDeadlineSignal(parentSignal, remaining());
   let failedHop = url;
 
@@ -445,7 +461,10 @@ async function probeHlsMediaSegment(
       url,
       init: {
         method: "GET",
-        headers: { ...headers, Range: SEGMENT_RANGE_HEADER },
+        headers: {
+          ...headers,
+          Range: options.sampleClock ? `bytes=0-${VIDEO_SAMPLE_BYTES - 1}` : SEGMENT_RANGE_HEADER,
+        },
         signal: deadline.signal,
       },
       remaining,
@@ -483,16 +502,21 @@ async function probeHlsMediaSegment(
       isDirectMediaPrefix(prefix, false);
     const firstBytes = await readPrefixBytes(
       response.body,
-      htmlLabeled || imageLabeled || strictUnencrypted
-        ? FMP4_PROBE_PREFIX_BYTES
-        : HLS_SEGMENT_PROBE_MIN_BYTES,
-      htmlLabeled
-        ? (prefix) => hasTransportStreamSync(prefix) || hasFragmentedMp4Prefix(prefix)
-        : strictUnencrypted
-          ? hasPositiveSegmentMedia
-          : imageLabeled
-            ? (prefix) => hasTransportStreamSyncAnywhere(prefix) || hasFragmentedMp4Prefix(prefix)
-            : undefined,
+      options.sampleClock
+        ? VIDEO_SAMPLE_BYTES
+        : htmlLabeled || imageLabeled || strictUnencrypted
+          ? FMP4_PROBE_PREFIX_BYTES
+          : HLS_SEGMENT_PROBE_MIN_BYTES,
+      options.sampleClock
+        ? undefined
+        : htmlLabeled
+          ? (prefix) => hasTransportStreamSync(prefix) || hasFragmentedMp4Prefix(prefix)
+          : strictUnencrypted
+            ? hasPositiveSegmentMedia
+            : imageLabeled
+              ? (prefix) => hasTransportStreamSyncAnywhere(prefix) || hasFragmentedMp4Prefix(prefix)
+              : undefined,
+      deadline.signal,
     );
     // Some media CDNs mislabel TS/fMP4 as HTML. Only positive media evidence may
     // override that refusal; HTML, short bodies and ambiguous text still fail.
@@ -547,6 +571,17 @@ async function probeHlsMediaSegment(
       };
     }
 
+    if (options.sampleClock && started !== undefined) {
+      return {
+        status: "reachable",
+        quick: videoKeepsUp(
+          response.headers,
+          firstBytes.length,
+          options.sampleClock() - started,
+          options.seconds,
+        ),
+      };
+    }
     return { status: "reachable" };
   } catch (error) {
     if (deadline.signal.aborted || parentSignal?.aborted) {
@@ -558,76 +593,6 @@ async function probeHlsMediaSegment(
       isDefinitiveNetworkError(message),
       (error instanceof Error ? probeFailureTarget(error) : undefined) ?? failedHop,
     );
-  } finally {
-    deadline.release();
-  }
-}
-
-async function probeHttpStatus(
-  fetchImpl: StreamReachabilityFetch,
-  url: string,
-  options: {
-    readonly method: "HEAD" | "GET";
-    readonly headers: Record<string, string>;
-    readonly remainingMs: () => number;
-    readonly parentSignal?: AbortSignal;
-    readonly healthyStatus?: (status: number) => boolean;
-    readonly resolveNamesFor: (url: string) => boolean;
-    readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
-  },
-): Promise<StreamReachabilityProbeResult> {
-  if (options.parentSignal?.aborted) {
-    return { status: "timeout" };
-  }
-
-  const deadline = createDeadlineSignal(options.parentSignal, options.remainingMs());
-
-  const healthyStatus =
-    options.healthyStatus ?? ((status: number) => status >= 200 && status < 300);
-
-  try {
-    const outcome = await fetchProbeTarget({
-      fetchImpl,
-      url,
-      init: {
-        method: options.method,
-        headers: options.headers,
-        signal: deadline.signal,
-      },
-      remaining: options.remainingMs,
-      parentSignal: options.parentSignal,
-      resolveNamesFor: options.resolveNamesFor,
-      resolveAddresses: options.resolveAddresses,
-    });
-    if (outcome.kind === "timeout") return { status: "timeout" };
-    if (outcome.kind === "blocked") {
-      return hostUnreachable(`blocked stream target: ${outcome.reason}`, true, outcome.url);
-    }
-    const response = outcome.response;
-    await response.body?.cancel().catch(() => undefined);
-    if (healthyStatus(response.status)) {
-      return {
-        status: "reachable",
-        contentType: response.headers.get("content-type") ?? undefined,
-      };
-    }
-    if (options.method === "HEAD" && (response.status === 403 || response.status === 405)) {
-      throw new Error(`HEAD ${response.status}`);
-    }
-    const definitive = isDefinitiveHttpStatus(response.status);
-    return {
-      status: "unreachable",
-      httpStatus: response.status,
-      reason: `HTTP ${response.status}`,
-      definitive,
-    };
-  } catch (error) {
-    if (deadline.signal.aborted) {
-      return { status: "timeout" };
-    }
-    const message = error instanceof Error ? error.message : String(error);
-    const failed = error instanceof Error ? (probeFailureTarget(error) ?? url) : url;
-    return hostUnreachable(message, isDefinitiveNetworkError(message), failed);
   } finally {
     deadline.release();
   }
@@ -829,18 +794,4 @@ async function probeVerifiedMedia(
     const failed = error instanceof Error ? (probeFailureTarget(error) ?? input.url) : input.url;
     return hostUnreachable("network-error", false, failed);
   }
-}
-
-function hostUnreachable(
-  reason: string,
-  definitive: boolean,
-  url: string,
-): StreamReachabilityProbeResult {
-  return {
-    status: "unreachable",
-    reason,
-    definitive,
-    refusalScope: "host",
-    refusalHost: streamUrlHost(url),
-  };
 }

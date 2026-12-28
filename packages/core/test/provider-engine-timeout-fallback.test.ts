@@ -313,3 +313,108 @@ test("a provider cancelling itself still gives the backup a chance", async () =>
   const { value } = await runWithFakeTime(engine.resolveWithFallback(INPUT, ["cancel", "backup"]));
   expect(value.providerId).toBe("backup");
 });
+
+function trickle(id: string): CoreProviderModule {
+  const base = instantModule(id);
+  return {
+    ...base,
+    async resolve(input, context) {
+      const result = await base.resolve(input, context);
+      context.onStreamPace?.(result.streams[0]!.url!, false);
+      return result;
+    },
+  };
+}
+
+test("a slow video gives a backup time to win, but remains playable when alone", async () => {
+  const engine = engineWith([trickle("slow"), instantModule("quick"), hungModule("dead")], {
+    hedgeDelayMs: 100,
+    maxAttempts: 1,
+    attemptTimeoutMs: 10_000,
+  });
+  const quick = await runWithFakeTime(engine.resolveWithFallback(INPUT, ["slow", "quick"]));
+  expect(quick.value.providerId).toBe("quick");
+  const spare = await runWithFakeTime(engine.resolveWithFallback(INPUT, ["slow", "dead"]));
+  expect(spare.value.providerId).toBe("slow");
+  expect(spare.value.attempts[1]?.aborted).toBe(true);
+  expect(spare.elapsedMs).toBeLessThanOrEqual(2_000);
+});
+
+test("a slow resolver loses its connection when another provider wins", async () => {
+  let closed = false;
+  const slow = hungModule("slow");
+  const engine = engineWith(
+    [
+      {
+        ...slow,
+        resolve(input, context) {
+          context.signal?.addEventListener("abort", () => {
+            closed = true;
+          });
+          return slow.resolve(input, context);
+        },
+      },
+      instantModule("quick"),
+    ],
+    { hedgeDelayMs: 100 },
+  );
+  const { value, elapsedMs } = await runWithFakeTime(
+    engine.resolveWithFallback(INPUT, ["slow", "quick"]),
+  );
+  expect(value.providerId).toBe("quick");
+  expect(elapsedMs).toBeLessThan(ATTEMPT_TIMEOUT_MS);
+  expect(closed).toBe(true);
+});
+
+test("cancelling while a slow spare waits drops it and closes the other attempt", async () => {
+  const cancel = new AbortController();
+  const engine = engineWith([trickle("slow"), hungModule("dead")], { hedgeDelayMs: 100 });
+  const pending = engine.resolveWithFallback(INPUT, ["slow", "dead"], cancel.signal);
+  for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+  jest.advanceTimersByTime(150);
+  cancel.abort();
+  const { value } = await runWithFakeTime(pending);
+  expect(value.result).toBeNull();
+  expect(value.attempts.find((a) => a.providerId === "dead")?.aborted).toBe(true);
+});
+
+test("quality-first waits for its chosen provider even on an engine booted with hedging", async () => {
+  const engine = engineWith([hungModule("first"), instantModule("quick")], { hedgeDelayMs: 100 });
+  const { elapsedMs } = await runWithFakeTime(
+    engine.resolveWithFallback({ ...INPUT, startupPriority: "quality-first" }, ["first", "quick"]),
+  );
+  expect(elapsedMs).toBeGreaterThanOrEqual(ATTEMPT_TIMEOUT_MS);
+});
+
+test("all providers down leaves no result and no running connections", async () => {
+  const closed: string[] = [];
+  const ids = ["a", "b", "c", "d"];
+  let running = 0;
+  let peak = 0;
+  const modules = ids.map((id) => {
+    const base = hungModule(id);
+    return {
+      ...base,
+      resolve(input, context) {
+        peak = Math.max(++running, peak);
+        context.signal?.addEventListener("abort", () => {
+          closed.push(id);
+          running--;
+        });
+        return base.resolve(input, context);
+      },
+    } satisfies CoreProviderModule;
+  });
+  const engine = engineWith(modules, {
+    hedgeDelayMs: 100,
+    maxConcurrentCandidates: 2,
+    extraCandidatesWhenStalled: 1,
+    maxAttempts: 1,
+  });
+  const { value } = await runWithFakeTime(engine.resolveWithFallback(INPUT, ids));
+  expect(value.result).toBeNull();
+  expect(value.attempts.map((a) => a.failure?.code)).toEqual(ids.map(() => "timeout"));
+  expect(closed.toSorted()).toEqual(ids);
+  expect(peak).toBe(3);
+  expect(running).toBe(0);
+});

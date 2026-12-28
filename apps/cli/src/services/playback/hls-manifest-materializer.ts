@@ -14,6 +14,7 @@ import {
   quickStartHlsMaster,
   resolveHlsPlaylistUrl,
   shouldMaterializeHlsManifest,
+  takeVerifiedPlaylist,
   type PlaylistPreference,
 } from "@kunai/providers";
 
@@ -74,9 +75,57 @@ export async function materializeHlsManifestForPlayback(
   }
 
   const headers = stream.headers ?? {};
+  const result = stream.providerResolveResult;
+  const selected = result?.streams.find((s) => s.id === result.selectedStreamId);
+  const manifest =
+    takeVerifiedPlaylist(selected, manifestUrl, headers) ??
+    (await fetchManifest(manifestUrl, headers, callerSignal, onSkipped));
+  if (!manifest || callerSignal?.aborted) return null;
+  const manifestBaseUrl = manifest.finalUrl;
+  const manifestText = limitHlsMasterQuality(manifest.text, preference?.quality);
+
+  const quickStart = await checkedQuickStart(
+    manifestText,
+    manifestBaseUrl,
+    headers,
+    preference,
+    callerSignal,
+  );
+  if (
+    !quickStart &&
+    !isCompletePlaylist(manifestText) &&
+    !shouldMaterializeHlsManifest(manifestUrl, manifestText)
+  ) {
+    onSkipped?.("not-needed");
+    return null;
+  }
+
+  const dir = await createPrivateTempDir("hls");
+  const playlistPath = join(dir, "playlist.m3u8");
+  const absolutized = absolutizeHlsManifest(quickStart ?? manifestText, manifestBaseUrl);
+  // Signed CDN URLs land in this file — keep it owner-only like the mpv IPC
+  // socket dir, not world-readable in a shared tmp.
+  await writeFile(playlistPath, absolutized, { encoding: "utf8", mode: 0o600 });
+
+  return {
+    stream: {
+      ...stream,
+      url: playlistPath,
+    },
+    cleanup: async () => {
+      await rm(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+async function fetchManifest(
+  manifestUrl: string,
+  headers: Record<string, string>,
+  callerSignal: AbortSignal | undefined,
+  onSkipped?: (reason: HlsMaterializeSkipReason, detail?: string, httpStatus?: number) => void,
+) {
   // A user abort must cancel the fetch, not wait out the deadline.
   const deadline = createDeadlineSignal(callerSignal, HLS_FETCH_TIMEOUT_MS);
-  let manifestText: string;
   // References resolve against where the playlist was finally served from: a
   // redirect to another host or path changes what every relative URI means.
   let manifestBaseUrl = manifestUrl;
@@ -116,9 +165,7 @@ export async function materializeHlsManifestForPlayback(
       onSkipped?.("fetch-failed", `manifest body exceeds ${MAX_MANIFEST_BYTES} bytes`);
       return null;
     }
-    // Kept through every fallback below: a dead or live best quality must not
-    // bring back one that is above what was asked for.
-    manifestText = limitHlsMasterQuality(body, preference?.quality);
+    return { text: body, finalUrl: manifestBaseUrl };
   } catch (error: unknown) {
     // Connection reset / TLS rejection / timeout mid-body: the CDN likely
     // blocks Bun's fetch fingerprint the same way those CDNs block mpv. mpv
@@ -129,39 +176,6 @@ export async function materializeHlsManifestForPlayback(
   } finally {
     deadline.release();
   }
-
-  const quickStart = await checkedQuickStart(
-    manifestText,
-    manifestBaseUrl,
-    headers,
-    preference,
-    callerSignal,
-  );
-  if (
-    !quickStart &&
-    !isCompletePlaylist(manifestText) &&
-    !shouldMaterializeHlsManifest(manifestUrl, manifestText)
-  ) {
-    onSkipped?.("not-needed");
-    return null;
-  }
-
-  const dir = await createPrivateTempDir("hls");
-  const playlistPath = join(dir, "playlist.m3u8");
-  const absolutized = absolutizeHlsManifest(quickStart ?? manifestText, manifestBaseUrl);
-  // Signed CDN URLs land in this file — keep it owner-only like the mpv IPC
-  // socket dir, not world-readable in a shared tmp.
-  await writeFile(playlistPath, absolutized, { encoding: "utf8", mode: 0o600 });
-
-  return {
-    stream: {
-      ...stream,
-      url: playlistPath,
-    },
-    cleanup: async () => {
-      await rm(dir, { recursive: true, force: true });
-    },
-  };
 }
 
 /** A list that will not change, so mpv need not download it a second time. */
