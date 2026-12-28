@@ -1,4 +1,5 @@
 import { activateCachedProviderHotfixManifest } from "@/app/providers/provider-definitions-actions";
+import { refreshSourcesAfterStartup } from "@/app/providers/source-refresh";
 import { CliUsageError } from "@/cli-args";
 import { createContainer, disposeContainer, type Container } from "@/container";
 import { openExternalUrl } from "@/infra/shell/open-external-url";
@@ -6,6 +7,7 @@ import {
   mirrorListMembershipChange,
   queueHistoryMirror,
 } from "@/services/media-actions/create-container-media-action-router";
+import { BACKGROUND_REFRESH_INTERVAL_MS } from "@/services/providers/provider-hotfix-manifest";
 
 import { homeAddresses, type HomeAddress } from "./home-network";
 import { createPhoneGate } from "./phone-gate";
@@ -110,9 +112,20 @@ export async function runServe(argv: readonly string[]): Promise<number> {
   }
 }
 
-async function serve(container: Container, options: ServeOptions): Promise<number> {
+function waitForSignal(): Promise<void> {
+  return new Promise<void>((resolve) => {
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, resolve);
+  });
+}
+
+export async function serve(
+  container: Container,
+  options: ServeOptions,
+  waitForStop = waitForSignal,
+  say: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
+): Promise<number> {
   const stopping = new AbortController();
-  const say = (line: string) => process.stdout.write(`${line}\n`);
+
   const hosts = new Set<string>();
   let port = options.port;
   const gate = createPhoneGate({
@@ -184,9 +197,19 @@ async function serve(container: Container, options: ServeOptions): Promise<numbe
   );
   if (!options.address && options.openBrowser && interactive) void openExternalUrl(link);
 
-  await new Promise<void>((resolve) => {
-    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, resolve);
-  });
+  // A phone can leave this page open for days. Never overlap checks or hold up a request.
+  let next: ReturnType<typeof setTimeout> | undefined;
+  const refresh = async () => {
+    try {
+      await refreshSourcesAfterStartup(container, stopping.signal);
+    } catch {
+      if (!stopping.signal.aborted) container.logger.warn("Could not check for source updates");
+    }
+    if (!stopping.signal.aborted) next = setTimeout(refresh, BACKGROUND_REFRESH_INTERVAL_MS);
+  };
+  void refresh();
+  await waitForStop();
+  clearTimeout(next);
   say("\nStopping.");
   stopping.abort();
   playback.close();

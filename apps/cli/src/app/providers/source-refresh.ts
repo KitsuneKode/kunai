@@ -18,8 +18,12 @@ type RefreshContainer = Pick<
 >;
 
 /** After the first frame: load the installed source pack, then look for newer fixes. */
-export async function refreshSourcesAfterStartup(container: RefreshContainer): Promise<void> {
+export async function refreshSourcesAfterStartup(
+  container: RefreshContainer,
+  closing?: AbortSignal,
+): Promise<void> {
   await container.sourceUpdates.ready();
+  if (closing?.aborted) return;
   const { offlineMode, sourceUpdates } = container.config.getRaw();
   if (offlineMode || !sourceUpdates) return;
   void loadPublishedCheck();
@@ -30,6 +34,7 @@ export async function refreshSourcesAfterStartup(container: RefreshContainer): P
       knownProvidersByLane: groupProvidersByLane(container.engine.modules),
     }),
   ]);
+  if (closing?.aborted) return;
   if (manifest === "updated") reloadProviderRegistryPriority(container);
   if (pack.status === "updated") {
     container.notificationService.recordSignals([
