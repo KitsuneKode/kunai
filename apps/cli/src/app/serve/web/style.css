@@ -527,6 +527,10 @@ img.in {
   min-height: var(--setting);
   font-weight: 600;
 }
+.choice > button {
+  flex: none;
+  white-space: nowrap;
+}
 .choice small {
   display: block;
   font-size: var(--fact);
