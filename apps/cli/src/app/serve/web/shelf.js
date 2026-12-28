@@ -180,7 +180,7 @@ function drawQueue(items, section) {
             h(
               "button",
               {
-                class: "step remove",
+                class: "step queue-remove",
                 type: "button",
                 "aria-label": `Remove ${item.card.title} from Up Next`,
                 click: () => void mutate({ action: "remove", id: item.id }),

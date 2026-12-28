@@ -1591,6 +1591,7 @@ body.pairing {
 .sources-manager {
   display: grid;
   gap: var(--s4);
+  margin: var(--s3) var(--edge) 0;
 }
 .source-lane {
   display: grid;
@@ -1717,11 +1718,29 @@ body.pairing {
 .queue-open strong {
   overflow-wrap: anywhere;
 }
+.queue-remove {
+  color: var(--dim);
+}
+.episode {
+  flex-direction: column;
+  align-items: stretch;
+  padding-right: 0;
+}
+.episode-top {
+  display: flex;
+  align-items: center;
+  padding-right: calc(var(--edge) - var(--s2));
+}
+.episode-extra {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 var(--edge) var(--s2);
+}
 .episode-bulk {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
-  margin-block: var(--s2);
+  margin: var(--s2) var(--edge);
 }
 .undo-bar {
   display: flex;
@@ -1729,13 +1748,13 @@ body.pairing {
   justify-content: space-between;
   gap: var(--s2);
   padding: var(--s2) var(--s3);
-  margin-block: var(--s2);
+  margin: var(--s2) var(--edge);
   border-radius: var(--control);
   background: var(--raised);
   border: 1px solid var(--line);
 }
-.step.upto {
-  min-width: var(--target);
+.upto {
   min-height: var(--target);
-  font-size: var(--body);
+  font-size: var(--caption);
+  padding-inline: var(--s3);
 }

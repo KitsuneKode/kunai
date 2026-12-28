@@ -81,36 +81,43 @@ function episodeRow(key, episode, mark, playing, click, ticked, markUpTo) {
     "div",
     { class: `episode${playing ? " playing" : ""}` },
     h(
-      "button",
-      { class: "episode-play", type: "button", click },
+      "div",
+      { class: "episode-top" },
       h(
-        "span",
-        { class: "still" },
-        String(episode.episode),
-        picture(episode.still),
-        meter(episode.finished ? 1 : episode.progress),
+        "button",
+        { class: "episode-play", type: "button", click },
+        h(
+          "span",
+          { class: "still" },
+          String(episode.episode),
+          picture(episode.still),
+          meter(episode.finished ? 1 : episode.progress),
+        ),
+        h(
+          "span",
+          {},
+          h("strong", {}, `${episode.episode}. ${episode.name}`),
+          facts.length > 0 && h("small", { class: "dim small" }, facts.join(", ")),
+        ),
       ),
-      h(
-        "span",
-        {},
-        h("strong", {}, `${episode.episode}. ${episode.name}`),
-        facts.length > 0 && h("small", { class: "dim small" }, facts.join(", ")),
-      ),
+      tick(key, episode, ticked),
     ),
     markUpTo
       ? h(
-          "button",
-          {
-            class: "step upto",
-            type: "button",
-            "aria-label": `Mark through episode ${episode.episode} watched`,
-            title: "Mark through here",
-            click: markUpTo,
-          },
-          "≤",
+          "div",
+          { class: "episode-extra" },
+          h(
+            "button",
+            {
+              class: "quiet upto",
+              type: "button",
+              "aria-label": `Mark through episode ${episode.episode} watched`,
+              click: markUpTo,
+            },
+            "Mark through here",
+          ),
         )
       : null,
-    tick(key, episode, ticked),
   );
 }
 
