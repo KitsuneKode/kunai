@@ -112,3 +112,23 @@ describe("searchWithRescue", () => {
     expect((await answer).results).toEqual([]);
   });
 });
+
+test("an exact title never displaces a higher rated result when the user asks for rating order", async () => {
+  const higher = { ...severance, id: "2", title: "Something Else", rating: 9 };
+  const exact = { ...severance, title: "Other Title", rating: 7 };
+  const answer = await searchWithRescue({
+    intent: { query: "Other Title", mode: "series", filters: {}, sort: "rating" },
+    mode: "series",
+    knownTitles: () => [],
+    context: {} as Parameters<typeof searchWithRescue>[0]["context"],
+    searchTitles: async () => ({
+      results: [higher, exact],
+      resolvedLane: "series",
+      sourceId: "tmdb",
+      sourceName: "TMDB",
+      strategy: "registry",
+      evidence: { upstream: [], local: ["sort"], unsupported: [] },
+    }),
+  });
+  expect(answer.results).toEqual([higher, exact]);
+});

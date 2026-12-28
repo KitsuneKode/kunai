@@ -211,6 +211,8 @@ export interface SubtitleTrack {
 }
 
 export interface SearchResult {
+  readonly tmdbGenreIds?: readonly number[];
+  readonly originalLanguage?: string;
   readonly id: string;
   readonly type: ContentType;
   readonly title: string;
