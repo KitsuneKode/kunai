@@ -5,6 +5,8 @@ lastReviewed: "2026-12-26"
 
 # Cyneva
 
+> Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
+
 ## Scope and network contract
 
 [FMHY](https://fmhy.net/video) lists Cyneva as a film and TV aggregator.

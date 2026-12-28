@@ -57,13 +57,13 @@ export const anidapManifest = defineProviderManifest({
   relayProfile: {
     upstreamHosts: ["graphql.anidap.lol", "chad.anidap.lol"],
   },
-  ...(process.env.NODE_ENV === "production"
-    ? {}
-    : {
-        notes: [
-          "Browserless catalog path: GraphQL anime/searchAnime resolves AniList or title identity to the provider slug; chad.anidap.lol carries episodes, server slots, and source payloads.",
-          "Sub and dub provider slots stay separate. Provider-supplied media headers ride the exact stream candidate into the shared resolve gate.",
-          "Some Anidap slots share AnimeX/aniwatch infrastructure; backend independence is documented in the dossier rather than overstated.",
-        ],
-      }),
 });
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const anidapDocumentation = {
+  notes: [
+    "Browserless catalog path: GraphQL anime/searchAnime resolves AniList or title identity to the provider slug; chad.anidap.lol carries episodes, server slots, and source payloads.",
+    "Sub and dub provider slots stay separate. Provider-supplied media headers ride the exact stream candidate into the shared resolve gate.",
+    "Some Anidap slots share AnimeX/aniwatch infrastructure; backend independence is documented in the dossier rather than overstated.",
+  ],
+} as const;

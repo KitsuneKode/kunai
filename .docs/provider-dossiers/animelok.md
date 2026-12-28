@@ -5,6 +5,8 @@ lastReviewed: "2026-12-26"
 
 # AnimeLok
 
+> Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
+
 ## Scope and network contract
 
 [Wotaku's Indian list](https://wotaku.wiki/nonen/indian) includes AnimeLok.

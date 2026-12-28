@@ -44,13 +44,13 @@ export const kaizokuFilmsManifest = defineProviderManifest({
   relayProfile: {
     upstreamHosts: ["api.kaizoku.site"],
   },
-  ...(process.env.NODE_ENV === "production"
-    ? {}
-    : {
-        notes: [
-          "One GET per server, keyed by TMDB id. Each server is a different upstream with its own video host.",
-          "The best server is asked first and alone; the others fill its gaps two at a time.",
-          "A server that is cooling down answers 429 with code COOLDOWN; it is skipped, never retried.",
-        ],
-      }),
 });
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const kaizokuFilmsDocumentation = {
+  notes: [
+    "One GET per server, keyed by TMDB id. Each server is a different upstream with its own video host.",
+    "The best server is asked first and alone; the others fill its gaps two at a time.",
+    "A server that is cooling down answers 429 with code COOLDOWN; it is skipped, never retried.",
+  ],
+} as const;

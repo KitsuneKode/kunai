@@ -5,6 +5,8 @@ lastReviewed: "2026-12-27"
 
 # Anime Salt
 
+> Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
+
 ## Contract
 
 [Wotaku](https://wotaku.wiki/nonen/indian) lists this multi-language anime catalog.

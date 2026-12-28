@@ -43,11 +43,11 @@ export const rivestreamManifest = defineProviderManifest({
   relayProfile: {
     upstreamHosts: ["scrapper.rivestream.app", "www.rivestream.app"],
   },
-  ...(process.env.NODE_ENV === "production"
-    ? {}
-    : {
-        notes: [
-          "Bypasses Playwright entirely by generating the 32-bit MurmurHash signature natively in Node.js.",
-        ],
-      }),
 });
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const rivestreamDocumentation = {
+  notes: [
+    "Bypasses Playwright entirely by generating the 32-bit MurmurHash signature natively in Node.js.",
+  ],
+} as const;

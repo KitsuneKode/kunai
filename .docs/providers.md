@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-26T17:00:00Z"
+lastReviewed: "2026-12-28"
 ---
 
 # Kunai — Provider Guide
@@ -838,10 +838,10 @@ only the contracts every provider must honour.
 | Rivestream          | [rivestream.md](./provider-dossiers/rivestream.md)                                                                            |
 | VidRock             | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
 | PunkFlix            | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
-| Vumeto              | [vumeto.md](./provider-dossiers/vumeto.md) |
-| Anime Salt          | [animesalt.md](./provider-dossiers/animesalt.md) |
-| Cyneva              | [cyneva.md](./provider-dossiers/cyneva.md) |
-| AnimeLok            | [animelok.md](./provider-dossiers/animelok.md) |
+| Vumeto              | [vumeto.md](./provider-dossiers/vumeto.md)                                                                                    |
+| Anime Salt          | [animesalt.md](./provider-dossiers/animesalt.md)                                                                              |
+| Cyneva              | [cyneva.md](./provider-dossiers/cyneva.md)                                                                                    |
+| AnimeLok            | [animelok.md](./provider-dossiers/animelok.md)                                                                                |
 | iMovies             | [imovies.md](./provider-dossiers/imovies.md)                                                                                  |
 | Kaizoku             | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
 | PirateXPlay         | [piratexplay.md](./provider-dossiers/piratexplay.md)                                                                          |
@@ -872,6 +872,12 @@ provider-defaults revision 25). Revision 25 puts AniZone and Kaizoku first in an
 and iMovies and RiveStream first for film and TV fallback. Cyneva uses its TMDB proxy and
 AnimeLok looks up a Ravok player by AniList episode. They share some upstream servers
 with other providers. Custom orders and disabled providers remain in effect.
+
+Automatic desktop starts share one deadline across retries. Balanced allows 36 seconds
+and Fast allows 22. A Balanced player reporting incoming video data can spend the
+remaining time waiting for progress. Expiration while resolving is a timeout, not a
+catalog miss. Manual recovery and quality-first keep their existing budgets.
+
 Revision 23 orders both lanes by whether a source's
 video server sends faster than the picture plays, measured on 2026-12-26: a stream that
 opens and then trickles is worse than one that takes longer to find. AniLight led from
@@ -995,6 +1001,7 @@ default to the table — a bump alone stamps configs without changing them.
 | `kaizoku`       | anime         | direct-http | `packages/providers/src/kaizoku/direct.ts`       |
 | `piratexplay`   | anime         | direct-http | `packages/providers/src/piratexplay/direct.ts`   |
 | `anizone`       | anime         | direct-http | `packages/providers/src/anizone/direct.ts`       |
+| `koianime`      | anime         | direct-http | `packages/providers/src/koianime/direct.ts`      |
 | `animegg`       | anime         | direct-http | `packages/providers/src/animegg/direct.ts`       |
 | `kickassanime`  | anime         | direct-http | `packages/providers/src/kickassanime/direct.ts`  |
 | `allanime`      | anime         | direct-http | `packages/providers/src/allmanga/direct.ts`      |

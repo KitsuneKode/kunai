@@ -44,13 +44,13 @@ export const kaizokuManifest = defineProviderManifest({
   relayProfile: {
     upstreamHosts: ["api.kaizoku.site"],
   },
-  ...(process.env.NODE_ENV === "production"
-    ? {}
-    : {
-        notes: [
-          "One POST per episode, keyed by AniList id and sub or dub. The answer names one upstream server and an attempt id.",
-          "Sending that attempt id back as `failed` returns the next server, so a dead stream moves on inside this source.",
-          "Subtitle rows often carry no language. The file name inside the proxied address does (`eng_3.ass`), so it is read from there.",
-        ],
-      }),
 });
+
+// Read by the docs generator. The runtime picker uses knownIssue.
+export const kaizokuDocumentation = {
+  notes: [
+    "One POST per episode, keyed by AniList id and sub or dub. The answer names one upstream server and an attempt id.",
+    "Sending that attempt id back as `failed` returns the next server, so a dead stream moves on inside this source.",
+    "Subtitle rows often carry no language. The file name inside the proxied address does (`eng_3.ass`), so it is read from there.",
+  ],
+} as const;

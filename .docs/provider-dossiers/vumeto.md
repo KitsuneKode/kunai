@@ -5,6 +5,8 @@ lastReviewed: "2026-12-27"
 
 # Vumeto
 
+> Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
+
 ## Contract
 
 [FMHY](https://fmhy.net/video) lists Vumeto for film and TV. The direct adapter uses TMDB coordinates and the player page’s own short-lived session header to request its source list. It rejects redirects on that request. The session header never goes to the CDN. The stream gate reads the HLS master once, checks media and keeps audio groups intact.
