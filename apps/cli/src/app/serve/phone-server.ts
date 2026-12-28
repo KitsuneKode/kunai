@@ -59,6 +59,8 @@ import pageTalk from "./web/talk.js" with { type: "text" };
 import pageTitle from "./web/title.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageUpdates from "./web/updates.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageUpnext from "./web/upnext.js" with { type: "text" };
 
 import pageStyle from "./web/style.css" with { type: "text" };
 
@@ -112,6 +114,7 @@ const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/stream.js", pageStream],
   ["/talk.js", pageTalk],
   ["/updates.js", pageUpdates],
+  ["/upnext.js", pageUpnext],
 ]);
 
 export type PhoneServer = { readonly port: number; readonly stop: () => Promise<void> };

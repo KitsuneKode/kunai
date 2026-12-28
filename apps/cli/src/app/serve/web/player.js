@@ -6,7 +6,7 @@
 
 import { controls, neighbours } from "./controls.js";
 import { asksOutside, showElsewhere } from "./elsewhere.js";
-import { around, episodeList, marksOf } from "./episodes.js";
+import { around } from "./episodes.js";
 import { present, sheet, dismissAbove } from "./layers.js";
 import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { playbackChoices } from "./settings.js";
@@ -22,6 +22,13 @@ import {
   wantsPieces,
 } from "./stream.js";
 import { app, art, ask, begin, cards, inside, listed, releaseSession, took } from "./talk.js";
+import {
+  createSkipOffer,
+  fetchSkips,
+  loadEpisodeRail,
+  skipNote,
+  startNextCountdown,
+} from "./upnext.js";
 
 const REPORT_EVERY_MS = 10_000;
 const TOTAL_LIMIT_MS = 30_000;
@@ -31,7 +38,6 @@ const START_LIMIT_MS = 12_000;
 const DIRECT_LIMIT_MS = 8_000;
 const LOOK_EVERY_MS = 600;
 const SLOW_AFTER_MS = 4_000;
-const NEXT_IN_SECONDS = 8;
 const MAX_VERSIONS = 4;
 
 const player = need("player", HTMLElement);
@@ -41,11 +47,11 @@ const cover = need("cover", HTMLElement);
 const playing = need("playing", HTMLElement);
 const episodes = need("episodes", HTMLElement);
 const skip = need("skip", HTMLElement);
+const skipOffer = createSkipOffer(skip);
 
 const sleep = createSleepTimer({
   onExpire: () => {
-    clearInterval(countdown);
-    countdown = undefined;
+    cancelCountdown();
     video.pause();
     if (now) now.wanted = false;
     took("sleep timer paused playback");
@@ -75,7 +81,6 @@ const refreshControls = controls(video, player, screen, showOptions, () => {
 });
 /** Confirmed by a playing event, never by a successful lookup alone. @type {Map<string,string>} */
 const worked = new Map();
-const SKIPS = { intro: "intro", recap: "recap", credits: "credits", preview: "preview" };
 
 export const isOpen = () => !player.hidden;
 
@@ -100,8 +105,12 @@ function endWait() {
   deadline = undefined;
   clearTimeout(startLimit);
 }
-/** @type {ReturnType<typeof setInterval> | undefined} */
-let countdown;
+/** @type {(() => void) | undefined} */
+let stopCountdown;
+function cancelCountdown() {
+  stopCountdown?.();
+  stopCountdown = undefined;
+}
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let looking;
 /** Lets go of a stream the page itself puts together. */
@@ -197,7 +206,7 @@ export async function start(key, ref, from) {
   // Inside the tap: iPhones only let a video start later if it was touched now.
   unload();
   now?.work.abort();
-  clearInterval(countdown);
+  cancelCountdown();
   endWait();
   if (player.hidden) present(player, () => void close());
   refreshControls(false);
@@ -262,7 +271,7 @@ async function find(from, picked = false, unavailable = false) {
   }
   const { source, audio } = mine;
   mine.skips = [];
-  skip.replaceChildren();
+  skipOffer.reset();
   mine.versions += 1;
   // The search before this one was called off, so those never answered.
   for (const [name, { state }] of mine.asked) if (state === "asking") mine.asked.delete(name);
@@ -535,76 +544,28 @@ function fail(words) {
 
 /** @param {PhonePlay} play */
 async function findSkips(play) {
-  const words = new URLSearchParams({ session: play.session });
-  const found = await ask(`/api/skips?${words}`, undefined, now?.work.signal).catch(() => null);
-  if (now?.play === play && found) now.skips = found.skips;
-}
-
-/** @type {PhoneSkip | undefined} */
-let offered;
-
-/** Jumps over an intro when the settings say so, and offers to when they do not. */
-function offerSkip() {
-  if (!now?.begun) return;
-  const at = video.currentTime;
-  const part = now.skips.find(({ from, to }) => at > 0.5 && at >= from && at < to - 1);
-  if (part?.alone && !now.skipped.has(part)) {
-    // Once only: whoever goes back into it wants to see it.
-    now.skipped.add(part);
-    video.currentTime = part.to;
-    return;
-  }
-  const name = part ? `Skip ${SKIPS[part.kind]}` : "";
-  if (skip.textContent === name && offered === part) return;
-  offered = part;
-  skip.replaceChildren(
-    part
-      ? h(
-          "button",
-          { class: "quiet", type: "button", click: () => (video.currentTime = part.to) },
-          name,
-        )
-      : "",
-  );
+  const skips = await fetchSkips(play.session, now?.work.signal);
+  if (now?.play === play && skips) now.skips = skips;
 }
 
 /** Fills in what is around this episode, once the video itself no longer needs the line. */
-async function findEpisodes() {
+function findEpisodes() {
   const mine = now;
-  if (!mine?.ref || episodes.firstChild) return;
-  const { key, ref, whole } = mine;
-  const { signal } = whole;
-  /** @type {PhoneTitle | null} */
-  const title = await ask(`/api/title?${new URLSearchParams({ key })}`, undefined, signal).catch(
-    () => null,
-  );
-  if (!title || now !== mine || episodes.firstChild) return;
-  const { seasons } = title;
-  episodes.replaceChildren(
-    episodeList({
-      key,
-      seasons,
-      at: ref,
-      playing: true,
-      choose: (episode) => void start(key, episode),
-      signal,
-    }),
-  );
-  const look = async () => {
-    mine.near = await around(key, ref, signal).catch(() => mine.near);
-    if (now !== mine) return;
-    // Once the video has ended, the offer of the next one stands there.
-    if (mine.begun) drawPlaying();
-    const { before, after } = mine.near;
-    neighbours(
-      before ? () => void start(key, before) : null,
-      after ? () => void start(key, after) : null,
-    );
-  };
-  await look();
-  // What is filler can take a moment to look up, and may move the next one.
-  const found = await marksOf(key, signal).catch(() => null);
-  if (found && found.marks.length > 0) await look();
+  if (!mine?.ref) return;
+  void loadEpisodeRail({
+    key: mine.key,
+    ref: mine.ref,
+    signal: mine.whole.signal,
+    episodesEl: episodes,
+    isCurrent: () => now === mine,
+    getNear: () => mine.near,
+    onStart: (key, episode) => void start(key, episode),
+    onNear: (near) => {
+      mine.near = near;
+      // Once the video has ended, the offer of the next one stands there.
+      if (mine.begun) drawPlaying();
+    },
+  });
 }
 
 /** Another source or language, from the same second. @param {{ source?: string, audio?: PhoneAudio }} wish */
@@ -639,7 +600,7 @@ function drawPlaying(trouble) {
         ? []
         : [
             sleepLabel ? h("p", { class: "small dim", role: "status" }, sleepLabel) : "",
-            ...skipNote(key, near),
+            ...skipNote(key, near, (targetKey, targetRef) => void start(targetKey, targetRef)),
           ],
     },
     trouble,
@@ -685,9 +646,9 @@ export function close() {
   now?.whole.abort();
   now = null;
   episodes.replaceChildren();
-  skip.replaceChildren();
+  skipOffer.reset();
   endWait();
-  clearInterval(countdown);
+  cancelCountdown();
   clearTimeout(looking);
   sleep.reset();
   player.hidden = true;
@@ -726,22 +687,6 @@ function tellApp() {
   app.playing(JSON.stringify(nowPlaying(now.play, video)));
 }
 
-/** What Next goes past, and the way to watch it all the same. @param {string} key @param {PhoneAround} near */
-function skipNote(key, { note, skipped, mark, after }) {
-  const said =
-    note ?? (mark && after ? `${code(after)} is ${mark === "recap" ? "a recap" : mark}` : "");
-  return [
-    said ? h("p", { class: "small dim" }, said) : "",
-    skipped
-      ? h(
-          "button",
-          { class: "quiet", type: "button", click: () => void start(key, skipped) },
-          `Play ${code(skipped)}`,
-        )
-      : "",
-  ];
-}
-
 async function offerNext() {
   const mine = now;
   const ended = report("ended");
@@ -756,38 +701,22 @@ async function offerNext() {
   drawPlaying();
   const { after: next } = near;
   if (!next) return;
-  let left = NEXT_IN_SECONDS;
-  const button = h("button", {
-    class: "go",
-    type: "button",
-    click: () => void start(mine.key, next),
+  cancelCountdown();
+  stopCountdown = startNextCountdown({
+    key: mine.key,
+    next,
+    playingEl: playing,
+    stopAfter: sleep.consumeStopAfterCurrent(),
+    autoNext: Boolean((mine.outside ?? mine.play)?.autoNext),
+    onStart: (key, episode) => void start(key, episode),
   });
-  const stopAfter = sleep.consumeStopAfterCurrent();
-  const shouldAutoNext = !stopAfter && Boolean((mine.outside ?? mine.play)?.autoNext);
-  const label = () => {
-    button.textContent = shouldAutoNext ? `Play ${code(next)} (${left})` : `Play ${code(next)}`;
-  };
-  label();
-  playing.prepend(button);
-  if (stopAfter) {
-    playing.prepend(h("p", { class: "small dim", role: "status" }, "Stopped after this episode."));
-  }
-  if (!shouldAutoNext) return;
-  countdown = setInterval(() => {
-    left -= 1;
-    label();
-    if (left > 0) return;
-    clearInterval(countdown);
-    void start(mine.key, next);
-  }, 1_000);
 }
 
 video.addEventListener("playing", () => {
   if (!now?.play) return;
-  if (countdown) {
+  if (stopCountdown) {
     // They went back into the episode that had ended, so the next one waits.
-    clearInterval(countdown);
-    countdown = undefined;
+    cancelCountdown();
     drawPlaying();
   }
   pendingSession = undefined;
@@ -798,9 +727,9 @@ video.addEventListener("playing", () => {
   endWait();
   uncover();
   void report("playing");
-  void findEpisodes();
+  findEpisodes();
 });
-video.addEventListener("timeupdate", offerSkip);
+video.addEventListener("timeupdate", () => skipOffer.update(now, video));
 video.addEventListener("timeupdate", () => {
   // While it jumps, the new place is not a place they watched up to.
   if (now?.begun && !video.paused && !video.seeking && Date.now() - now.reported >= REPORT_EVERY_MS)
