@@ -57,6 +57,8 @@ import pageStream from "./web/stream.js" with { type: "text" };
 import pageTalk from "./web/talk.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageTitle from "./web/title.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageUpdates from "./web/updates.js" with { type: "text" };
 
 import pageStyle from "./web/style.css" with { type: "text" };
 
@@ -109,6 +111,7 @@ const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/steady.js", pageSteady],
   ["/stream.js", pageStream],
   ["/talk.js", pageTalk],
+  ["/updates.js", pageUpdates],
 ]);
 
 export type PhoneServer = { readonly port: number; readonly stop: () => Promise<void> };

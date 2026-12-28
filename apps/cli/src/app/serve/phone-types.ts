@@ -369,6 +369,31 @@ export type PhoneNowPlaying = {
   readonly height: number;
 };
 
+export type PhoneUpdateMode = "auto" | "ask" | "off";
+
+export type PhoneUpdateState = {
+  readonly version: string;
+  readonly mode: PhoneUpdateMode;
+  readonly state:
+    | "idle"
+    | "checking"
+    | "up-to-date"
+    | "available"
+    | "waiting-wifi"
+    | "downloading"
+    | "ready"
+    | "installing"
+    | "needs-permission"
+    | "offline"
+    | "failed";
+  readonly availableVersion?: string;
+  readonly detail?: string;
+  readonly progress?: number;
+  readonly updatedTo?: string;
+  readonly needsPermission?: boolean;
+  readonly action?: "check" | "update" | "install" | "allow" | "retry";
+};
+
 /** What the Android app (`apps/android`) adds to the page as `window.KunaiApp`. */
 export type PhoneApp = {
   /** Takes `PhoneNowPlaying` as JSON: Android's bridge carries plain text only. */
@@ -376,4 +401,9 @@ export type PhoneApp = {
   readonly closed: () => void;
   /** The page is drawn, so the app can put the cursor in the search box. */
   readonly ready: () => void;
+  /** Returns `PhoneUpdateState` as JSON. */
+  readonly updateState?: () => string;
+  readonly setUpdateMode?: (mode: PhoneUpdateMode) => void;
+  readonly updateAction?: (action: string) => void;
+  readonly dismissUpdated?: () => void;
 };

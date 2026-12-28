@@ -55,6 +55,10 @@ declare module "*/web/settings.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/updates.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/shelf.js" {
   const source: string;
   export default source;

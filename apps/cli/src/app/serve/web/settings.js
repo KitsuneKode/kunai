@@ -12,6 +12,7 @@ import { openSources } from "./sources.js";
 import { problem } from "./states.js";
 import { quality, soundtrack } from "./stream.js";
 import { ask, inside } from "./talk.js";
+import { updateSection } from "./updates.js";
 
 const QUALITIES = /** @type {const} */ ([
   ["best", "Best available"],
@@ -292,6 +293,7 @@ export async function showSettings(view, signal) {
       h("h2", {}, "History"),
       clearButton,
       said,
+      ...(updateSection(signal) ?? []),
       h(
         "p",
         { class: "small dim" },

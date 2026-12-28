@@ -1,7 +1,7 @@
 ---
 status: active
 created: "2026-10-11"
-lastReviewed: "2026-12-25"
+lastReviewed: "2026-12-29"
 ---
 
 # Mobile parity and the phone web surface
@@ -142,7 +142,11 @@ cannot do: lock screen and headset controls, a small window over other apps,
   cannot use it.
 
 Before it is published: one signing key kept by the owner for good, a release
-job, an update notice inside the app, and a pass on a real phone.
+job, and a pass on a real phone. The in-app updater reads `android.json` from
+the `published` branch (published after `android-release.yml` creates the APK
+release), verifies address/size/SHA-256/package/versionCode/key, uses
+`JobScheduler`, respects offline mode and metered networks, blocks installs
+while playing/paused/PiP, and surfaces Automatic/Ask me/Off inside Settings.
 
 **iPhone: not built.** An iPhone app cannot start a second program, so Kunai's
 sources have to run inside the app, in JavaScriptCore, with AVPlayer for video.

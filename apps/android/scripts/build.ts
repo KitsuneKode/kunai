@@ -69,10 +69,14 @@ const { values } = parseArgs({
   options: {
     program: { type: "string" },
     out: { type: "string" },
+    version: { type: "string" },
+    "version-code": { type: "string" },
     debug: { type: "boolean", default: false },
   },
 });
 if (!values.program) throw new Error("[android] --program needs Kunai's Android program");
+const appVersion = values.version ?? cli.version;
+const appVersionCode = values["version-code"] ?? versionCode(appVersion);
 const program = resolve(values.program);
 const processor = await processorOf(program);
 const out = resolve(values.out ?? join(DIST, `kunai-${processor}.apk`));
@@ -95,7 +99,7 @@ await $`${android("aapt2")} compile --dir ${join(ROOT, "res")} -o res.zip`;
 await $`${android("aapt2")} link -o app.apk --java generated -I ${platform} \
   --manifest ${join(ROOT, "AndroidManifest.xml")} \
   --min-sdk-version ${MIN_SDK} --target-sdk-version ${TARGET_SDK} \
-  --version-code ${versionCode(cli.version)} --version-name ${cli.version} \
+  --version-code ${appVersionCode} --version-name ${appVersion} \
   ${values.debug ? ["--debug-mode"] : []} res.zip`;
 
 const files = async (directory: string) =>
@@ -118,4 +122,4 @@ await $`${android("apksigner")} sign --ks ${key.store} --ks-pass env:KEY_PASSWOR
 });
 await rm(WORK, { recursive: true, force: true });
 const size = (Bun.file(out).size / 1024 / 1024).toFixed(1);
-console.log(`[android] ${out} (${size} MiB, ${processor}, version ${cli.version})`);
+console.log(`[android] ${out} (${size} MiB, ${processor}, version ${appVersion})`);

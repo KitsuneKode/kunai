@@ -28,6 +28,7 @@ import { showShelf } from "./shelf.js";
 import { homeBones, notice, problem } from "./states.js";
 import { app, lastHome, newHome, unpaired } from "./talk.js";
 import { showTitle } from "./title.js";
+import { updatedNotice } from "./updates.js";
 
 const view = need("view", HTMLElement);
 const tabs = need("tabs", HTMLElement);
@@ -144,7 +145,8 @@ async function showHome(signal) {
     h("strong", {}, h("span", { class: "kanna", "aria-hidden": "true" }), "Kunai"),
     h("button", { class: "quiet", click: sources }, icon("server"), "Sources"),
   );
-  view.replaceChildren(brand, body);
+  const updated = updatedNotice();
+  view.replaceChildren(brand, ...(updated ? [updated] : []), body);
   const last = lastHome();
   if (last && last.rows.length > 0) {
     drawRows(last);

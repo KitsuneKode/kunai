@@ -52,6 +52,10 @@ public final class PlaybackService extends Service {
       from.startForegroundService(new Intent(from, PlaybackService.class));
   }
 
+  static boolean isActive() {
+    return running != null;
+  }
+
   static void end() {
     next = null;
     if (running != null) running.stopSelf();
