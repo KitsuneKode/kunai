@@ -12,7 +12,7 @@ import { createSettingsUiState } from "@/app-shell/settings/state";
 import type { Container } from "@/container";
 import { FileStorage } from "@/infra/storage/FileStorage";
 import { UsageAnalyticsService } from "@/services/analytics/usage-analytics-service";
-import type { ConfigService } from "@/services/persistence/ConfigService";
+import type { ConfigService, KitsuneConfig } from "@/services/persistence/ConfigService";
 import { ConfigServiceImpl } from "@/services/persistence/ConfigServiceImpl";
 import { ConfigStoreImpl } from "@/services/persistence/ConfigStoreImpl";
 import type { PresenceSnapshot } from "@/services/presence/PresenceService";
@@ -27,12 +27,15 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 async function createTemporaryProfile(): Promise<{
   readonly directory: string;
+  readonly peekConfig: () => Partial<KitsuneConfig> | null;
   readonly loadConfig: () => Promise<ConfigServiceImpl>;
 }> {
   const directory = await mkdtemp(join(tmpdir(), "kunai-settings-analytics-"));
   const configPath = join(directory, "config.json");
+  const reader = new FileStorage({ config: configPath });
   return {
     directory,
+    peekConfig: () => reader.readJsonSync<Partial<KitsuneConfig>>("config"),
     loadConfig: () =>
       ConfigServiceImpl.load(new ConfigStoreImpl(new FileStorage({ config: configPath }))),
   };
@@ -103,27 +106,19 @@ async function waitUntil(predicate: () => boolean, message: string): Promise<voi
   });
 }
 
-/**
- * The shell debounce and `ConfigService.save()` both arm real timers before
- * the write hits disk. Poll the file. A fixed sleep returns early on a slow
- * disk and burns 1.5s when the write already landed.
- */
+// A full config load takes the writer lock and can run migrations. Wait for
+// the atomic write without competing with Settings, then reload normally once.
 async function waitForPersistedConfig(
-  loadConfig: () => Promise<ConfigServiceImpl>,
-  predicate: (raw: ReturnType<ConfigServiceImpl["getRaw"]>) => boolean,
+  profile: Awaited<ReturnType<typeof createTemporaryProfile>>,
+  predicate: (raw: Partial<KitsuneConfig>) => boolean,
   label: string,
 ): Promise<ConfigServiceImpl> {
-  let loaded: ConfigServiceImpl | undefined;
-  await sharedWaitUntil(() => loaded !== undefined && predicate(loaded.getRaw()), {
-    label,
-    tick: async (ms) => {
-      loaded = await loadConfig();
-      // sleep-allow: Ink settings harness debounce; the component clock is not injected
-      if (!predicate(loaded.getRaw())) await Bun.sleep(ms);
-    },
-  });
-  if (!loaded) throw new Error(label);
-  return loaded;
+  await waitUntil(() => {
+    const raw = profile.peekConfig();
+    return raw !== null && predicate(raw);
+  }, label);
+  // The save can finish updating the mounted screen while the reader opens.
+  return act(() => profile.loadConfig());
 }
 
 test("Settings enable and an unrelated save preserve one install id on disk", async () => {
@@ -155,7 +150,7 @@ test("Settings enable and an unrelated save preserve one install id on disk", as
     expect(derivedId).toMatch(UUID_PATTERN);
 
     const afterEnable = await waitForPersistedConfig(
-      profile.loadConfig,
+      profile,
       (raw) => raw.analytics === "enabled" && raw.installId === derivedId,
       "enabled analytics never reached disk",
     );
@@ -177,7 +172,7 @@ test("Settings enable and an unrelated save preserve one install id on disk", as
       "Settings never persisted the unrelated footer preference",
     );
     const afterUnrelatedSave = await waitForPersistedConfig(
-      profile.loadConfig,
+      profile,
       (raw) => raw.footerHints === "minimal" && raw.installId === derivedId,
       "unrelated settings save never reached disk",
     );
