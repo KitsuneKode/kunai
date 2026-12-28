@@ -256,6 +256,11 @@ input::-webkit-search-cancel-button {
 .notice-empty {
   padding-block: var(--s4);
 }
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
 /* Where a thumb reaches, on every page but the player. */
 #tabs {
   position: fixed;

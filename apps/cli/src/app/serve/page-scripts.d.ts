@@ -3,6 +3,10 @@ declare module "*/web/app.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/backup.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/player.js" {
   const source: string;
   export default source;

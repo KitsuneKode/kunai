@@ -8,9 +8,11 @@ import {
   queueHistoryMirror,
 } from "@/services/media-actions/create-container-media-action-router";
 import type { parseNotificationMediaItem } from "@/services/notifications/notification-item";
+import { savedFilters } from "@/services/persistence/saved-filters";
 import { BACKGROUND_REFRESH_INTERVAL_MS } from "@/services/providers/provider-hotfix-manifest";
 
 import { homeAddresses, type HomeAddress } from "./home-network";
+import { createPhoneBackup } from "./phone-backup";
 import { createPhoneCalendar } from "./phone-calendar";
 import { createPhoneFollowing } from "./phone-following";
 import { createPhoneGate } from "./phone-gate";
@@ -170,6 +172,17 @@ export async function serve(
   const shelf = new PhoneShelf(container, library, (item, present) => {
     void mirrorListMembershipChange(container, item, { list: "watchlist", present });
   });
+  const settings = {
+    read: () => readSettings(container.config),
+    change: (body: Parameters<typeof changeSettings>[1]) => changeSettings(container.config, body),
+  };
+  const backup = createPhoneBackup({
+    listService: container.listService,
+    historyRepository: container.historyRepository,
+    queueService: container.queueService,
+    savedFilters,
+    settings,
+  });
   const handler = createPhoneHandler({
     gate,
     hosts,
@@ -181,10 +194,8 @@ export async function serve(
       register: (result, lane) => library.register(result, lane),
     }),
     following,
-    settings: {
-      read: () => readSettings(container.config),
-      change: (body) => changeSettings(container.config, body),
-    },
+    backup,
+    settings,
     closing: stopping.signal,
     onError: (message) =>
       container.diagnosticsService.record({

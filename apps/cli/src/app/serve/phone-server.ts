@@ -17,6 +17,8 @@ import type { PhonePlayback } from "./phone-playback";
 // oxlint-disable-next-line import/default -- imported as text
 import pageScript from "./web/app.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pageBackup from "./web/backup.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageCalendar from "./web/calendar.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageCards from "./web/cards.js" with { type: "text" };
@@ -69,6 +71,8 @@ import pageUpnext from "./web/upnext.js" with { type: "text" };
 import pageStyle from "./web/style.css" with { type: "text" };
 
 const MAX_BODY_BYTES = 8 * 1_024;
+const MAX_BACKUP_BODY_BYTES = 4 * 1_024 * 1_024;
+const LARGE_BODY_PATHS = new Set(["/api/library/import", "/api/library/import/preview"]);
 
 /**
  * The page may load its own files and posters, and show one other player in a closed frame.
@@ -102,6 +106,7 @@ const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/controls.js", pageControls],
   ["/parts.js", pageParts],
   ["/cards.js", pageCards],
+  ["/backup.js", pageBackup],
   ["/calendar.js", pageCalendar],
   ["/elsewhere.js", pageElsewhere],
   ["/episodes.js", pageEpisodes],
@@ -156,6 +161,10 @@ export function createPhoneHandler(
         return media;
       }
     }
+    const maxBytes = LARGE_BODY_PATHS.has(pathname) ? MAX_BACKUP_BODY_BYTES : MAX_BODY_BYTES;
+    const declaredLength = Number(request.headers.get("content-length") ?? "0");
+    if (request.method === "POST" && Number.isFinite(declaredLength) && declaredLength > maxBytes)
+      return refuse("That file is too large.", 413);
     const body = await bodyOf(request);
     if (!body) return refuse(BAD_REQUEST, 400);
     if (request.method === "POST" && pathname === "/api/pair")
@@ -225,7 +234,7 @@ export function listenForPhones(input: {
     Bun.serve({
       hostname,
       port,
-      maxRequestBodySize: MAX_BODY_BYTES,
+      maxRequestBodySize: MAX_BACKUP_BODY_BYTES,
       // Finding a stream can take most of a minute without a byte to show for it.
       idleTimeout: 120,
       fetch: (request, server) => input.handler(request, server.requestIP(request)?.address),

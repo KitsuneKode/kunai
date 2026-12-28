@@ -4,6 +4,7 @@
  * @import { PhoneAudio, PhonePlay, PhoneSettings } from "../phone-types"
  */
 
+import { backupSection } from "./backup.js";
 import { dismiss, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
 import { drawing, settle } from "./places.js";
@@ -290,6 +291,7 @@ export async function showSettings(view, signal) {
       ),
       h("h2", {}, "Sources"),
       h("button", { class: "quiet", type: "button", click: openSources }, "Manage sources"),
+      ...backupSection(),
       h("h2", {}, "History"),
       clearButton,
       said,

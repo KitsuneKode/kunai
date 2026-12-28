@@ -20,11 +20,14 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -36,8 +39,12 @@ import org.json.JSONException;
 public final class MainActivity extends Activity implements Engine.Listener {
   /** The first Chromium that can lay the page out. */
   private static final int OLDEST_WEB_VIEW = 88;
+  private static final int REQUEST_PICK_FILE = 1001;
+  private static final int REQUEST_SAVE_FILE = 1002;
 
   private Engine engine;
+  private ValueCallback<Uri[]> pendingFileChoice;
+  private String pendingSaveContent;
   private Updater updater;
   private FrameLayout root;
   private WebView web;
@@ -159,6 +166,27 @@ public final class MainActivity extends Activity implements Engine.Listener {
           public void onHideCustomView() {
             leaveFullScreen();
           }
+
+          @Override
+          public boolean onShowFileChooser(
+              WebView webView,
+              ValueCallback<Uri[]> filePathCallback,
+              FileChooserParams fileChooserParams) {
+            if (pendingFileChoice != null) pendingFileChoice.onReceiveValue(null);
+            pendingFileChoice = filePathCallback;
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            intent.putExtra(
+                Intent.EXTRA_MIME_TYPES, new String[] {"application/json", "text/plain"});
+            try {
+              startActivityForResult(intent, REQUEST_PICK_FILE);
+              return true;
+            } catch (ActivityNotFoundException none) {
+              pendingFileChoice = null;
+              return false;
+            }
+          }
         });
     return page;
   }
@@ -205,6 +233,24 @@ public final class MainActivity extends Activity implements Engine.Listener {
     @JavascriptInterface
     public void dismissUpdated() {
       runOnUiThread(() -> updater.dismissUpdated());
+    }
+
+    @JavascriptInterface
+    public void saveFile(String filename, String mimeType, String content) {
+      runOnUiThread(
+          () -> {
+            pendingSaveContent = content;
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(mimeType == null || mimeType.isEmpty() ? "application/json" : mimeType);
+            intent.putExtra(Intent.EXTRA_TITLE, filename == null ? "kunai-library.json" : filename);
+            try {
+              startActivityForResult(intent, REQUEST_SAVE_FILE);
+            } catch (ActivityNotFoundException none) {
+              pendingSaveContent = null;
+              notifySaveFile("failed");
+            }
+          });
     }
 
     @JavascriptInterface
@@ -411,6 +457,42 @@ public final class MainActivity extends Activity implements Engine.Listener {
 
   private void notifyUpdate() {
     if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('kunaiupdate'))", null);
+  }
+
+  private void notifySaveFile(String status) {
+    if (web != null)
+      web.evaluateJavascript(
+          "window.dispatchEvent(new CustomEvent('kunaisavefile',{detail:'" + status + "'}))",
+          null);
+  }
+
+  @Override
+  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    super.onActivityResult(requestCode, resultCode, data);
+    if (requestCode == REQUEST_PICK_FILE) {
+      ValueCallback<Uri[]> callback = pendingFileChoice;
+      pendingFileChoice = null;
+      if (callback == null) return;
+      Uri picked = resultCode == RESULT_OK && data != null ? data.getData() : null;
+      callback.onReceiveValue(picked != null ? new Uri[] {picked} : null);
+      return;
+    }
+    if (requestCode == REQUEST_SAVE_FILE) {
+      String content = pendingSaveContent;
+      pendingSaveContent = null;
+      if (resultCode != RESULT_OK || data == null || data.getData() == null || content == null)
+        return;
+      try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+        if (out == null) {
+          notifySaveFile("failed");
+          return;
+        }
+        out.write(content.getBytes(StandardCharsets.UTF_8));
+        notifySaveFile("saved");
+      } catch (Exception failed) {
+        notifySaveFile("failed");
+      }
+    }
   }
 
   boolean isOnScreen() {

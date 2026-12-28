@@ -336,6 +336,10 @@ export type PhoneInside = {
   ) => Promise<() => void>;
   /** Opens a trailer outside Kunai. */
   readonly openOutside: (address: string) => void | Promise<void>;
+  /** Saves a backup JSON file through Scriptable's share sheet. */
+  readonly exportFile?: (filename: string, content: string) => Promise<boolean>;
+  /** Picks a backup JSON file through Scriptable's document picker. */
+  readonly pickFile?: () => Promise<string | null>;
 };
 
 export type PhoneSourceItem = {
@@ -399,6 +403,20 @@ export type PhoneNotifications = {
   readonly items: readonly PhoneNotification[];
 };
 
+export type PhoneBackupSummary = {
+  readonly watchlist: number;
+  readonly favorites: number;
+  readonly history: number;
+  readonly upNext: number;
+  readonly savedFilters: number;
+  readonly settings: number;
+  readonly ignoredFields?: readonly string[];
+};
+
+export type PhoneBackupResult = {
+  readonly added: PhoneBackupSummary;
+};
+
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };
 
 /** What the Android app shows on the lock screen. `Playing.java` reads it. Times are in seconds. */
@@ -450,4 +468,6 @@ export type PhoneApp = {
   readonly setUpdateMode?: (mode: PhoneUpdateMode) => void;
   readonly updateAction?: (action: string) => void;
   readonly dismissUpdated?: () => void;
+  /** Saves a backup file via Android's Storage Access Framework. */
+  readonly saveFile?: (filename: string, mimeType: string, content: string) => void;
 };

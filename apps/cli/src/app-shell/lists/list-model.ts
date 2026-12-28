@@ -4,7 +4,7 @@
 // the same list with different rows. A row is built only when it is on screen,
 // so a list of five thousand costs the same per key as a list of five.
 
-import type { StageArtworkSubject } from "../stage/use-stage-artwork";
+import type { StageArtworkSubject } from "../stage/artwork-memory";
 
 export type ListTint = "anime" | "series" | "movie" | "video";
 

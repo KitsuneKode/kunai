@@ -9,6 +9,12 @@ const inside: PhoneInside = {
   player: () => import("hls.js"),
   playFile: async (...given) => (await import("./plain-file")).playFile(...given),
   openOutside: (address) => ask({ open: address }).then(() => undefined),
+  exportFile: (filename, content) =>
+    ask({ exportFile: { filename, content } }).then((answer) => answer.status === 200),
+  pickFile: () =>
+    ask({ pickFile: true }).then((answer) =>
+      answer.status === 200 ? new TextDecoder().decode(answer.bytes) : null,
+    ),
 };
 
 /** The script around the page calls these by name. */

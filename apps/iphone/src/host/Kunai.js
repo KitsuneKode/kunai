@@ -150,12 +150,34 @@ async function fetchFor(id, { url, method, headers, body, follow }) {
 }
 
 async function answer(question) {
-  const { id, fetch, read, write, data, open, closed, here } = JSON.parse(question);
+  const { id, fetch, read, write, data, open, exportFile, pickFile, closed, here } =
+    JSON.parse(question);
   // The page only wanted to know that this script still runs.
   if (here) return;
   if (closed) return page.done();
   try {
     if (fetch) return await fetchFor(id, fetch);
+    if (exportFile) {
+      const safeName = String(exportFile.filename ?? "kunai-library.json").replace(
+        /[^a-zA-Z0-9._-]/g,
+        "-",
+      );
+      const path = files.joinPath(files.temporaryDirectory(), safeName);
+      files.writeString(path, String(exportFile.content ?? ""));
+      await ShareSheet.present([path]);
+      return await say(`kunai.reply(${id}, 200, "", {}, "")`);
+    }
+    if (pickFile) {
+      const picked = await DocumentPicker.open(["public.json", "public.plain-text"]).catch(
+        () => null,
+      );
+      const chosen = Array.isArray(picked) ? picked[0] : picked;
+      if (!chosen) return await say(`kunai.reply(${id}, 204, "", {}, "")`);
+      const text = files.readString(chosen);
+      return await say(
+        `kunai.reply(${id}, 200, "${Data.fromString(text).toBase64String()}", {}, "")`,
+      );
+    }
     if (open) {
       // Only trailers. A page must not get to open any other app.
       if (

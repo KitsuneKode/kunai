@@ -1,4 +1,5 @@
 import { bodyOf, createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
+import { createPhoneBackup } from "@/app/serve/phone-backup";
 import { createPhoneCalendar } from "@/app/serve/phone-calendar";
 import { createPhoneFollowing } from "@/app/serve/phone-following";
 import { PhoneLibrary } from "@/app/serve/phone-library";
@@ -14,6 +15,7 @@ import { createEpisodeMarksService } from "@/services/catalog/create-episode-mar
 import { TimelineService } from "@/services/catalog/TimelineService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
 import { NotificationService } from "@/services/notifications/NotificationService";
+import { savedFilters } from "@/services/persistence/saved-filters";
 import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
 import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
@@ -131,6 +133,18 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
         item.mediaKind === "anime" ? "anime" : "screen",
       ),
   });
+  const settings = {
+    read: () => readSettings(persistence.config),
+    change: (body: Parameters<typeof changeSettings>[1]) =>
+      changeSettings(persistence.config, body),
+  };
+  const backup = createPhoneBackup({
+    listService: persistence.listService,
+    historyRepository: persistence.historyRepository,
+    queueService: persistence.queueService,
+    savedFilters,
+    settings,
+  });
   const answers = createPhoneAnswers({
     library,
     playback,
@@ -140,10 +154,8 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       register: (result, lane) => library.register(result, lane),
     }),
     following,
-    settings: {
-      read: () => readSettings(persistence.config),
-      change: (body) => changeSettings(persistence.config, body),
-    },
+    backup,
+    settings,
   });
 
   document.addEventListener("visibilitychange", () => {
@@ -186,7 +198,9 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
           pathname === "/api/watched-bulk" ||
           pathname === "/api/watched-undo" ||
           pathname === "/api/forget" ||
-          pathname === "/api/clear-history"
+          pathname === "/api/clear-history" ||
+          pathname === "/api/follow" ||
+          pathname === "/api/library/import"
         ) {
           settleLibrary();
           retryWrites();

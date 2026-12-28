@@ -8,6 +8,7 @@ import {
   type LooseJsonValue,
 } from "@kunai/types";
 
+import type { createPhoneBackup } from "./phone-backup";
 import { parseCalendarTab, type createPhoneCalendar } from "./phone-calendar";
 import {
   buildPhoneCategories,
@@ -25,6 +26,8 @@ import type { PhoneShelf } from "./phone-shelf";
 import type {
   PhoneAround,
   PhoneAsked,
+  PhoneBackupResult,
+  PhoneBackupSummary,
   PhoneCalendar,
   PhoneCard,
   PhoneCategories,
@@ -77,6 +80,8 @@ type Answer =
   | Shelf
   | PhoneSettings
   | PhoneSources
+  | PhoneBackupSummary
+  | PhoneBackupResult
   | { readonly cards: readonly PhoneCard[] }
   | { readonly queue: readonly PhoneQueueItem[] }
   | { readonly skips: readonly PhoneSkip[] }
@@ -178,6 +183,7 @@ export type PhoneAnswersDeps = {
   readonly savedFilters?: PhoneSavedFiltersStore;
   readonly calendar?: ReturnType<typeof createPhoneCalendar>;
   readonly following?: ReturnType<typeof createPhoneFollowing>;
+  readonly backup?: ReturnType<typeof createPhoneBackup>;
 };
 
 /**
@@ -237,6 +243,19 @@ export function createPhoneAnswers(
       case "/api/notifications": {
         if (!deps.following) return refuse("Not found.", 404);
         return json(deps.following.list());
+      }
+      case "/api/library/export": {
+        if (!deps.backup) return refuse("Not found.", 404);
+        const data = deps.backup.exportLibrary();
+        const day = data.exportedAt.slice(0, 10);
+        return new Response(JSON.stringify(data, null, 2), {
+          status: 200,
+          headers: {
+            ...SAFE_HEADERS,
+            "content-type": "application/json; charset=utf-8",
+            "content-disposition": `attachment; filename="kunai-library-${day}.json"`,
+          },
+        });
       }
       case "/api/saved-filters": {
         const rawLane = url.searchParams.get("lane");
@@ -512,6 +531,16 @@ export function createPhoneAnswers(
         const dedupKey = text(body.dedupKey);
         if (!all && !dedupKey) return refuse(BAD_REQUEST, 400);
         return json(deps.following.markRead(all ? { all: true } : { dedupKey }));
+      }
+      if (pathname === "/api/library/import/preview") {
+        if (!deps.backup) return refuse("Not found.", 404);
+        const result = deps.backup.preview(body);
+        return "error" in result ? refuse(result.error, 400) : json(result);
+      }
+      if (pathname === "/api/library/import") {
+        if (!deps.backup) return refuse("Not found.", 404);
+        const result = await deps.backup.importLibrary(body);
+        return "error" in result ? refuse(result.error, 400) : json(result);
       }
       if (CHANGES.has(pathname)) return change(pathname, body, signal);
       const report = pathname === "/api/progress" ? readProgress(body) : null;
