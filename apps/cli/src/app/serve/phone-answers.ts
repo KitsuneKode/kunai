@@ -23,6 +23,7 @@ import type { createPhoneFollowing } from "./phone-following";
 import type { PhoneLibrary } from "./phone-library";
 import type { PhonePlayback, PhoneRequest } from "./phone-playback";
 import type { PhoneShelf } from "./phone-shelf";
+import { parseStatsRange, type createPhoneStats } from "./phone-stats";
 import type { createPhoneSync } from "./phone-sync";
 import type {
   PhoneAround,
@@ -49,6 +50,7 @@ import type {
   PhoneShelf as Shelf,
   PhoneSkip,
   PhoneSources,
+  PhoneStats,
   PhoneSync,
   PhoneTitle,
 } from "./phone-types";
@@ -82,6 +84,7 @@ type Answer =
   | Shelf
   | PhoneSettings
   | PhoneSources
+  | PhoneStats
   | PhoneSync
   | PhoneBackupSummary
   | PhoneBackupResult
@@ -187,6 +190,7 @@ export type PhoneAnswersDeps = {
   readonly calendar?: ReturnType<typeof createPhoneCalendar>;
   readonly following?: ReturnType<typeof createPhoneFollowing>;
   readonly backup?: ReturnType<typeof createPhoneBackup>;
+  readonly stats?: ReturnType<typeof createPhoneStats>;
   readonly sync?: ReturnType<typeof createPhoneSync>;
 };
 
@@ -289,6 +293,10 @@ export function createPhoneAnswers(
         return playback.sources ? json(playback.sources()) : refuse("Not found.", 404);
       case "/api/sync":
         return deps.sync ? json(deps.sync.status()) : refuse("Not found.", 404);
+      case "/api/stats":
+        return deps.stats
+          ? json(deps.stats(parseStatsRange(url.searchParams.get("range"))))
+          : refuse("Not found.", 404);
       case "/api/title": {
         const title = await library.title(key, signal);
         return title ? json(title) : refuse(NOT_FOUND, 404);

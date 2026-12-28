@@ -284,6 +284,79 @@ input::-webkit-search-cancel-button {
   flex-wrap: wrap;
   gap: var(--s2);
 }
+.shelf-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.stat-body {
+  display: grid;
+  gap: var(--s4);
+}
+.stat-hero {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+.stat-hero strong {
+  font-size: var(--page);
+  font-variant-numeric: tabular-nums;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.stat-card {
+  display: grid;
+  gap: 2px;
+  padding: var(--s3);
+  border-radius: var(--control);
+  background: var(--surface);
+}
+.stat-card strong {
+  font-size: var(--row);
+  font-variant-numeric: tabular-nums;
+}
+.stat-title {
+  font-size: var(--body);
+  font-weight: 650;
+}
+.stat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s3);
+}
+.stat-show {
+  display: grid;
+  gap: var(--s1);
+}
+.stat-show-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.stat-show-head span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stat-bar {
+  display: block;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--raised);
+  overflow: hidden;
+}
+.stat-bar i {
+  display: block;
+  height: 100%;
+  background: var(--sakura);
+  border-radius: 999px;
+}
 /* Where a thumb reaches, on every page but the player. */
 #tabs {
   position: fixed;

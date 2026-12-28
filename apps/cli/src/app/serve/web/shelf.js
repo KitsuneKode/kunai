@@ -10,6 +10,7 @@ import { dismiss, sheet } from "./layers.js";
 import { h, icon, message } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
 import { problem, searchBones } from "./states.js";
+import { openStats } from "./stats.js";
 import { ask } from "./talk.js";
 
 /** Asks once more in its own place, because the history does not come back. @param {PhoneCard} card */
@@ -211,8 +212,18 @@ export async function showShelf(view, signal) {
   const paintCount = (/** @type {number} */ count) => {
     alertsBtn.textContent = count > 0 ? `New episodes (${count})` : "New episodes";
   };
+  const statsBtn = h(
+    "button",
+    { class: "quiet", type: "button", click: openStats },
+    "Stats",
+  );
   view.replaceChildren(
-    h("header", { class: "heading shelf-heading" }, h("h1", { tabindex: "-1" }, "My list"), alertsBtn),
+    h(
+      "header",
+      { class: "heading shelf-heading" },
+      h("h1", { tabindex: "-1" }, "My list"),
+      h("div", { class: "shelf-tools" }, statsBtn, alertsBtn),
+    ),
     body,
   );
   addEventListener(

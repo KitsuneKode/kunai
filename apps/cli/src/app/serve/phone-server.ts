@@ -56,6 +56,8 @@ import pageSources from "./web/sources.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageStates from "./web/states.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pageStats from "./web/stats.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageSteady from "./web/steady.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageStream from "./web/stream.js" with { type: "text" };
@@ -123,6 +125,7 @@ const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/title.js", pageTitle],
   ["/player.js", pagePlayer],
   ["/states.js", pageStates],
+  ["/stats.js", pageStats],
   ["/steady.js", pageSteady],
   ["/stream.js", pageStream],
   ["/sync.js", pageSync],

@@ -439,6 +439,33 @@ export type PhoneSync = {
   readonly message?: string;
 };
 
+export type PhoneStatsRange = "7d" | "30d" | "all";
+
+export type PhoneStatShow = {
+  readonly titleId: string;
+  readonly title: string;
+  readonly kind: "anime" | "series" | "movie" | "video";
+  readonly episodeCount: number;
+  readonly totalSeconds: number;
+};
+
+export type PhoneStats = {
+  readonly range: PhoneStatsRange;
+  readonly totalSeconds: number;
+  readonly completedEpisodes: number;
+  readonly seriesCompleted: number;
+  readonly activeDays: number;
+  readonly streakDays: number;
+  readonly longestStreak: number;
+  readonly mostActiveDay: string | null;
+  readonly typeBreakdown: {
+    readonly animeSeconds: number;
+    readonly seriesSeconds: number;
+    readonly movieSeconds: number;
+  };
+  readonly topShows: readonly PhoneStatShow[];
+};
+
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };
 
 /** What the Android app shows on the lock screen. `Playing.java` reads it. Times are in seconds. */

@@ -6,6 +6,7 @@ import { PhoneLibrary } from "@/app/serve/phone-library";
 import { PhonePlayback } from "@/app/serve/phone-playback";
 import { changeSettings, readSettings } from "@/app/serve/phone-settings";
 import { PhoneShelf } from "@/app/serve/phone-shelf";
+import { createPhoneStats } from "@/app/serve/phone-stats";
 import { createPhoneSync } from "@/app/serve/phone-sync";
 import { bootstrapCoreInfra, bootstrapPersistence } from "@/container/bootstrap-persistence";
 import { bootstrapProviders } from "@/container/bootstrap-providers";
@@ -163,6 +164,7 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     }),
     following,
     backup,
+    stats: createPhoneStats(persistence.statsService),
     sync,
     settings,
   });

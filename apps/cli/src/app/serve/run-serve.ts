@@ -21,6 +21,7 @@ import { PhonePlayback } from "./phone-playback";
 import { createPhoneHandler, listenForPhones } from "./phone-server";
 import { changeSettings, readSettings } from "./phone-settings";
 import { PhoneShelf } from "./phone-shelf";
+import { createPhoneStats } from "./phone-stats";
 import { createPhoneSync } from "./phone-sync";
 import { drawQrCode, qrCode } from "./qr-code";
 
@@ -210,6 +211,7 @@ export async function serve(
     }),
     following,
     backup,
+    stats: createPhoneStats(container.statsService),
     sync,
     settings,
     closing: stopping.signal,
