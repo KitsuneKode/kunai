@@ -199,7 +199,7 @@ export class PersistentMpvSession {
   private alive = false;
   private mpvNetworkBackend: MpvNetworkBackend = "lavf";
   private currentControl: ActivePlayerControl;
-  private hasLoadedFile = false;
+  private initialPlayback: Promise<PlaybackResult> | null = null;
   /**
    * Deferred sensitive-conf cleanup. In a persistent session `--include` rides
    * inside the initial file's `--{ ... --}` group and mpv reads it lazily at
@@ -434,11 +434,7 @@ export class PersistentMpvSession {
     this.resetCycleState();
     options.onPlaybackEvent?.({ type: "opening-stream" });
 
-    if (!this.hasLoadedFile) {
-      this.hasLoadedFile = true;
-      this.queueReadyWork(options);
-      return await cycle.promise;
-    }
+    this.initialPlayback = null;
 
     // Replacement admission: retire the previous owner, then install exactly one.
     const generation = this.advanceCycleGeneration();
@@ -588,10 +584,10 @@ export class PersistentMpvSession {
   }
 
   waitForCurrentPlayback(): Promise<PlaybackResult> {
-    if (!this.activeCycle) {
-      throw new Error("Persistent MPV session has no active playback");
-    }
-    return this.activeCycle.promise;
+    const playback = this.activeCycle?.promise ?? this.initialPlayback;
+    this.initialPlayback = null;
+    if (!playback) throw new Error("Persistent MPV session has no active playback");
+    return playback;
   }
 
   async close(): Promise<void> {
@@ -647,7 +643,8 @@ export class PersistentMpvSession {
 
     this.terminationPromise = null;
     this.terminated = false;
-    this.beginCycle(this.initialOptions);
+    // A fast failure may settle the first cycle before create() returns.
+    this.initialPlayback = this.beginCycle(this.initialOptions).promise;
     this.initialOptions.onPlaybackEvent?.({ type: "launching-player" });
 
     const includeStartArg = shouldApplyStartAtSeek(this.initialOptions.startAt);
@@ -791,9 +788,8 @@ export class PersistentMpvSession {
     // The first file is loaded from argv and never passes through IPC loadfile,
     // so it needs its owner seeded here or its file-loaded would be unowned.
     this.cycleGeneration = { process: this.cycleGeneration.process, cycle: 1 };
-    this.installPendingFileLoad(this.cycleGeneration);
+    const firstLoad = this.installPendingFileLoad(this.cycleGeneration);
     this.initialOptions.onPlaybackEvent?.({ type: "mpv-process-started" });
-    this.hasLoadedFile = true;
     this.resetCycleState();
     this.onControlReady(this.currentControl);
 
@@ -847,6 +843,10 @@ export class PersistentMpvSession {
       this.currentCycleOptions().onPlaybackEvent?.({ type: "opening-stream" });
 
       this.controlLink.use(openedIpcSession);
+      void this.controlLink.recoverOpenError(openedIpcSession, (error) => {
+        if (!this.retired && this.pendingFileLoad?.id === firstLoad)
+          void this.handlePlaybackEnded("error", Date.now(), error);
+      });
     }
     this.queueReadyWork(this.initialOptions, { armFallback: false });
     this.armReadyWorkFallback(
@@ -1598,7 +1598,6 @@ export class PersistentMpvSession {
       this.mpvUnregister?.();
       this.mpvUnregister = null;
       this.mpv = null;
-      this.hasLoadedFile = false;
 
       if (active) {
         recordPlayerExit(active.stats, exit);
