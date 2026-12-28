@@ -159,7 +159,7 @@ export type PhonePlaybackOptions = {
 };
 
 /** Sources asked at once, and how far apart they start, when the phone opens streams itself. */
-const RACE = { nextAfterMs: 1_000, patienceMs: 2_000, atOnce: 3 } as const;
+const RACE = { nextAfterMs: 650, patienceMs: 1_200, atOnce: 3 } as const;
 const MAX_RACING = 10;
 const READY_SOURCES = 2;
 
@@ -455,7 +455,7 @@ export class PhonePlayback {
           !request.signal.aborted &&
           this.newest.get(device) === request
         )
-          this.tell(device, id, "unreachable");
+          this.tell(device, id, "timeout");
       };
       signal.addEventListener("abort", timedOut, { once: true });
       let had: PhoneAsked["state"] = "nothing";

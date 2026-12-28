@@ -152,7 +152,11 @@ async function showHome(signal) {
     settle();
   } else body.replaceChildren(homeBones());
   try {
-    const home = await newHome();
+    const home = await newHome((local) => {
+      if (last?.rows.length || signal.aborted || covered()) return;
+      drawRows(local);
+      settle();
+    });
     if (signal.aborted) return;
     if (home.failed && last?.rows.length) {
       if (!body.querySelector(".notice"))
@@ -180,7 +184,8 @@ async function showHome(signal) {
     if (!last) settle();
   } catch (error) {
     if (signal.aborted) return;
-    if (last && last.rows.length) body.prepend(notice(message(error), drawing.show));
+    if (last?.rows.length || drawn.home?.rows.length)
+      body.prepend(notice(message(error), drawing.show));
     else body.replaceChildren(problem(message(error), drawing.show));
   }
 }

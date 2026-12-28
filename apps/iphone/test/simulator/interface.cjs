@@ -42,7 +42,16 @@ async function exercise(page, width, height) {
   await until(() =>
     window.reports.some((r) => r.state === "seeked" && Math.abs(r.position - 33) < 0.1),
   );
+  await click('[aria-label="Watch sideways"]');
+  const rotated = await page.locator("#video").boundingBox();
+  assert.ok(
+    rotated && Math.abs(rotated.height - height) < 2 && Math.abs(rotated.width - width) < 2,
+    "sideways player fills the phone",
+  );
+  await click('[aria-label="Return to portrait"]');
+  await click('[aria-label="Watch sideways"]');
   await page.setViewportSize({ width: height, height: width });
+  await until(() => !document.querySelector("#player").classList.contains("sideways"));
   await until(() => innerWidth > innerHeight);
   const close = await page.locator('[aria-label="Close player"]').boundingBox();
   assert.ok(close && close.y >= 0 && close.y + close.height <= width);
@@ -442,7 +451,18 @@ async function playerEdges(page, width, height) {
   await page.evaluate(() => {
     window.pieces = true;
     // Simulate the attachment and disposal contract while decoding the local sample.
-    window.KunaiInside.playFile = async (video, url) => {
+    window.KunaiInside.playFile = async (video, url, start, onTrouble, signal, register) => {
+      register({
+        tracks: [
+          { language: "ja", label: "" },
+          { language: "hi", label: "Hindi" },
+        ],
+        selected: 0,
+        choose(index) {
+          window.chosenTrack = index;
+          return true;
+        },
+      });
       video.src = url;
       return () => (window.released = true);
     };
@@ -450,6 +470,12 @@ async function playerEdges(page, width, height) {
   await click(".lead .go");
   await page.waitForSelector("#skip button");
   await page.evaluate(() => document.querySelector("#video").pause());
+  await click('.tools [aria-label="Playback options"]');
+  const tracks = page.getByRole("combobox", { name: "Audio track", exact: true });
+  await tracks.selectOption({ label: "Hindi" });
+  assert.equal(await page.evaluate(() => window.chosenTrack), 1);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector("#player").inert);
   checks.unchangedScrub = await page.locator(".timeline input").evaluate(async (seek) => {
     const start = seek.value;
     for (const value of ["25", start]) {
@@ -475,7 +501,7 @@ async function playerEdges(page, width, height) {
   );
   await page.evaluate(() => (window.waiting = true));
   await click(".options-button");
-  await page.locator(".choices select").first().selectOption("Archive");
+  await page.getByRole("combobox", { name: "Source", exact: true }).selectOption("Archive");
   await page.waitForFunction(() => window.plays.length === 2);
   checks.releasedBeforeLookup = await page.evaluate(
     () =>
@@ -765,7 +791,22 @@ async function main() {
       "lavfi",
       "-i",
       "color=c=navy:s=320x180:r=8:d=60",
-      "-an",
+      "-f",
+      "lavfi",
+      "-i",
+      "anullsrc=r=44100:cl=stereo:d=60",
+      "-map",
+      "0:v",
+      "-map",
+      "1:a",
+      "-map",
+      "1:a",
+      "-metadata:s:a:0",
+      "language=jpn",
+      "-metadata:s:a:1",
+      "language=hin",
+      "-c:a",
+      "aac",
       "-c:v",
       "libx264",
       "-threads",
@@ -786,6 +827,7 @@ async function main() {
     args: ["--autoplay-policy=no-user-gesture-required"],
   });
   try {
+    await require("./persistence.cjs")(browser, html, clip);
     for (const [width, height] of [
       [390, 844],
       [430, 932],

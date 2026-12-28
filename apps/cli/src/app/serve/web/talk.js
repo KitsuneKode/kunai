@@ -87,8 +87,23 @@ export function lastHome() {
   return home.last;
 }
 
-/** @returns {Promise<PhoneHome>} */
-export function newHome() {
+/** @type {Promise<PhoneHome | null>} */
+let local = Promise.resolve(null);
+
+/**
+ * @param {(home: PhoneHome) => void} [showLocal]
+ * @returns {Promise<PhoneHome>}
+ */
+export function newHome(showLocal) {
+  let pending = true;
+  if (inside) {
+    local = ask("/api/local-home")
+      .then((found) => (found?.rows?.length ? found : null))
+      .catch(() => null);
+    void local.then((rows) => {
+      if (rows && pending && home.coming === done) showLocal?.(rows);
+    });
+  }
   const coming = ask("/api/home").then((/** @type {PhoneHome} */ found) => {
     // One without its popular titles would hide the good one next time.
     if (!found.failed) home.last = found;
@@ -100,15 +115,24 @@ export function newHome() {
     return found;
   });
   home.here = false;
-  home.coming = coming.then(
-    () => (home.here = true),
-    () => (home.here = true),
-  );
+  function finish() {
+    pending = false;
+    if (home.coming === done) home.here = true;
+  }
+  const done = coming.then(finish, finish);
+  home.coming = done;
   return coming;
 }
 
 /** Kunai knows a title once it has listed it, and the last home is drawn before that. */
-export const listed = () => home.coming;
+/** @param {string} [key] */
+export async function listed(key) {
+  if (inside && key) {
+    const saved = await local;
+    if (saved?.rows.some((row) => row.cards.some((card) => card.key === key))) return;
+  }
+  await home.coming;
+}
 
 /**
  * Asks about a title at once, and again when Kunai has listed it: most are known long

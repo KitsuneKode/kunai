@@ -6,6 +6,7 @@
  * pieces. Nothing is decoded or changed on the way: the same pictures and
  * sound get a new wrapping.
  */
+import type { PhoneTracks } from "@/app/serve/phone-types";
 import {
   CustomSource,
   EncodedAudioPacketSource,
@@ -127,7 +128,7 @@ class Shelf {
 
 type Tracks = { readonly picture: InputVideoTrack; readonly sound: InputAudioTrack | null };
 
-/** The picture and the first sound this phone can play, and how to name them to it. */
+/** Keep all decodable soundtracks in primary-first order. */
 async function playable(input: Input, support: typeof MediaSource) {
   const picture = await input.getPrimaryVideoTrack();
   const video = await picture?.getCodecParameterString();
@@ -135,14 +136,22 @@ async function playable(input: Input, support: typeof MediaSource) {
   const first = await input.getPrimaryAudioTrack();
   const others = (await input.getAudioTracks()).filter((track) => track !== first);
   const sounds = first ? [first, ...others] : others;
+  const choices: { type: string; sound: InputAudioTrack; language: string; label: string }[] = [];
   for (const sound of sounds) {
     const type = `video/mp4; codecs="${video}, ${await sound.getCodecParameterString()}"`;
-    if (support.isTypeSupported(type)) return { type, tracks: { picture, sound } };
+    if (support.isTypeSupported(type)) {
+      choices.push({
+        type,
+        sound,
+        language: await sound.getLanguageCode(),
+        label: (await sound.getName()) ?? "",
+      });
+    }
   }
   const type = `video/mp4; codecs="${video}"`;
-  if (sounds.length > 0 || !support.isTypeSupported(type))
+  if (choices.length === 0 && (sounds.length > 0 || !support.isTypeSupported(type)))
     throw new Error("this phone does not play what is in the file");
-  return { type, tracks: { picture, sound: null } };
+  return { type, picture, choices };
 }
 
 /** Wraps the file again from the picture at `from` on, piece by piece. */
@@ -207,6 +216,7 @@ export async function playFile(
   start: number,
   onTrouble: () => void,
   signal: AbortSignal,
+  register: (menu: PhoneTracks) => void,
 ): Promise<() => void> {
   signal.throwIfAborted();
   const Source = Media();
@@ -216,32 +226,67 @@ export async function playFile(
     formats: [MP4, MATROSKA, WEBM],
     source: reader(address, over.signal),
   });
-  const media = new Source();
-  const link = URL.createObjectURL(media);
+  let endTrack = () => {};
   const stop = () => {
     if (over.signal.aborted) return;
     signal.removeEventListener("abort", stop);
     over.abort();
+    endTrack();
     input.dispose();
-    URL.revokeObjectURL(link);
   };
-  // The user can switch sources before the first range or sourceopen arrives.
   signal.addEventListener("abort", stop, { once: true });
   try {
-    const { type, tracks } = await playable(input, Source);
-    const length = await input.computeDuration([tracks.picture]);
-    // Safari hands a page the video's memory only when AirPlay is off.
-    signal.throwIfAborted();
-    video.disableRemotePlayback = true;
-    video.src = link;
-    await Promise.race([happened(media, "sourceopen"), happened(signal, "abort")]);
-    signal.throwIfAborted();
-    media.duration = length;
-    const shelf = new Shelf(video, media.addSourceBuffer(type));
-    void keepUp({ video, media, shelf, tracks, start, signal: over.signal }).catch(() => {
-      if (!over.signal.aborted) onTrouble();
+    const { type, picture, choices } = await playable(input, Source);
+    const length = await input.computeDuration([picture]);
+    let current = 0;
+    // A remux contains a single audio stream. Open a fresh buffer at the
+    // current playhead, retaining the file reader and its range cache.
+    const attach = async (index: number, from: number) => {
+      over.signal.throwIfAborted();
+      endTrack();
+      const run = new AbortController();
+      const media = new Source();
+      const link = URL.createObjectURL(media);
+      endTrack = () => {
+        run.abort();
+        URL.revokeObjectURL(link);
+      };
+      const choice = choices[index];
+      video.disableRemotePlayback = true;
+      video.src = link;
+      await Promise.race([happened(media, "sourceopen"), happened(run.signal, "abort")]);
+      run.signal.throwIfAborted();
+      media.duration = length;
+      const shelf = new Shelf(video, media.addSourceBuffer(choice?.type ?? type));
+      const tracks = { picture, sound: choice?.sound ?? null };
+      void keepUp({ video, media, shelf, tracks, start: from, signal: run.signal }).catch(() => {
+        if (!run.signal.aborted) onTrouble();
+      });
+      if (from > 0) video.currentTime = from;
+      current = index;
+    };
+    await attach(0, start);
+    register({
+      tracks: choices,
+      get selected() {
+        return current;
+      },
+      async choose(index) {
+        if (over.signal.aborted || !choices[index]) return false;
+        if (index === current) return true;
+        const resume = !video.paused;
+        const rate = video.playbackRate;
+        try {
+          await attach(index, video.currentTime);
+          video.playbackRate = rate;
+          if (resume) await video.play().catch(() => {});
+          return true;
+        } catch {
+          if (!over.signal.aborted) onTrouble();
+          return false;
+        }
+      },
     });
-    if (start > 0) video.currentTime = start;
     return stop;
   } catch (error) {
     stop();

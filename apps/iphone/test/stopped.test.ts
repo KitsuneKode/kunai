@@ -32,6 +32,26 @@ test("a script that iOS stopped ends every question instead of leaving them wait
   await expect(ask({ fetch: site })).rejects.toThrow("stopped");
 });
 
+test("a suspended WebView gets a fresh response window on return", async () => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const view = { hidden: true };
+  Object.defineProperty(globalThis, "document", { value: view, configurable: true });
+  try {
+    scriptThatStops();
+    const pending = Promise.allSettled([ask({ fetch: site })]);
+    for (let i = 0; i < 60; i++) second();
+    expect(scriptStopped().aborted).toBe(false);
+    view.hidden = false;
+    for (let i = 0; i < 7; i++) second();
+    expect(scriptStopped().aborted).toBe(false);
+    second();
+    expect((await pending)[0]?.status).toBe("rejected");
+  } finally {
+    if (old) Object.defineProperty(globalThis, "document", old);
+    else Reflect.deleteProperty(globalThis, "document");
+  }
+});
+
 test("a slow site is not a stopped script", () => {
   phoneScript(() => ({ never: true }));
   ask({ fetch: site }).catch(() => {});

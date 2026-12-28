@@ -14,8 +14,8 @@ import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
 import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
 
 import { ask, scriptSide, scriptStopped, toBase64 } from "./bridge";
-import { written } from "./disk";
-import { settleAll } from "./stand-ins/sqlite";
+import { written, librarySaved, retryWrites } from "./disk";
+import { settleAll, settleLibrary } from "./stand-ins/sqlite";
 
 const PHONE = "phone";
 
@@ -30,14 +30,16 @@ const OPENS_ALONE = [
   "kaizoku-films",
   "cineruv",
   "rivestream",
-  "hianime",
   "kaizoku",
+  "hianime",
+  "koianime",
   "anizone",
   "anilight",
   "kickassanime",
 ];
 
-const STOPPED = "iOS stopped Kunai in the background. Close Kunai and open it again.";
+const STOPPED =
+  "Scriptable isn’t responding. Return to Scriptable and try again. If it stays offline, reopen Kunai.";
 
 /** Leaves the first thing to go on with where the widget finds it. */
 async function tellWidget(library: PhoneLibrary): Promise<void> {
@@ -84,9 +86,15 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     },
   });
 
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) settleLibrary();
+    else retryWrites();
+  });
+  window.addEventListener("pagehide", settleLibrary);
   // The page is about to go: stop what plays, then write everything down.
   scriptSide.close = () => {
     playback.close();
+    retryWrites();
     settleAll();
     void Promise.allSettled([tellWidget(library), written()]).then(() => ask({ closed: true }));
   };
@@ -96,15 +104,29 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     const signal = AbortSignal.any([request.signal, stopped]);
     try {
       const { pathname } = new URL(request.url);
+      if (request.method === "GET" && pathname === "/api/local-home")
+        return Response.json(library.localHome());
+      if (request.method === "GET" && pathname === "/api/shelf")
+        return Response.json({ saved: library.localSaved(), watched: library.watchedCards() });
       if (pathname.startsWith("/g/")) return await playback.media(request);
       const body = await bodyOf(request);
       if (!body) return refuse("The page sent something Kunai could not read.", 400);
       const answer = await answers(request, body, PHONE, signal);
+      if (answer.ok && request.method === "POST") {
+        if (pathname === "/api/save" || pathname === "/api/watched" || pathname === "/api/forget") {
+          settleLibrary();
+          retryWrites();
+          if (!(await librarySaved()))
+            return refuse("Couldn’t save to Scriptable. Keep Kunai open and try again.", 503);
+        } else if (pathname === "/api/progress" && (body.state !== "playing" || document.hidden)) {
+          settleLibrary();
+        }
+      }
       // The home screen answers with what it has, and says so when the rest failed.
       const lacks =
         !answer.ok || (pathname === "/api/home" && (await answer.clone().json()).failed === true);
       if (stopped.aborted && lacks) return refuse(STOPPED, 503);
-      if (pathname === "/api/home") void tellWidget(library);
+      if (pathname === "/api/home") void tellWidget(library).catch(() => {});
       return answer;
     } catch (error) {
       if (request.signal.aborted) return refuse("Stopped.", 499);
