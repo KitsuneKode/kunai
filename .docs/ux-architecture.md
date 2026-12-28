@@ -358,12 +358,14 @@ implementation:
 ### Catalog filters
 
 The films and series lane includes both kinds, including when someone types `mode:series`.
-With no explicit order, discovery alternates films and series. An explicit order ranks them
-together. Best rated starts at 1,000 votes for films and 300 for series. Narrower searches
-and a rating cutoff without rating order use lower thresholds.
+Discovery alternates films and series by default and for Most popular first. Best rated
+and Newest first rank them together. Best rated starts at 3,000 votes for films and 1,500
+for series. Narrower searches and a rating cutoff without rating order use lower thresholds.
 
 TMDB discovery can match a different runtime from the one shown on a film's page.
-Length searches check a page's first twelve detail records at once and omit unverified runtimes.
+Length searches check library filters first, then read up to twelve film details at once.
+They stop at twelve verified films, the end of the catalog or four pages. Failed runtime
+lookups leave a warning alongside verified results. If all fail, the search reports an error.
 With title text, TMDB returns genre IDs and original language but no runtime, so the results
 line marks length as ignored.
 
@@ -376,6 +378,15 @@ Search records applied and unsupported filters by `FilterStateKey`. Browse uses 
 words as the panel, marks ignored or partly ignored keys, and trusts earlier decisions even
 when a preview lacks a year or rating. Library filters use local facts before a numbered pick.
 YouTube needs search text to use a content type.
+
+Browse shares cancellation between Popular and submitted searches. Removing a filter
+while a search is loading starts a fresh search for the remaining words and filters.
+Clearing the last one cancels the pending request. A late answer cannot replace the
+current session results or enter search history.
+
+Startup and Enter store the full query including filter tokens. Offline, only the title
+words are matched against downloads and history. A completed search with no matches
+keeps its recovery actions when browse remounts.
 
 ### Search type-ahead suggestion band
 

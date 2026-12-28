@@ -4,11 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { openBrowseShell } from "@/app-shell/open-browse-shell";
+import { clearDiscoveryListCache } from "@/app/discover/discovery-lists";
 import { SearchPhase } from "@/app/search/SearchPhase";
 import type { Container } from "@/container";
 import { SessionStateManagerImpl } from "@/domain/session/SessionStateManager";
 import type { SearchResult } from "@/domain/types";
 import type { Logger } from "@/infra/logger/Logger";
+import { clearTmdbSessionCache } from "@/services/catalog/tmdb-proxy";
 import { Connectivity } from "@/services/network/Connectivity";
 import { flushSearchHistory, getSearchHistory } from "@/services/persistence/search-history";
 import type { searchTitles } from "@/services/search/SearchRoutingService";
@@ -63,7 +65,11 @@ function session(offline = false) {
       getRaw: () => ({}),
     },
     searchRegistry: { getDefault: () => ({ metadata: { id: "tmdb" } }) },
-    providerRegistry: { get: () => provider, getDefaultForMode: () => provider },
+    providerRegistry: {
+      get: () => provider,
+      getAll: () => [provider],
+      getDefaultForMode: () => provider,
+    },
     queueService: { getUnplayed: () => [], getAll: () => [] },
     releaseProgressCache: {
       summarizeActive: () => ({ episodeCount: 0, titleCount: 0 }),
@@ -262,4 +268,35 @@ test("a numbered offline pick uses filtered downloads without an identity reques
   expect(result).toMatchObject({ status: "success", value: { id: "series" } });
   expect(s.lookups).toEqual([]);
   expect(s.queries).toEqual([]);
+});
+
+test("Popular completing after a filtered search cannot overwrite its session rows", async () => {
+  const s = session();
+  const request = new AbortController();
+  const hold = Promise.withResolvers<void>();
+  const original = globalThis.fetch;
+  clearDiscoveryListCache();
+  clearTmdbSessionCache();
+  globalThis.fetch = Object.assign(
+    async () => {
+      await hold.promise;
+      return Response.json({ results: [{ id: 123, title: "Popular film", media_type: "movie" }] });
+    },
+    { preconnect: original.preconnect },
+  );
+  try {
+    await s.run("", async (input) => {
+      const popular = input.onLoadDiscovery?.(request.signal).catch(() => undefined);
+      await input.onSearch("new type:series");
+      hold.resolve();
+      await popular;
+      return { type: "cancelled" };
+    });
+    expect(s.state().searchResults.map((r) => r.title)).toEqual(["new"]);
+  } finally {
+    hold.resolve();
+    globalThis.fetch = original;
+    clearDiscoveryListCache();
+    clearTmdbSessionCache();
+  }
 });

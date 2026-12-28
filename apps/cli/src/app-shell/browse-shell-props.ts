@@ -61,7 +61,7 @@ export type BrowseShellProps<T> = {
   placeholder: string;
   commands: readonly ResolvedAppCommand[];
   onSearch: (query: string, signal?: AbortSignal) => Promise<BrowseShellSearchResponse<T>>;
-  onLoadDiscovery?: () => Promise<BrowseShellSearchResponse<T>>;
+  onLoadDiscovery?: (signal: AbortSignal) => Promise<BrowseShellSearchResponse<T>>;
   onLoadRecommendations?: (isCurrent: () => boolean) => Promise<BrowseShellSearchResponse<T>>;
   settings?: KitsuneConfig;
   /** May answer with what to say instead of "Added". */

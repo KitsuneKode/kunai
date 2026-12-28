@@ -793,7 +793,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           },
           ...browseLists({
             container,
-            signal: context.signal,
+            requests,
             toOption: (result, display) => mapBrowseResultOption(container, display, result),
           }),
         });
