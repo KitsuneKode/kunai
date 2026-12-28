@@ -1345,8 +1345,8 @@ describe("AllManga provider evidence fixtures", () => {
   test("baseline extraction aborts a slow optional adapter after its wait budget", async () => {
     using fetchMock = await mockAllMangaFetch({
       subSourceFixture: "fast-and-slow-baseline",
-      fastBaselineDelayMs: 10,
-      slowBaselineDelayMs: 400,
+      fastBaselineDelayMs: 0,
+      slowBaselineDelayMs: 5_000,
     });
 
     const links = await resolveEpisodeSources({
@@ -1358,7 +1358,7 @@ describe("AllManga provider evidence fixtures", () => {
       epStr: "1",
       mode: "sub",
       sourceLane: "baseline",
-      adapterWaitBudgetMs: 20,
+      adapterWaitBudgetMs: 200,
       signal: new AbortController().signal,
     } as Parameters<typeof resolveEpisodeSources>[0]);
 

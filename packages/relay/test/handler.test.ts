@@ -1108,12 +1108,12 @@ test("handleRpcRequest applies one deadline to the complete redirect chain", asy
       providerId: "allanime",
       registry: providerRegistry,
       authorization: localLoopbackAuthorization,
-      timeoutMs: 60,
+      timeoutMs: 300,
       async transport(_url, init) {
         attempts++;
         if (attempts === 1) {
           // sleep-allow: transport delay has to overlap the handler's real redirect deadline
-          await Bun.sleep(40);
+          await Bun.sleep(200);
           return new Response(null, {
             status: 302,
             headers: { location: "https://api.allanime.day/next" },
@@ -1122,7 +1122,7 @@ test("handleRpcRequest applies one deadline to the complete redirect chain", asy
 
         return new Promise((_resolve, reject) => {
           // sleep-allow: transport delay has to overlap the handler's real redirect deadline
-          const timer = setTimeout(() => _resolve(Response.json({ ok: true })), 40);
+          const timer = setTimeout(() => _resolve(Response.json({ ok: true })), 200);
           init?.signal?.addEventListener(
             "abort",
             () => {

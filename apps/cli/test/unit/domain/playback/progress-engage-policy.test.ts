@@ -1,18 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  ENGAGE_SECONDS,
-  PERSIST_RESUME_SECONDS,
   evaluateProgressEngage,
   isDidNotStartProgress,
 } from "@/domain/playback/progress-engage-policy";
 
 describe("ProgressEngagePolicy", () => {
-  test("exports locked dual-gate constants", () => {
-    expect(PERSIST_RESUME_SECONDS).toBe(10);
-    expect(ENGAGE_SECONDS).toBe(30);
-  });
-
   test("persist gate requires trusted > 10s", () => {
     expect(
       evaluateProgressEngage({ trustedProgressSeconds: 10, durationSeconds: 600 }).canPersistResume,

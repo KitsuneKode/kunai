@@ -7,7 +7,7 @@ lastReviewed: "2026-11-24"
 Status: Active  
 Last updated: 2026-05-04
 
-This plan sits alongside [kunai-beta-v1-scope-and-contracts.md](kunai-beta-v1-scope-and-contracts.md) (what we are building) and [beta-readiness.md](../.archive/plans/beta-readiness.md) (checklist). It answers **how we sequence work** across performance, reliability, and experience, **when** plans are refreshed, and **CLI modes** for power users.
+This plan sits alongside [kunai-beta-v1-scope-and-contracts.md](../../.plans/kunai-beta-v1-scope-and-contracts.md) (what we are building) and [beta-readiness.md](./beta-readiness.md) (checklist). It answers **how we sequence work** across performance, reliability, and experience, **when** plans are refreshed, and **CLI modes** for power users.
 
 ---
 
@@ -65,7 +65,7 @@ Beyond your beta pillars, these pay rent on maintainability:
 | `--jump <n>`                        |              | Pick *n*th search result non-interactively (pairs with `-S`).                                                           |
 | `--no-shell` / `--headless-resolve` |              | Future: resolve + mpv only (advanced); not required for first slice.                                                    |
 
-**Implementation seam:** extend `parseArgs` in `apps/cli/src/main.ts`, thread a `cliPresentation: "default" | "minimal" | "quick"` into `SessionController` / state init, and document in [.docs/quickstart.md](../.docs/quickstart.md).
+**Implementation seam:** extend `parseArgs` in `apps/cli/src/main.ts`, thread a `cliPresentation: "default" | "minimal" | "quick"` into `SessionController` / state init, and document in [.docs/quickstart.md](../../.docs/quickstart.md).
 
 **Deliverable:** one PR that adds flags + help text + no-op or minimal wiring; second PR that implements minimal layout toggles in the shell.
 
@@ -97,10 +97,10 @@ prefetch falls back to the final 30 seconds so provider work remains bounded and
 
 ## Related
 
-- [kunai-beta-v1-scope-and-contracts.md](kunai-beta-v1-scope-and-contracts.md)
-- [beta-readiness.md](../.archive/plans/beta-readiness.md)
-- [roadmap.md](roadmap.md)
-- [.docs/diagnostics-guide.md](../.docs/diagnostics-guide.md)
+- [kunai-beta-v1-scope-and-contracts.md](../../.plans/kunai-beta-v1-scope-and-contracts.md)
+- [beta-readiness.md](./beta-readiness.md)
+- [roadmap.md](../../.plans/roadmap.md)
+- [.docs/diagnostics-guide.md](../../.docs/diagnostics-guide.md)
 
 ---
 

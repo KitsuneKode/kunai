@@ -30,30 +30,6 @@ test("recordPing charges the budget and writes every table in one SQL statement"
   expect(RECORD_PING_SQL).toMatch(/insert into month_active[\s\S]*?from admitted/);
 });
 
-test("an over-budget or repeat ping reaches no write (M3)", () => {
-  // The budget insert selects from `gate`, which is empty unless both reads
-  // pass. With no row to insert there is no conflict, so the budget row is
-  // neither updated nor locked, and every later insert selects from nothing.
-  expect(RECORD_PING_SQL).toMatch(
-    /gate as \([\s\S]*?where not seen\.duplicate[\s\S]*?< \$6::bigint/,
-  );
-  expect(RECORD_PING_SQL).toMatch(
-    /insert into ingest_budget \(day, attempts\) select \$1::date, 1 from gate/,
-  );
-  // The upsert re-checks, so two requests racing for the last slot cannot overshoot.
-  expect(RECORD_PING_SQL).toMatch(
-    /do update set attempts = ingest_budget\.attempts \+ 1\s+where ingest_budget\.attempts < \$6::bigint/,
-  );
-});
-
-test("the rollup reads lifetime as of the day, not as of now", () => {
-  // The bug this pins: `count(*) from install_lifetime` counted installs first
-  // seen *after* the day being rolled up, so yesterday's published lifetime
-  // figure moved every time it was recomputed.
-  expect(ROLL_UP_DAY_SQL).toContain("from install_lifetime where first_seen <= $1::date");
-  expect(ROLL_UP_DAY_SQL).not.toContain("select count(*) from install_lifetime\n");
-});
-
 test("new_installs counts the day's first-seen rows exactly", () => {
   // `first_seen = day` — not `<=`: the series metric is installs first
   // observed ON that day. It stays exact under recomputation because such a

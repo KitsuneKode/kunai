@@ -11,13 +11,13 @@ lastReviewed: "2026-11-27"
 - **Status:** IN PROGRESS. The pre-release code fixes merged on 2026-11-26
   (#843 hardening, #844 `--player auto` falls back to VLC, #845 this README
   pass), so launch step 1 is done. The tag-time checklist is "v0.4.0 release
-  gates" in the [roadmap](./roadmap.md). Retention item 1 is in progress.
+  gates" in the [roadmap](../../.plans/roadmap.md). Retention item 1 is in progress.
 - **Inputs:** three independent reviews on 2026-11-27: Gemini 4 Neon
   (engineering), GPT-6.2 Sol and Grok 4.7 (growth and retention). Every item
   below was checked against the code before being listed. Findings the
   reviewers got wrong are noted at the end.
 - **Owns:** the launch sequence and the retention work. Provider health and
-  defaults stay in the [road to 9.5](./2026-11-24-road-to-9-5.md).
+  defaults stay in the [road to 9.5](../../.plans/2026-11-24-road-to-9-5.md).
 
 ## What all three agree on
 

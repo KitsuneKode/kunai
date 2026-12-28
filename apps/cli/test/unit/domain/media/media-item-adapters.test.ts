@@ -5,8 +5,6 @@ import {
   mediaItemFromSearchResult,
   titleInfoFromMediaItemIdentity,
 } from "@/domain/media/media-item-adapters";
-import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
-import type { MediaKind } from "@kunai/types";
 
 test("history entries convert to media identity without provider URLs", () => {
   const item = mediaItemFromHistoryEntry("tmdb:1", {
@@ -88,12 +86,4 @@ test.each([
       title: "Example",
     }).type,
   ).toBe(expected);
-});
-
-test("MediaItemIdentity accepts every shared MediaKind", () => {
-  const kinds: MediaKind[] = ["movie", "series", "anime", "video"];
-  for (const mediaKind of kinds) {
-    const item: MediaItemIdentity = { mediaKind, titleId: "t1", title: "Example" };
-    expect(item.mediaKind).toBe(mediaKind);
-  }
 });

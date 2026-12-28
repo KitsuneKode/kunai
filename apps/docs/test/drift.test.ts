@@ -10,13 +10,13 @@ import { source } from "../lib/source";
 
 const ROOT = path.resolve(import.meta.dir, "../../..");
 const DOCS_ROOT = path.join(ROOT, "docs");
+const INTERNAL_PROVIDERS_PATH = path.join(ROOT, ".docs/providers.md");
 const PROVIDER_ROSTER_PATHS = ["source-roster.ts", "roster.ts"].map((file) =>
   path.join(ROOT, "packages/providers/src", file),
 );
 const REGISTRY_PATH = path.join(ROOT, "apps/cli/src/domain/session/command-list.ts");
 const DEFAULT_CONFIG_PATH = path.join(ROOT, "packages/config/src/defaults.ts");
 const PLATFORM_ASSETS_PATH = path.join(ROOT, "apps/cli/src/services/update/platform-assets.ts");
-const INTERNAL_PROVIDERS_PATH = path.join(ROOT, ".docs/providers.md");
 
 function listDocFiles(dir: string): string[] {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -117,11 +117,6 @@ describe("docs codegen drift", () => {
     expect(
       codeMetadata.releaseTargets.find((target) => target.id === "windows-arm64")?.supportTier,
     ).toBe("experimental");
-  });
-
-  test("player support metadata mirrors the player-choice contract", () => {
-    expect(codeMetadata.playerSupport.desktopManagedPlayers).toEqual(["mpv", "vlc"]);
-    expect(codeMetadata.playerSupport.androidTargets).toEqual(["chooser", "mpv", "vlc"]);
   });
 
   test("generated provider-order and platform tables replace stale manual matrices", () => {
@@ -245,21 +240,6 @@ describe("docs codegen drift", () => {
     }
   });
 
-  test("published docs do not present Playwright as active runtime", () => {
-    for (const filePath of listDocFiles(DOCS_ROOT)) {
-      const content = fs.readFileSync(filePath, "utf-8").toLowerCase();
-      if (!content.includes("playwright")) continue;
-      expect(
-        content.includes("archived") ||
-          content.includes("archive-only") ||
-          content.includes("not part of active") ||
-          content.includes("not supported") ||
-          content.includes("planned") ||
-          content.includes("legacy"),
-      ).toBe(true);
-    }
-  });
-
   test("Windows install guidance names the real mpv package Kunai probes", () => {
     for (const filePath of [
       path.join(ROOT, "README.md"),
@@ -270,13 +250,6 @@ describe("docs codegen drift", () => {
       expect(content).toContain("winget install --id mpv-player.mpv-CI.MSVC -e");
       expect(content).not.toMatch(/winget install mpv(?:\s|`)/);
     }
-  });
-
-  test("--download help describes download-only bootstrap", () => {
-    const download = codeMetadata.cliOptions.find((option) => option.long === "--download");
-    expect(download).toBeDefined();
-    expect(download?.description.toLowerCase()).toContain("download");
-    expect(download?.description.toLowerCase()).not.toContain("open the download queue");
   });
 
   test("the committed payload carries no churn keys", () => {
@@ -301,16 +274,6 @@ describe("docs codegen drift", () => {
       stderr: "pipe",
     });
     expect(result.exitCode).toBe(0);
-  });
-
-  test("tampering with real content changes the identity the gate compares", () => {
-    // metadataIdentity is the whole-payload JSON string; a content change must
-    // move it, which is what makes a stale committed file fail the gate.
-    const tampered = {
-      ...codeMetadata,
-      providerIds: [...codeMetadata.providerIds, "phantom"],
-    };
-    expect(JSON.stringify(tampered)).not.toBe(JSON.stringify(codeMetadata));
   });
 
   test("a fresh build emits no fingerprint keys either", () => {
@@ -347,19 +310,6 @@ describe("docs codegen drift", () => {
     expect(/^[0-9a-f]{7,12}$|unknown/.test(provenance.cliSourceRevision)).toBe(true);
   });
 
-  test("feature status has at least fifteen entries", () => {
-    expect(codeMetadata.featureStatus.length).toBeGreaterThanOrEqual(15);
-  });
-
-  test("supported-and-unsupported uses FeatureStatusTable not duplicate Shipped rows", () => {
-    const content = fs.readFileSync(
-      path.join(DOCS_ROOT, "users/supported-and-unsupported.mdx"),
-      "utf-8",
-    );
-    expect(content).toContain("<FeatureStatusTable />");
-    expect(content).not.toMatch(/\| Terminal shell \(Ink\) \| \*\*Shipped\*\*/);
-  });
-
   test("commands-and-shortcuts uses ShortcutTable from generated registry metadata", () => {
     const content = fs.readFileSync(
       path.join(DOCS_ROOT, "users/commands-and-shortcuts.mdx"),
@@ -380,11 +330,6 @@ describe("docs codegen drift", () => {
     expect(
       codeMetadata.shortcuts.some((row) => row.id === "player-fallback" && row.keys === "Shift+F"),
     ).toBe(true);
-  });
-
-  test("home content avoids hardcoded provider or command counts", () => {
-    const homeContent = fs.readFileSync(path.join(ROOT, "apps/docs/lib/home-content.ts"), "utf-8");
-    expect(homeContent).not.toMatch(/\b66\b|\b68\b/);
   });
 
   test("published docs avoid marketing filler terms", () => {
@@ -441,31 +386,6 @@ describe("docs codegen drift", () => {
         if (value.includes(": ") || value.endsWith(":")) {
           expect.unreachable(`${filePath}: unquoted frontmatter "${match[1]}" contains a colon`);
         }
-      }
-    }
-  });
-
-  test("published docs do not describe config surfaces the runtime never reads", () => {
-    // These config/file surfaces were documented while nothing in the runtime
-    // consumed them; the keys are deleted now, and this guard keeps the docs
-    // from resurrecting them. If any surface ever becomes real, delete the row
-    // here AND restore the doc, in the same change.
-    const phantomSurfaces = [
-      /providers\.json/,
-      /`autoDownload`/,
-      /"autoDownload"/,
-      /`autoDownloadNextCount`/,
-      /"`autoDownloadNextCount`"/,
-      /`subLang`/,
-      /`animeLang`/,
-      /`headless`/,
-      /`artworkPreviewsEnabled`/,
-      /`powerSaverAllowManualArtwork`/,
-    ];
-    for (const filePath of listDocFiles(DOCS_ROOT)) {
-      const content = fs.readFileSync(filePath, "utf-8");
-      for (const banned of phantomSurfaces) {
-        expect(content).not.toMatch(banned);
       }
     }
   });

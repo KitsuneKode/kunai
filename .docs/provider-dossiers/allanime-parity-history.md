@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-08-26"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # AllAnime parity history
@@ -145,7 +145,7 @@ Note: ani-cli v5 (2026-08-01) left AllAnime/mkissa for **anidb.app** and deleted
 entirely, so **there is no upstream parity reference left** for this provider — the "compare against
 ani-cli" step above applies to AniDB only. For mkissa crypto the live JS chunk is the sole source of
 truth. Kunai keeps AllManga as a registered secondary anime source with `anidb` as the
-default anime provider. See [.docs/research/anidb-provider-dossier.md](../research/anidb-provider-dossier.md).
+default anime provider. See [.archive/docs/research/anidb-provider-dossier.md](../../.archive/docs/research/anidb-provider-dossier.md).
 
 Parity tip: for AniDB compare against local ani-cli `master`. For mkissa crypto, the live JS chunk is the source of truth when ani-cli no longer tracks it. The API rate-limits bursts (~3s), so stale-material recovery re-bootstraps keys instead of retry-storming.
 

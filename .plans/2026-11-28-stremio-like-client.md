@@ -28,9 +28,9 @@ lastReviewed: "2026-11-27"
   quality bar),
   [2026-11-24-players-vlc-iina-and-mobile-order.md](./2026-11-24-players-vlc-iina-and-mobile-order.md)
   (player backends and mobile sequencing),
-  [2026-11-25-security-and-improvement-review.md](./2026-11-25-security-and-improvement-review.md)
+  [2026-11-25-security-and-improvement-review.md](../.archive/plans/2026-11-25-security-and-improvement-review.md)
   (M2 addon connection split and L1 mpv argv), and
-  [2026-11-27-launch-and-retention.md](./2026-11-27-launch-and-retention.md)
+  [2026-11-27-launch-and-retention.md](../.archive/plans/2026-11-27-launch-and-retention.md)
   (v0.4.0 launch sequence and retention wins).
 
 ## What "Stremio-like" means for Kunai
@@ -157,7 +157,7 @@ Every capability below is verified in the current `main` tree:
    serve, so verified and confined playback holds for every addon stream. This
    simultaneously resolves
    security finding M2 in
-   [2026-11-25-security-and-improvement-review.md](./2026-11-25-security-and-improvement-review.md)
+   [2026-11-25-security-and-improvement-review.md](../.archive/plans/2026-11-25-security-and-improvement-review.md)
    and removes the largest real-world Stremio addon compatibility barrier (most
    direct-HTTP Stremio addons serve HLS).
 2. **Move Stremio addon URLs into the OS credential vault.**

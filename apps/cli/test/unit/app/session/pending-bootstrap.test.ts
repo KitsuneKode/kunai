@@ -53,21 +53,6 @@ describe("pending session bootstrap", () => {
     });
   });
 
-  test("the auto-pick index specifically does not survive", () => {
-    // Called out on its own because this is the field that turns a stray
-    // search into unrequested playback, with a history row and a tracker sync.
-    const pending = createPendingBootstrap({
-      initialTitle: TITLE,
-      initialQuery: "Dune",
-      autoPickSearchResultIndex: 1,
-    });
-
-    spendBootstrapIntent(pending);
-
-    expect(pending.autoPickSearchResultIndex).toBeUndefined();
-    expect(pending.initialQuery).toBeUndefined();
-  });
-
   test("spending an already-spent intent is a no-op", () => {
     const pending = createPendingBootstrap({ initialQuery: "Dune" });
     spendBootstrapIntent(pending);

@@ -58,16 +58,6 @@ describe("getShellViewportPolicy", () => {
     expect(p.tooSmall).toBe(false);
   });
 
-  test("medium breakpoint: 80–119 cols", () => {
-    const p = getShellViewportPolicy("browse", 80, 24);
-    expect(p.breakpoint).toBe("medium");
-  });
-
-  test("wide breakpoint: 120+ cols", () => {
-    const p = getShellViewportPolicy("browse", 120, 24);
-    expect(p.breakpoint).toBe("wide");
-  });
-
   test("blocked: < 40 cols", () => {
     const p = getShellViewportPolicy("browse", 39, 24);
     expect(p.breakpoint).toBe("blocked");

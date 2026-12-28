@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-07-29"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Kunai — Provider Intake Playbook
@@ -19,11 +19,8 @@ This is the repo's default workflow for provider work:
 
 Do not skip straight to scraper code unless the change is truly tiny and low-risk.
 
-For concrete starting shapes and copyable patterns, also use:
-
-- [.docs/provider-examples.md](./provider-examples.md)
-- [.docs/templates/provider-playwright-pattern.md](./templates/provider-playwright-pattern.md)
-- [.docs/templates/provider-api-pattern.md](./templates/provider-api-pattern.md)
+For the code shape, start from `packages/providers/src/_template.ts` and the
+current pattern in [providers.md](./providers.md#adding-a-new-provider-current-pattern).
 
 ## Dossier First
 
@@ -85,10 +82,7 @@ Before implementation, the research phase should deliver:
 
 After the dossier exists, the implementation handoff should state:
 
-- which provider type is appropriate:
-  - `PlaywrightProvider`
-  - `ApiProvider`
-  - hybrid API + embed scrape
+- which live provider module it most resembles (every provider is a `CoreProviderModule`; none uses a browser)
 - what the runtime should extract:
   - one winning stream only
   - stream inventory
@@ -115,6 +109,14 @@ For each provider, gather as many of these as are relevant:
 - referer/header/cookie needs
 - anti-bot challenges or timing quirks
 - all candidate mirrors exposed by the site
+
+## Mirrors And Subtitles
+
+- List every candidate source before you pick a winner, with its host, quality,
+  audio language and subtitles. Ranking belongs to the resolve layer, so do not
+  drop candidates early.
+- Record subtitle URLs and formats, whether they arrive with the player or
+  later, and whether they differ by mirror or audio.
 
 ## Known vs Unknown Discipline
 

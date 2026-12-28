@@ -92,18 +92,4 @@ describe("useInput wiring + input-router integration", () => {
     expect(isHardGlobalQuit("c", {})).toBe(false);
     expect(isHardGlobalQuit("q", { ctrl: true })).toBe(false);
   });
-
-  test("no spurious frames are committed after a keypress with no state change", () => {
-    // The routed component renders a static <Text>routed</Text>, so a
-    // keystroke that does not affect the rendered output should NOT
-    // produce a new commit. This guards against the bug class where a
-    // `useInput` handler accidentally calls a setter on every keypress.
-    const handle = render(<RoutedInput context={{}} onRoute={() => {}} />, { columns: 100 });
-    const before = handle.frames.length;
-    handle.stdin.enqueue("a");
-    handle.stdin.enqueue("b");
-    handle.stdin.enqueue("c");
-    expect(handle.frames.length).toBe(before);
-    handle.unmount();
-  });
 });

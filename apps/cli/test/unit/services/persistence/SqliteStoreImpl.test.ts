@@ -4,14 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { StreamInfo } from "@/domain/types";
-import { DEFAULT_CACHE_TTL } from "@/services/persistence/CacheStore";
 import { SqliteCacheStoreImpl } from "@/services/persistence/SqliteCacheStoreImpl";
-import {
-  getDefaultTtlMs,
-  openKunaiDatabase,
-  runMigrations,
-  StreamCacheRepository,
-} from "@kunai/storage";
+import { openKunaiDatabase, runMigrations, StreamCacheRepository } from "@kunai/storage";
 
 const tempDirs: string[] = [];
 
@@ -22,10 +16,6 @@ afterEach(() => {
 });
 
 describe("SqliteCacheStoreImpl", () => {
-  test("uses the shared stream-manifest TTL policy", () => {
-    expect(DEFAULT_CACHE_TTL).toBe(getDefaultTtlMs("stream-manifest"));
-  });
-
   test("round trips full StreamInfo metadata", async () => {
     const db = openTempDb("cache.sqlite");
     runMigrations(db, "cache");

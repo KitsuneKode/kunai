@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T17:30:05Z"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Provider Usage Matrix
@@ -84,7 +84,7 @@ capacity, not a clean fourth backend: some slots overlap HiAnime/KickAssAnime.
 ## Batch 2 verification — 2026-11-27
 
 These are targeted runs, not a repeat of the full capability audit. The
-[intake dossier](./2026-11-27-batch2-intake.md) records the raw frame hashes and
+[intake dossier](../../.archive/docs/provider-dossiers/2026-11-27-batch2-intake.md) records the raw frame hashes and
 the candidates that did not qualify.
 
 | Lane         | Provider          | Live proof                                                                                                                                                                | Measured inventory                                                                                                                                           | Media hosts                                                                                             |

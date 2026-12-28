@@ -347,13 +347,14 @@ test.skipIf(process.platform === "win32")(
     process.kill(process.pid, "SIGKILL");
   `,
       ],
-      10_000,
+      30_000,
     );
     expect(result.timedOut).toBe(false);
     expect(result.stdout).toContain("kunai-matrix-");
     expect(result.stdout).toEndWith("request.conf");
     expect(await Bun.file(result.stdout).exists()).toBe(false);
   },
+  40_000,
 );
 
 test("PNG capture only sets a YouTube format for a YouTube fixture", () => {

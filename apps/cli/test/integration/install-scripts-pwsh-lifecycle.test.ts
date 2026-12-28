@@ -846,6 +846,7 @@ describeWindows("install.ps1 native startup", () => {
   });
 });
 
+// `-SkipDeps`: without it these runs download yt-dlp from GitHub on Windows.
 describePwsh("install.ps1 package activeVersion", () => {
   test("fails on npm exit 17 without printing Done or writing a manifest", () => {
     const sandbox = createInstallerSandbox("install-ps1-npm-failure");
@@ -862,7 +863,10 @@ describePwsh("install.ps1 package activeVersion", () => {
       // npm/bun install account-wide and are refused under a dedicated
       // profile; these fixtures pin the account-wide layout.
       delete env.KUNAI_CONFIG_DIR;
-      const result = runInstallPs1(["-Method", "npm", "-Yes", "-Version", "4.5.6"], env);
+      const result = runInstallPs1(
+        ["-SkipDeps", "-Method", "npm", "-Yes", "-Version", "4.5.6"],
+        env,
+      );
 
       expect(result.status).not.toBe(0);
       expect(`${result.stderr}${result.stdout}`).toContain("exit code 17");
@@ -906,7 +910,7 @@ describePwsh("install.ps1 package activeVersion", () => {
       env.KUNAI_NPM_PREFIX = npmPrefix;
       delete env.KUNAI_CONFIG_DIR;
 
-      const result = runInstallPs1(["-Method", "npm", "-Yes"], env);
+      const result = runInstallPs1(["-SkipDeps", "-Method", "npm", "-Yes"], env);
       expect(result.status).toBe(0);
       const manifest = readInstallerManifest(join(sandbox.root, "appdata", "kunai"));
       expect(manifest.method).toBe("npm-global");
@@ -987,7 +991,10 @@ describePwsh("install.ps1 package activeVersion", () => {
         );
 
         delete env.KUNAI_CONFIG_DIR;
-        const result = runInstallPs1(["-Method", method, "-Yes", "-Version", "4.5.6"], env);
+        const result = runInstallPs1(
+          ["-SkipDeps", "-Method", method, "-Yes", "-Version", "4.5.6"],
+          env,
+        );
         expect(result.status).toBe(0);
         expect(readFileSync(argvLog, "utf8").trim()).toBe(`install -g @kitsunekode/kunai@4.5.6`);
         const manifest = readInstallerManifest(join(sandbox.root, "appdata", "kunai"));
@@ -1004,11 +1011,6 @@ describePwsh("install.ps1 package activeVersion", () => {
 });
 
 if (!pwshAvailable()) {
-  describe("install.ps1 (pwsh unavailable locally)", () => {
-    test("skips PowerShell installer coverage — CI Windows/Ubuntu pwsh job required", () => {
-      expect(pwshAvailable()).toBe(false);
-    });
-  });
 }
 
 /**

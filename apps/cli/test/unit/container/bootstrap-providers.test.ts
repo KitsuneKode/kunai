@@ -42,15 +42,6 @@ describe("production provider defaults", () => {
     expect(source).not.toContain("isVideasyFamilyProvider");
   });
 
-  test("retired adapters stay out of the live production roster", async () => {
-    const modules = await loadProductionProviderModules(
-      createProviderPrioritySnapshot(DEFAULT_CONFIG),
-    );
-    const ids = modules.map((module) => module.providerId);
-    expect(ids).not.toContain("anidb");
-    expect(ids).not.toContain("videasy");
-  });
-
   test("every configured lane default is a registered production module", async () => {
     const modules = await loadProductionProviderModules(
       createProviderPrioritySnapshot(DEFAULT_CONFIG),

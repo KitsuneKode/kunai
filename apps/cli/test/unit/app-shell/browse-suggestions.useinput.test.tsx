@@ -67,10 +67,10 @@ function localSuggestion(id: string, title: string): SearchSuggestion<SearchResu
 }
 
 async function nextMacrotask(): Promise<void> {
-  // A single event-loop yield flushes the debounce-0 catalog timer — this is a
-  // scheduling boundary, not a sleep: the callback is already queued.
+  // The debounce-0 catalog wait is a timer, and `setImmediate` alone can run
+  // before it is due. A timer queued after it cannot.
   await new Promise<void>((resolve) => {
-    setImmediate(resolve);
+    setTimeout(() => setImmediate(resolve), 0);
   });
 }
 

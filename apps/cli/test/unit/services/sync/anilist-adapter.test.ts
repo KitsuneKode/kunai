@@ -406,12 +406,6 @@ describe("AniListAdapter capabilities", () => {
       rating: false,
     });
   });
-
-  /** Nothing on this branch reads remote lists or writes ratings. */
-  test("claims neither pull nor rating", () => {
-    expect(adapter.capabilities.pullLists).toBe(false);
-    expect(adapter.capabilities.rating).toBe(false);
-  });
 });
 
 describe("AniListAdapter startup", () => {

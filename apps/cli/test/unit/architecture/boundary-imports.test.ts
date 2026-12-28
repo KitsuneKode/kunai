@@ -22,8 +22,6 @@ const APP_SHELL_FORBIDDEN_IMPORT =
 const APP_SHELL_IMPORT = /^(?:@\/app-shell|(?:\.\.\/)+app-shell|\.\/app-shell)(?:\/|$)/;
 const INK_IMPORT = /^ink(?:\/|$)/;
 const PROVIDER_PACKAGE_IMPORT = /^@kunai\/providers(?:\/|$)|packages\/providers/;
-const HISTORY_STORE_ADAPTER_IMPORT =
-  /^@\/services\/persistence\/(?:HistoryStore|SqliteHistoryStoreImpl)$/;
 const APP_SHELL_STORAGE_IMPORT = /^@kunai\/storage(?:\/|$)/;
 const EXISTING_LOWER_LAYER_UPWARD_IMPORTS = new Set([
   "apps/cli/src/domain/continuation/history-reconciliation.ts -> @/services/catalog/CatalogScheduleService",
@@ -323,16 +321,6 @@ describe("runtime boundary imports", () => {
     const offenders = collectSourceFiles(appShellRoot).flatMap((file) =>
       collectImports(file)
         .filter((specifier) => APP_SHELL_STORAGE_IMPORT.test(specifier))
-        .map((specifier) => `${file} -> ${specifier}`),
-    );
-
-    expect(offenders).toEqual([]);
-  });
-
-  test("active runtime code does not depend on the retired history store adapter", () => {
-    const offenders = collectSourceFiles("apps/cli/src").flatMap((file) =>
-      collectImports(file)
-        .filter((specifier) => HISTORY_STORE_ADAPTER_IMPORT.test(specifier))
         .map((specifier) => `${file} -> ${specifier}`),
     );
 

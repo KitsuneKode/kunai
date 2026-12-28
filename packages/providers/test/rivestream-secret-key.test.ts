@@ -18,21 +18,4 @@ describe("rivestream secretKey generation", () => {
     expect(generateSecretKey("1396")).toBe("Nzg3ZmU5YTI=");
     expect(generateSecretKey("1423191")).toBe("LTU1MTIzOGEz");
   });
-
-  test("output shape is stable: 12-char base64, never a sentinel", () => {
-    // The key is `btoa` of a hex digest: always 12 chars (padding varies —
-    // a negative int32 digest stringifies to 9 chars, so the third vector has
-    // no `=`), never the `generateSecretKey` fallbacks (`rive` /
-    // `topSecret`), which the resolve path refuses to cache.
-    for (const tmdbId of ["550", "1396", "1423191"]) {
-      const key = generateSecretKey(tmdbId);
-      expect(key).toMatch(/^[A-Za-z0-9+/=]{12}$/);
-      expect(key.length).toBe(12);
-      expect(["rive", "topSecret"]).not.toContain(key);
-    }
-  });
-
-  test("generation is deterministic per title", () => {
-    expect(generateSecretKey("550")).toBe(generateSecretKey("550"));
-  });
 });

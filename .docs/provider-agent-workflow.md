@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-07-29"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Kunai — Provider Agent Workflow
@@ -29,7 +29,6 @@ Primary references:
 
 - [.docs/provider-intake.md](./provider-intake.md)
 - [.docs/providers.md](./providers.md)
-- [.docs/provider-examples.md](./provider-examples.md)
 - [.plans/provider-hardening.md](../.plans/provider-hardening.md)
 - [.docs/templates/provider-research-dossier.md](./templates/provider-research-dossier.md)
 

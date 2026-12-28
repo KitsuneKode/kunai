@@ -45,11 +45,6 @@ describe("home page", () => {
     });
   });
 
-  test("says the demo is a demo", () => {
-    expect(text).toContain("nothing streams in this demo");
-    expect(text).toContain("made up");
-  });
-
   test("answers are in the served page and each links to more", () => {
     for (const item of homeQuestions) {
       expect(text).toContain(item.question.toLowerCase());

@@ -15,6 +15,7 @@ and is not walked by the doc verifiers. Its paths are expected to be stale.
 | Folder            | Was                 | Holds                                             |
 | ----------------- | ------------------- | ------------------------------------------------- |
 | `docs/`           | `.docs/archive/`    | Superseded agent subject docs                     |
+| `release/`        | `.release/`         | Candidate and qualification records for old tags   |
 | `plans/`          | `.plans/archive/`   | Landed and superseded roadmap plans               |
 | `numbered-plans/` | `plans/archive/`    | Completed external-audit plans                    |
 | `superpowers/`    | `docs/superpowers/` | The closed SDD wave — specs and plans             |

@@ -12,12 +12,4 @@ describe("MiniPosterTile", () => {
     });
     expect(frame).toContain("AT");
   });
-
-  test("renders without throwing when url is undefined and enabled is true", () => {
-    expect(() =>
-      captureFrame(<MiniPosterTile title="Demo Title" enabled cols={4} rows={2} />, {
-        columns: 80,
-      }),
-    ).not.toThrow();
-  });
 });

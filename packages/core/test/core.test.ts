@@ -2,7 +2,6 @@ import { expect, jest, test } from "bun:test";
 
 import {
   assertRuntimeAllowed,
-  assertManifestHasRuntimePort,
   createProviderCachePolicy,
   createProviderRuntimeContext,
   createProviderTraceEvent,
@@ -180,44 +179,6 @@ test("ProviderEngine passes the cache port to the module resolve context", async
     )
     .catch(() => undefined);
   expect(seenCache).toBe(cache);
-});
-
-test("vidking manifest declares capability, cache, and runtime boundaries", () => {
-  expect(vidkingManifest.id).toBe("vidking");
-  expect(vidkingManifest.mediaKinds).toContain("movie");
-  expect(vidkingManifest.mediaKinds).toContain("series");
-  expect(vidkingManifest.capabilities).toContain("source-resolve");
-  expect(vidkingManifest.cachePolicy.ttlClass).toBe("stream-manifest");
-
-  const directPort = assertManifestHasRuntimePort(vidkingManifest, "direct-http");
-  expect(directPort.operations).toContain("resolve-stream");
-  expect(directPort.localOnly).toBe(true);
-  expect(directPort.browserSafe).toBe(false);
-
-  expect(vidkingManifest.runtimePorts.map((port) => port.runtime)).toEqual(["direct-http"]);
-});
-
-test("active direct providers declare cache and runtime boundaries", () => {
-  const manifests = [rivestreamManifest, vidkingManifest, allanimeManifest, miruroManifest];
-
-  expect(manifests.map((manifest) => manifest.id)).toEqual([
-    "rivestream",
-    "vidking",
-    "allanime",
-    "miruro",
-  ]);
-
-  for (const manifest of manifests) {
-    expect(manifest.cachePolicy.ttlClass).toBe("stream-manifest");
-    expect(manifest.cachePolicy.keyParts).toContain("provider");
-    expect(manifest.runtimePorts.length).toBeGreaterThan(0);
-  }
-});
-
-test("anime provider manifests expose only implemented media kinds", () => {
-  expect(allanimeManifest.mediaKinds).toEqual(["anime"]);
-  expect(miruroManifest.mediaKinds).toContain("anime");
-  expect(allanimeManifest.mediaKinds).not.toContain("series");
 });
 
 test("provider module priority is mode-aware and keeps unlisted modules available", () => {

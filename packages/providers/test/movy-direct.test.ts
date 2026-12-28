@@ -356,20 +356,6 @@ describe("buildMovyCycleCandidates", () => {
     expect(candidates[0]?.serverId).toBe("berlin");
   });
 
-  test("removed upstream lanes stay out of the roster", () => {
-    // Upstream deleted the denver route (404 "Route GET:/denver/… not found"
-    // since 2026-10-13) — keeping it would burn every resolve's first cycle.
-    expect(MOVY_LANES).not.toContain("denver");
-    expect(MOVY_LANES).not.toContain("atlanta");
-    expect(MOVY_LANES).not.toContain("orlando");
-    expect(MOVY_LANES).not.toContain("tampa");
-    // Fast/4K ladder lanes lead ahead of Auto-only lanes.
-    const order = [...MOVY_LANES];
-    expect(order.indexOf("berlin")).toBeLessThan(order.indexOf("boise"));
-    expect(order.indexOf("miami")).toBeLessThan(order.indexOf("portland"));
-    expect(order.indexOf("berlin")).toBeLessThan(order.indexOf("portland"));
-  });
-
   test("preferred source outranks lane order", () => {
     const candidates = buildMovyCycleCandidates(MOVY_LANES, "source:movy:paris");
     const paris = candidates.find((c) => c.serverId === "paris");

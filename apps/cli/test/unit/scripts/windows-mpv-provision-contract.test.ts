@@ -25,14 +25,4 @@ describe("Windows mpv CI provisioning contract", () => {
     expect(script).toContain("Get-FileHash");
     expect(script.indexOf("Get-FileHash")).toBeLessThan(script.indexOf("Expand-Archive"));
   });
-
-  test("retries bounded downloads and makes the verified executable available", () => {
-    expect(script).toMatch(/\[ValidateRange\(1, 10\)\]\s*\[int\]\$MaxAttempts = 3/);
-    expect(script).toContain("Invoke-WebRequest");
-    expect(script).toContain("$env:GITHUB_PATH");
-    expect(script).toContain("Start-Process");
-    expect(script).toContain(".ExitCode");
-    expect(script).toContain('ArgumentList "--version"');
-    expect(script).not.toContain("$LASTEXITCODE");
-  });
 });

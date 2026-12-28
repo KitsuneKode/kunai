@@ -162,9 +162,9 @@ describe("activation lock", () => {
     await writeFile(path, "{not-json\n");
 
     const firstPromise = tryAcquireActivationLock(layout, "1.0.0", {
-      timeoutMs: 500,
+      timeoutMs: 2_000,
       pollMs: 5,
-      corruptGraceMs: 150,
+      corruptGraceMs: 800,
     });
     // Ordering gate: the first acquire should be mid-poll before the second
     // starts so the second's queue time lands inside its own deadline. There
@@ -180,9 +180,9 @@ describe("activation lock", () => {
     const elapsedMs = performance.now() - startedAt;
 
     expect(second.acquired).toBe(false);
-    // Deadline is 30ms; 200ms still proves bounded bail without flaking on
-    // scheduler jitter.
-    expect(elapsedMs).toBeLessThan(200);
+    // The first acquire holds the queue for 800ms, so any earlier answer came
+    // from the second one's own deadline.
+    expect(elapsedMs).toBeLessThan(700);
 
     const first = await firstPromise;
     if (first.acquired) await first.release();
@@ -667,7 +667,7 @@ describe("activation lock", () => {
           () => "settled",
         ),
         // sleep-allow: hang bound for an in-process acquisition; activation-lock has no clock seam to drive instead
-        Bun.sleep(150).then(() => "hung"),
+        Bun.sleep(5_000).then(() => "hung"),
       ]);
       await chmod(layout.locksDir, 0o700);
       if (outcome === "hung") {

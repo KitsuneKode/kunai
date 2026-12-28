@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 
-import { codeMetadata } from "../lib/code-metadata";
 import { docNavEntries } from "../lib/doc-navigation";
 import { navGroupForHref } from "../lib/doc-page-nav";
 import { source } from "../lib/source";
@@ -94,12 +93,6 @@ describe("docs SEO drift", () => {
     }
   });
 
-  test("llms.txt route includes version stamps", () => {
-    const routeFile = fs.readFileSync(path.join(DOCS_APP_ROOT, "app/llms.txt/route.ts"), "utf-8");
-    expect(routeFile).toContain("@doc-version");
-    expect(routeFile).toContain("@cli-source-revision");
-  });
-
   test("llms.txt page lines use title link description format", async () => {
     const { GET } = await import("../app/llms.txt/route");
     const response = await GET();
@@ -115,15 +108,6 @@ describe("docs SEO drift", () => {
     }
   });
 
-  test("troubleshooting page wires FAQ schema data", () => {
-    const pageFile = fs.readFileSync(
-      path.join(DOCS_APP_ROOT, "app/docs/[[...slug]]/page.tsx"),
-      "utf-8",
-    );
-    expect(pageFile).toContain("faqPageJsonLd");
-    expect(pageFile).toContain("troubleshootingFaqEntries");
-  });
-
   test("troubleshooting FAQ anchors exist in MDX", () => {
     const troubleshooting = readDocFile(
       source.getPages().find((page) => page.data.info.path === "users/troubleshooting.mdx")!,
@@ -131,16 +115,5 @@ describe("docs SEO drift", () => {
     for (const symptom of readYamlSymptoms()) {
       expect(troubleshooting.toLowerCase()).toContain(symptom.anchor.toLowerCase());
     }
-  });
-
-  test("glossary is registered in users meta.json", () => {
-    const meta = JSON.parse(
-      fs.readFileSync(path.resolve(DOCS_APP_ROOT, "../../docs/users/meta.json"), "utf-8"),
-    ) as { pages: string[] };
-    expect(meta.pages).toContain("glossary");
-  });
-
-  test("command count in metadata is at least 68", () => {
-    expect(codeMetadata.commandCount).toBeGreaterThanOrEqual(68);
   });
 });

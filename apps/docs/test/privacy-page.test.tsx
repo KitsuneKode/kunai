@@ -42,10 +42,6 @@ describe("PrivacyPage disclosures", () => {
     expect(html).toContain('href="/docs/users/supported-and-unsupported#disclaimer"');
   });
 
-  test("names the project as a fun open-source build", () => {
-    expect(html).toContain("open-source");
-  });
-
   test("carries the legal furniture a policy needs", () => {
     expect(html).toContain("Effective October 2, 2026");
     expect(html).toContain("GDPR");

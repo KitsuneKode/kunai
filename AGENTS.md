@@ -56,6 +56,8 @@ Wire it to code that reads it, and make it possible to turn off again. Cover eve
 
 Read first, only when it applies:
 
+- Adding or deleting a test: [.docs/testing-strategy.md](.docs/testing-strategy.md)
+- Checking a change in the real app: the `verify-kunai` skill
 - Moving code between layers: [.docs/runtime-boundary-map.md](.docs/runtime-boundary-map.md)
 - Analytics or the consent question: [.docs/analytics-privacy-contract.md](.docs/analytics-privacy-contract.md)
 - Filing or acting on an audit finding: [.docs/agents/audit-findings-bar.md](.docs/agents/audit-findings-bar.md)

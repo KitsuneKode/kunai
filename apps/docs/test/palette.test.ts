@@ -87,10 +87,6 @@ describe("contrast in the light and the dark look", () => {
 });
 
 describe("type scale", () => {
-  test("the smallest step is 13px", () => {
-    expect(tokensCss).toContain("--kunai-text-caption: 0.8125rem");
-  });
-
   test("weights come from the four-name scale", () => {
     const css = fs
       .readdirSync(STYLES)

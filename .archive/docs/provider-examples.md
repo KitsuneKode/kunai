@@ -13,9 +13,9 @@ This file exists to reduce improvisation. It does not replace the provider dossi
 
 Start here alongside:
 
-- [.docs/provider-intake.md](./provider-intake.md)
-- [.docs/provider-agent-workflow.md](./provider-agent-workflow.md)
-- [.docs/providers.md](./providers.md)
+- [.docs/provider-intake.md](../../.docs/provider-intake.md)
+- [.docs/provider-agent-workflow.md](../../.docs/provider-agent-workflow.md)
+- [.docs/providers.md](../../.docs/providers.md)
 - [.docs/templates/provider-playwright-pattern.md](./templates/provider-playwright-pattern.md)
 - [.docs/templates/provider-api-pattern.md](./templates/provider-api-pattern.md)
 
@@ -37,10 +37,10 @@ Use existing providers as anchors before inventing a new shape.
 
 | Pattern                                    | Reference file                                                                                            | When to copy the shape                                                                 |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Playwright embed capture                   | [.archive/legacy/apps/cli/src/providers/vidking.ts](../.archive/legacy/apps/cli/src/providers/vidking.ts) | Site builds a stable page or embed URL and the real stream appears during runtime      |
-| Playwright with activation click           | [.archive/legacy/apps/cli/src/providers/cineby.ts](../.archive/legacy/apps/cli/src/providers/cineby.ts)   | The page must be activated before the stream request happens                           |
-| API-first with browser-assisted final step | [.archive/legacy/apps/cli/src/providers/braflix.ts](../.archive/legacy/apps/cli/src/providers/braflix.ts) | Search or metadata come from HTTP or GraphQL, but the final embed still needs scraping |
-| AllManga-compatible API parity client      | [packages/providers/src/allmanga/api-client.ts](../packages/providers/src/allmanga/api-client.ts)         | A concrete AllManga/ani-cli-style API client, not the base for anime providers         |
+| Playwright embed capture                   | [.archive/legacy/apps/cli/src/providers/vidking.ts](../legacy/apps/cli/src/providers/vidking.ts) | Site builds a stable page or embed URL and the real stream appears during runtime      |
+| Playwright with activation click           | [.archive/legacy/apps/cli/src/providers/cineby.ts](../legacy/apps/cli/src/providers/cineby.ts)   | The page must be activated before the stream request happens                           |
+| API-first with browser-assisted final step | [.archive/legacy/apps/cli/src/providers/braflix.ts](../legacy/apps/cli/src/providers/braflix.ts) | Search or metadata come from HTTP or GraphQL, but the final embed still needs scraping |
+| AllManga-compatible API parity client      | [packages/providers/src/allmanga/api-client.ts](../../packages/providers/src/allmanga/api-client.ts)         | A concrete AllManga/ani-cli-style API client, not the base for anime providers         |
 
 ## Pattern 1: Playwright Embed Provider
 
@@ -161,4 +161,4 @@ For new provider work, aim to leave behind:
 - one focused integration or contract test when needed
 - explicit notes about what still requires live verification
 
-Use [.docs/testing-strategy.md](./testing-strategy.md) for the full testing rules.
+Use [.docs/testing-strategy.md](../../.docs/testing-strategy.md) for the full testing rules.

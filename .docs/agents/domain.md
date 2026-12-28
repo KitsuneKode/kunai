@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-07-29"
+lastReviewed: "2026-12-25T15:20:00Z"
 ---
 
 # Domain Docs
@@ -15,7 +15,7 @@ Kunai is **single-context**: one glossary, and one system-wide ADR set. There is
 
 - **`.docs/glossary.md`** — the glossary / ubiquitous language. Trap-first: a term is listed because confusing it has caused a bug, and every entry cites the code that settles it.
 - **`.docs/adr/`** — read ADRs that touch the area you're about to work in. Note the leading dot: ADRs live in `.docs/adr/`, **not** `docs/adr/`.
-- **`AGENTS.md` → `## Deep docs`** — the repo's own routing table into `.docs/*`. The glossary is the vocabulary entry point, not the only one; architecture, runtime boundaries, providers, and UX each have a dedicated deep doc listed there. Follow the pointer relevant to your topic.
+- **`.docs/README.md`** — the routing table into `.docs/*`: architecture, runtime boundaries, providers and UX each have their own doc. `.docs/feature-map.md` finds the files behind a feature.
 
 ## File structure
 
@@ -28,7 +28,7 @@ Kunai is **single-context**: one glossary, and one system-wide ADR set. There is
 │   │   └── 0001-personal-media-vocabulary.md
 │   ├── architecture.md
 │   ├── runtime-boundary-map.md
-│   └── …                      ← see AGENTS.md § Deep docs
+│   └── …                      ← see .docs/README.md
 ├── apps/{cli,docs,relay-server,analytics-ingest}
 └── packages/{core,providers,storage,relay,schemas,types,config,design}
 ```

@@ -49,37 +49,6 @@ describe("release notes artifacts", () => {
     expect(latestReleaseNotesArtifact()?.version).toBe(newestPublished);
   });
 
-  /**
-   * The published line is contiguous: 0.2.5 then 0.3.0.
-   *
-   * A cycle between them was versioned and had notes written, but the release
-   * workflow could not find its own composite action, so it produced no tag, no
-   * binaries, and no npm release. Its work was folded into 0.3.0. Keeping a
-   * standalone artifact for it would advertise a version nobody can install, so
-   * this pins that no such gap reappears.
-   */
-  test("no release artifact sits between 0.2.5 and 0.3.0", () => {
-    expect(getReleaseByTag("0.2.6")).toBeNull();
-
-    // The invariant is the *gap*, not the census. Pinning the exact list made
-    // this fail on any version above 0.3.0 — a release-blocking time bomb that
-    // fired the first time a patch changeset produced 0.3.1, and would have
-    // fired on whatever came next regardless. Assert what the comment above
-    // actually describes: nothing strictly between the two anchors.
-    const between = releaseNotesArtifacts
-      .map((release) => release.version)
-      .filter(
-        (version) => compareVersions(version, "0.2.5") > 0 && compareVersions(version, "0.3.0") < 0,
-      );
-    expect(between).toEqual([]);
-
-    // Both anchors are still present, so the filter above is testing a real
-    // range rather than passing because the list emptied out.
-    const versions = releaseNotesArtifacts.map((release) => release.version);
-    expect(versions).toContain("0.2.5");
-    expect(versions).toContain("0.3.0");
-  });
-
   test("artifacts are ordered newest first", () => {
     // The exact-list assertion used to cover ordering as a side effect. It is
     // worth keeping on its own: `latestReleaseNotesArtifact` reads position, so

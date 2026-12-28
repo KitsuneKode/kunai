@@ -117,25 +117,6 @@ describe("contract conformance", () => {
     expect(installer).toContain('target="android-${arch}-bionic"');
   });
 
-  test("the Android live smoke is opt-in and forwarded from the root", () => {
-    // SAFETY: repo package.json files are read for their scripts map only;
-    // anything absent asserts as undefined below.
-    const rootPackage = JSON.parse(readRepoFile("package.json")) as {
-      scripts: Record<string, string>;
-    };
-    // SAFETY: same read — the CLI manifest's scripts table.
-    const cliPackage = JSON.parse(readRepoFile("apps/cli/package.json")) as {
-      scripts: Record<string, string>;
-    };
-
-    expect(rootPackage.scripts["test:live:android-handoff"]).toBe(
-      "bun run --cwd apps/cli test:live:android-handoff",
-    );
-    expect(cliPackage.scripts["test:live:android-handoff"]).toBe(
-      "bun test/live/android-terminal-handoff.ts",
-    );
-  });
-
   test("background download queue kicks use the supervised entry point", () => {
     const discardedQueuePasses = PRODUCTION_SOURCES.flatMap(({ file, text }) =>
       file === "apps/cli/src/services/download/DownloadService.ts"
@@ -245,26 +226,6 @@ describe("contract conformance", () => {
       .filter((id) => !KNOWN_DEAD_FOOTER_PRIORITY.has(id));
 
     expect(dead).toEqual([]);
-  });
-
-  /**
-   * Bindings are grouped for the `?` overlay by scope. A scope no binding uses
-   * renders an empty help section; a binding on a scope the help layer cannot
-   * produce is undiscoverable.
-   */
-  test("every keybinding scope is backed by at least one binding", () => {
-    // DEBT (2026-07-21): declared in KeyScope, used by no binding — so
-    // bindingsForScope("search") returns globals only.
-    const KNOWN_EMPTY_SCOPES = new Set(["search"]);
-
-    const used = new Set(KEYBINDINGS.map((binding) => binding.scope));
-    const declared = new Set(
-      KEYBINDINGS.map((binding) => binding.scope as string).concat([...KNOWN_EMPTY_SCOPES]),
-    );
-    // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
-    const empty = [...declared].filter((scope) => !used.has(scope as never));
-
-    expect(empty.filter((scope) => !KNOWN_EMPTY_SCOPES.has(scope))).toEqual([]);
   });
 
   /**

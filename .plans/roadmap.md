@@ -1,6 +1,6 @@
 # Kunai — Roadmap
 
-Last updated: 2026-11-28
+Last updated: 2026-12-25
 
 This is the **only index of active work** in `.plans/`. Everything indexed here
 is unfinished. Landed, superseded, and one-shot plans live in
@@ -21,19 +21,15 @@ so it is not re-derived — not because it is scheduled.
 
 ## Locked decisions
 
-| Doc                                                                                            | Owns                                                   |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [kunai-beta-v1-scope-and-contracts.md](../.archive/plans/kunai-beta-v1-scope-and-contracts.md) | Beta v1 scope, architecture seams, telemetry posture   |
-| [kunai-execution-passes-and-cli-modes.md](./kunai-execution-passes-and-cli-modes.md)           | Execution passes, CLI modes, autoskip                  |
-| [kunai-principal-grill-qa.md](../.archive/plans/kunai-principal-grill-qa.md)                   | Product/architecture decisions already pressure-tested |
+| Doc                                                                                                  | Owns                                                   |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| [kunai-beta-v1-scope-and-contracts.md](../.archive/plans/kunai-beta-v1-scope-and-contracts.md)       | Beta v1 scope, architecture seams, telemetry posture   |
+| [kunai-execution-passes-and-cli-modes.md](../.archive/plans/kunai-execution-passes-and-cli-modes.md) | Execution passes, CLI modes, autoskip                  |
+| [kunai-principal-grill-qa.md](../.archive/plans/kunai-principal-grill-qa.md)                         | Product/architecture decisions already pressure-tested |
 
 ## Active tracks
 
 Product direction: [Stremio-like client and surface for everyone (with unmerged branch/worktree triage)](./2026-11-28-stremio-like-client.md).
-
-Current execution: [v0.4.0 launch sequence and a reason to come back](./2026-11-27-launch-and-retention.md).
-
-After the 2026-11-28 merge train: [post-v0.4.0 program, merge order and release verification checklist](./2026-11-28-post-v040-program.md).
 
 Quality push: [road to 9.5 — every reviewed dimension, competitors, workstreams W1–W6](./2026-11-24-road-to-9-5.md).
 
@@ -43,52 +39,23 @@ Watching UX follow-up: [first-run, playback, Tracks and shell coherence](../.arc
 Watching capability recovery: [provider inventories, playback truth and discoverable controls](../.archive/plans/2026-10-24-watching-capability-recovery.md).
 Integration and test safety: [analytics isolation, review reconciliation and checkout recovery](../.archive/plans/2026-10-25-integration-and-test-safety.md).
 
-### v0.4.0 release gates
-
-The watching candidate ships as **v0.4.0**. Its implementation is on main
-(the [archived candidate plan](../.archive/plans/2026-10-22-watching-release-candidate.md)
-and the 2026-11-26 merge train, #841–#845 last). No code is open for the tag.
-What remains is qualification, all maintainer-run:
-
-1. **A fresh `release-signoff` run** (Actions → Provider matrix). The last
-   passing run predates #841, which changed the default provider order, and
-   the Release workflow requires a signoff artifact for the current defaults.
-2. **The uncached release gate** — `--force`, so no turbo replay counts.
-3. **A real desktop journey on the built candidate:** install → search → play
-   → resume, then the candidate Windows binary before approving publish.
-4. **Release workflow with `0.4.0` and the signoff id.** Merge the release
-   metadata PR before announcing `brew` or `scoop`; until it merges
-   `Formula/kunai.rb` and `bucket/kunai.json` still install v0.3.0.
-5. **npm publishing readiness:** confirm owner bootstrap and trusted
-   publishing for the full package set (the October record found both Android
-   package names unregistered).
-6. **Physical-phone pass** (#631), or ship desktop and keep Termux labelled a
-   preview — the launch plan forbids showing Termux before a device pass.
-
-Not gates, but decide before announcing: AllManga's crypto canary has failed
-since 2026-11-23 (#724, build id rotated); it is the last anime fallback, so
-either recover it or name the demotion in the notes. The catalog still falls
-back to a borrowed TMDB key (`apps/cli/src/services/catalog/tmdb-proxy.ts`);
-`release.yml` already reads a `KUNAI_TMDB_BUILD_KEY` secret, but the repo
-does not set one yet. The `AUR_SSH_PRIVATE_KEY` secret is set (2026-11-26);
-its public half on the AUR account only gates announcing AUR. Earlier evidence:
-[candidate evidence](../.release/watching-candidate-2026-10-22.md) — its
-"Remaining release gates" section is from October and superseded by this list.
+Version 0.5.0 is published. AllManga's key check is still failing (#724), and
+the physical-phone pass (#631) is still open, so Termux stays a preview.
 
 Every row has real remaining work. When a plan's core lands, move it to the
 archive and put only the residue here.
 
 ### Shell and UI
 
-| Track                       | Remaining                                                 | Plan                                                                                                   |
-| --------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Single mounted content tree | Collapse `SearchPhase`/`PlaybackPhase` launcher loops     | [phase-1.8-single-mounted-content-tree.md](../.archive/plans/phase-1.8-single-mounted-content-tree.md) |
-| Persistent shell            | Full back-stack, root-owned footer                        | [persistent-shell-implementation.md](./persistent-shell-implementation.md)                             |
-| Fullscreen root shell       | Flatten remaining nested chrome                           | [fullscreen-root-shell-redesign.md](../.archive/plans/fullscreen-root-shell-redesign.md)               |
-| Sakura theme rollout        | Remaining surfaces after the token foundation             | [sakura-rollout.md](./sakura-rollout.md)                                                               |
-| Terminal image protocol     | Flicker hardening and `ink-shell` split                   | [ui-polish-and-image-protocol.md](../.archive/plans/ui-polish-and-image-protocol.md)                   |
-| Kanna residue               | Novelty decay, docs-site poses and per-part motion        | [2026-11-27-kanna-residue.md](./2026-11-27-kanna-residue.md)                                           |
-| Competitive parity (shell)  | `/theme` command, saved idle row, mouse input, IPTV scope | [competitive-parity-and-growth.md](./competitive-parity-and-growth.md)                                 |
+| Track                       | Remaining                                                                                                                                                                                                  | Plan                                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Single mounted content tree | Collapse `SearchPhase`/`PlaybackPhase` launcher loops                                                                                                                                                      | [phase-1.8-single-mounted-content-tree.md](../.archive/plans/phase-1.8-single-mounted-content-tree.md) |
+| Persistent shell            | Full back-stack, root-owned footer. Shell v4: one list layout for History, Up Next, Notifications, Diagnostics, Help, Guide, Library and Downloads; narrow download rows; Library badges for partial files | [persistent-shell-implementation.md](../.archive/plans/persistent-shell-implementation.md)             |
+| Fullscreen root shell       | Flatten remaining nested chrome                                                                                                                                                                            | [fullscreen-root-shell-redesign.md](../.archive/plans/fullscreen-root-shell-redesign.md)               |
+| Sakura theme rollout        | Remaining surfaces after the token foundation                                                                                                                                                              | [sakura-rollout.md](./sakura-rollout.md)                                                               |
+| Terminal image protocol     | Flicker hardening and `ink-shell` split                                                                                                                                                                    | [ui-polish-and-image-protocol.md](../.archive/plans/ui-polish-and-image-protocol.md)                   |
+| Kanna residue               | Novelty decay, docs-site poses and per-part motion                                                                                                                                                         | [2026-11-27-kanna-residue.md](./2026-11-27-kanna-residue.md)                                           |
+| Competitive parity (shell)  | `/theme` command, saved idle row, mouse input, IPTV scope                                                                                                                                                  | [competitive-parity-and-growth.md](./competitive-parity-and-growth.md)                                 |
 
 ### Playback and providers
 
@@ -100,13 +67,12 @@ archive and put only the residue here.
 | Provider playback resilience | Miruro gate budget. The AllManga crypto canary is scheduled (#721) and red since 2026-11-23 (#724)                                                                                                                         | [provider-playback-resilience.md](./provider-playback-resilience.md)                                                                                                                                                                                                                                                                                                                |
 | Provider resolve hardening   | Health recovery, latency ordering, and measured hedge-delay calibration                                                                                                                                                    | [provider-resolve-hardening-handoff.md](../.archive/plans/provider-resolve-hardening-handoff.md)                                                                                                                                                                                                                                                                                    |
 | Provider hardening           | Research and scraper capability roadmap                                                                                                                                                                                    | [provider-hardening.md](./provider-hardening.md)                                                                                                                                                                                                                                                                                                                                    |
-| Provider result contract     | Contract work before broad `@kunai/core` extraction                                                                                                                                                                        | [provider-result-contract.md](./provider-result-contract.md)                                                                                                                                                                                                                                                                                                                        |
 | Beta UI/provider hardening   | Tasks 8–10: input routing, subtitle calls, display honesty                                                                                                                                                                 | [beta-ui-provider-runtime-hardening.md](../.archive/plans/beta-ui-provider-runtime-hardening.md)                                                                                                                                                                                                                                                                                    |
 | Resolve UX and Playwright    | Pick up during a browser/provider reliability pass                                                                                                                                                                         | [resolve-ux-and-playwright-lifecycle.md](../.archive/plans/resolve-ux-and-playwright-lifecycle.md)                                                                                                                                                                                                                                                                                  |
 | Provider platform            | Phase 0: own TMDB key, durable catalog cache, fallback catalog sources, health-triggered hotfix refresh. Then catalog contract, signed provider packs, unified update agent, repositories and addons (four decisions open) | [2026-11-23-provider-platform.md](./2026-11-23-provider-platform.md)                                                                                                                                                                                                                                                                                                                |
 | Manga reader lane            | `manga` lane scoped: `src/image` carries the render layer; slice 1 = MangaDex + reader surface                                                                                                                             | [manga-reader-lane.md](./manga-reader-lane.md)                                                                                                                                                                                                                                                                                                                                      |
 | Anitaku provider lane        | Spec only: search markup, AES embed chain, domain rotation via hotfix manifest                                                                                                                                             | [spec](./2026-11-25-anitaku-provider.md)                                                                                                                                                                                                                                                                                                                                            |
-| Provider expansion           | FMHY survey ranked six independent backends per lane; batch 1 (VidBolt, AniLight, Anidap) is in progress, then Atlantic/VidOra, VidFast, AnimeParadise                                                                     | [survey](../.docs/provider-dossiers/2026-11-27-fmhy-candidate-survey.md)                                                                                                                                                                                                                                                                                                            |
+| Provider expansion           | Next candidates; the first batches shipped                                                                                                                                                                                 | [latest intake](../.docs/provider-dossiers/2026-12-24-source-intake.md)                                                                                                                                                                                                                                                                                                             |
 | YouTube done right           | Probe every resolved stream, follow yt-dlp client defaults, verified quality/audio/caption choice, chapters + SponsorBlock, collections and live, optional DeArrow                                                         | [2026-11-27-youtube-done-right.md](./2026-11-27-youtube-done-right.md)                                                                                                                                                                                                                                                                                                              |
 | Provider DNS (DoH)           | Landed; live `test:live:rivestream` from a network that sinkholes provider names                                                                                                                                           | [archived plan](../.archive/plans/2026-11-25-doh-provider-fetch.md)                                                                                                                                                                                                                                                                                                                 |
 
@@ -130,29 +96,31 @@ archive and put only the residue here.
 
 ### Docs
 
-| Track                           | Remaining                                                                                                                            | Plan                                                                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| Analytics series + social cards | Serve the retained `daily_rollup` history, adoption/trend charts, per-share OG images                                                | [2026-08-26-analytics-series-and-social-cards.md](../.archive/plans/2026-08-26-analytics-series-and-social-cards.md) |
-| User docs overhaul              | Accuracy/framing PR first; then first-run, debugging playbook, coverage, nav, agent-docs, deploy `apps/docs` to kunai.kitsunekode.in | [2026-08-18-user-docs-overhaul.md](./2026-08-18-user-docs-overhaul.md)                                               |
+| Track                           | Remaining                                                                             | Plan                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Analytics series + social cards | Serve the retained `daily_rollup` history, adoption/trend charts, per-share OG images | [2026-08-26-analytics-series-and-social-cards.md](../.archive/plans/2026-08-26-analytics-series-and-social-cards.md) |
 
 ### Growth and distribution
 
-| Track                      | Remaining                                                                                                             | Plan                                                                   |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Install channels           | Tap, Scoop bucket and AUR `kunai-bin` are built by `package-channels.yml`; first publish rides the v0.4.0 metadata PR | [competitive-parity-and-growth.md](./competitive-parity-and-growth.md) |
-| Localization and community | Localized READMEs, community surface, topics + comparison-table positioning                                           | [competitive-parity-and-growth.md](./competitive-parity-and-growth.md) |
+| Track                      | Remaining                                                                                                             | Plan                                                                         |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Install channels           | Tap, Scoop bucket and AUR `kunai-bin` are built by `package-channels.yml`; first publish rides the v0.4.0 metadata PR | [competitive-parity-and-growth.md](./competitive-parity-and-growth.md)       |
+| Reasons to come back       | Follow a title on the first real watch, a search action when Discover is empty, playing a file you already have       | [launch and retention](../.archive/plans/2026-11-27-launch-and-retention.md) |
+| Localization and community | Localized READMEs, community surface, topics + comparison-table positioning                                           | [competitive-parity-and-growth.md](./competitive-parity-and-growth.md)       |
 
 ### Security review
 
-| Track                           | Remaining                                                                                                                                                                                                | Plan                                                                                          |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Security and improvement review | M1, M4, M5, L2, the M3 SQL half and the signing pin are fixed (#781, #779, #778, #797, #835). Open: Stremio probe/player connection split (M2), the M3 edge rate limit, first media URL on mpv argv (L1) | [2026-11-25 security and improvement review](./2026-11-25-security-and-improvement-review.md) |
+| Track                           | Remaining                                                                                                                                                                                                                                          | Plan                                                                                                                                                                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Security and improvement review | Stremio probe and player use separate connections (M2), rate limit in front of analytics (M3), first media URL in mpv's arguments (L1), improvements 4 to 10 in the review                                                                         | [review](../.archive/plans/2026-11-25-security-and-improvement-review.md)                                                                                                                                                                 |
+| November review findings        | Not re-checked since: duplicate manifest requests between resolve and play, streams probed one at a time, wrong title or episode from an Up Next, inbox, calendar or share link action, filter typing that triggers hotkeys in History and Library | [features](../.archive/docs/research/2026-11-25-review-neon-features.md) · [performance](../.archive/docs/research/2026-11-25-review-neon-performance.md) · [correctness](../.archive/docs/research/2026-11-25-review-sol-correctness.md) |
 
 ### Verification and CI
 
-| Track                | Remaining                                                                                         | Plan                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Test and CI maturity | Native crash diagnosis, merge enforcement, measured CI cost, coverage and agent verification gaps | [2026-09-12-test-ci-audit.md](../.archive/plans/2026-09-12-test-ci-audit.md) |
+| Track                   | Remaining                                                                                         | Plan                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Test and CI maturity    | Native crash diagnosis, merge enforcement, measured CI cost, coverage and agent verification gaps | [2026-09-12-test-ci-audit.md](../.archive/plans/2026-09-12-test-ci-audit.md) |
+| Mid-stream failure test | A fake mpv that dies mid-stream, driven through the agent loop                                    | [post-v0.4.0 program](../.archive/plans/2026-11-28-post-v040-program.md)     |
 
 ### Structure
 
@@ -184,7 +152,6 @@ the K-reconciliation below and the commit history both cite them by id.
 | [023](../.archive/plans/023-cli-surface-honesty.md)                  | CLI surface honesty                                                       | PARTIAL; K-16 fixed by PR #144                    |
 | [030](../.archive/plans/030-distribution-documentation-truth.md)     | Distribution documentation truth                                          | TODO after release behavior settles               |
 | [032](../.archive/plans/032-sync-identity-and-capability-truth.md)   | Disposable-account production container → outbox → restart → remote smoke | PARTIAL; deterministic implementation is complete |
-| [043](../.archive/plans/043-history-key-migration-transaction.md)    | Transactional legacy history-key migration                                | LANDED via #293                                   |
 | [044](../.archive/plans/044-namespace-mal-history-keys.md)           | Namespace MAL-derived history keys                                        | READY (needs migration review)                    |
 | [045](../.archive/plans/045-repoint-title-id-references-on-merge.md) | Repoint `title_id` references when consolidation merges                   | READY (classify tables first)                     |
 
@@ -193,28 +160,20 @@ the K-reconciliation below and the commit history both cite them by id.
 Written against `main@51f19b633` for open issues with no PR in flight. Execute
 in number order unless a row says otherwise.
 
-| Plan                                                                  | Issue | Remaining work                                                                                                            | Status                             |
-| --------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| [048](../.archive/plans/048-deterministic-download-disk-admission.md) | #238  | none — statfs dep injection + deterministic stub landed                                                                   | LANDED                             |
-| [049](../.archive/plans/049-vidlink-endpoint-quarantine.md)           | #194  | none — `ProviderHttpError` classification + quarantine on both legs landed                                                | LANDED                             |
-| [050](../.archive/plans/050-hls-rendition-tracks.md)                  | #189  | switch Miruro's `expandHlsMasterPlaylist` call to `expandHlsMasterInventory` (VidLink consumes renditions; Miruro static) | PARTIAL                            |
-| [051](../.archive/plans/051-audit-adrs.md)                            | #117  | enforcement follow-ups: containment wrapper impl + gate holes #105/#109 (deferred by plan)                                | LANDED                             |
-| [052](../.archive/plans/052-os-credential-vault.md)                   | #179  | native Keychain binding to remove `security -w` argv exposure; vault spawns off the first-paint path (measure under 060)  | PARTIAL                            |
-| [053](../.archive/plans/053-evp-bytes-to-key.md)                      | #106  | none — EVP_BytesToKey port landed, `crypto-js` dropped                                                                    | LANDED                             |
-| [054](../.archive/plans/054-anime-season-entry-resolution.md)         | #266  | live AniList relations fetch + AniDB consumption of resolveSeasonEntryId                                                  | PARTIAL (contract landed)          |
-| [055](../.archive/plans/055-provider-cache-generalization.md)         | #205  | none — anidb/vidlink persist via the port; rivestream stays memory-only, youtube/hianime already covered                  | LANDED                             |
-| [056](../.archive/plans/056-namespaced-direct-play-ids.md)            | #92   | imdb→tmdb resolution via TMDB `/find` — `imdb:` ids rejected until then                                                   | PARTIAL                            |
-| [057](../.archive/plans/057-command-reachability-residue.md)          | #91   | `/queue-season` on browse series rows (root palette listing landed; browse row pending)                                   | PARTIAL                            |
-| [058](../.archive/plans/058-fractional-episode-count-source.md)       | #273  | name the `448.2` producer — provenance logging landed, needs a live repro                                                 | PARTIAL                            |
-| [059](../.archive/plans/059-npm-update-notify-e2e.md)                 | #121  | Real-machine pass on the npm-channel update notify path                                                                   | TODO (needs npm-installed machine) |
-| [060](../.archive/plans/060-first-paint-profile.md)                   | #275  | Cold/warm first-paint attribution before any reorder; must also cover the 052 vault probe/migrate spawns on the boot path | TODO                               |
-| [061](../.archive/plans/061-install-ps1-parity-gaps.md)               | —     | `KUNAI_REPO` + deps-for-all-methods; then a parity-contract test so seams can't drift                                     | TODO                               |
-| [062](../.archive/plans/062-post-install-cleanup-rejection.md)        | —     | Fix `cleanupOldVersions` rejection; classify all `void` sites; write the convention                                       | TODO                               |
-| [063](../.archive/plans/063-docs-dev-dep-advisories.md)               | —     | Candidate audit is clean and PR/release gates exist; decide release-age policy and add scheduled reporting                | PARTIAL                            |
-| [064](../.archive/plans/064-analytics-day-table-order-and-paging.md)  | —     | none — day-by-day table is newest-first with chunked reveal                                                               | LANDED                             |
-| [065](../.archive/plans/065-share-landing-cta-resilience.md)          | —     | `/w/` CTA: post-click "install below" state + copyable `kunai://` link                                                    | TODO                               |
-| [066](../.archive/plans/066-analytics-cross-links-and-staleness.md)   | —     | none — release links, `#day-by-day` anchor, and the 48h stale badge all landed                                            | LANDED                             |
-| [067](../.archive/plans/067-chart-table-highlight-sync.md)            | —     | none — chart hover reveals and scrolls the matching table row                                                             | LANDED                             |
+| Plan                                                            | Issue | Remaining work                                                                                                            | Status                             |
+| --------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| [050](../.archive/plans/050-hls-rendition-tracks.md)            | #189  | switch Miruro's `expandHlsMasterPlaylist` call to `expandHlsMasterInventory` (VidLink consumes renditions; Miruro static) | PARTIAL                            |
+| [052](../.archive/plans/052-os-credential-vault.md)             | #179  | native Keychain binding to remove `security -w` argv exposure; vault spawns off the first-paint path (measure under 060)  | PARTIAL                            |
+| [054](../.archive/plans/054-anime-season-entry-resolution.md)   | #266  | live AniList relations fetch + AniDB consumption of resolveSeasonEntryId                                                  | PARTIAL (contract landed)          |
+| [056](../.archive/plans/056-namespaced-direct-play-ids.md)      | #92   | imdb→tmdb resolution via TMDB `/find` — `imdb:` ids rejected until then                                                   | PARTIAL                            |
+| [057](../.archive/plans/057-command-reachability-residue.md)    | #91   | `/queue-season` on browse series rows (root palette listing landed; browse row pending)                                   | PARTIAL                            |
+| [058](../.archive/plans/058-fractional-episode-count-source.md) | #273  | name the `448.2` producer — provenance logging landed, needs a live repro                                                 | PARTIAL                            |
+| [059](../.archive/plans/059-npm-update-notify-e2e.md)           | #121  | Real-machine pass on the npm-channel update notify path                                                                   | TODO (needs npm-installed machine) |
+| [060](../.archive/plans/060-first-paint-profile.md)             | #275  | Cold/warm first-paint attribution before any reorder; must also cover the 052 vault probe/migrate spawns on the boot path | TODO                               |
+| [061](../.archive/plans/061-install-ps1-parity-gaps.md)         | —     | `KUNAI_REPO` + deps-for-all-methods; then a parity-contract test so seams can't drift                                     | TODO                               |
+| [062](../.archive/plans/062-post-install-cleanup-rejection.md)  | —     | Fix `cleanupOldVersions` rejection; classify all `void` sites; write the convention                                       | TODO                               |
+| [063](../.archive/plans/063-docs-dev-dep-advisories.md)         | —     | Candidate audit is clean and PR/release gates exist; decide release-age policy and add scheduled reporting                | PARTIAL                            |
+| [065](../.archive/plans/065-share-landing-cta-resilience.md)    | —     | `/w/` CTA: post-click "install below" state + copyable `kunai://` link                                                    | TODO                               |
 
 048–058 have landed on main; a PARTIAL row carries only the residue it names.
 Review residue that did not fit a row above:
@@ -306,7 +265,6 @@ state on 2026-10-02.
 | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------- |
 | [2026-10-02-pr-stack-consolidation.md](../.archive/plans/2026-10-02-pr-stack-consolidation.md)             | 30 PRs landed 2026-10-07; re-implement the unmerged stacks' security, playback and UX residue                                  | PARTIAL  |
 | [2026-10-02-signed-provider-profile-feed.md](../.archive/plans/2026-10-02-signed-provider-profile-feed.md) | Core shipped in #721 as the signed hotfix manifest; residue (packs, catalog, update agent) moved to the provider platform plan | LANDED   |
-| [2026-10-02-share-moment-discoverability.md](./2026-10-02-share-moment-discoverability.md)                 | Surface the existing `Ctrl+Shift+S` share-at-timestamp key in the playing legend, README and docs                              | PROPOSED |
 | [2026-10-02-color-followups.md](../.archive/plans/2026-10-02-color-followups.md)                           | After the APCA text-tier retune: remove the remaining `dimColor` double-dimming once the PR stacks land                        | PROPOSED |
 
 ### Release readiness — 2026-10-08

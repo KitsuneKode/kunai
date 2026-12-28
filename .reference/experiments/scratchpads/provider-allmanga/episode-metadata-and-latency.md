@@ -241,7 +241,7 @@ out of our control.
 
 ### 4.2 Why does it feel "slower now"?
 
-The recent changes (per `.plans/kunai-execution-passes-and-cli-modes.md` and
+The recent changes (per `.archive/plans/kunai-execution-passes-and-cli-modes.md` and
 `.archive/superpowers/plans/2026-05-26-kunai-fast-first-provider-runtime.md`)
 have added a number of new concerns to the resolve path. None of them is
 a regression in absolute HTTP time, but several compound:

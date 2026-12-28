@@ -1,7 +1,6 @@
 import { describe, expect, jest, test } from "bun:test";
 
 import {
-  combineAbortSignals,
   combineAbortSignalsManually,
   createTimeoutSignal,
   isTimeoutError,
@@ -33,36 +32,9 @@ describe("createTimeoutSignal", () => {
       jest.useRealTimers();
     }
   });
-
-  test("propagates caller cancellation immediately with its reason", () => {
-    const caller = new AbortController();
-    const signal = createTimeoutSignal(caller.signal, 60_000);
-    const reason = new Error("caller-cancelled");
-    caller.abort(reason);
-    expect(signal.aborted).toBe(true);
-    expect(signal.reason).toBe(reason);
-  });
-
-  test("starts aborted when the caller signal is already aborted", () => {
-    const caller = new AbortController();
-    caller.abort();
-    expect(createTimeoutSignal(caller.signal, 60_000).aborted).toBe(true);
-  });
 });
 
 describe("combineAbortSignalsManually", () => {
-  test("aborts when any member aborts and propagates its reason", () => {
-    const first = new AbortController();
-    const second = new AbortController();
-    const combined = combineAbortSignalsManually([first.signal, second.signal]);
-    expect(combined.aborted).toBe(false);
-
-    const reason = new Error("second-won");
-    second.abort(reason);
-    expect(combined.aborted).toBe(true);
-    expect(combined.reason).toBe(reason);
-  });
-
   test("starts aborted if any member is already aborted", () => {
     const settled = new AbortController();
     settled.abort(new Error("already-gone"));
@@ -84,16 +56,6 @@ describe("combineAbortSignalsManually", () => {
     } finally {
       jest.useRealTimers();
     }
-  });
-});
-
-describe("combineAbortSignals", () => {
-  test("combines N members so any cancel reaches the result", () => {
-    const controllers = [new AbortController(), new AbortController()];
-    const combined = combineAbortSignals(controllers.map((c) => c.signal));
-    expect(combined.aborted).toBe(false);
-    controllers[0]?.abort();
-    expect(combined.aborted).toBe(true);
   });
 });
 

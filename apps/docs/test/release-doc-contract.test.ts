@@ -4,16 +4,11 @@ import path from "node:path";
 import { codeMetadata } from "../lib/code-metadata";
 import {
   BUN_GLOBAL_INSTALL,
-  CANONICAL_INSTALL,
   CANONICAL_SETUP,
   FIRST_SEARCH,
-  INSTALL_HIERARCHY,
   MPV_VERSION_CHECK,
-  NATIVE_INSTALL_BY_OS,
   NATIVE_INSTALL_PS1,
   NATIVE_INSTALL_SH,
-  NPM_GLOBAL_INSTALL,
-  PREFERRED_INSTALL,
   PRIMARY_UPGRADE,
   QUICK_START_COMMANDS,
   VERSION_CHECK,
@@ -24,7 +19,6 @@ import {
   readPublicTruthSurface,
 } from "../lib/metadata-fingerprints";
 import {
-  getReleaseByTag,
   latestReleaseNotesArtifact,
   publishedReleaseNotesArtifacts,
   releaseNotesArtifacts,
@@ -36,23 +30,7 @@ function readSurface(relPath: (typeof PUBLIC_TRUTH_SURFACES)[number]): string {
   return readPublicTruthSurface(relPath, ROOT);
 }
 
-function combinedPublicDocs(): string {
-  return PUBLIC_TRUTH_SURFACES.map((rel) => readSurface(rel)).join("\n\n");
-}
-
 describe("0.3.0 public truth contract", () => {
-  test("install hierarchy helpers encode native → Bun → npm → source", () => {
-    expect(INSTALL_HIERARCHY).toEqual(["native", "bun", "npm", "source"]);
-    expect(PREFERRED_INSTALL).toBe(NATIVE_INSTALL_SH);
-    expect(BUN_GLOBAL_INSTALL).toContain("@kitsunekode/kunai");
-    expect(NPM_GLOBAL_INSTALL).toContain("@kitsunekode/kunai");
-    // Canonical home/docs install must prefer native once reconciled.
-    expect(CANONICAL_INSTALL).toBe(PREFERRED_INSTALL);
-    expect(NATIVE_INSTALL_BY_OS.linux).toBe(NATIVE_INSTALL_SH);
-    expect(NATIVE_INSTALL_BY_OS.macos).toBe(NATIVE_INSTALL_SH);
-    expect(NATIVE_INSTALL_BY_OS.windows).toBe(NATIVE_INSTALL_PS1);
-  });
-
   test("quick start is install → version → mpv → setup → first search", () => {
     expect(QUICK_START_COMMANDS).toEqual([
       NATIVE_INSTALL_SH,
@@ -208,14 +186,6 @@ describe("0.3.0 public truth contract", () => {
       expect(latest?.version).not.toBe(candidate.version);
       expect(published.some((release) => release.version === candidate.version)).toBe(false);
     }
-  });
-
-  test("no unpublished version is advertised anywhere public", () => {
-    expect(getReleaseByTag("0.2.6")).toBeNull();
-
-    const publicCopy = combinedPublicDocs().toLowerCase();
-    expect(publicCopy).not.toMatch(/0\.2\.6[^\n]{0,40}(latest|published)/);
-    expect(publicCopy).not.toMatch(/(latest|published)[^\n]{0,40}0\.2\.6/);
   });
 
   test("installer-reference source is not tracked", () => {

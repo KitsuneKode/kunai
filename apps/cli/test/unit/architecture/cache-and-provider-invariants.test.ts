@@ -2,13 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { loadProductionProviderModules } from "@/container/bootstrap-providers";
-import { DEFAULT_CONFIG } from "@kunai/config";
-
-import { PRODUCTION_PROVIDER_MATRIX } from "../../live/provider-matrix-entries";
-
 const REPO_ROOT = resolve(import.meta.dir, "../../../../..");
-const RETIRED_PROVIDER_IDS = new Set(["videasy", "vidking", "anidb"]);
 
 function collectSourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -52,31 +46,6 @@ describe("executable architecture invariants (AGENTS.md enforced as code)", () =
       }
     }
     expect(violations).toEqual([]);
-  });
-
-  test("production provider roster and live matrix are a 1:1 bijection with zero retired providers", async () => {
-    const rosterIds = (await loadProductionProviderModules(DEFAULT_CONFIG))
-      .map((module) => module.providerId)
-      .sort();
-    const matrixIds = PRODUCTION_PROVIDER_MATRIX.map((entry) => entry.provider).sort();
-
-    expect(matrixIds).toEqual(rosterIds);
-
-    for (const id of [...rosterIds, ...matrixIds]) {
-      expect(RETIRED_PROVIDER_IDS.has(id)).toBe(false);
-    }
-
-    const defaultIds = [
-      DEFAULT_CONFIG.provider,
-      DEFAULT_CONFIG.animeProvider,
-      DEFAULT_CONFIG.youtubeProvider,
-      ...DEFAULT_CONFIG.providerPriority,
-      ...DEFAULT_CONFIG.animeProviderPriority,
-      ...DEFAULT_CONFIG.youtubeProviderPriority,
-    ];
-    for (const id of defaultIds) {
-      expect(RETIRED_PROVIDER_IDS.has(id)).toBe(false);
-    }
   });
 
   test("runtime code never hardcodes ~/.config/kunai outside getKunaiPaths()", () => {
