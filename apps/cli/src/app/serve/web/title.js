@@ -136,6 +136,33 @@ function draw(view, key, title, top, signal) {
           ask("/api/watched", { key, on }),
         );
   const trailerNote = h("p", { class: "bad small", role: "alert", hidden: true });
+  const queueNote = h("p", { class: "small", role: "status", hidden: true });
+  const addQueue = h(
+    "button",
+    {
+      class: "quiet",
+      type: "button",
+      click: async () => {
+        queueNote.hidden = true;
+        try {
+          await ask("/api/queue", {
+            action: "add",
+            key,
+            ...(series ? { season: next.season, episode: next.episode } : {}),
+          });
+          queueNote.className = "ok small";
+          queueNote.textContent = "Added to Up Next.";
+          queueNote.hidden = false;
+        } catch (error) {
+          queueNote.className = "bad small";
+          queueNote.textContent = message(error);
+          queueNote.hidden = false;
+        }
+      },
+    },
+    icon("add"),
+    "Up Next",
+  );
   /** @param {PhoneTitle} latest */
   const updateActions = (latest) => {
     next = latest.next;
@@ -174,6 +201,10 @@ function draw(view, key, title, top, signal) {
         "div",
         { class: "actions" },
         toggle(title.saved, ["My list", "On my list"], (on) => ask("/api/save", { key, on })),
+        toggle(title.favorite === true, ["Favorite", "Favorited"], (on) =>
+          ask("/api/favorite", { key, on }),
+        ),
+        addQueue,
         watched,
         trailer
           ? h(
@@ -196,6 +227,7 @@ function draw(view, key, title, top, signal) {
         restart,
       ),
       trailerNote,
+      queueNote,
       overview,
     ),
     ...(episodes

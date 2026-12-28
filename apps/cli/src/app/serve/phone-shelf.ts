@@ -1,28 +1,52 @@
 import { episodeIdentityForHistory } from "@/app/playback/playback-history-identity";
 import type { Container } from "@/container";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
+import { isFinished } from "@/services/continuation/history-progress";
 import { resolveCanonicalCatalogTitleId } from "@kunai/core";
 import type { MediaKind } from "@kunai/types";
 
 import { historyLookup, isListed, type KnownTitle, type PhoneLibrary } from "./phone-library";
-import type { PhoneEpisodeRef, PhoneShelf as Shelf } from "./phone-types";
+import type { PhoneEpisodeRef, PhoneQueueItem, PhoneShelf as Shelf } from "./phone-types";
+
+type UndoEntry = {
+  readonly known: KnownTitle;
+  readonly episodes: readonly { readonly ref: PhoneEpisodeRef; readonly wasFinished: boolean }[];
+};
+
+const MAX_UNDO = 20;
 
 /** What someone does with a title besides playing it: keep it, tick it off, forget it. */
 export class PhoneShelf {
+  private readonly undos = new Map<string, UndoEntry>();
+
   constructor(
-    private readonly container: Pick<Container, "listService" | "historyRepository">,
-    private readonly library: Pick<PhoneLibrary, "savedCards" | "watchedCards" | "playable">,
+    private readonly container: Pick<Container, "listService" | "historyRepository"> &
+      Partial<Pick<Container, "queueService">>,
+    private readonly library: Pick<PhoneLibrary, "savedCards" | "watchedCards" | "playable"> &
+      Partial<Pick<PhoneLibrary, "favoriteCards" | "queueItems" | "episodes">>,
     /** Told after My list has changed, so AniList and Trakt can follow. */
     private readonly onListed?: (item: MediaItemIdentity, present: boolean) => void,
+    /** Told after Favorites has changed, so iPhone reconciliation can follow. */
+    private readonly onFavorited?: (item: MediaItemIdentity, present: boolean) => void,
   ) {}
 
   async all(signal: AbortSignal): Promise<Shelf> {
-    return { saved: await this.library.savedCards(signal), watched: this.library.watchedCards() };
+    const [saved, favorites] = await Promise.all([
+      this.library.savedCards(signal),
+      this.library.favoriteCards ? this.library.favoriteCards(signal) : Promise.resolve([]),
+    ]);
+    const queue = this.library.queueItems ? this.library.queueItems() : [];
+    return {
+      saved,
+      favorites,
+      queue,
+      watched: this.library.watchedCards(),
+    };
   }
 
-  save(known: KnownTitle, present: boolean): void {
+  private itemOf(known: KnownTitle): MediaItemIdentity {
     const { title } = known;
-    const item = {
+    return {
       titleId: title.id,
       // SAFETY: `historyLookup` always names the kind, and only from the kinds there are.
       mediaKind: historyLookup(known).kind as MediaKind,
@@ -30,11 +54,57 @@ export class PhoneShelf {
       title: title.name,
       externalIds: title.externalIds,
     } satisfies MediaItemIdentity;
+  }
+
+  save(known: KnownTitle, present: boolean): void {
+    const item = this.itemOf(known);
     const { listService } = this.container;
     const already = listService.getWatchlist().filter((one) => isListed(one, known));
     if (!present) for (const { titleId } of already) listService.removeFromWatchlist(titleId);
     else if (already.length === 0) listService.addToWatchlist(item);
     this.onListed?.(item, present);
+  }
+
+  favorite(known: KnownTitle, present: boolean): void {
+    const item = this.itemOf(known);
+    const { listService } = this.container;
+    const already = listService.getFavorites().filter((one) => isListed(one, known));
+    if (!present) for (const { titleId } of already) listService.removeFromFavorites(titleId);
+    else if (already.length === 0) listService.addToFavorites(item);
+    this.onFavorited?.(item, present);
+  }
+
+  enqueue(known: KnownTitle, ref?: PhoneEpisodeRef): readonly PhoneQueueItem[] {
+    const { queueService } = this.container;
+    if (!queueService) return [];
+    const item = this.itemOf(known);
+    queueService.enqueueMediaItem(
+      {
+        ...item,
+        ...(ref ? { season: ref.season, episode: ref.episode } : {}),
+      },
+      { placement: "end", source: "phone" },
+    );
+    return this.library.queueItems?.() ?? [];
+  }
+
+  removeQueue(id: string): readonly PhoneQueueItem[] {
+    this.container.queueService?.remove(id);
+    return this.library.queueItems?.() ?? [];
+  }
+
+  reorderQueue(order: readonly string[]): readonly PhoneQueueItem[] | null {
+    const { queueService } = this.container;
+    if (!queueService) return null;
+    const waiting = new Set(queueService.getUnplayed().map((entry) => entry.id));
+    if (order.length !== waiting.size || !order.every((id) => waiting.has(id))) return null;
+    queueService.arrange(order, 0);
+    return this.library.queueItems?.() ?? [];
+  }
+
+  clearQueue(): readonly PhoneQueueItem[] {
+    this.container.queueService?.clear();
+    return this.library.queueItems?.() ?? [];
   }
 
   /** An episode's number can differ between catalogs, so it is found the way playing it does. */
@@ -69,6 +139,57 @@ export class PhoneShelf {
     for (const place of places)
       if (watched) historyRepository.markWatched(place.title, place.row);
       else historyRepository.markUnwatched(place.title, place.row);
+  }
+
+  /** Marks a season or all episodes up to a given episode as watched, keeping an undo snapshot. */
+  async markBulk(
+    known: KnownTitle,
+    key: string,
+    input:
+      | { readonly scope: "season"; readonly season: number }
+      | { readonly scope: "up-to"; readonly season: number; readonly episode: number },
+    signal: AbortSignal,
+  ): Promise<{ readonly undoId: string; readonly count: number } | null> {
+    if (!this.library.episodes || known.title.type !== "series") return null;
+    const list = await this.library.episodes(key, input.season, signal);
+    if (!list || list.length === 0) return null;
+    const targets =
+      input.scope === "season"
+        ? list
+        : list.filter((ep) => ep.season === input.season && ep.episode <= input.episode);
+    if (targets.length === 0) return null;
+
+    const existing = new Set(
+      this.container.historyRepository
+        .listByTitleIdentity(historyLookup(known))
+        .filter((row) => isFinished(row))
+        .map((row) => `${row.season ?? 1}:${row.episode ?? row.absoluteEpisode}`),
+    );
+    const snapshot: { ref: PhoneEpisodeRef; wasFinished: boolean }[] = [];
+    for (const ep of targets) {
+      const ref = { season: ep.season, episode: ep.episode };
+      const wasFinished = ep.finished === true || existing.has(`${ref.season}:${ref.episode}`);
+      snapshot.push({ ref, wasFinished });
+      await this.tick(known, ref, true, signal);
+    }
+    const undoId = crypto.randomUUID();
+    this.undos.set(undoId, { known, episodes: snapshot });
+    while (this.undos.size > MAX_UNDO) {
+      const oldest = this.undos.keys().next().value;
+      if (oldest) this.undos.delete(oldest);
+      else break;
+    }
+    return { undoId, count: snapshot.length };
+  }
+
+  async undoBulk(undoId: string, signal: AbortSignal): Promise<boolean> {
+    const entry = this.undos.get(undoId);
+    if (!entry) return false;
+    this.undos.delete(undoId);
+    for (const item of entry.episodes) {
+      if (!item.wasFinished) await this.tick(entry.known, item.ref, false, signal);
+    }
+    return true;
   }
 
   /** Takes a title out of the history, under every number it was saved with. */

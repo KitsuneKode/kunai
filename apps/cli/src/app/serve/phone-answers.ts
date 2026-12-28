@@ -21,6 +21,7 @@ import type {
   PhoneMarks,
   PhonePlay,
   PhoneProgress,
+  PhoneQueueItem,
   PhoneSearch,
   PhoneSettings,
   PhoneShelf as Shelf,
@@ -53,8 +54,9 @@ type Answer =
   | PhoneSettings
   | PhoneSources
   | { readonly cards: readonly PhoneCard[] }
+  | { readonly queue: readonly PhoneQueueItem[] }
   | { readonly skips: readonly PhoneSkip[] }
-  | { readonly done: true }
+  | { readonly done: true; readonly undoId?: string; readonly count?: number }
   | { readonly finished: boolean }
   | { readonly paired: true };
 
@@ -92,7 +94,11 @@ export const refuse = (error: string, status: number, extra: Partial<PhoneError>
 
 const CHANGES: ReadonlySet<string> = new Set([
   "/api/save",
+  "/api/favorite",
+  "/api/queue",
   "/api/watched",
+  "/api/watched-bulk",
+  "/api/watched-undo",
   "/api/forget",
   "/api/clear-history",
   "/api/settings",
@@ -122,7 +128,19 @@ export type PhoneAnswersDeps = {
     "play" | "ready" | "elsewhere" | "subtitle" | "progress" | "asked" | "skips" | "release"
   > &
     Partial<Pick<PhonePlayback, "sources" | "changeSources" | "resetSources">>;
-  readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget" | "clearHistory">;
+  readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget" | "clearHistory"> &
+    Partial<
+      Pick<
+        PhoneShelf,
+        | "favorite"
+        | "enqueue"
+        | "removeQueue"
+        | "reorderQueue"
+        | "clearQueue"
+        | "markBulk"
+        | "undoBulk"
+      >
+    >;
   readonly settings: {
     readonly read: () => PhoneSettings;
     readonly change: (body: JsonObject) => Promise<PhoneSettings | null>;
@@ -201,14 +219,70 @@ export function createPhoneAnswers(
       shelf.clearHistory();
       return json({ done: true });
     }
+    if (pathname === "/api/watched-undo") {
+      const undoId = text(body.undoId);
+      if (!undoId || !shelf.undoBulk) return refuse(BAD_REQUEST, 400);
+      const ok = await shelf.undoBulk(undoId, signal);
+      return ok ? json({ done: true }) : refuse("Nothing to undo.", 404);
+    }
+    if (pathname === "/api/queue") {
+      const action = body.action;
+      if (action === "clear") {
+        if (body.confirm !== true || !shelf.clearQueue) return refuse(BAD_REQUEST, 400);
+        return json({ queue: shelf.clearQueue() });
+      }
+      if (action === "remove") {
+        const id = text(body.id);
+        if (!id || !shelf.removeQueue) return refuse(BAD_REQUEST, 400);
+        return json({ queue: shelf.removeQueue(id) });
+      }
+      if (action === "reorder") {
+        if (!Array.isArray(body.order) || !body.order.every(isJsonString) || !shelf.reorderQueue)
+          return refuse(BAD_REQUEST, 400);
+        const queue = shelf.reorderQueue(body.order);
+        return queue ? json({ queue }) : refuse(BAD_REQUEST, 400);
+      }
+      if (action === "add") {
+        const known = library.known(text(body.key) ?? "");
+        if (!known || !shelf.enqueue) return refuse(NOT_FOUND, 404);
+        const season = whole(body.season, 0);
+        const episode = whole(body.episode, 1);
+        const ref = season !== undefined && episode !== undefined ? { season, episode } : undefined;
+        return json({ queue: shelf.enqueue(known, ref) });
+      }
+      return refuse(BAD_REQUEST, 400);
+    }
     const known = library.known(text(body.key) ?? "");
     if (!known) return refuse(NOT_FOUND, 404);
     if (pathname === "/api/forget") shelf.forget(known);
-    else {
+    else if (pathname === "/api/watched-bulk") {
+      const scope = body.scope;
+      const season = whole(body.season, 0);
+      if (season === undefined || !shelf.markBulk) return refuse(BAD_REQUEST, 400);
+      if (scope === "season") {
+        const result = await shelf.markBulk(known, text(body.key) ?? "", { scope, season }, signal);
+        return result ? json({ done: true, ...result }) : refuse(BAD_REQUEST, 400);
+      }
+      if (scope === "up-to") {
+        const episode = whole(body.episode, 1);
+        if (episode === undefined) return refuse(BAD_REQUEST, 400);
+        const result = await shelf.markBulk(
+          known,
+          text(body.key) ?? "",
+          { scope, season, episode },
+          signal,
+        );
+        return result ? json({ done: true, ...result }) : refuse(BAD_REQUEST, 400);
+      }
+      return refuse(BAD_REQUEST, 400);
+    } else {
       const { on } = body;
       if (on !== true && on !== false) return refuse(BAD_REQUEST, 400);
       if (pathname === "/api/save") shelf.save(known, on);
-      else {
+      else if (pathname === "/api/favorite") {
+        if (!shelf.favorite) return refuse("Not found.", 404);
+        shelf.favorite(known, on);
+      } else {
         const ref = { season: whole(body.season, 0) ?? 1, episode: whole(body.episode, 0) ?? 1 };
         await shelf.tick(known, ref, on, signal);
       }

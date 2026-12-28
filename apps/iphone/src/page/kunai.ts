@@ -101,7 +101,7 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
   const answers = createPhoneAnswers({
     library,
     playback,
-    shelf: new PhoneShelf(container, library, mirror),
+    shelf: new PhoneShelf(container, library, mirror, mirror),
     settings: {
       read: () => readSettings(persistence.config),
       change: (body) => changeSettings(persistence.config, body),
@@ -129,7 +129,12 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       if (request.method === "GET" && pathname === "/api/local-home")
         return Response.json(library.localHome());
       if (request.method === "GET" && pathname === "/api/shelf")
-        return Response.json({ saved: library.localSaved(), watched: library.watchedCards() });
+        return Response.json({
+          saved: library.localSaved(),
+          favorites: library.localFavorites(),
+          queue: library.queueItems(),
+          watched: library.watchedCards(),
+        });
       if (pathname.startsWith("/g/")) return await playback.media(request);
       const body = await bodyOf(request);
       if (!body) return refuse("The page sent something Kunai could not read.", 400);
@@ -137,7 +142,11 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       if (answer.ok && request.method === "POST") {
         if (
           pathname === "/api/save" ||
+          pathname === "/api/favorite" ||
+          pathname === "/api/queue" ||
           pathname === "/api/watched" ||
+          pathname === "/api/watched-bulk" ||
+          pathname === "/api/watched-undo" ||
           pathname === "/api/forget" ||
           pathname === "/api/clear-history"
         ) {

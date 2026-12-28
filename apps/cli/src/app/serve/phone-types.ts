@@ -43,6 +43,8 @@ export type PhoneTitle = {
   readonly seasons: readonly number[];
   /** Whether it is on My list. */
   readonly saved: boolean;
+  /** Whether it is marked as a favorite. */
+  readonly favorite?: boolean;
   /** Whether the whole film was watched. */
   readonly finished?: true;
   readonly cast: readonly PhonePerson[];
@@ -57,9 +59,17 @@ export type PhonePerson = {
   readonly photo?: string;
 };
 
+/** An item in Up Next that can be reordered or removed. */
+export type PhoneQueueItem = {
+  readonly id: string;
+  readonly card: PhoneCard;
+};
+
 /** What someone kept, and what they watched, newest first. */
 export type PhoneShelf = {
   readonly saved: readonly PhoneCard[];
+  readonly favorites?: readonly PhoneCard[];
+  readonly queue?: readonly PhoneQueueItem[];
   readonly watched: readonly PhoneCard[];
 };
 

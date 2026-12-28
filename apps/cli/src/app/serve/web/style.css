@@ -1669,3 +1669,73 @@ body.pairing {
 .ok {
   color: var(--ok);
 }
+
+/* Library: Up Next & bulk watched */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+.section-head h2 {
+  margin: 0;
+}
+.queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.queue-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: var(--setting);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--control);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.queue-open {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--target);
+  display: grid;
+  align-content: center;
+  gap: var(--s1);
+  cursor: pointer;
+}
+.queue-open:focus-visible {
+  outline: 2px solid var(--sakura);
+  outline-offset: 2px;
+  border-radius: var(--art);
+}
+.queue-open strong {
+  overflow-wrap: anywhere;
+}
+.episode-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-block: var(--s2);
+}
+.undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  margin-block: var(--s2);
+  border-radius: var(--control);
+  background: var(--raised);
+  border: 1px solid var(--line);
+}
+.step.upto {
+  min-width: var(--target);
+  min-height: var(--target);
+  font-size: var(--body);
+}
