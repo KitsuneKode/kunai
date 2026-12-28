@@ -105,15 +105,15 @@ describe("@kunai/config parse boundary", () => {
   test("defaults put PunkFlix first in the series automatic lane", () => {
     expect(DEFAULT_CONFIG.provider).toBe("punkflix");
     expect(DEFAULT_CONFIG.providerPriority).toEqual([
-      "kaizoku-films",
-      "rivestream",
       "vidrock",
-      "cyneva",
-      "modiplay",
-      "vumeto",
-      "cineruv",
+      "rivestream",
+      "kaizoku-films",
       "imovies",
+      "cineruv",
+      "cyneva",
       "movy",
+      "vumeto",
+      "modiplay",
       "vidlink",
     ]);
   });
@@ -127,11 +127,11 @@ describe("@kunai/config parse boundary", () => {
       "hianime",
       "anizone",
       "kickassanime",
-      "koianime",
-      "animegg",
-      "piratexplay",
-      "animesalt",
       "animelok",
+      "piratexplay",
+      "koianime",
+      "animesalt",
+      "animegg",
       "anidap",
       "allanime",
       "miruro",

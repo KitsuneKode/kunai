@@ -130,7 +130,7 @@ describe("resolveMovyDirect", () => {
         ...contextReturning((url, init) => {
           if (url.includes("/seed"))
             return new Response(JSON.stringify({ seed: FIXTURE.seed, ttlMs: 30000 }));
-          if (url.includes("/berlin/sources")) return new Response(FIXTURE.body);
+          if (url.includes("/boise/sources")) return new Response(FIXTURE.body);
           if (outcome === "cancelled" && init?.redirect === "manual") controller.abort();
           return new Response("fixture refusal", { status: 403 });
         }),
@@ -193,7 +193,7 @@ describe("resolveMovyDirect", () => {
     const endpointHealth: EndpointHealthPort = {
       shouldTry: (_providerId, endpoint) => {
         seen.push(endpoint);
-        return endpoint !== "berlin";
+        return endpoint !== "boise";
       },
       recordSuccess: () => {},
       recordFailure: () => {},
@@ -207,7 +207,7 @@ describe("resolveMovyDirect", () => {
             status: 200,
           });
         }
-        if (url.includes("/paris/sources")) {
+        if (url.includes("/seattle/sources")) {
           return new Response(FIXTURE.body, { status: 200 });
         }
         return new Response(JSON.stringify({ error: "Error", message: "lane down" }), {
@@ -219,10 +219,10 @@ describe("resolveMovyDirect", () => {
 
     const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
     expect(result.status).toBe("resolved");
-    // Health was consulted for berlin, but the quarantined lane was never
+    // Health was consulted for boise, but the quarantined lane was never
     // asked over HTTP — the cycle skipped it before any sources fetch.
-    expect(seen).toContain("berlin");
-    expect(requestedLanes).not.toContain("berlin");
+    expect(seen).toContain("boise");
+    expect(requestedLanes).not.toContain("boise");
   });
 
   test("reports quarantine honestly when every lane is skipped", async () => {
@@ -350,10 +350,21 @@ describe("resolveMovyDirect", () => {
 });
 
 describe("buildMovyCycleCandidates", () => {
-  test("produces one candidate per lane in lane order", () => {
+  test("produces one candidate per lane in lane order with fast lanes ahead of berlin", () => {
     const candidates = buildMovyCycleCandidates(MOVY_LANES);
     expect(candidates.length).toBe(MOVY_LANES.length);
-    expect(candidates[0]?.serverId).toBe("berlin");
+    expect(candidates[0]?.serverId).toBe("boise");
+    expect(candidates.at(-1)?.serverId).toBe("berlin");
+    expect(candidates.some((c) => c.serverId === "dallas")).toBe(false);
+  });
+
+  test("skips IMDB-only lanes when imdbId is empty unless explicitly pinned", () => {
+    const withoutImdb = buildMovyCycleCandidates(MOVY_LANES, undefined, "");
+    expect(withoutImdb.some((c) => c.serverId === "austin" || c.serverId === "delhi")).toBe(false);
+
+    const pinned = buildMovyCycleCandidates(MOVY_LANES, "source:movy:austin", "");
+    expect(pinned.some((c) => c.serverId === "austin")).toBe(true);
+    expect(pinned.some((c) => c.serverId === "delhi")).toBe(false);
   });
 
   test("preferred source outranks lane order", () => {

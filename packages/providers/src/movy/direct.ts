@@ -59,6 +59,7 @@ import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
 import { CHROME_124_USER_AGENT as USER_AGENT } from "../shared/user-agent";
 import { enrichVdrkSubtitleCandidates } from "../shared/vdrk-subtitles";
 import { movyLaneAudioLanguage, movySourceProtocol, type MovySourceRow } from "./lane-source";
+import { buildMovyCycleCandidates, MOVY_LANES, type MovyLane } from "./lanes";
 import { movyManifest, MOVY_PROVIDER_ID } from "./manifest";
 import { decryptMovyPayload, MovyDecryptError } from "./streamcrypto";
 import {
@@ -82,31 +83,11 @@ export const MOVY_REFERER = "https://www.movy.sx/";
 // `Origin: https://www.movy.sx`.
 const MOVY_ORIGIN = "https://www.movy.sx";
 
+export { buildMovyCycleCandidates, MOVY_LANES, type MovyLane };
+
 export function effectiveMovyApiBase(): string {
   return trimTrailingSlashes(requireEffectiveProviderHost(MOVY_PROVIDER_ID, [MOVY_API_BASE]));
 }
-
-/**
- * Lane order mirrors the site's own picker. Every lane is tried in order;
- * individual lanes fail independently (a dead upstream scraper 500s without
- * taking the whole provider down).
- */
-export const MOVY_LANES = [
-  "berlin",
-  "paris",
-  "dallas",
-  "boise",
-  "miami",
-  "phoenix",
-  "munich",
-  "seattle",
-  "portland",
-  "cancun",
-  "austin",
-  "delhi",
-] as const;
-
-export type MovyLane = (typeof MOVY_LANES)[number];
 
 type MovySourcesPayload = {
   readonly sources?: readonly MovySourceRow[];
@@ -119,7 +100,7 @@ type MovySourcesPayload = {
   }[];
 };
 
-const MOVY_CANDIDATE_TIMEOUT_MS = 15_000;
+const MOVY_CANDIDATE_TIMEOUT_MS = 7_000;
 /** Mirrors the shared engine's probe cap: three candidates inside one budget. */
 const MOVY_RESOLVE_GATE_MAX_PROBES = 3;
 
@@ -491,25 +472,6 @@ async function resolveMovyLaneCandidate({
   };
 }
 
-export function buildMovyCycleCandidates(
-  lanes: readonly MovyLane[],
-  preferredSourceId?: string,
-): readonly ProviderCycleCandidate[] {
-  return lanes.map((lane, index) => {
-    const sourceId = providerInventorySourceId(MOVY_PROVIDER_ID, lane);
-    return {
-      id: `candidate:${sourceId}`,
-      providerId: MOVY_PROVIDER_ID,
-      sourceId,
-      serverId: lane,
-      label: `Movy ${lane}`,
-      nativeLabel: lane,
-      priority: sourceId === preferredSourceId ? index - 10_000 : index,
-      metadata: { lane, sourceHost: "api.wecollege.net" },
-    };
-  });
-}
-
 function buildMovySourceInventoryCandidates(
   candidates: readonly ProviderCycleCandidate[],
   cachePolicy: CachePolicy,
@@ -611,7 +573,11 @@ export async function resolveMovyDirect(
     imdbId: input.title.imdbId ?? "",
   };
 
-  const cycleCandidates = buildMovyCycleCandidates(MOVY_LANES, input.preferredSourceId);
+  const cycleCandidates = buildMovyCycleCandidates(
+    MOVY_LANES,
+    input.preferredSourceId,
+    input.title.imdbId ?? "",
+  );
   const sourceInventorySeeds = buildMovySourceInventoryCandidates(cycleCandidates, cachePolicy);
 
   emitTraceEvent(events, context, {

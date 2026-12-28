@@ -680,7 +680,7 @@ describe("ConfigServiceImpl", () => {
       const config = await ConfigServiceImpl.load(new MemoryConfigStore(shipped));
       expect(config.animeProvider).toBe("anilight");
       expect(config.animeProviderPriority[0]).toBe("kaizoku");
-      expect(config.providerPriority[0]).toBe("kaizoku-films");
+      expect(config.providerPriority[0]).toBe("vidrock");
       const custom = {
         ...shipped,
         providerPriority: ["movy", "vidrock"],
