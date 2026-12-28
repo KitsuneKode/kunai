@@ -38,6 +38,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
   private static final int OLDEST_WEB_VIEW = 88;
 
   private Engine engine;
+  private Updater updater;
   private FrameLayout root;
   private WebView web;
   private LinearLayout note;
@@ -79,6 +80,9 @@ public final class MainActivity extends Activity implements Engine.Listener {
               OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
     PlaybackService.remote = script -> runOnUiThread(() -> runOnPlayer(script));
     read(getIntent());
+    updater = Updater.get(this);
+    updater.attach(this, this::notifyUpdate);
+    updater.onAppOpen();
     say(getString(R.string.starting), "", null);
     engine = new Engine(this, this);
     engine.start();
@@ -118,6 +122,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
           public void onPageStarted(WebView view, String url, Bitmap icon) {
             keepAwake(false);
             PlaybackService.end();
+            updater.setPlayerOpen(false);
           }
 
           @Override
@@ -178,7 +183,28 @@ public final class MainActivity extends Activity implements Engine.Listener {
           () -> {
             keepAwake(false);
             PlaybackService.end();
+            updater.setPlayerOpen(false);
           });
+    }
+
+    @JavascriptInterface
+    public String updateState() {
+      return updater.snapshotJson();
+    }
+
+    @JavascriptInterface
+    public void setUpdateMode(String mode) {
+      runOnUiThread(() -> updater.setMode(mode));
+    }
+
+    @JavascriptInterface
+    public void updateAction(String action) {
+      runOnUiThread(() -> updater.performAction(action, MainActivity.this));
+    }
+
+    @JavascriptInterface
+    public void dismissUpdated() {
+      runOnUiThread(() -> updater.dismissUpdated());
     }
 
     @JavascriptInterface
@@ -194,6 +220,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
   }
 
   private void show(Playing now) {
+    updater.setPlayerOpen(true);
     keepAwake(!now.paused);
     PlaybackService.show(this, now);
     if (now.width > 0 && now.height > 0) setPictureInPictureParams(smallWindow(now));
@@ -226,6 +253,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
 
   @Override
   public void onPictureInPictureModeChanged(boolean small, Configuration configuration) {
+    updater.setSmallWindow(small);
     root.requestApplyInsets();
     web.evaluateJavascript(
         "document.documentElement.classList.toggle('small-window', " + small + ")", null);
@@ -334,6 +362,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
     home = null;
     keepAwake(false);
     PlaybackService.end();
+    updater.setPlayerOpen(false);
     web.setVisibility(View.INVISIBLE);
     say(getString(R.string.stopped), trouble, getString(R.string.start_again));
   }
@@ -380,6 +409,10 @@ public final class MainActivity extends Activity implements Engine.Listener {
         "{ const video = document.getElementById('video'); " + script + " }", null);
   }
 
+  private void notifyUpdate() {
+    if (web != null) web.evaluateJavascript("window.dispatchEvent(new Event('kunaiupdate'))", null);
+  }
+
   boolean isOnScreen() {
     return onScreen;
   }
@@ -388,6 +421,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
   protected void onStart() {
     super.onStart();
     onScreen = true;
+    updater.setOnScreen(true);
     // Android may have ended Kunai while the app was away.
     if (!engine.isRunning() && home != null) {
       home = null;
@@ -396,15 +430,24 @@ public final class MainActivity extends Activity implements Engine.Listener {
   }
 
   @Override
+  protected void onResume() {
+    super.onResume();
+    updater.onAppResume();
+  }
+
+  @Override
   protected void onStop() {
     super.onStop();
     onScreen = false;
+    updater.setOnScreen(false);
   }
 
   @Override
   protected void onDestroy() {
     PlaybackService.remote = null;
     PlaybackService.end();
+    updater.setPlayerOpen(false);
+    updater.detach(this);
     engine.stop();
     root.removeAllViews();
     web.destroy();
