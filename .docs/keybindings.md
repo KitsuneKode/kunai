@@ -2,7 +2,7 @@
 title: Kunai CLI Keybindings
 description: Screen-by-screen keybinding map for the Kunai terminal shell.
 status: current
-lastReviewed: "2026-12-26T01:53:02Z"
+lastReviewed: "2026-12-29T00:00:00Z"
 ---
 
 # Kunai CLI Keybindings
@@ -60,12 +60,14 @@ Saving, queueing, following, downloading and favouriting the title in focus are
 | `→` or `Space`      | Details of the result in focus (`Space` on a home card) |
 | `Tab` / `Shift+Tab` | Series & films, Anime, YouTube                          |
 | `/`                 | Commands                                                |
-| `Ctrl+F`            | Narrow the loaded results                               |
+| `Ctrl+F`            | Open filters (and narrow loaded results by typing)      |
 | `Ctrl+D`            | Download the title in focus                             |
 | `Ctrl+Z`            | Undo the last list, queue or follow change              |
 | `Esc`               | Back one view; clear while typing                       |
 
 Use `/sources` (or `/provider`) to see which sources play and to change source. From browse it opens the Sources page: arrows move between lanterns, `Space` tries the one in focus, `Tab` tries them all, `Enter` uses it until Kunai quits, and typing narrows the list. A switch does not rewrite the saved default; `/providers` holds the order, the on/off switches and source updates. While playing, the same command opens the sources panel at its Source tab instead. Opening the page never changes the source by itself. The way out (`Esc`) stays in the footer at every width.
+
+`Ctrl+F` and `/filters` open the filter panel from home or results. In wide terminals (90+ columns) groups sit on the left and choices on the right; narrow terminals stack them into one column (`Enter` or `→` opens a group, `←` goes back). `Space` turns a choice on or off (for genres, a second `Space` rules it out and a third clears it), `Backspace` with no typed text clears the group in focus, `Ctrl+U` with no typed text clears all filters, `Enter` shows results, and `Esc` clears typed text first and then closes without changing anything. Typing finds choices across all groups (plus years, decades, and ranges such as `1994-1999`), and when opened over results the last row narrows the loaded rows. Active filters appear under the search box as plain words; `Backspace` in an empty box or a click removes a filter.
 
 ## Mouse in browse results
 

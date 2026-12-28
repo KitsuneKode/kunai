@@ -1,6 +1,11 @@
-import { filterWordsFor, yearToken } from "@/domain/search/filter-catalog";
+import {
+  canonicalGenre,
+  filterWordsFor,
+  setFilterChoice,
+  yearToken,
+} from "@/domain/search/filter-catalog";
 import type { FilterState, FilterStateKey } from "@/domain/search/SearchIntent";
-import { clearFilterStateKey } from "@/domain/search/SearchIntent";
+import { clearFilterStateKey, normalizeFilterState } from "@/domain/search/SearchIntent";
 import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 
 export type BrowseEscFilterLayer = "loading" | "narrow" | "chips" | "query" | "cancel";
@@ -98,4 +103,88 @@ export function getStructuredFilterChips(query: string): readonly StructuredFilt
 
 export function getLastFilterStateKey(state: FilterState): FilterStateKey | null {
   return filterWordsFor(state).at(-1)?.key ?? null;
+}
+
+/** Split a full session query into the plain text for the box and the structured filters. */
+export function splitBrowseQuery(fullQuery: string): {
+  readonly text: string;
+  readonly filters: FilterState;
+} {
+  const parsed = parseSearchIntentText(fullQuery);
+  return {
+    text: parsed.filterState.query,
+    filters: normalizeFilterState({ ...parsed.filterState, query: "" }),
+  };
+}
+
+/** Join the text box draft (which may itself contain typed tokens) with the active filters. */
+export function mergeBrowseQuery(
+  textDraft: string,
+  activeFilters: FilterState,
+): {
+  readonly state: FilterState;
+  readonly fullQuery: string;
+  readonly hasTypedTokens: boolean;
+} {
+  const typed = parseSearchIntentText(textDraft);
+  const typedFilters = typed.filterState;
+  const typedExcluded = new Set((typedFilters.withoutGenres ?? []).map(canonicalGenre));
+  const typedIncluded = new Set(typedFilters.genres.map(canonicalGenre));
+
+  const genres = [
+    ...new Set([
+      ...activeFilters.genres.map(canonicalGenre).filter((id) => !typedExcluded.has(id)),
+      ...typedFilters.genres.map(canonicalGenre),
+    ]),
+  ];
+  const withoutGenres = [
+    ...new Set([
+      ...(activeFilters.withoutGenres ?? [])
+        .map(canonicalGenre)
+        .filter((id) => !typedIncluded.has(id)),
+      ...(typedFilters.withoutGenres ?? []).map(canonicalGenre),
+    ]),
+  ];
+
+  const state = normalizeFilterState({
+    query: typedFilters.query,
+    mode: typedFilters.mode ?? activeFilters.mode,
+    type: typedFilters.type ?? activeFilters.type,
+    genres,
+    withoutGenres,
+    origin: typedFilters.origin ?? activeFilters.origin,
+    maxMinutes: typedFilters.maxMinutes ?? activeFilters.maxMinutes,
+    status: typedFilters.status ?? activeFilters.status,
+    year: typedFilters.year ?? activeFilters.year,
+    minRating: typedFilters.minRating ?? activeFilters.minRating,
+    watched: typedFilters.watched ?? activeFilters.watched,
+    downloaded: typedFilters.downloaded ?? activeFilters.downloaded,
+    release: typedFilters.release ?? activeFilters.release,
+    audio: typedFilters.audio ?? activeFilters.audio,
+    subtitles: typedFilters.subtitles ?? activeFilters.subtitles,
+    provider: typedFilters.provider ?? activeFilters.provider,
+    sort: typedFilters.sort ?? activeFilters.sort,
+  });
+
+  const hasTypedTokens = filterStateToQueryTokens(typedFilters).length > 0;
+  // Preserve raw typed tokens when the parser flagged an error or correction so
+  // SearchIntentEngine still reports the warning on submit.
+  const fullQuery =
+    typed.errors.length > 0 || typed.corrections.length > 0
+      ? [textDraft.trim(), ...filterStateToQueryTokens(activeFilters)].filter(Boolean).join(" ")
+      : serializeFilterStateQuery(state);
+
+  return { state, fullQuery, hasTypedTokens };
+}
+
+/** Remove one active filter word (a single genre when genres has several). */
+export function removeFilterWordFromState(
+  state: FilterState,
+  word: StructuredFilterChip,
+): FilterState {
+  if (word.key === "genres") {
+    const raw = word.label.startsWith("not ") ? word.label.slice(4) : word.label;
+    return setFilterChoice(state, "genres", canonicalGenre(raw), "off");
+  }
+  return clearFilterStateKey(state, word.key);
 }

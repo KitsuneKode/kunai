@@ -1521,7 +1521,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Ctrl+F",
-      "label": "Filter these results",
+      "label": "Open filters",
       "tier": "surface",
       "order": 270
     },

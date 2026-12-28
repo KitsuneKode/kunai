@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24"
+lastReviewed: "2026-12-29"
 ---
 
 # Kunai — UX Architecture
@@ -420,9 +420,7 @@ Mode and lifecycle seams:
 - `KUNAI_REDUCED_MOTION` / `NO_MOTION`: the band renders in the keystroke's frame and the
   catalog debounce drops to zero — no staged animation exists and none is simulated; the
   request gate still coalesces superseded drafts.
-- No 1-9 quick-pick: the band only exists while the draft is non-empty, so digits are query
-  characters, not shortcuts. The existing 1-9 chip-clear (which fires on the empty query) is
-  untouched by construction.
+- No 1-9 quick-pick: digits are always query characters, never filter or suggestion shortcuts. Active filters appear under the search box as plain words (never raw `genre:` tokens in the box); `Backspace` in an empty box or clicking a filter removes it. `Ctrl+F` and `/filters` open the same filter panel, where typing finds choices across groups or narrows loaded rows when opened over results.
 
 ### Title control is the one action policy
 

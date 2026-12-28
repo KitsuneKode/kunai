@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-28T11:31:44Z"
+lastReviewed: "2026-12-29T00:00:00Z"
 ---
 
 # Feature Map
@@ -56,6 +56,7 @@ cli-args.ts → main.ts → container/ → app/bootstrap → app/session (Sessio
 | Theme + design tokens                                             | `packages/design`                                                                                                           | [design-system.md](./design-system.md)                                        |
 | Poster previews (Kitty / iTerm2 / sixel / half-block)             | `apps/cli/src/image/*`                                                                                                      | [poster-image-rendering.md](./poster-image-rendering.md)                      |
 | Browse home, results and title views (backdrop, shelves, actions) | `apps/cli/src/app-shell/stage/*`, `browse-shell.tsx`, `browse-idle-context.ts`                                              | [ux-architecture.md](./ux-architecture.md)                                    |
+| Filter panel (`Ctrl+F`, `/filters`) and active filter line        | `apps/cli/src/app-shell/filter-panel/*`, `apps/cli/src/domain/search/filter-catalog.ts`, `browse-filter-chips.ts`           | [ux-architecture.md](./ux-architecture.md)                                    |
 | Rested-row Enter prefetch                                         | `apps/cli/src/app-shell/hooks/use-dwell-prefetch.ts`, `apps/cli/src/app/search/prefetch-browse-entry.ts`                    | [ux-architecture.md](./ux-architecture.md)                                    |
 | Palette local-title `JUMP TO` rows                                | `apps/cli/src/domain/palette/*`, `apps/cli/src/services/palette/*`, `apps/cli/src/app-shell/palette-title-launch.ts`        | [ux-architecture.md](./ux-architecture.md#command-philosophy)                 |
 | Companion voice (kanna)                                           | `apps/cli/src/app-shell/kanna-voice.ts`, `primitives/KannaLine.tsx`                                                         | [ux-architecture.md](./ux-architecture.md)                                    |

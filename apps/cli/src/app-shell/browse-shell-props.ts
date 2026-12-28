@@ -49,6 +49,10 @@ export type BrowseShellProps<T> = {
   startupPicks?: boolean;
   /** Search the draft as soon as the shell opens: it came along from another lane. */
   searchOnOpen?: boolean;
+  /** Open the filter panel as soon as the shell mounts (e.g. from /guide). */
+  initialFiltersOpen?: boolean;
+  /** Reports when the filter panel closes so the phase can record diagnostics. */
+  onFiltersEvent?: (event: { readonly applied: boolean; readonly query: string }) => void;
   placeholder: string;
   commands: readonly ResolvedAppCommand[];
   onSearch: (query: string) => Promise<BrowseShellSearchResponse<T>>;

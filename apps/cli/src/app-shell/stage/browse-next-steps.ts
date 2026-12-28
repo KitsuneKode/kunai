@@ -8,7 +8,10 @@ import type { ShellMode } from "@/domain/types";
 export type BrowseNextStep =
   | { readonly id: "retry"; readonly label: string }
   | { readonly id: "lane"; readonly lane: ShellMode; readonly label: string }
-  | { readonly id: "popular"; readonly label: string };
+  | { readonly id: "popular"; readonly label: string }
+  | { readonly id: "remove-filter"; readonly label: string }
+  | { readonly id: "change-filters"; readonly label: string }
+  | { readonly id: "clear-filters"; readonly label: string };
 
 const LANE_LABEL = {
   series: "Search series & films",
@@ -42,4 +45,15 @@ export function noResultsSteps(mode: ShellMode, outage: boolean): readonly Brows
 
 export function failedSteps(online: boolean): readonly BrowseNextStep[] {
   return online ? [RETRY, POPULAR] : [RETRY];
+}
+
+export function filteredEmptySteps(lastFilterLabel?: string): readonly BrowseNextStep[] {
+  return [
+    {
+      id: "remove-filter",
+      label: lastFilterLabel ? `Remove ${lastFilterLabel}` : "Remove last filter",
+    },
+    { id: "change-filters", label: "Change filters" },
+    { id: "clear-filters", label: "Clear all" },
+  ];
 }

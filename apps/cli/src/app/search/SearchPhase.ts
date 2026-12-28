@@ -16,7 +16,6 @@ import {
   pickPaletteTitle,
   takePaletteTitleLaunch,
 } from "@/app-shell/palette-title-launch";
-import { chooseFromListShell } from "@/app-shell/pickers";
 import { getRootContentSession, waitForRootContentSlot } from "@/app-shell/root-content-state";
 import type { BrowseIdleContext } from "@/app-shell/types";
 import {
@@ -27,7 +26,6 @@ import {
 } from "@/app/bootstrap/launch-entry";
 import { buildBrowseInitialResults } from "@/app/search/browse-initial-results";
 import { browseLists } from "@/app/search/browse-lists";
-import { browseLibraryFilterAvailability } from "@/app/search/browse-local-filter-facts";
 import { describeSearchResultAvailability } from "@/app/search/browse-option-mappers";
 import { browseRowMutations } from "@/app/search/browse-row-mutations";
 import { runBrowseSearch, type BrowseSearch } from "@/app/search/browse-search";
@@ -43,12 +41,10 @@ import {
   buildSearchFailureNote,
   shouldRunBootstrapSearch,
 } from "@/app/search/search-failure-policy";
-import { buildSearchFilterChipOptions } from "@/app/search/search-filter-chips";
 import {
   loadBrowseDisplayContext,
   mapBrowseResultOption,
 } from "@/app/search/search-phase-browse-context";
-import { appendSearchFilterChip } from "@/app/search/search-phase-copy";
 import {
   adoptHistoryEntry,
   applySearchSelectionSessionRouting,
@@ -67,7 +63,7 @@ import { titleInfoFromQueueEntry } from "@/domain/media/media-item-adapters";
 import { createSearchIntentEngine } from "@/domain/search/SearchIntentEngine";
 import { ensureSessionProviderMatchesLane } from "@/domain/session/session-display";
 import { countLabel } from "@/domain/text-display";
-import type { SearchResult, ShellMode, TitleInfo } from "@/domain/types";
+import type { SearchResult, TitleInfo } from "@/domain/types";
 import { startInlineTrailer } from "@/infra/player/inline-trailer";
 import { discoverMpvInvocation } from "@/infra/player/mpv-discovery";
 import { isAllowedMpvUrl } from "@/infra/player/mpv-playback-url";
@@ -275,6 +271,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
 
       let startupPicks = false;
       let searchOnOpen = false;
+      let openFiltersOnOpen = false;
 
       // The subtitle for the most recently loaded route (trending/surprise/
       // discover). Without this, an empty-query results view always showed the generic
@@ -531,6 +528,8 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         startupPicks = false;
         const searchesOnOpen = searchOnOpen;
         searchOnOpen = false;
+        const opensFiltersOnOpen = openFiltersOnOpen;
+        openFiltersOnOpen = false;
         // Fresh, not the loop-top snapshot: a bootstrap search dispatched its
         // results after that snapshot was taken, so reading it here handed the
         // shell an empty list while the state already held the hits.
@@ -579,6 +578,26 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           ...tipHandlers(container, "browse"),
           startupPicks: openedStartupPicks,
           searchOnOpen: searchesOnOpen,
+          initialFiltersOpen: opensFiltersOnOpen,
+          onFiltersEvent: ({ applied, query }) => {
+            if (applied) {
+              stateManager.dispatch({ type: "SET_SEARCH_QUERY", query });
+            }
+            diagnosticsService.record(
+              buildSearchDiagnosticEvent({
+                operation: applied ? "search.filter.applied" : "search.filter.help",
+                status: applied ? "succeeded" : "skipped",
+                severity: "healthy",
+                recommendedAction: "none",
+                message: applied ? "Search filters applied" : "Search filter panel closed",
+                context: {
+                  query,
+                  supported:
+                    "type, genre, year, rating, origin, length, status, watched, downloaded, sort",
+                },
+              }),
+            );
+          },
           initialErrorMessage: initialSearchError,
           initialQuery: browseState.searchQuery,
           queryDraft: browseQueryDraft,
@@ -822,33 +841,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
 
         if (outcome.type === "action") {
           if (outcome.action === "filters") {
-            const chip = await chooseSearchFilterChip(stateManager.getState().searchQuery, {
-              sessionMode: stateManager.getState().mode,
-              downloadsEnabled: container.config.downloadsEnabled,
-            });
-            if (chip) {
-              const nextQuery = appendSearchFilterChip(stateManager.getState().searchQuery, chip);
-              stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: nextQuery });
-              stateManager.dispatch({
-                type: "SET_PLAYBACK_FEEDBACK",
-                note: `Filter added: ${chip}`,
-              });
-            }
-            syncBrowseQueryDraft();
-            diagnosticsService.record(
-              buildSearchDiagnosticEvent({
-                operation: chip ? "search.filter.applied" : "search.filter.help",
-                status: chip ? "succeeded" : "skipped",
-                severity: "healthy",
-                recommendedAction: "none",
-                message: chip ? "Search filter chip added" : "Search filter help opened",
-                context: {
-                  chip,
-                  supported:
-                    "mode, provider, downloaded, watched, year, release, sort, type, rating",
-                },
-              }),
-            );
+            openFiltersOnOpen = true;
             continue;
           }
 
@@ -1047,28 +1040,4 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
       };
     }
   }
-}
-
-async function chooseSearchFilterChip(
-  currentQuery: string,
-  context: {
-    readonly sessionMode: ShellMode;
-    readonly downloadsEnabled: boolean;
-  },
-): Promise<string | null> {
-  const library = browseLibraryFilterAvailability({
-    downloadsEnabled: context.downloadsEnabled,
-  });
-  const options = buildSearchFilterChipOptions({
-    sessionMode: context.sessionMode,
-    library,
-    year: new Date().getFullYear(),
-  });
-
-  const picked = await chooseFromListShell<string | null>({
-    title: "Filters",
-    subtitle: currentQuery.trim() ? `Adds to "${currentQuery.trim()}"` : "",
-    options,
-  });
-  return picked ?? null;
 }
