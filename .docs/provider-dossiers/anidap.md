@@ -1,11 +1,20 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-29"
 ---
 
 # Anidap dossier
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
+
+## Live verification — 2026-12-29
+
+- **Root cause fixed:** `chad.anidap.lol/rest/api/sources` omitted `headers` for `nero` (`s-91.megavid.se`), causing Cloudflare to return HTTP 403 across all titles. `beep`, `kite`, and `yuki` also began returning opaque `v1.` encrypted tokens instead of direct URLs.
+- **Fix:** Attach `{ Origin: "https://animex.one", Referer: "https://animex.one/" }` for `nero` streams on `megavid.se` when the API omits headers (matching the previously measured requirement below), and skip non-HTTP(S) `v1.` opaque tokens without attempting to decrypt them.
+- **Measured after fix (`providers:sweep anidap`, two passes + 4 extra titles):**
+  - Pass 1: **`12/12`**, median **`7.9 s`** (baseline `0/12`: 10× HTTP 403, 2× HTTP 429).
+  - Pass 2: **`12/12`**, median **`6.5 s`**.
+  - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`4/4`** (`7.0–8.7 s`).
 
 ## Identity and lane
 

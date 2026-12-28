@@ -91,21 +91,32 @@ function collectSubtitles(
   });
 }
 
+function isConnectionReset(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if ("code" in error && error.code === "ECONNRESET") return true;
+  return /ECONNRESET|socket hang up/i.test(error.message);
+}
+
 async function askForServer(
   context: ProviderRuntimeContext,
   anilistId: string,
   request: { readonly episode: number; readonly audio: "sub" | "dub"; readonly failed?: string },
 ): Promise<SourceAnswer | null> {
-  const body = await kaizoku.json<unknown>(
-    context,
-    `${KAIZOKU_API_ORIGIN}/api/streams/anime/sources/${anilistId}/resolve?sourceResponse=json`,
-    "sources",
-    {
-      method: "POST",
-      body: JSON.stringify(request),
-      headers: { "Content-Type": "application/json" },
-    },
-  );
+  const url = `${KAIZOKU_API_ORIGIN}/api/streams/anime/sources/${anilistId}/resolve?sourceResponse=json`;
+  const init = {
+    method: "POST",
+    body: JSON.stringify(request),
+    headers: { "Content-Type": "application/json" },
+  } as const;
+  let body: unknown;
+  try {
+    body = await kaizoku.json<unknown>(context, url, "sources", init);
+  } catch (error) {
+    // `POST` is not retried automatically after TLS handshake; Kaizoku's
+    // `/resolve` is a read-only lookup and frequently hits ECONNRESET.
+    if (context.signal?.aborted || !isConnectionReset(error)) throw error;
+    body = await kaizoku.json<unknown>(context, url, "sources", init);
+  }
   const parsed = sourceAnswerSchema.safeParse(body);
   return parsed.success && parsed.data.success ? parsed.data : null;
 }

@@ -98,19 +98,40 @@ export function selectAnizoneAudio(
   };
 }
 
+function isConnectionReset(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if ("code" in error && error.code === "ECONNRESET") return true;
+  return /ECONNRESET|socket hang up/i.test(error.message);
+}
+
+async function fetchHtml(
+  context: ProviderRuntimeContext,
+  url: string,
+  stage: string,
+): Promise<string> {
+  const init = { headers: { Accept: "text/html" } };
+  try {
+    const response = await fetchPage(context, url, stage, init);
+    return await response.text();
+  } catch (error) {
+    if (context.signal?.aborted || !isConnectionReset(error)) throw error;
+    const response = await fetchPage(context, url, stage, init);
+    return await response.text();
+  }
+}
+
 async function searchRows(
   context: ProviderRuntimeContext,
   query: string,
 ): Promise<readonly AnizoneSearchResult[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
-  const response = await fetchPage(
+  const html = await fetchHtml(
     context,
     `${SITE}/anime?${new URLSearchParams({ search: trimmed })}`,
     "search",
-    { headers: { Accept: "text/html" } },
   );
-  return parseAnizoneSearchResults(await response.text());
+  return parseAnizoneSearchResults(html);
 }
 
 function directAnizoneSlug(title: TitleIdentity): string | null {
@@ -216,10 +237,8 @@ export const anizoneProviderModule: CoreProviderModule = {
     try {
       const located = await locateAnizoneShow(input.title, context);
       if (!located) return null;
-      const response = await fetchPage(context, `${SITE}/anime/${located.slug}`, "episode list", {
-        headers: { Accept: "text/html" },
-      });
-      const embedded = parseAnizoneSeriesEpisodes(await response.text());
+      const html = await fetchHtml(context, `${SITE}/anime/${located.slug}`, "episode list");
+      const embedded = parseAnizoneSeriesEpisodes(html);
       const byNumber = new Map(embedded.map((ep) => [ep.number, ep]));
       const total = Math.max(
         located.episodeCount ?? 0,
@@ -303,13 +322,12 @@ export const anizoneProviderModule: CoreProviderModule = {
 
     let payload: ReturnType<typeof parseAnizoneEpisodePayload>;
     try {
-      const response = await fetchPage(
+      const html = await fetchHtml(
         context,
         `${SITE}/anime/${located.slug}/${episodeNumber}`,
         "episode page",
-        { headers: { Accept: "text/html" } },
       );
-      payload = parseAnizoneEpisodePayload(await response.text());
+      payload = parseAnizoneEpisodePayload(html);
     } catch (error) {
       return failRequest(error, "episode page");
     }

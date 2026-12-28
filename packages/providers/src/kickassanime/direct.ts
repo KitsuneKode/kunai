@@ -330,16 +330,35 @@ export function matchKaaShow(
     readonly year?: number | string;
   },
 ): string | null {
-  const wanted = new Set([title.title, ...(title.aliases ?? [])].map(titleKey).filter(Boolean));
+  const rawNames = [title.title, ...(title.aliases ?? [])];
+  const wanted = new Set(rawNames.map(titleKey).filter(Boolean));
   if (wanted.size === 0) return null;
-  const hits = rows.filter((row) => {
+  const yearMatches = (row: KaaSearchResult) =>
+    title.year === undefined || row.year === undefined || String(row.year) === String(title.year);
+  const exactHits = rows.filter((row) => {
     const names = [row.title, row.englishTitle].flatMap((name) => (name ? [titleKey(name)] : []));
-    if (!names.some((name) => wanted.has(name))) return false;
-    return (
-      title.year === undefined || row.year === undefined || String(row.year) === String(title.year)
-    );
+    return names.some((name) => wanted.has(name)) && yearMatches(row);
   });
-  return hits.length === 1 ? (hits[0]?.slug ?? null) : null;
+  if (exactHits.length === 1) return exactHits[0]?.slug ?? null;
+  if (exactHits.length > 1) return null;
+
+  // Some catalogs join English and romaji names with a colon
+  // (e.g. "Demon Slayer: Kimetsu no Yaiba"), while KickAssAnime stores them as
+  // separate `title_en` and `title` fields. Accept only when both halves match.
+  const colonParts = title.title.split(":").map(titleKey).filter(Boolean);
+  if (colonParts.length === 2) {
+    const [left, right] = colonParts;
+    if (left && right && left !== right) {
+      const pairHits = rows.filter((row) => {
+        if (!yearMatches(row)) return false;
+        const primary = titleKey(row.title);
+        const english = row.englishTitle ? titleKey(row.englishTitle) : "";
+        return (primary === left && english === right) || (primary === right && english === left);
+      });
+      if (pairHits.length === 1) return pairHits[0]?.slug ?? null;
+    }
+  }
+  return null;
 }
 
 /**
@@ -363,8 +382,13 @@ async function locateKaaShow(
   if (remembered && KAA_SLUG_PATTERN.test(remembered)) return remembered;
 
   // The site's search takes a name literally: a curly apostrophe finds nothing,
-  // and some shows only surface under their romaji name.
-  const queries = [title.title, ...(title.aliases ?? [])].map((name) =>
+  // and some shows only surface under their romaji name or one half of a
+  // colon-joined "English: Romaji" title.
+  const colonParts = title.title
+    .split(":")
+    .map((name) => name.trim())
+    .filter((name) => name.length >= 3);
+  const queries = [title.title, ...(title.aliases ?? []), ...colonParts].map((name) =>
     name.replace(/[\u2018\u2019`]/g, "'").trim(),
   );
   let slug: string | null = null;
@@ -524,16 +548,20 @@ export const kickassanimeProviderModule: CoreProviderModule = {
     // where the two differ, its episode slug is the one with an English track.
     const attempts =
       audio.catalogMode === "dub" ? [DUB_LOCALE, SUB_LOCALE] : [SUB_LOCALE, DUB_LOCALE];
-    let located: { locale: string; epSlug: string } | null = null;
+    let located: { locale: string; epSlug: string; epNumber: number } | null = null;
     try {
       for (const locale of attempts) {
         const first = parseKaaEpisodePage(
           await fetchJson(context, `/api/show/${slug}/episodes?ep=1&lang=${locale}`),
         );
-        const pageNumber = kaaPageForEpisode(first, episode);
+        const allNumbers = kaaEpisodeNumbers(first);
+        // KickAssAnime indexes single-file movies as episode 0 (`ep-0-<slug>`).
+        const targetEpisode =
+          episode === 1 && allNumbers.length === 1 && allNumbers[0] === 0 ? 0 : episode;
+        const pageNumber = kaaPageForEpisode(first, targetEpisode);
         if (!pageNumber) continue;
         const page =
-          pageNumber === 1
+          pageNumber === 1 && first.episodes.some((row) => row.number === targetEpisode)
             ? first
             : parseKaaEpisodePage(
                 await fetchJson(
@@ -541,9 +569,9 @@ export const kickassanimeProviderModule: CoreProviderModule = {
                   `/api/show/${slug}/episodes?page=${pageNumber}&lang=${locale}`,
                 ),
               );
-        const hit = page.episodes.find((row) => row.number === episode);
+        const hit = page.episodes.find((row) => row.number === targetEpisode);
         if (hit) {
-          located = { locale, epSlug: hit.slug };
+          located = { locale, epSlug: hit.slug, epNumber: targetEpisode };
           break;
         }
       }
@@ -556,7 +584,10 @@ export const kickassanimeProviderModule: CoreProviderModule = {
     let player: ReturnType<typeof parseKaaPlayerPage> = null;
     try {
       const servers = parseKaaServers(
-        await fetchJson(context, `/api/show/${slug}/episode/ep-${episode}-${located.epSlug}`),
+        await fetchJson(
+          context,
+          `/api/show/${slug}/episode/ep-${located.epNumber}-${located.epSlug}`,
+        ),
       );
       server = servers.find((candidate) => PLAYABLE_SERVERS.has(candidate.name));
       if (server) player = parseKaaPlayerPage(await fetchPlayerPage(context, server));

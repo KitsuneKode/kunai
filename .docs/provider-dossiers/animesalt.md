@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-27"
+lastReviewed: "2026-12-29"
 ---
 
 # Anime Salt
@@ -18,3 +18,13 @@ Mismatched pages, redirects, missing embeds and denied segments fail closed. Aud
 
 Naruto, Frieren, Attack on Titan and Spy x Family episode one each decoded at least ten frames with mpv on December 27. The sample did not verify long playback, dubs, subtitles or later seasons. Different series with identical titles remain a risk. This route avoids the intermediate AnimeLok lookup but depends on the same video host as AnimeLok and PirateXPlay.
 The regression cases in `packages/providers/test/animesalt-direct.test.ts` cover episode mismatch, title mismatch and a denied segment.
+
+## Live verification (2026-12-29)
+
+- **Fixes:**
+  1. Shared Ravok HTTP 403 fixed in `packages/core/src/stream-target-guard.ts` (alternate vetted IP family retry once on HTTP 403).
+  2. `fetchEpisodePage` in `packages/providers/src/animesalt/direct.ts` retries once on `ECONNRESET` / `socket hang up` (never on HTTP errors or aborted signals).
+- **Measured after fix (`providers:sweep animesalt`, two passes + 4 extra titles):**
+  - Pass 1 (after IP-family fix, before ECONNRESET retry): **`5/12`**, median **`8.9 s`** (baseline `0/12`: 5× HTTP 403, 3× ECONNRESET, 4× 404).
+  - Pass 2 (after both fixes): **`7/12`**, median **`8.6 s`** (0× HTTP 403, 0× ECONNRESET; remaining 5 are HTTP 404: One Piece, Demon Slayer, Cowboy Bebop, Mushi-Shi, A Silent Voice).
+  - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`2/4`** (`7.8–8.4 s`; Steins;Gate and Your Name. returned HTTP 404).
