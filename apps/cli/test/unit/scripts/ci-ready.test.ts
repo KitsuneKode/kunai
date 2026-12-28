@@ -15,6 +15,7 @@ const ids = [
   "macos-cli",
   "macos-mpv",
   "macos-binary",
+  "installer-lint",
   "installer-scripts",
   "build-cli",
   "checks-docs",
@@ -91,7 +92,7 @@ test("rejects an unexpected skip after CLI changes", () => {
   expect(result.stderr.toString()).toContain("windows-cli");
 });
 
-test.each(["installer-pwsh", "installer-scripts"])(
+test.each(["installer-pwsh", "installer-scripts", "installer-lint"])(
   "CLI changes require the dedicated %s job even when the installer filter is false",
   (id) => {
     const needs = fixture();
@@ -127,6 +128,7 @@ test("main honors path filters for docs-only pushes and requires agent-real-mpv 
     "cli-integration",
     "agent-real-mpv",
     "installer-pwsh",
+    "installer-lint",
     "installer-scripts",
     "windows-cli",
     "windows-binary",
@@ -140,6 +142,19 @@ test("main honors path filters for docs-only pushes and requires agent-real-mpv 
   expect(check(cliPush, "push").exitCode).toBe(0);
 });
 
+test("Linux installer regressions run independently of PowerShell lint", async () => {
+  // SAFETY: parse only the repository workflow. The assertions verify the job and step layout.
+  const { jobs } = Bun.YAML.parse(
+    await Bun.file(resolve(root, ".github/workflows/ci.yml")).text(),
+  ) as { jobs: Record<string, { needs: string | string[]; steps: { run?: string }[] }> };
+  const commands = (id: string) => jobs[id]?.steps.map((step) => step.run).join("\n");
+  expect(commands("installer-scripts")).toContain("test:integration:set installer");
+  expect(commands("installer-scripts")).not.toContain("PSScriptAnalyzer");
+  expect(jobs["installer-scripts"]?.needs).toBe("changes");
+  expect(commands("installer-lint")).toContain("Invoke-ScriptAnalyzer");
+  expect(jobs["installer-lint"]?.needs).toBe("changes");
+});
+
 test("aggregate waits for every job and evaluates failures without running after workflow cancellation", async () => {
   // SAFETY: parses the repo's own committed ci.yml; a shape change fails the
   // expectations below rather than corrupting state.
@@ -151,12 +166,12 @@ test("aggregate waits for every job and evaluates failures without running after
       .filter((id) => id !== "ci-ready")
       .sort(),
   );
-  // Every job replacing a set omitted by CLI integration must run alongside it.
+  // The dedicated installer jobs must run alongside CLI integration.
   const integration = workflow.jobs["cli-integration"]?.if;
   expect(integration).toBe(
     "needs.changes.outputs.cli == 'true' || needs.changes.outputs.installer == 'true'",
   );
-  for (const id of ["installer-scripts", "installer-pwsh"])
+  for (const id of ["installer-scripts", "installer-pwsh", "installer-lint"])
     expect(workflow.jobs[id]?.if).toBe(integration);
   expect(workflow.jobs["ci-ready"]?.if).toBe("${{ !cancelled() }}");
 });
@@ -164,6 +179,7 @@ test("aggregate waits for every job and evaluates failures without running after
 for (const [path, expected] of [
   ["apps/cli/src/main.ts", ["cli"]],
   ["bun.lock", ["cli", "docs"]],
+  ["packages/storage/src/paths.ts", ["cli"]],
   ["docs/users/quickstart.mdx", ["docs"]],
   ["packages/providers/src/roster.ts", ["cli", "docs"]],
   ["install.sh", ["installer"]],

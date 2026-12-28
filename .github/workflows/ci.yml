@@ -215,7 +215,7 @@ jobs:
       # starvation failures; rerunning without raising the cap just moves which
       # file loses under parallel load.
       KUNAI_TEST_TIMEOUT_MS: "60000"
-      # The `cli-integration` and `installer-scripts` jobs run these.
+      # CLI integration and the dedicated installer jobs run these.
       KUNAI_INTEGRATION_SKIP: all
 
     steps:
@@ -695,8 +695,9 @@ jobs:
             || { echo "installed binary failed codesign --verify" >&2; exit 1; }
           echo "macOS end-to-end install ok"
 
-  installer-scripts:
-    name: Installer script lint and tests
+  # Gallery tools must neither modify the test checkout nor gate its execution.
+  installer-lint:
+    name: Installer script lint
     needs: changes
     if: >-
       needs.changes.outputs.cli == 'true' ||
@@ -725,6 +726,18 @@ jobs:
           Install-Module -Name PSScriptAnalyzer -Repository PSGallery -Force -Scope CurrentUser -ErrorAction Stop
           $issues = Invoke-ScriptAnalyzer -Path install.ps1 -Severity Error -ErrorAction Stop
           if ($issues) { $issues | Format-Table; exit 1 }
+
+  installer-scripts:
+    name: Linux installer tests
+    needs: changes
+    if: >-
+      needs.changes.outputs.cli == 'true' ||
+      needs.changes.outputs.installer == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # actions/checkout@v5
 
       - uses: ./.github/actions/setup-bun-monorepo
         with:
@@ -1057,6 +1070,7 @@ jobs:
         macos-cli,
         macos-mpv,
         macos-binary,
+        installer-lint,
         installer-scripts,
         build-cli,
         checks-docs,
