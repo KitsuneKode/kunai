@@ -39,9 +39,7 @@ export function queueRow(entry: QueueEntry, posterUrl?: string): ListRow {
     kind.label !== "Video" &&
     episodeLabel(entry) === undefined;
   const facts =
-    entry.status === "in-flight"
-      ? "Starting"
-      : (failed ?? (whole ? "Keeps going until it ends" : undefined));
+    entry.status === "in-flight" ? "Starting" : (failed ?? (whole ? "Full series" : undefined));
   return {
     title: entry.title,
     part: episodeLabel({ ...entry, contentType: kind.label === "Film" ? "movie" : "series" }),
@@ -172,9 +170,9 @@ export function UpNextList({
           { id: "save-queue", label: "Save all as a playlist", run: save },
           {
             id: "clear",
-            label: "Clear Up Next",
+            label: "Clear Queue",
             confirm: `Take all ${waitingEntries.length} out of Up Next?`,
-            run: () => change("Cleared Up Next", "clear", () => queueService.clear()),
+            run: () => change("Queue cleared", "clear", () => queueService.clear()),
           },
         ]
       : [
@@ -224,9 +222,9 @@ export function UpNextList({
           ? [
               {
                 id: "last",
-                label: "Play Up Next first",
+                label: "Play Queue first",
                 run: () =>
-                  change("Moved Up Next in front", "move", () => {
+                  change("Queue moved first", "move", () => {
                     queueService.arrange(ids, ids.length);
                   }),
               },
@@ -247,8 +245,8 @@ export function UpNextList({
     });
     const remove: ListAction = {
       id: REMOVE_ACTION,
-      label: "Remove from Up Next",
-      run: () => change("Removed from Up Next", "remove", () => queueService.remove(entry.id)),
+      label: "Remove from Queue",
+      run: () => change("Removed from Queue", "remove", () => queueService.remove(entry.id)),
     };
     if (entry.status === "in-flight") return [remove];
     return [
@@ -282,7 +280,8 @@ export function UpNextList({
 
   return (
     <StageList
-      name="Up Next"
+      name="Queue"
+      queueSheet
       aside={
         waitingEntries.length === 0
           ? undefined
@@ -303,10 +302,7 @@ export function UpNextList({
               title: item.series.title,
               part: item.series.part,
               kind: kindLabel(item.series.mediaKind),
-              facts: [
-                playing ? "You are watching this" : "You were watching this",
-                item.series.note,
-              ]
+              facts: [playing ? "Playing" : "Continue", item.series.note]
                 .filter(Boolean)
                 .join(", "),
               art: {
@@ -315,7 +311,7 @@ export function UpNextList({
                 isAnime: item.series.mediaKind === "anime",
                 posterUrl: posterOf(item.series.titleId),
               },
-              about: ["It goes on to its end. What is below waits for it."],
+              about: ["Next episode"],
             }
       }
       groupOf={(item) => groups.get(item.id)}
@@ -324,8 +320,8 @@ export function UpNextList({
       onReorder={(order, moved) => arrange(order, moved)}
       notice={notice}
       empty={{
-        title: "Nothing up next",
-        line: "Add a title from any list and it plays when this one ends.",
+        title: "Queue is empty",
+        line: "Press Ctrl+N on a title to add it.",
       }}
     />
   );

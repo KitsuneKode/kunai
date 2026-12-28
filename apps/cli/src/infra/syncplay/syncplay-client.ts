@@ -150,7 +150,13 @@ export function joinSyncplayRoom(options: SyncplayClientOptions): SyncplayClient
       room: options.room,
       password,
       seconds: () => now() / 1_000,
-      send: (message) => socket.send(message),
+      send: (message) => {
+        if (password && !encrypted && message.Hello) {
+          stop({ kind: "refused", message: "A password requires an encrypted connection" });
+          return;
+        }
+        if (stillMine()) socket.send(message);
+      },
       local: events.local,
       news: (news) => {
         if (!stillMine()) return;
@@ -159,6 +165,10 @@ export function joinSyncplayRoom(options: SyncplayClientOptions): SyncplayClient
             socket.secure();
             return;
           case "no-tls":
+            if (password) {
+              stop({ kind: "refused", message: "A password requires an encrypted connection" });
+              return;
+            }
             tls = false;
             drop(() => again(0));
             return;

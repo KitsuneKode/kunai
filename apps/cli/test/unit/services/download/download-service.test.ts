@@ -652,6 +652,51 @@ describe("DownloadService", () => {
     }
   });
 
+  test("a download pass keeps its worker budget until the next pass", async () => {
+    let limit = 5;
+    const service = buildService({
+      repo,
+      downloadsEnabled: true,
+      ytDlpAvailable: true,
+      downloadPath: tempDir,
+      // SAFETY: test stub supplies the paths, admission and live worker setting.
+      configService: {
+        downloadsEnabled: true,
+        downloadPath: tempDir,
+        get maxConcurrentDownloads() {
+          const previous = limit;
+          limit = 1;
+          return previous;
+        },
+      } as ConfigService,
+    });
+    const fragments: number[] = [];
+    spawnSpy.mockImplementation((command: string[]) => {
+      fragments.push(Number(command[command.indexOf("--concurrent-fragments") + 1]));
+      writeFileSync(command[command.indexOf("-o") + 1]!, "download bytes");
+      // SAFETY: controlled child supplies the consumed subprocess surface.
+      return {
+        stdout: streamOf(""),
+        stderr: streamOf(""),
+        exited: Promise.resolve(0),
+        kill() {},
+      } as never;
+    });
+    for (const id of ["801", "802"]) {
+      await service.enqueue({
+        title: { id: "tmdb:" + id, type: "movie", name: "Budget " + id },
+        providerId: "vidking",
+        stream: downloadStream("vidking", {
+          url: "https://example.com/" + id + ".m3u8",
+          headers: {},
+          timestamp: 0,
+        }),
+      });
+      await service.processQueue();
+    }
+    expect(fragments).toEqual([4, 8]);
+  });
+
   test("deleting a completed job refuses a replaced file and keeps its record", async () => {
     const service = buildService({
       repo,

@@ -10,7 +10,7 @@ import { PlaylistsList } from "./playlists-list";
 import { UpNextList } from "./up-next-list";
 
 const TABS: readonly StageTab[] = [
-  { id: "up-next", label: "Up Next" },
+  { id: "up-next", label: "Queue" },
   { id: "playlists", label: "Playlists" },
 ];
 const TAB_IDS = ["up-next", "playlists"] as const;

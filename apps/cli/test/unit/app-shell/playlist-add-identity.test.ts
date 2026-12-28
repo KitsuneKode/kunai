@@ -22,6 +22,7 @@ test("playlist-add queues the selected anime film with title-level catalogue ide
       dispatch: (transition: unknown) => feedback.push(transition),
     },
     queueService: {
+      getUnplayed: () => [],
       enqueueMediaItem: (item: unknown, options: unknown) => enqueued.push({ item, options }),
     },
   } as unknown as Container;

@@ -176,6 +176,27 @@ export class PhoneLibrary {
     );
   }
 
+  /** Cards we can show and play before the online catalog responds. */
+  localHome(): PhoneHome {
+    const rows = [
+      { label: "Continue watching", cards: this.continueCards() },
+      { label: "Up Next", cards: this.queueCards() },
+      { label: "My list", cards: this.localSaved(ROW_LIMIT) },
+    ];
+    return { rows: rows.filter((row) => row.cards.length > 0) };
+  }
+
+  localSaved(limit = MAX_TITLES - WATCHED_LIMIT): readonly PhoneCard[] {
+    return this.container.listService
+      .getWatchlist()
+      .toReversed()
+      .slice(0, limit)
+      .flatMap((entry) => {
+        const found = this.fromList(entry);
+        return found ? [this.cardOf(found.key, found.known)] : [];
+      });
+  }
+
   async home(signal: AbortSignal): Promise<PhoneHome> {
     const lanes: readonly PhoneLane[] =
       this.container.config.defaultMode === "anime" ? ["anime", "screen"] : ["screen", "anime"];

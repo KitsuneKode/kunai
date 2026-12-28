@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { requestBrowseIdleContextRefresh } from "@/app-shell/browse-idle-context";
 import { BrowseShell } from "@/app-shell/browse-shell";
 import type { BrowseShellProps } from "@/app-shell/browse-shell-props";
 import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
@@ -88,6 +89,30 @@ function mount(props: Partial<BrowseShellProps<SearchResult>> = {}) {
 const results = { initialResults: RESULTS, initialQuery: "dune" } as const;
 
 describe("home", () => {
+  test("a queued title stays open and can be added again after removal", async () => {
+    const queued = { entryId: "first", title: "Dune", titleId: "tmdb:438631", mediaKind: "movie" };
+    const other = { ...queued, entryId: "second", title: "Arrival", titleId: "tmdb:329865" };
+    const ids: Array<string | undefined> = [];
+    const loadIdleContext = async () => ({
+      upNext: { titles: ids.length ? [other] : [queued, other], total: ids.length ? 1 : 2 },
+    });
+    using shell = mount({
+      idleContext: await loadIdleContext(),
+      loadIdleContext,
+      onQueueSelected: (_, id) => {
+        ids.push(id);
+        requestBrowseIdleContextRefresh();
+      },
+    });
+    await shell.press(" ");
+    expect(shell.frame()).toContain("Remove from Queue");
+    await shell.press(CTRL_N);
+    expect(shell.frame()).toContain("Dune");
+    expect(shell.frame()).not.toContain("Remove from Queue");
+    await shell.press(CTRL_N);
+    expect(ids).toEqual(["first", undefined]);
+  });
+
   test("Enter resumes the card on screen without a search", async () => {
     using shell = mount({ idleContext: HOME_CONTEXT });
     expect(shell.frame()).toContain("Enter resume");
@@ -225,11 +250,11 @@ describe("suggestions", () => {
   });
 });
 
-describe("Up Next", () => {
+describe("Queue", () => {
   test("one key adds the title in focus from results, from its page and from home", async () => {
     using shell = mount(results);
     await shell.press(DOWN);
-    expect(shell.frame()).toContain("Ctrl+N up next");
+    expect(shell.frame()).toContain("Ctrl+N queue");
     await shell.press(CTRL_N, DOWN, RIGHT, CTRL_N);
     expect(shell.calls).toEqual(["queue:Dune", "queue:Dune: Prophecy"]);
 
@@ -246,7 +271,7 @@ describe("Up Next", () => {
       idleContext: { upNext: { total: 2, titles: [waiting("1", "Dune"), waiting("2", "Heat")] } },
       onQueuedPick: (id) => started.push(id),
     });
-    expect(shell.frame()).toContain("Up Next (2)");
+    expect(shell.frame()).toContain("Queue (2)");
     expect(shell.frame()).toContain("Plays next");
     await shell.press(DOWN, ENTER);
     expect(started).toEqual(["2"]);

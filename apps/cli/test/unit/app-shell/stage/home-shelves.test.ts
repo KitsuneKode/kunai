@@ -39,7 +39,7 @@ const actionOf = (context: BrowseIdleContext, id: string) => {
 };
 
 describe("home shelves", () => {
-  test("opens on what was being watched, then the local copy, then Up Next", () => {
+  test("opens on what was being watched, then the local copy, then Queue", () => {
     const context: BrowseIdleContext = {
       continueWatching: watching,
       upNext: queued({ title: "Queued", ep: "S02E01" }),
@@ -56,16 +56,16 @@ describe("home shelves", () => {
     expect(actionOf(context, "releases")).toBe("notifications");
   });
 
-  test("Up Next shows every waiting title in order, and Enter starts the one in focus", () => {
+  test("Queue shows every waiting title in order, and Enter starts the one in focus", () => {
     const shelf = buildHomeShelves(
       { upNext: queued({ title: "Severance", ep: "S02E05" }, { title: "Dune" }) },
       online,
     )[0];
-    expect(shelf?.label).toBe("Up Next (2)");
+    expect(shelf?.label).toBe("Queue (2)");
     expect(shelf?.cards.map(({ title, line, note }) => [title, line, note])).toEqual([
       ["Severance", "Season 2, episode 5", "Plays next"],
       ["Dune", "Film", undefined],
-      ["Up Next", "2 titles", undefined],
+      ["Queue", "2 titles", undefined],
     ]);
     expect(shelf?.cards.map((card) => card.run)).toEqual([
       { kind: "queued", entryId: "row-1" },
@@ -76,7 +76,7 @@ describe("home shelves", () => {
 
   test("one waiting title has no order to change", () => {
     const shelf = buildHomeShelves({ upNext: queued({ title: "Dune" }) }, online)[0];
-    expect(shelf?.label).toBe("Up Next");
+    expect(shelf?.label).toBe("Queue");
     expect(shelf?.cards).toHaveLength(1);
   });
 

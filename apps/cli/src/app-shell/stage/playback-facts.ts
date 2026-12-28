@@ -162,6 +162,11 @@ export function buildTimeline(input: {
 
 const FILE_TYPE = /^(?:m3u8|hls|mpd|dash|mp4|mkv|webm)$/iu;
 
+/** Keep the track number when a source supplies only a subtitle filename. */
+export function plainSubtitle(label: string | undefined): string | undefined {
+  return label?.replace(/^(\d+)\.(?:vtt|srt|ass)$/iu, "Track $1");
+}
+
 /** "1080p · VP9 · 60fps · 5.32 Mb/s" is 1080p60. The rest is for the picker. */
 export function plainQuality(label: string | undefined): string | undefined {
   const [size, ...rest] = label?.split(/ · |, /u) ?? [];

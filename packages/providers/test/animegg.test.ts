@@ -298,6 +298,28 @@ describe("locateAnimeggShow", () => {
     );
   });
 
+  test("a catalog alias can find an exact match after the main title returns no rows", async () => {
+    let requests = 0;
+    const match = await locateAnimeggShow(
+      {
+        id: "anilist:21",
+        kind: "anime",
+        title: "Alternate name",
+        aliases: ["Alternate name", "One Piece"],
+      },
+      {
+        providerId: "animegg",
+        now: () => "2026-12-29T00:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async () => new Response(++requests === 1 ? "" : SEARCH_HTML),
+        },
+      },
+    );
+    expect(match).toBe("one-piece");
+    expect(requests).toBe(2);
+  });
+
   test("a remembered match asks the site nothing", async () => {
     const requests: string[] = [];
     const remembered: Remembered = new Map([["21", "one-piece"]]);

@@ -1,7 +1,7 @@
 // What can be done with a title, the same words and order on every list
 
 import type { Container } from "@/container";
-import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
+import { getEpisodeIdentityKey, type MediaItemIdentity } from "@/domain/media/media-item-identity";
 import {
   createContainerMediaActionRouter,
   mirrorListMembershipChange,
@@ -52,6 +52,15 @@ export function titleActions(
     if (result.status === "unsupported") throw new Error(result.reason);
     onChanged?.();
   };
+  const waiting =
+    !omit.includes("queue") &&
+    container.queueService
+      ?.getUnplayed?.()
+      .find(
+        (entry) =>
+          entry.status === "pending" &&
+          getEpisodeIdentityKey(entry) === getEpisodeIdentityKey(item),
+      );
   const saved = container.listService.isInWatchlist(item.titleId);
   const favorite = container.listService.isInFavorites(item.titleId);
   const following = container.followedTitleRepository.get(item.titleId)?.preference === "following";
@@ -64,7 +73,20 @@ export function titleActions(
         ? { id: "details", label: "Details", run: () => openDetailsFromList(container, item) }
         : null,
     next: { id: "next", label: "Play next", run: () => run("queue-next") },
-    queue: { id: "queue", label: "Add to Up Next", run: () => run("queue-end") },
+    queue: waiting
+      ? {
+          id: "queue",
+          label: "Remove from Queue",
+          run: () => {
+            const remove = () => container.queueService.remove(waiting.id);
+            if (container.sessionUndo)
+              container.sessionUndo.withQueueChange("Removed from Queue", "remove", remove);
+            else remove();
+            onChanged?.();
+            onNotice("Removed from Queue");
+          },
+        }
+      : { id: "queue", label: "Add to Queue", run: () => run("queue-end") },
     save: saved
       ? {
           id: "save",

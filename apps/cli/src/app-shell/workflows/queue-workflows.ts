@@ -1,4 +1,5 @@
 import type { Container } from "@/container";
+import { getEpisodeIdentityKey, type MediaItemIdentity } from "@/domain/media/media-item-identity";
 import { planEpisodeQueue } from "@/domain/queue/QueuePlanner";
 import type { SessionState } from "@/domain/session/SessionState";
 import type { EpisodeInfo as PlaybackEpisodeInfo, TitleInfo } from "@/domain/types";
@@ -27,30 +28,29 @@ export async function handlePlaylistAdd(container: Container): Promise<"handled"
     return "handled";
   }
 
-  const enqueue = () =>
-    queueService.enqueueMediaItem(
-      {
-        title: title.name,
-        mediaKind: resolveCurrentMediaKind(state),
-        contentType: title.type,
-        externalIds: title.externalIds,
-        titleId: title.id,
-        season: state.currentEpisode?.season,
-        episode: state.currentEpisode?.episode,
-        absoluteEpisode: state.currentEpisode?.absoluteEpisode,
-      },
-      { placement: "end", source: "manual" },
-    );
-  if (container.sessionUndo) {
-    container.sessionUndo.withQueueChange(`Added ${title.name} to Up Next`, "add", enqueue);
-  } else {
-    enqueue();
-  }
-
-  stateManager.dispatch({
-    type: "SET_PLAYBACK_FEEDBACK",
-    note: `Added "${title.name}" to Up Next.`,
-  });
+  const item: MediaItemIdentity = {
+    title: title.name,
+    mediaKind: resolveCurrentMediaKind(state),
+    contentType: title.type,
+    externalIds: title.externalIds,
+    titleId: title.id,
+    season: state.currentEpisode?.season,
+    episode: state.currentEpisode?.episode,
+    absoluteEpisode: state.currentEpisode?.absoluteEpisode,
+  };
+  const key = getEpisodeIdentityKey(item);
+  const waiting = queueService
+    .getUnplayed()
+    .find((row) => row.status === "pending" && getEpisodeIdentityKey(row) === key);
+  const change = () => {
+    if (waiting) queueService.remove(waiting.id);
+    else queueService.enqueueMediaItem(item, { placement: "end", source: "manual" });
+  };
+  const note = waiting ? "Removed " + title.name + " from Queue" : "Queued " + title.name;
+  if (container.sessionUndo)
+    container.sessionUndo.withQueueChange(note, waiting ? "remove" : "add", change);
+  else change();
+  stateManager.dispatch({ type: "SET_PLAYBACK_FEEDBACK", note });
   return "handled";
 }
 

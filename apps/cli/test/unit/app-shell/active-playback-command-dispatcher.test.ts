@@ -1,9 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 
 import {
   dispatchActivePlaybackCommand,
   type ActivePlaybackCommandDispatchDeps,
 } from "@/app-shell/active-playback-command-dispatcher";
+import { clearHomeRequest } from "@/app-shell/go-home";
 import type { ShellAction } from "@/app-shell/types";
 import {
   DETACHED_HANDOFF_CAPABILITIES,
@@ -15,6 +16,7 @@ type ActivePlaybackState = ReturnType<
 >;
 
 describe("dispatchActivePlaybackCommand", () => {
+  afterEach(clearHomeRequest);
   test("fallback cancels active work before asking player control to fallback", async () => {
     const calls: string[] = [];
     const deps = createDeps(calls, {

@@ -51,12 +51,29 @@ export function otherPlaces(stream: StreamInfo, blocked: readonly string[]): rea
 export async function quickestPlace(
   stream: StreamInfo,
   blocked: readonly string[],
-  opens: (place: Place) => Promise<OpensAlone | null>,
+  opens: (place: Place, signal: AbortSignal) => Promise<OpensAlone | null>,
 ): Promise<{ readonly place: Place; readonly alone: OpensAlone | null }> {
-  const alone = stream.deferredLocator?.trim() ? null : await opens(stream);
-  if (alone?.quick) return { place: stream, alone };
-  const others = await Promise.all(
-    otherPlaces(stream, blocked).map(async (place) => ({ place, alone: await opens(place) })),
-  );
-  return others.find((other) => other.alone?.quick) ?? { place: stream, alone };
+  const probes = new AbortController();
+  try {
+    const alone = stream.deferredLocator?.trim() ? null : await opens(stream, probes.signal);
+    if (alone?.quick) return { place: stream, alone };
+    const alternatives = otherPlaces(stream, blocked);
+    if (!alternatives.length) return { place: stream, alone };
+
+    // One fast, verified mirror is sufficient. A slower verified mirror is
+    // still useful if the original never opened and none of the others is fast.
+    return await new Promise<{ place: Place; alone: OpensAlone | null }>((resolve, reject) => {
+      const all = alternatives.map(async (place) => {
+        const opened = await opens(place, probes.signal);
+        if (opened?.quick) resolve({ place, alone: opened });
+        return { place, alone: opened };
+      });
+      void Promise.all(all).then((results) => {
+        const fallback = alone ? undefined : results.find((result) => result.alone);
+        return resolve(fallback ?? { place: stream, alone });
+      }, reject);
+    });
+  } finally {
+    probes.abort();
+  }
 }

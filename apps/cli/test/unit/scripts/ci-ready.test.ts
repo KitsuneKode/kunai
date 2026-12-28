@@ -218,7 +218,9 @@ test("macOS publishes Homebrew status only after writing the complete result", a
 
 for (const [path, expected] of [
   ["apps/cli/src/main.ts", ["cli"]],
-  ["bun.lock", ["cli", "docs"]],
+  ["apps/iphone/test/simulator/interface.cjs", ["phone"]],
+  ["apps/cli/src/app/serve/web/player.js", ["cli", "phone"]],
+  ["bun.lock", ["cli", "docs", "phone"]],
   ["tsconfig.base.json", ["cli"]],
   ["bunfig.toml", ["cli"]],
   ["patches/braces@3.0.3.patch", ["cli"]],

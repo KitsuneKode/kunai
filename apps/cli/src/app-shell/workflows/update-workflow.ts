@@ -34,6 +34,10 @@ export async function openUpdatePage(container: Container): Promise<void> {
   let look = await watchUpdate(container, container.config.getRaw().autoApplyBinaryUpdates);
   while (look) {
     const choice = await askWhatNext(container, look);
+    if (choice === "toggle-auto" || choice === "enable" || choice === "disable") {
+      await apply(container, choice, look);
+      continue;
+    }
     if (choice !== "install") {
       await apply(container, choice, look);
       return;
@@ -109,7 +113,11 @@ async function lookForUpdate(container: Container, install: boolean): Promise<Up
     troubles: diagnostics
       // What is fine, such as which file runs, is for `kunai doctor`.
       .filter((d) => d.level !== "info" && d.code !== "ok")
-      .map((d) => d.message)
+      .map((d) =>
+        d.code === "manifest-mismatch"
+          ? "Another installation was detected. Run kunai doctor for details."
+          : d.message,
+      )
       .join(" "),
   };
 }
@@ -151,20 +159,28 @@ async function askWhatNext(container: Container, look: UpdateLook): Promise<Upda
   if (isOut || pending) options.push({ value: "changes", label: "See what is new" });
   if (isOut && !pending) options.push({ value: "snooze", label: "Remind me in a week" });
   options.push(
-    {
-      value: "toggle-auto",
-      label: autoApply ? "Stop installing updates by itself" : "Install updates by itself",
-      detail: autoApply
-        ? "Kunai will only tell you about them"
-        : "In the background, ready the next time you start Kunai",
-    },
+    ...(look.canInstall
+      ? [
+          {
+            value: "toggle-auto" as const,
+            label: "Automatic installs",
+            detail: !checksOn
+              ? autoApply
+                ? "On · paused"
+                : "Off"
+              : autoApply
+                ? "On · next launch"
+                : "Off",
+          },
+        ]
+      : []),
     checksOn
       ? {
           value: "disable",
-          label: "Stop checking for updates",
-          detail: "/update still checks when you ask",
+          label: "Automatic checks",
+          detail: "On",
         }
-      : { value: "enable", label: "Check for updates when Kunai starts" },
+      : { value: "enable", label: "Automatic checks", detail: "Off · use /update" },
     { value: "back", label: "Back" },
   );
   return await chooseFromListShell({

@@ -248,7 +248,7 @@ async function find(from, picked = false, unavailable = false) {
   watchSearch(work.signal, from);
   try {
     // From the last home, a title can be tapped before Kunai has listed it again.
-    await listed();
+    await listed(key);
     if (now !== mine || work.signal.aborted) return;
     /** @type {PhonePlay} */
     const play = await ask(
@@ -793,4 +793,8 @@ setInterval(() => {
   look(Boolean(now?.begun && now.wanted && !now.outside && !video.ended));
 }, 1_000);
 
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && now?.begun && !now.outside && !video.paused && !video.ended)
+    void report("playing");
+});
 addEventListener("pagehide", () => void report("stopped"));
