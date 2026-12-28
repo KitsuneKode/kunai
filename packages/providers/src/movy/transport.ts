@@ -17,7 +17,11 @@ const DEFAULT_MOVY_ORIGIN = "https://www.movy.sx";
 const SEED_CACHE_MAX = 64;
 const SEED_EXPIRY_HEADROOM_MS = 5_000;
 const seedCache = new Map<string, { seed: string; expiresAt: number }>();
-let preferCurlForMovy = false;
+// api.wecollege.net consistently rejects Bun's TLS fingerprint with Cloudflare
+// 403 while curl-impersonate passes; try curl first when local so cold starts
+// do not pay a wasted 403 round-trip. Falls back to providerFetch when no
+// impersonating curl binary is installed (or when relayed/stubbed).
+let preferCurlForMovy = true;
 
 export function getMovyCachedSeed(cacheKey: string, now = Date.now()): string | undefined {
   const cached = seedCache.get(cacheKey);
@@ -33,7 +37,7 @@ export function invalidateMovyCachedSeed(cacheKey: string): void {
 }
 
 export function resetMovyTransportForTest(): void {
-  preferCurlForMovy = false;
+  preferCurlForMovy = true;
   seedCache.clear();
 }
 

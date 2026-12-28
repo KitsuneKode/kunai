@@ -87,24 +87,27 @@ export function effectiveMovyApiBase(): string {
 }
 
 /**
- * Lane order mirrors the site's own picker. Every lane is tried in order;
- * individual lanes fail independently (a dead upstream scraper 500s without
- * taking the whole provider down).
+ * Lane order puts fast, verified hosts first (`boise`/`miami` on
+ * `moon.goldenkite.top`, `seattle`/`paris`/`portland`/`cancun` on
+ * `sun*.warmsquare.top`). Retired 404 route `dallas` is omitted, and `berlin`
+ * (`mbph.warmsquare.top`, which passes HTTP probes then stalls in mpv) trails
+ * as last resort. Individual lanes fail independently.
  */
 export const MOVY_LANES = [
-  "berlin",
-  "paris",
-  "dallas",
   "boise",
+  "seattle",
+  "paris",
+  "portland",
   "miami",
+  "cancun",
   "phoenix",
   "munich",
-  "seattle",
-  "portland",
-  "cancun",
   "austin",
   "delhi",
+  "berlin",
 ] as const;
+
+const MOVY_IMDB_REQUIRED_LANES: ReadonlySet<MovyLane> = new Set(["austin", "delhi"]);
 
 export type MovyLane = (typeof MOVY_LANES)[number];
 
@@ -119,7 +122,7 @@ type MovySourcesPayload = {
   }[];
 };
 
-const MOVY_CANDIDATE_TIMEOUT_MS = 15_000;
+const MOVY_CANDIDATE_TIMEOUT_MS = 7_000;
 /** Mirrors the shared engine's probe cap: three candidates inside one budget. */
 const MOVY_RESOLVE_GATE_MAX_PROBES = 3;
 
@@ -494,19 +497,26 @@ async function resolveMovyLaneCandidate({
 export function buildMovyCycleCandidates(
   lanes: readonly MovyLane[],
   preferredSourceId?: string,
+  imdbId?: string,
 ): readonly ProviderCycleCandidate[] {
-  return lanes.map((lane, index) => {
+  const missingImdbId = imdbId === "";
+  return lanes.flatMap((lane, index) => {
     const sourceId = providerInventorySourceId(MOVY_PROVIDER_ID, lane);
-    return {
-      id: `candidate:${sourceId}`,
-      providerId: MOVY_PROVIDER_ID,
-      sourceId,
-      serverId: lane,
-      label: `Movy ${lane}`,
-      nativeLabel: lane,
-      priority: sourceId === preferredSourceId ? index - 10_000 : index,
-      metadata: { lane, sourceHost: "api.wecollege.net" },
-    };
+    if (missingImdbId && MOVY_IMDB_REQUIRED_LANES.has(lane) && sourceId !== preferredSourceId) {
+      return [];
+    }
+    return [
+      {
+        id: `candidate:${sourceId}`,
+        providerId: MOVY_PROVIDER_ID,
+        sourceId,
+        serverId: lane,
+        label: `Movy ${lane}`,
+        nativeLabel: lane,
+        priority: sourceId === preferredSourceId ? index - 10_000 : index,
+        metadata: { lane, sourceHost: "api.wecollege.net" },
+      },
+    ];
   });
 }
 
@@ -611,7 +621,11 @@ export async function resolveMovyDirect(
     imdbId: input.title.imdbId ?? "",
   };
 
-  const cycleCandidates = buildMovyCycleCandidates(MOVY_LANES, input.preferredSourceId);
+  const cycleCandidates = buildMovyCycleCandidates(
+    MOVY_LANES,
+    input.preferredSourceId,
+    input.title.imdbId ?? "",
+  );
   const sourceInventorySeeds = buildMovySourceInventoryCandidates(cycleCandidates, cachePolicy);
 
   emitTraceEvent(events, context, {
