@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-28"
+lastReviewed: "2026-12-28T11:31:44Z"
 ---
 
 # Kunai — Provider Guide
@@ -828,30 +828,35 @@ it proves option lifetime, not a live certificate attack or other platform behav
 Per-provider runtime detail lives in the dossiers, not here. This section keeps
 only the contracts every provider must honour.
 
-| Provider            | Dossier                                                                                                                       |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| VidLink             | [vidlink.md](./provider-dossiers/vidlink.md)                                                                                  |
-| Movy                | [movy.md](./provider-dossiers/movy.md)                                                                                        |
-| Rivestream          | [rivestream.md](./provider-dossiers/rivestream.md)                                                                            |
-| VidRock             | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
-| PunkFlix            | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
-| Vumeto              | [vumeto.md](./provider-dossiers/vumeto.md)                                                                                    |
-| Anime Salt          | [animesalt.md](./provider-dossiers/animesalt.md)                                                                              |
-| Cyneva              | [cyneva.md](./provider-dossiers/cyneva.md)                                                                                    |
-| AnimeLok            | [animelok.md](./provider-dossiers/animelok.md)                                                                                |
-| iMovies             | [imovies.md](./provider-dossiers/imovies.md)                                                                                  |
-| Kaizoku             | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
-| PirateXPlay         | [piratexplay.md](./provider-dossiers/piratexplay.md)                                                                          |
-| Videasy (retired)   | [videasy.md](../.archive/docs/provider-dossiers/videasy.md) — historical shutdown record                                      |
-| HiAnime             | [hianime.md](./provider-dossiers/hianime.md)                                                                                  |
-| KickAssAnime        | [kickassanime.md](./provider-dossiers/kickassanime.md)                                                                        |
-| AnimeGG             | [animegg.md](./provider-dossiers/animegg.md)                                                                                  |
-| Miruro              | [miruro.md](./provider-dossiers/miruro.md)                                                                                    |
-| AllManga / AllAnime | [allmanga.md](./provider-dossiers/allmanga.md) · [allanime-parity-history.md](./provider-dossiers/allanime-parity-history.md) |
-| YouTube             | [youtube.md](./provider-dossiers/youtube.md)                                                                                  |
+| Provider                | Dossier                                                                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| VidLink                 | [vidlink.md](./provider-dossiers/vidlink.md)                                                                                  |
+| Movy                    | [movy.md](./provider-dossiers/movy.md)                                                                                        |
+| Rivestream              | [rivestream.md](./provider-dossiers/rivestream.md)                                                                            |
+| Cineruv                 | [cineruv.md](./provider-dossiers/cineruv.md)                                                                                  |
+| ModiPlay                | [modiplay.md](./provider-dossiers/modiplay.md)                                                                                |
+| VidRock                 | [vidrock.md](./provider-dossiers/vidrock.md)                                                                                  |
+| PunkFlix                | [punkflix.md](./provider-dossiers/punkflix.md)                                                                                |
+| Vumeto                  | [vumeto.md](./provider-dossiers/vumeto.md)                                                                                    |
+| Anime Salt              | [animesalt.md](./provider-dossiers/animesalt.md)                                                                              |
+| Cyneva                  | [cyneva.md](./provider-dossiers/cyneva.md)                                                                                    |
+| AnimeLok                | [animelok.md](./provider-dossiers/animelok.md)                                                                                |
+| iMovies                 | [imovies.md](./provider-dossiers/imovies.md)                                                                                  |
+| Kaizoku / Kaizoku Films | [kaizoku.md](./provider-dossiers/kaizoku.md)                                                                                  |
+| PirateXPlay             | [piratexplay.md](./provider-dossiers/piratexplay.md)                                                                          |
+| AniZone                 | [anizone.md](./provider-dossiers/anizone.md)                                                                                  |
+| KOIanime                | [koianime.md](./provider-dossiers/koianime.md)                                                                                |
+| AniLight                | [anilight.md](./provider-dossiers/anilight.md)                                                                                |
+| Anidap                  | [anidap.md](./provider-dossiers/anidap.md)                                                                                    |
+| HiAnime                 | [hianime.md](./provider-dossiers/hianime.md)                                                                                  |
+| KickAssAnime            | [kickassanime.md](./provider-dossiers/kickassanime.md)                                                                        |
+| AnimeGG                 | [animegg.md](./provider-dossiers/animegg.md)                                                                                  |
+| Miruro                  | [miruro.md](./provider-dossiers/miruro.md)                                                                                    |
+| AllManga / AllAnime     | [allmanga.md](./provider-dossiers/allmanga.md) · [allanime-parity-history.md](./provider-dossiers/allanime-parity-history.md) |
+| YouTube                 | [youtube.md](./provider-dossiers/youtube.md)                                                                                  |
 
 Cineby is not a production provider. The standalone Cineby and RGShows
-research modules were removed. Videasy is retired.
+research modules were removed. [Videasy](../.archive/docs/provider-dossiers/videasy.md) is retired.
 The [Cineby](../.archive/docs/provider-dossiers/cineby.md) and
 [Cineby Anime](../.archive/docs/provider-dossiers/cineby-anime.md) dossiers are research
 material, not active contracts.
