@@ -22,7 +22,7 @@ import {
   settle,
   switchTab,
 } from "./places.js";
-import { cancelTyping, showGenre, showSearch } from "./search.js";
+import { cancelTyping, showSearch } from "./search.js";
 import { showSettings } from "./settings.js";
 import { showShelf } from "./shelf.js";
 import { homeBones, notice, problem } from "./states.js";
@@ -79,8 +79,7 @@ async function show(place = here()) {
     if (link.getAttribute("data-tab") === tab) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  if (place.genre) await showGenre(view, place.genre, place.lane ?? "screen", signal);
-  else if (place.view === "search") await showSearch(view, place.query ?? "", signal);
+  if (place.view === "search") await showSearch(view, place, signal);
   else if (place.view === "list") await showShelf(view, signal);
   else if (place.view === "settings") await showSettings(view, signal);
   else await showHome(signal);

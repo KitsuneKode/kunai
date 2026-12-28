@@ -28,7 +28,105 @@ export type PhoneHome = {
   /** A list of popular titles that did not load, so the page can offer to try again. */
   readonly failed?: true;
 };
-export type PhoneSearch = { readonly cards: readonly PhoneCard[]; readonly failed: boolean };
+export type PhoneFilterChoiceState = "on" | "not" | "off";
+
+export type PhoneFilterChoice = {
+  readonly id: string;
+  readonly label: string;
+  readonly state: PhoneFilterChoiceState;
+  /** Serialized filter string if this choice is tapped next. */
+  readonly next: string;
+  /** Plain notice if tapping this choice drops incompatible filters. */
+  readonly drop?: string;
+};
+
+export type PhoneFilterGroup = {
+  readonly key: string;
+  readonly label: string;
+  readonly pick: "one" | "many";
+  readonly canExclude: boolean;
+  readonly summary?: string;
+  /** Serialized filter string with this group cleared, when anything in it is chosen. */
+  readonly clear?: string;
+  readonly choices: readonly PhoneFilterChoice[];
+};
+
+export type PhoneFilterChip = {
+  readonly key: string;
+  readonly label: string;
+  /** Serialized filter string with this single chip removed. */
+  readonly without: string;
+  /** True when this chip rules out a genre ("not Horror"). */
+  readonly excluded?: true;
+  /** Set when the source could not honor this filter: "ignored" or "partly ignored". */
+  readonly caveat?: string;
+};
+
+export type PhoneLaneOption = {
+  readonly id: PhoneLane;
+  readonly label: string;
+  /** Serialized filter string adapted to this lane. */
+  readonly f: string;
+  /** Plain notice if switching to this lane drops incompatible filters. */
+  readonly drop?: string;
+};
+
+export type PhoneFilters = {
+  readonly lane: PhoneLane;
+  readonly lanes: readonly PhoneLaneOption[];
+  /** Canonical normalized filter string (no typed search words). */
+  readonly f: string;
+  readonly groups: readonly PhoneFilterGroup[];
+  readonly chips: readonly PhoneFilterChip[];
+  readonly canSave: boolean;
+  readonly defaultName: string;
+  readonly notice?: string;
+};
+
+export type PhoneCategory = {
+  readonly id: string;
+  readonly name: string;
+  readonly f: string;
+  readonly lane: PhoneLane;
+  readonly detail?: string;
+  readonly savedId?: string;
+};
+
+export type PhoneCategorySection = {
+  readonly id: "start" | "yours" | "genre" | "decade";
+  readonly label: string;
+  readonly items: readonly PhoneCategory[];
+};
+
+export type PhoneCategories = {
+  readonly lane: PhoneLane;
+  readonly lanes: readonly { readonly id: PhoneLane; readonly label: string }[];
+  readonly sections: readonly PhoneCategorySection[];
+};
+
+export type PhoneSavedFilter = {
+  readonly id: string;
+  readonly name: string;
+  readonly query: string;
+  readonly lane: PhoneLane;
+};
+
+export type PhoneSearch = {
+  readonly cards: readonly PhoneCard[];
+  readonly failed: boolean;
+  /** Next page number when the catalog has more results, omitted at the end. */
+  readonly nextPage?: number;
+  /** Plain lane label supplied by the server. */
+  readonly laneLabel?: string;
+  /** Active filter chips from the shared model, with any source caveats. */
+  readonly chips?: readonly PhoneFilterChip[];
+  /** Plain-word notice when the source could not honor one or more filters. */
+  readonly note?: string;
+  /** Canonical filter string echoed by the server. */
+  readonly f?: string;
+  readonly canSave?: boolean;
+  readonly defaultName?: string;
+};
 
 export type PhoneTitle = {
   readonly card: PhoneCard;

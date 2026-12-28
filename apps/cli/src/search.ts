@@ -26,6 +26,7 @@ import {
   collectSearchPages,
   type CountMatches,
   type SearchPage,
+  type SearchPageOptions,
 } from "@/services/search/search-pages";
 import { BoundedTtlCache } from "@kunai/core";
 import type { ProviderArtworkInfo } from "@kunai/types";
@@ -175,13 +176,16 @@ export async function discoverTmdbCatalog(
   intent: SearchIntent,
   signal?: AbortSignal,
   countMatches?: CountMatches,
+  pageOptions?: SearchPageOptions,
 ): Promise<SearchResult[]> {
   if (intent.query.trim()) {
-    if (!countMatches) return searchTmdbCatalog(intent.query, signal);
+    if (!countMatches && !pageOptions) return searchTmdbCatalog(intent.query, signal);
     return collectSearchPages(
       [(page) => readTextPage(intent.query, page, signal)],
       signal,
       countMatches,
+      undefined,
+      pageOptions,
     );
   }
   const { urls } = buildTmdbDiscoverPlan(intent);
@@ -202,7 +206,7 @@ export async function discoverTmdbCatalog(
     limit !== undefined && urls.some((row) => row.type === "movie")
       ? (rows: SearchResult[]) => verifyFilmLengths(rows, limit, signal)
       : undefined;
-  const rows = await collectSearchPages(sources, signal, countMatches, verify);
+  const rows = await collectSearchPages(sources, signal, countMatches, verify, pageOptions);
   if (intent.sort !== "rating" && intent.sort !== "recent") {
     // Each endpoint ranks its own titles, and popularity counts films and series on
     // different scales, so take one of each in turn.
@@ -215,10 +219,10 @@ export async function discoverTmdbCatalog(
       if (film) mixed.push(film);
       if (show) mixed.push(show);
     }
-    return countMatches ? mixed : mixed.slice(0, 20);
+    return countMatches || pageOptions ? mixed : mixed.slice(0, 20);
   }
   rows.sort((a, b) => compareTmdbResults(a, b, intent.sort));
-  return countMatches ? rows : rows.slice(0, 20);
+  return countMatches || pageOptions ? rows : rows.slice(0, 20);
 }
 
 // Discover sometimes accepts a shorter cut than the runtime on the film's page.

@@ -1,4 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { readProgress } from "@/app/serve/phone-answers";
 import { createPhoneGate } from "@/app/serve/phone-gate";
@@ -8,6 +11,15 @@ import { changeSettings, readSettings } from "@/app/serve/phone-settings";
 import type { PhoneAsked, PhoneProgress } from "@/app/serve/phone-types";
 import type { TitleInfo } from "@/domain/types";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
+import { createSavedFiltersStore } from "@/services/persistence/saved-filters";
+
+const tempDirs: string[] = [];
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 const HOST = "192.168.1.20:8486";
 const FILM: TitleInfo = { id: "tmdb:9", type: "movie", name: "Demo Film" };
@@ -26,17 +38,20 @@ function harness(sourceResults: readonly PhoneAsked[] = []) {
   const reports: PhoneProgress[] = [];
   const errors: string[] = [];
   const changed: unknown[] = [];
+  const tempDir = mkdtempSync(join(tmpdir(), "kunai-phone-server-"));
+  tempDirs.push(tempDir);
+  const savedStore = createSavedFiltersStore(() => join(tempDir, "saved-filters.json"));
   const handle = createPhoneHandler({
     gate,
     hosts: new Set([HOST]),
     closing: new AbortController().signal,
     onError: (error) => errors.push(error),
+    savedFilters: savedStore,
     library: {
       home: async () => ({ rows: [] }),
       search: async () => {
         throw new Error("secret path /home/someone");
       },
-      genre: async () => null,
       similar: async () => null,
       title: async () => null,
       episodes: async () => null,
@@ -46,6 +61,7 @@ function harness(sourceResults: readonly PhoneAsked[] = []) {
       playable: async ({ title }, ref) => ({ title, episode: { ...ref } }),
       providerFor: () => "demo",
       resumeAt: () => 321,
+      currentYear: () => 2026,
     },
     playback: {
       play: async (request) => {
@@ -112,6 +128,7 @@ describe("before a phone connects", () => {
     expect((await ask("/")).status).toBe(200);
     for (const script of [
       "/app.js",
+      "/filters.js",
       "/media.js",
       "/layers.js",
       "/controls.js",
@@ -238,6 +255,61 @@ describe("after it connects", () => {
     expect(readProgress({ ...good, state: "exploded" })).toBeNull();
     expect(readProgress({ ...good, order: 0 })).toBeNull();
     expect(readProgress({ ...good, duration: Number.NaN })).toBeNull();
+  });
+
+  test("filters, categories and saved filters validate input and round-trip", async () => {
+    const { ask, connect } = harness();
+    await connect();
+
+    // Invalid lanes, pages, and custom years are refused with 400.
+    expect((await ask("/api/filters?lane=youtube")).status).toBe(400);
+    expect((await ask("/api/filters?lane=screen&year=notayear")).status).toBe(400);
+    expect((await ask("/api/categories?lane=bogus")).status).toBe(400);
+    expect((await ask("/api/search?q=dune&page=0")).status).toBe(400);
+    expect((await ask("/api/search?q=dune&page=99")).status).toBe(400);
+    expect((await ask("/api/search?q=dune&lane=other")).status).toBe(400);
+
+    const filters = (await (await ask("/api/filters?lane=screen&f=type:movie")).json()) as {
+      groups: { key: string }[];
+    };
+    expect(filters.groups.map((g) => g.key)).toContain("maxMinutes");
+
+    // Save, list in categories, rename, remove — rejecting bogus values.
+    expect(
+      (await ask("/api/saved-filters", { lane: "screen", f: "genre:madeup", name: "Bad" })).status,
+    ).toBe(400);
+    expect(
+      (await ask("/api/saved-filters", { lane: "screen", f: "type:movie", name: "   " })).status,
+    ).toBe(400);
+    const created = (await (
+      await ask("/api/saved-filters", {
+        lane: "screen",
+        f: "type:movie genre:horror,-comedy rating:8",
+        name: "Scary nights",
+      })
+    ).json()) as { item: { id: string; name: string; query: string } };
+    expect(created.item.name).toBe("Scary nights");
+
+    const cats = (await (await ask("/api/categories?lane=screen")).json()) as {
+      sections: { id: string; items: { name: string; savedId?: string }[] }[];
+    };
+    const yours = cats.sections.find((s) => s.id === "yours");
+    expect(yours?.items.map((item) => item.name)).toEqual(["Scary nights"]);
+
+    const renamed = (await (
+      await ask("/api/saved-filters/rename", { id: created.item.id, name: "Late horror" })
+    ).json()) as { item: { name: string } };
+    expect(renamed.item.name).toBe("Late horror");
+    expect((await ask("/api/saved-filters/rename", { id: "missing", name: "Other" })).status).toBe(
+      404,
+    );
+
+    expect((await ask("/api/saved-filters/remove", { id: created.item.id })).status).toBe(200);
+    expect((await ask("/api/saved-filters/remove", { id: created.item.id })).status).toBe(404);
+    const after = (await (await ask("/api/categories?lane=screen")).json()) as {
+      sections: { id: string }[];
+    };
+    expect(after.sections.some((s) => s.id === "yours")).toBe(false);
   });
 });
 

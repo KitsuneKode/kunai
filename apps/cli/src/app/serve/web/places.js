@@ -3,7 +3,7 @@
  *
  * @import { PhoneLane } from "../phone-types"
  * @typedef {"home" | "search" | "list" | "settings"} Tab
- * @typedef {{ view: Tab | "title", key?: string, query?: string, genre?: string, lane?: PhoneLane }} Place
+ * @typedef {{ view: Tab | "title", key?: string, query?: string, filter?: string, lane?: PhoneLane }} Place
  */
 
 history.scrollRestoration = "manual";
@@ -15,6 +15,14 @@ export const drawing = { show: () => {}, title: (/** @type {string} */ _key) => 
 /** @type {Map<Tab,Place>} */
 const tabs = new Map();
 let current = here();
+let keepScroll = false;
+
+export function consumeKeepScroll() {
+  const keeping = keepScroll;
+  keepScroll = false;
+  return keeping;
+}
+
 export function remember() {
   if (current.view === "title") return;
   tabs.set(current.view, current);
@@ -35,7 +43,7 @@ export function arrived(place = here()) {
 /** @param {Tab} tab */
 export function switchTab(tab) {
   if (current.view !== tab) return go(tabs.get(tab) ?? { view: tab });
-  if (current.query || current.genre) return returnToSearch();
+  if (current.query || current.filter) return returnToSearch(current.lane);
   scrollTo({
     top: 0,
     behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
@@ -47,45 +55,52 @@ export function here(search = location.search) {
   const query = new URLSearchParams(search);
   const key = query.get("title");
   if (key) return { view: "title", key };
-  const lane = query.get("lane") === "anime" ? "anime" : "screen";
-  const genre = query.get("genre");
-  if (genre) return { view: "search", genre, lane };
+  const rawLane = query.get("lane");
+  const lane = rawLane === "anime" ? "anime" : rawLane === "screen" ? "screen" : undefined;
+  const legacyGenre = query.get("genre");
+  const filter = (query.get("f") ?? (legacyGenre ? `genre:${legacyGenre}` : "")).trim();
   const page = query.get("page");
   if (page === "list" || page === "settings") return { view: page };
-  const words = query.get("q") ?? "";
-  return words || page === "search" ? { view: "search", query: words } : { view: "home" };
+  const words = (query.get("q") ?? "").trim();
+  if (words || filter || page === "search") {
+    return {
+      view: "search",
+      ...(words ? { query: words } : {}),
+      ...(filter ? { filter } : {}),
+      ...(lane ? { lane } : filter ? { lane: "screen" } : {}),
+    };
+  }
+  return { view: "home" };
 }
 
 /** @param {Place} place */
-export function addressOf({ view, key, query, genre, lane }) {
+export function addressOf({ view, key, query, filter, lane }) {
   const words = new URLSearchParams();
   if (key) words.set("title", key);
-  else if (genre) {
-    words.set("genre", genre);
-    words.set("lane", lane ?? "screen");
-  } else if (query) words.set("q", query);
-  else if (view !== "home") words.set("page", view);
+  else if (view === "search") {
+    if (query) words.set("q", query);
+    if (filter) words.set("f", filter);
+    if (lane === "anime") words.set("lane", "anime");
+    if (!query && !filter) words.set("page", "search");
+  } else if (view !== "home") words.set("page", view);
   return words.toString() ? `/?${words}` : "/";
 }
 
-/** @param {Place} place @param {boolean} [replace] */
-export function go(place, replace = false) {
+/** @param {Place} place @param {boolean} [replace] @param {boolean} [preserveScroll] */
+export function go(place, replace = false, preserveScroll = false) {
   if (place.view === "title" && place.key) return drawing.title(place.key);
   remember();
+  keepScroll = preserveScroll;
+  const onCategories = current.view === "search" && !current.query && !current.filter;
   if (replace) history.replaceState(history.state, "", addressOf(place));
-  else
-    history.pushState(
-      { back: true, fromSearch: addressOf(current) === addressOf({ view: "search" }) },
-      "",
-      addressOf(place),
-    );
+  else history.pushState({ back: true, fromSearch: onCategories }, "", addressOf(place));
   drawing.show();
 }
 
-/** A restored genre may have another tab behind it, or no history at all. */
-export function returnToSearch() {
+/** A restored search or category may have another tab behind it, or no history at all. @param {PhoneLane} [lane] */
+export function returnToSearch(lane) {
   if (history.state?.fromSearch) history.back();
-  else go({ view: "search" }, true);
+  else go({ view: "search", ...(lane === "anime" ? { lane } : {}) }, true);
 }
 
 /** Restore the vertical position only after the content has real dimensions. */

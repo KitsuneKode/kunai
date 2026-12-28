@@ -329,20 +329,58 @@ test("a forgotten title leaves the history and Continue watching", async () => {
   expect((await shelf.all(quiet)).watched.map(({ title }) => title)).toEqual(["Seen"]);
 });
 
-test("a genre asks the catalog for that genre only, and what can be watched goes first", async () => {
+test("filtered search passes structured intent, honors explicit sort and reports caveats", async () => {
   const asked: unknown[] = [];
   const { phone } = library({
-    search: async (intent) => {
-      asked.push(intent);
+    search: async (intent, context) => {
+      asked.push({ intent, page: context.page });
       return {
         results: [film("1", "Not Yet", "2027-01-15"), film("2", "Been Out", "2020-06-01")],
+        evidence: { upstream: ["genres", "type"], local: [], unsupported: ["maxMinutes"] },
+        nextPage: 2,
       } as never;
     },
   });
-  const found = await phone.genre("horror", "screen", quiet);
-  expect(found?.cards.map(({ title }) => title)).toEqual(["Been Out", "Not Yet"]);
-  expect(asked).toMatchObject([{ query: "", filters: { genres: ["horror"], type: "movie" } }]);
-  expect(await phone.genre("made up", "screen", quiet)).toBeNull();
+  const popular = await phone.search("", "screen", quiet, {
+    f: "type:movie genre:horror,-comedy length:90",
+    page: 1,
+  });
+  expect(popular.cards.map(({ title }) => title)).toEqual(["Been Out", "Not Yet"]);
+  expect(popular.nextPage).toBe(2);
+  expect(popular.note).toBe("Under 90 minutes ignored");
+  expect(popular.chips?.find((chip) => chip.key === "maxMinutes")?.caveat).toBe("ignored");
+  expect(asked[0]).toMatchObject({
+    page: 1,
+    intent: {
+      query: "",
+      filters: { type: "movie", genres: ["horror"], withoutGenres: ["comedy"], maxMinutes: 90 },
+    },
+  });
+
+  // Explicit sort:rating must not reorder results with tonightFirst.
+  const rated = await phone.search("", "screen", quiet, { f: "type:movie sort:rating", page: 2 });
+  expect(rated.cards.map(({ title }) => title)).toEqual(["Not Yet", "Been Out"]);
+  expect(asked[1]).toMatchObject({ page: 2 });
+});
+
+test("watched filter narrows results locally from history and clears its unsupported badge", async () => {
+  const { phone, watch } = library({
+    search: async () =>
+      ({
+        results: [
+          { ...film("1", "Half Watched", "2020-01-01"), type: "series" },
+          { ...film("2", "Fresh Show", "2020-01-01"), type: "series" },
+        ],
+        evidence: { upstream: ["type"], local: [], unsupported: ["watched"] },
+      }) as never,
+  });
+  watch("tmdb:1", "Half Watched", 1_800);
+  const watching = await phone.search("", "screen", quiet, { f: "type:series watched:watching" });
+  expect(watching.cards.map(({ title }) => title)).toEqual(["Half Watched"]);
+  expect(watching.note).toBeUndefined();
+
+  const unwatched = await phone.search("", "screen", quiet, { f: "type:series watched:unwatched" });
+  expect(unwatched.cards.map(({ title }) => title)).toEqual(["Fresh Show"]);
 });
 
 test("a series still to come says so, and one that just started does not", async () => {

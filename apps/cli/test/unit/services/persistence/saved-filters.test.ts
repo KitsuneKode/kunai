@@ -58,6 +58,18 @@ describe("saved filters store", () => {
     store.restore(first, removed?.index ?? 0);
     await store.flush();
     expect(store.list().map((entry) => entry.id)).toEqual(["b", "a"]);
+
+    const renamed = store.rename(first.id, "  Late night thriller  ");
+    await store.flush();
+    expect(renamed?.name).toBe("Late night thriller");
+    expect(store.list().map((entry) => [entry.id, entry.name])).toEqual([
+      ["b", "Airing sports"],
+      ["a", "Late night thriller"],
+    ]);
+    const persisted = JSON.parse(readFileSync(file, "utf8")) as { id: string; name: string }[];
+    expect(persisted.find((entry) => entry.id === "a")?.name).toBe("Late night thriller");
+    expect(store.rename(first.id, "   ")).toBeNull();
+    expect(store.rename("missing", "Other")).toBeNull();
     unsubscribe();
   });
 

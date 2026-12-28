@@ -12,7 +12,13 @@ const KEY = "FRQ+w7ZnVG+h5M1CV2pUBn+WokxqtZ8eQZVfMY/7J4I=";
 const files = FileManager.local();
 const folder = files.joinPath(files.documentsDirectory(), "kunai");
 const at = (name) => files.joinPath(folder, name);
-const KEPT = new Set(["settings.json", "library.sqlite", "cache.sqlite", "next.json"]);
+const KEPT = new Set([
+  "settings.json",
+  "saved-filters.json",
+  "library.sqlite",
+  "cache.sqlite",
+  "next.json",
+]);
 
 /** The page answers at once. This is for one the phone has already thrown away. */
 const CLOSING_MS = 4_000;

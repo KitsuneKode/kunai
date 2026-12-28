@@ -1,3 +1,5 @@
+import { canSaveFilterQuery, savedFilterDefaultName } from "@/domain/search/categories";
+import { savedFilters, type createSavedFiltersStore } from "@/services/persistence/saved-filters";
 import {
   isJsonNumber,
   isJsonObject,
@@ -6,6 +8,15 @@ import {
   type LooseJsonValue,
 } from "@kunai/types";
 
+import {
+  buildPhoneCategories,
+  buildPhoneFilters,
+  MAX_FILTER_QUERY,
+  parsePhoneLane,
+  parsePhonePage,
+  sanitizeSavedFilterName,
+  validateSavedFilterQuery,
+} from "./phone-filters";
 import type { PhoneLibrary } from "./phone-library";
 import type { PhonePlayback, PhoneRequest } from "./phone-playback";
 import type { PhoneShelf } from "./phone-shelf";
@@ -13,14 +24,16 @@ import type {
   PhoneAround,
   PhoneAsked,
   PhoneCard,
+  PhoneCategories,
   PhoneElsewhere,
   PhoneEpisode,
   PhoneError,
+  PhoneFilters,
   PhoneHome,
-  PhoneLane,
   PhoneMarks,
   PhonePlay,
   PhoneProgress,
+  PhoneSavedFilter,
   PhoneSearch,
   PhoneSettings,
   PhoneShelf as Shelf,
@@ -40,10 +53,14 @@ export const SAFE_HEADERS = {
 type Answer =
   | PhoneHome
   | PhoneSearch
+  | PhoneFilters
+  | PhoneCategories
   | PhoneTitle
   | PhonePlay
   | PhoneElsewhere
   | PhoneError
+  | { readonly items: readonly PhoneSavedFilter[] }
+  | { readonly item: PhoneSavedFilter }
   | { readonly episodes: readonly PhoneEpisode[] }
   | { readonly asked: readonly PhoneAsked[] }
   | PhoneMarks
@@ -93,17 +110,21 @@ const CHANGES: ReadonlySet<string> = new Set([
   "/api/watched",
   "/api/forget",
   "/api/settings",
+  "/api/saved-filters",
+  "/api/saved-filters/rename",
+  "/api/saved-filters/remove",
 ]);
 
 const NOT_FOUND = "Kunai does not know this title any more. Search for it again.";
 export const BAD_REQUEST = "The page sent something Kunai could not read. Reload it.";
+
+export type PhoneSavedFiltersStore = ReturnType<typeof createSavedFiltersStore>;
 
 export type PhoneAnswersDeps = {
   readonly library: Pick<
     PhoneLibrary,
     | "home"
     | "search"
-    | "genre"
     | "similar"
     | "title"
     | "episodes"
@@ -113,7 +134,7 @@ export type PhoneAnswersDeps = {
     | "playable"
     | "providerFor"
     | "resumeAt"
-  >;
+  > & { readonly currentYear?: () => number };
   readonly playback: Pick<
     PhonePlayback,
     "play" | "ready" | "elsewhere" | "subtitle" | "progress" | "asked" | "skips" | "release"
@@ -123,6 +144,7 @@ export type PhoneAnswersDeps = {
     readonly read: () => PhoneSettings;
     readonly change: (body: JsonObject) => Promise<PhoneSettings | null>;
   };
+  readonly savedFilters?: PhoneSavedFiltersStore;
 };
 
 /**
@@ -134,6 +156,8 @@ export function createPhoneAnswers(
   deps: PhoneAnswersDeps,
 ): (request: Request, body: JsonObject, device: string, signal: AbortSignal) => Promise<Response> {
   const { library, playback, shelf, settings } = deps;
+  const savedStore = deps.savedFilters ?? savedFilters;
+  const yearNow = () => library.currentYear?.() ?? new Date().getUTCFullYear();
 
   async function browse(url: URL, signal: AbortSignal): Promise<Response> {
     const key = url.searchParams.get("key") ?? "";
@@ -141,16 +165,52 @@ export function createPhoneAnswers(
       case "/api/home":
         return json(await library.home(signal));
       case "/api/search": {
+        const lane = parsePhoneLane(url.searchParams.get("lane"));
+        const page = parsePhonePage(url.searchParams.get("page"));
+        if (!lane || !page) return refuse(BAD_REQUEST, 400);
         const query = (url.searchParams.get("q") ?? "").trim().slice(0, MAX_QUERY);
-        const lane: PhoneLane = url.searchParams.get("lane") === "anime" ? "anime" : "screen";
-        return json(
-          query ? await library.search(query, lane, signal) : { cards: [], failed: false },
-        );
+        const f = (url.searchParams.get("f") ?? "").trim().slice(0, MAX_FILTER_QUERY);
+        if (!query && !f) return json({ cards: [], failed: false });
+        const result = await library.search(query, lane, signal, { f, page });
+        return json({
+          ...result,
+          ...(result.f
+            ? {
+                canSave: canSaveFilterQuery(result.f),
+                defaultName: savedFilterDefaultName(result.f),
+              }
+            : {}),
+        });
       }
-      case "/api/genre": {
-        const lane: PhoneLane = url.searchParams.get("lane") === "anime" ? "anime" : "screen";
-        const found = await library.genre(url.searchParams.get("name") ?? "", lane, signal);
-        return found ? json(found) : refuse(BAD_REQUEST, 400);
+      case "/api/filters": {
+        const lane = parsePhoneLane(url.searchParams.get("lane"));
+        if (!lane) return refuse(BAD_REQUEST, 400);
+        const f = (url.searchParams.get("f") ?? "").trim().slice(0, MAX_FILTER_QUERY);
+        const typedYear = url.searchParams.get("year") ?? undefined;
+        const built = buildPhoneFilters({ lane, f, year: yearNow(), typedYear });
+        if ("error" in built) return refuse(built.error, 400);
+        return json(built);
+      }
+      case "/api/categories": {
+        const lane = parsePhoneLane(url.searchParams.get("lane"));
+        if (!lane) return refuse(BAD_REQUEST, 400);
+        return json(buildPhoneCategories({ lane, year: yearNow(), saved: savedStore.list() }));
+      }
+      case "/api/saved-filters": {
+        const rawLane = url.searchParams.get("lane");
+        const lane = rawLane ? parsePhoneLane(rawLane) : null;
+        if (rawLane && !lane) return refuse(BAD_REQUEST, 400);
+        const items: PhoneSavedFilter[] = savedStore
+          .list()
+          .filter((entry) => entry.lane === "screen" || entry.lane === "anime")
+          .filter((entry) => !lane || entry.lane === lane)
+          .map(({ id, name, query, lane: entryLane }) => ({
+            id,
+            name,
+            query,
+            lane: entryLane === "anime" ? "anime" : "screen",
+          }));
+        return json({ items });
       }
       case "/api/similar": {
         const found = await library.similar(key, signal);
@@ -184,12 +244,55 @@ export function createPhoneAnswers(
     }
   }
 
+  async function changeSavedFilter(pathname: string, body: JsonObject): Promise<Response> {
+    if (pathname === "/api/saved-filters") {
+      const lane = parsePhoneLane(text(body.lane));
+      const query = lane ? validateSavedFilterQuery(body.f, lane, yearNow()) : null;
+      if (!lane || !query) return refuse("Pick at least one valid filter before saving.", 400);
+      const rawName = body.name === undefined ? savedFilterDefaultName(query) : body.name;
+      const name = sanitizeSavedFilterName(rawName);
+      if (!name) return refuse("Enter a short name for this filter.", 400);
+      const added = savedStore.add({ name, query, lane });
+      await savedStore.flush();
+      return json({
+        item: {
+          id: added.id,
+          name: added.name,
+          query: added.query,
+          lane: added.lane === "anime" ? "anime" : "screen",
+        },
+      });
+    }
+    const id = text(body.id)?.trim();
+    if (!id) return refuse(BAD_REQUEST, 400);
+    if (pathname === "/api/saved-filters/rename") {
+      const name = sanitizeSavedFilterName(body.name);
+      if (!name) return refuse("Enter a short name for this filter.", 400);
+      const updated = savedStore.rename(id, name);
+      if (!updated) return refuse("That saved filter is already gone.", 404);
+      await savedStore.flush();
+      return json({
+        item: {
+          id: updated.id,
+          name: updated.name,
+          query: updated.query,
+          lane: updated.lane === "anime" ? "anime" : "screen",
+        },
+      });
+    }
+    const removed = savedStore.remove(id);
+    if (!removed) return refuse("That saved filter is already gone.", 404);
+    await savedStore.flush();
+    return json({ done: true });
+  }
+
   /** Changes to the history and My list. */
   async function change(pathname: string, body: JsonObject, signal: AbortSignal) {
     if (pathname === "/api/settings") {
       const changed = await settings.change(body);
       return changed ? json(changed) : refuse(BAD_REQUEST, 400);
     }
+    if (pathname.startsWith("/api/saved-filters")) return changeSavedFilter(pathname, body);
     const known = library.known(text(body.key) ?? "");
     if (!known) return refuse(NOT_FOUND, 404);
     if (pathname === "/api/forget") shelf.forget(known);

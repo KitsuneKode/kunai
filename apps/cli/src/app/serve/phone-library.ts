@@ -13,7 +13,7 @@ import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster
 import { resolveProvenNumericTmdbId } from "@/domain/catalog/tmdb-identity";
 import { classifyPersistedKind } from "@/domain/media/content-kind";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
-import type { SearchIntent } from "@/domain/search/SearchIntent";
+import type { SearchIntent, WatchFilter } from "@/domain/search/SearchIntent";
 import type { EpisodeInfo, EpisodePickerOption, SearchResult, TitleInfo } from "@/domain/types";
 import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 import { fetchTitlePage } from "@/services/catalog/title-page";
@@ -25,7 +25,13 @@ import type { HistoryProgress, HistoryTitleLookup, ListItem, QueueEntry } from "
 import type { ProviderExternalIds } from "@kunai/types";
 
 import { phoneAround, phoneMarks, type PhoneEpisodeList } from "./phone-around";
-import { genreIntent } from "./phone-genres";
+import {
+  buildPhoneChips,
+  laneLabel,
+  MAX_SEARCH_PAGE,
+  preparePhoneSearch,
+  reconcilePhoneEvidence,
+} from "./phone-filters";
 import type {
   PhoneAround,
   PhoneCard,
@@ -164,6 +170,10 @@ export class PhoneLibrary {
     return this.titles.get(key);
   }
 
+  currentYear(): number {
+    return new Date(this.now()).getUTCFullYear();
+  }
+
   providerFor(lane: PhoneLane): string {
     return lane === "anime" ? this.container.config.animeProvider : this.container.config.provider;
   }
@@ -272,30 +282,74 @@ export class PhoneLibrary {
     return items.map((item) => this.card(item, lane));
   }
 
-  /** The most popular titles of a kind, such as comedies. */
-  async genre(name: string, lane: PhoneLane, signal: AbortSignal): Promise<PhoneSearch | null> {
-    const intent = genreIntent(name, lane);
-    if (!intent) return null;
-    const { cards, failed } = await this.search(intent, lane, signal);
-    return { cards: tonightFirst(cards), failed };
+  private matchesWatched(result: SearchResult, lane: PhoneLane, wanted: WatchFilter): boolean {
+    const rows = this.container.historyRepository.listByTitleIdentity(
+      historyLookup({ title: titleInfoFromSearchResult(result), lane }),
+    );
+    const latest = rows[0];
+    const state: WatchFilter = !latest
+      ? "unwatched"
+      : isFinished(latest)
+        ? "completed"
+        : "watching";
+    return state === wanted;
   }
 
   async search(
     query: string | SearchIntent,
     lane: PhoneLane,
     signal: AbortSignal,
+    options: { readonly f?: string; readonly page?: number } = {},
   ): Promise<PhoneSearch> {
-    const found = await this.catalog.search(query, {
+    const { intent, textQuery, watchedFilter, filterState, canonical, errors } = preparePhoneSearch(
+      { query, lane, f: options.f },
+    );
+    const found = await this.catalog.search(intent, {
       mode: modeOf(lane),
       providerId: this.providerFor(lane),
       animeLanguageProfile: this.container.config.animeLanguageProfile,
       searchRegistry: this.container.searchRegistry,
       providerRegistry: this.container.providerRegistry,
       signal,
+      page: options.page ?? 1,
+      ...(watchedFilter
+        ? {
+            countLibraryMatches: async (rows) =>
+              rows.filter((row) => this.matchesWatched(row, lane, watchedFilter)).length,
+          }
+        : {}),
     });
+
+    const filteredResults = watchedFilter
+      ? found.results.filter((row) => this.matchesWatched(row, lane, watchedFilter))
+      : found.results;
+    const rawCards = filteredResults.map((result) => this.card(result, lane));
+    const sort = typeof intent === "string" ? "relevance" : intent.sort;
+    const cards =
+      !textQuery && sort !== "recent" && sort !== "rating" ? tonightFirst(rawCards) : rawCards;
+    const nextPage =
+      found.nextPage !== undefined && found.nextPage <= MAX_SEARCH_PAGE
+        ? found.nextPage
+        : undefined;
+    const { chips, note } =
+      canonical || errors > 0
+        ? buildPhoneChips({
+            state: filterState,
+            lane,
+            year: this.currentYear(),
+            evidence: reconcilePhoneEvidence(found.evidence, Boolean(watchedFilter)),
+            ignoredErrors: errors,
+          })
+        : { chips: undefined, note: undefined };
+
     return {
-      cards: found.results.map((result) => this.card(result, lane)),
+      cards,
       failed: found.results.length === 0 && (found.providerSearchFailures?.length ?? 0) > 0,
+      laneLabel: laneLabel(lane),
+      ...(nextPage !== undefined ? { nextPage } : {}),
+      ...(chips && chips.length > 0 ? { chips } : {}),
+      ...(note ? { note } : {}),
+      ...(canonical ? { f: canonical } : {}),
     };
   }
 

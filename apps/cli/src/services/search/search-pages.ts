@@ -8,18 +8,27 @@ export type SearchPage = {
 };
 export type ReadPage = (page: number) => Promise<SearchPage>;
 
+export type SearchPageOptions = {
+  readonly startPage?: number;
+  readonly onNextPage?: (nextPage: number | undefined) => void;
+};
+
 /** One refill shared by all endpoints. A failed extra page cannot erase good rows. */
 export async function collectSearchPages(
   sources: readonly ReadPage[],
   signal?: AbortSignal,
   countMatches?: CountMatches,
   verify?: (rows: SearchResult[]) => Promise<SearchResult[]>,
+  options?: SearchPageOptions,
 ): Promise<SearchResult[]> {
   signal?.throwIfAborted();
-  const first = await Promise.allSettled(sources.map((read) => read(1)));
+  const startPage = Math.max(1, options?.startPage ?? 1);
+  const first = await Promise.allSettled(sources.map((read) => read(startPage)));
   signal?.throwIfAborted();
   const firstFailure = first.find((page) => page.status === "rejected");
   if (firstFailure && first.every((page) => page.status === "rejected")) throw firstFailure.reason;
+  const hasMoreAfter = (pageNumber: number) =>
+    first.some((page) => page.status === "fulfilled" && page.value.lastPage > pageNumber);
   const rowsFrom = async (pages: PromiseSettledResult<SearchPage>[]) => {
     const rows = distinctTitles(
       pages.flatMap((page) => (page.status === "fulfilled" ? page.value.results : [])),
@@ -27,22 +36,34 @@ export async function collectSearchPages(
     return verify ? verify(rows) : rows;
   };
   const results = await rowsFrom(first);
-  if (!countMatches && !verify) return results;
+  if (!countMatches && !verify) {
+    options?.onNextPage?.(hasMoreAfter(startPage) ? startPage + 1 : undefined);
+    return results;
+  }
   const more: (() => Promise<SearchPage>)[] = [];
-  for (let next = 2; next <= 4; next++) {
+  let lastRead = startPage;
+  for (let next = startPage + 1; next <= startPage + 3; next++) {
     for (const [index, page] of first.entries()) {
       const read = sources[index];
       if (read && page.status === "fulfilled" && page.value.lastPage >= next && more.length < 3) {
         more.push(() => read(next));
+        lastRead = Math.max(lastRead, next);
       }
     }
   }
-  if (!more.length) return results;
+  if (!more.length) {
+    options?.onNextPage?.(undefined);
+    return results;
+  }
   const matches = countMatches ? await countMatches(results) : results.length;
   signal?.throwIfAborted();
-  if (matches >= 12) return results;
+  if (matches >= 12) {
+    options?.onNextPage?.(hasMoreAfter(startPage) ? startPage + 1 : undefined);
+    return results;
+  }
   const refill = await Promise.allSettled(more.map((read) => read()));
   signal?.throwIfAborted();
+  options?.onNextPage?.(hasMoreAfter(lastRead) ? lastRead + 1 : undefined);
   return distinctTitles([...results, ...(await rowsFrom(refill))]);
 }
 

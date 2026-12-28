@@ -25,6 +25,8 @@ import pageElsewhere from "./web/elsewhere.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageEpisodes from "./web/episodes.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pageFilters from "./web/filters.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageLayers from "./web/layers.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageMedia from "./web/media.js" with { type: "text" };
@@ -90,6 +92,7 @@ const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/cards.js", pageCards],
   ["/elsewhere.js", pageElsewhere],
   ["/episodes.js", pageEpisodes],
+  ["/filters.js", pageFilters],
   ["/places.js", pagePlaces],
   ["/search.js", pageSearch],
   ["/settings.js", pageSettings],

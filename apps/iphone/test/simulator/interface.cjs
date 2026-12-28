@@ -138,10 +138,11 @@ async function regressions(page, clip, width, height) {
   await home();
   await click('[data-tab="search"]');
   await click(".genres button");
-  await click('.heading [aria-label="Back"]');
+  await page.waitForSelector(".chips-list .chip");
+  await page.goBack();
   await page.waitForSelector(".genres");
   await page.goBack();
-  check("genre consumes one entry", (await page.locator("#view .home").count()) === 1);
+  check("category consumes one entry", (await page.locator("#view .home").count()) === 1);
   await home();
   await click('[data-tab="search"]');
   await page.fill("input[type=search]", "Spring");

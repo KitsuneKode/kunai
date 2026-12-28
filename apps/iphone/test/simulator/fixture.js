@@ -96,16 +96,76 @@
         }
         await new Promise((r) => setTimeout(r, 140));
         return reply({ rows });
-      case "/api/search":
+      case "/api/search": {
+        const lane = p.get("lane") === "anime" ? "anime" : "screen";
+        const q = (p.get("q") || "").toLowerCase();
+        const f = p.get("f") || "";
         return reply({
           cards: cards.filter(
             (c) =>
-              (c.kind === "anime") === (p.get("lane") === "anime") &&
-              c.title.toLowerCase().includes(p.get("q").toLowerCase()),
+              (c.kind === "anime") === (lane === "anime") &&
+              (!q || c.title.toLowerCase().includes(q)),
           ),
           failed: false,
+          laneLabel: lane === "anime" ? "Anime" : "Films and series",
+          ...(f
+            ? {
+                f,
+                canSave: true,
+                defaultName: "Filtered",
+                chips: [{ key: "genres", label: "Action", without: "" }],
+              }
+            : {}),
         });
-      case "/api/genre":
+      }
+      case "/api/categories": {
+        const lane = p.get("lane") === "anime" ? "anime" : "screen";
+        return reply({
+          lane,
+          lanes: [
+            { id: "screen", label: "Films and series" },
+            { id: "anime", label: "Anime" },
+          ],
+          sections: [
+            {
+              id: "genre",
+              label: "Genres",
+              items: [{ id: "genre:screen:action", name: "Action", f: "genre:action", lane }],
+            },
+          ],
+        });
+      }
+      case "/api/filters": {
+        const lane = p.get("lane") === "anime" ? "anime" : "screen";
+        const f = p.get("f") || "";
+        return reply({
+          lane,
+          lanes: [
+            { id: "screen", label: "Films and series", f },
+            { id: "anime", label: "Anime", f },
+          ],
+          f,
+          groups: [
+            {
+              key: "genres",
+              label: "Genre",
+              pick: "many",
+              canExclude: true,
+              choices: [
+                {
+                  id: "action",
+                  label: "Action",
+                  state: f.includes("genre:action") ? "on" : "off",
+                  next: f.includes("genre:action") ? "" : "genre:action",
+                },
+              ],
+            },
+          ],
+          chips: f ? [{ key: "genres", label: "Action", without: "" }] : [],
+          canSave: Boolean(f),
+          defaultName: "Action",
+        });
+      }
       case "/api/similar":
         return reply({ cards });
       case "/api/shelf":

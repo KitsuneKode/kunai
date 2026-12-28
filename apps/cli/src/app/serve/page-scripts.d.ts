@@ -39,6 +39,10 @@ declare module "*/web/episodes.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/filters.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/places.js" {
   const source: string;
   export default source;

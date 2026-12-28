@@ -1,47 +1,19 @@
 /**
- * The Search page: both lists at once while someone types, and genres before they do.
+ * The Search page: typed search, the Filters sheet, Categories and Saved filters.
+ * Every genre, category, filter group and label comes from the server.
  *
- * @import { PhoneCard, PhoneLane, PhoneSearch } from "../phone-types"
+ * @import { PhoneCard, PhoneCategories, PhoneCategory, PhoneFilterChip, PhoneLane, PhoneSearch } from "../phone-types"
+ * @import { Place } from "./places.js"
  */
 
-import { grid } from "./cards.js";
+import { cardButton, grid } from "./cards.js";
+import { openFilters, openRemoveFilter, openRenameFilter, openSaveFilter } from "./filters.js";
 import { h, icon, message } from "./parts.js";
-import { drawing, go, here, returnToSearch, settle } from "./places.js";
+import { consumeKeepScroll, drawing, go, here, returnToSearch, settle } from "./places.js";
 import { problem, searchBones } from "./states.js";
 import { ask } from "./talk.js";
 
 const TYPING_MS = 210;
-
-/** Names as the catalogs know them, and as people read them. @type {Record<PhoneLane, [string, string][]>} */
-const GENRES = {
-  screen: [
-    ["action", "Action"],
-    ["comedy", "Comedy"],
-    ["drama", "Drama"],
-    ["science-fiction", "Science fiction"],
-    ["horror", "Horror"],
-    ["thriller", "Thriller"],
-    ["crime", "Crime"],
-    ["mystery", "Mystery"],
-    ["romance", "Romance"],
-    ["animation", "Animation"],
-    ["family", "Family"],
-    ["documentary", "Documentary"],
-  ],
-  anime: [
-    ["action", "Action"],
-    ["adventure", "Adventure"],
-    ["comedy", "Comedy"],
-    ["drama", "Drama"],
-    ["fantasy", "Fantasy"],
-    ["romance", "Romance"],
-    ["slice-of-life", "Slice of life"],
-    ["sports", "Sports"],
-    ["supernatural", "Supernatural"],
-    ["psychological", "Psychological"],
-  ],
-};
-const LANES = { screen: "Films and series", anime: "Anime" };
 
 const input = h("input", {
   type: "search",
@@ -53,9 +25,62 @@ const input = h("input", {
   autocapitalize: "off",
   spellcheck: "false",
 });
+
+const filterCount = h("span", { class: "filter-badge", hidden: true });
+const filterButton = h(
+  "button",
+  {
+    class: "quiet filter-trigger",
+    type: "button",
+    "aria-label": "Filters",
+    click: () => {
+      cancelTyping();
+      const place = here();
+      const lane = place.lane ?? activeLane;
+      const hadResults = Boolean(place.query || place.filter);
+      openFilters({
+        lane,
+        filter: place.filter ?? "",
+        onApply: ({ lane: nextLane, filter: nextFilter }) => {
+          const typed = input.value.trim();
+          /** @type {Place} */
+          const nextPlace = {
+            view: "search",
+            ...(typed ? { query: typed } : {}),
+            ...(nextFilter
+              ? { filter: nextFilter, lane: nextLane }
+              : nextLane === "anime"
+                ? { lane: nextLane }
+                : {}),
+          };
+          const same =
+            (place.query ?? "") === (nextPlace.query ?? "") &&
+            (place.filter ?? "") === (nextPlace.filter ?? "") &&
+            (place.lane ?? "screen") === (nextPlace.lane ?? "screen");
+          if (!same) go(nextPlace, false, hadResults);
+        },
+        onSaved: () => {
+          const now = here();
+          if (now.view === "search" && !now.query && !now.filter) drawing.show();
+        },
+      });
+    },
+  },
+  icon("filter"),
+  h("span", { class: "filter-trigger-label" }, "Filters"),
+  filterCount,
+);
+
+const chipsHost = h("div", { class: "chips-bar", hidden: true });
+const noteHost = h("p", { class: "filter-note small", role: "status", hidden: true });
 const body = h("div");
+
+/** Remember the lane last picked on Search so opening Filters stays in it. @type {PhoneLane} */
+let activeLane = "screen";
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let typing;
+/** @type {IntersectionObserver | undefined} */
+let scrollObserver;
 
 // Opening a result retains the search view. Cancel the uncommitted edit
 // before a title gets its own history entry.
@@ -66,16 +91,23 @@ export function cancelTyping() {
   input.value = here().query ?? "";
 }
 
-/** Goes to what is in the search box. While typing, one step back leaves the whole search. */
+/** Goes to what is in the search box while keeping any active filters. */
 function search() {
   clearTimeout(typing);
   typing = undefined;
   const query = input.value.trim();
-  const before = here().query ?? "";
+  const place = here();
+  const before = place.query ?? "";
   if (query === before) return;
-  if (!query) return returnToSearch();
-  if (!before) return go({ view: "search", query });
-  go({ view: "search", query }, true);
+  if (!query && !place.filter) return returnToSearch(place.lane);
+  const next = {
+    view: /** @type {const} */ ("search"),
+    ...(query ? { query } : {}),
+    ...(place.filter ? { filter: place.filter } : {}),
+    ...(place.lane ? { lane: place.lane } : {}),
+  };
+  if (!before && !place.filter) return go(next);
+  go(next, true, Boolean(body.querySelector(".found")));
 }
 
 input.addEventListener("input", () => {
@@ -83,6 +115,7 @@ input.addEventListener("input", () => {
   const { length } = input.value.trim();
   typing = setTimeout(search, length === 0 ? 0 : TYPING_MS);
 });
+
 const bar = h(
   "header",
   { class: "bar" },
@@ -98,52 +131,514 @@ const bar = h(
       },
     },
     input,
+    filterButton,
   ),
+  chipsHost,
+  noteHost,
 );
 
-/** @param {PhoneLane} lane */
-const genres = (lane) =>
-  h(
-    "section",
-    { class: "row" },
-    h("h2", {}, LANES[lane]),
+function stopMoreObserver() {
+  scrollObserver?.disconnect();
+  scrollObserver = undefined;
+}
+
+/**
+ * @param {readonly PhoneFilterChip[]} chips
+ * @param {{ query: string, lane: PhoneLane, f: string, canSave: boolean, defaultName: string }} ctx
+ */
+function renderChips(chips, ctx) {
+  if (chips.length === 0) {
+    chipsHost.hidden = true;
+    chipsHost.replaceChildren();
+    filterCount.hidden = true;
+    filterCount.textContent = "";
+    filterButton.setAttribute("aria-label", "Filters");
+    filterButton.classList.remove("has-filters");
+    return;
+  }
+  filterCount.hidden = false;
+  filterCount.textContent = String(chips.length);
+  filterButton.setAttribute("aria-label", `Filters, ${chips.length} active`);
+  filterButton.classList.add("has-filters");
+  chipsHost.hidden = false;
+  chipsHost.replaceChildren(
     h(
       "div",
-      { class: "genres" },
-      ...GENRES[lane].map(([genre, label]) =>
-        h("button", { type: "button", click: () => go({ view: "search", genre, lane }) }, label),
+      { class: "chips-list" },
+      ...chips.map((chip) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: ["chip", chip.excluded ? "excluded" : "", chip.caveat ? "caveat" : ""]
+              .filter(Boolean)
+              .join(" "),
+            "aria-label": chip.caveat
+              ? `Remove ${chip.label} (${chip.caveat})`
+              : `Remove ${chip.label}`,
+            click: () => {
+              const nextFilter = chip.without;
+              go(
+                {
+                  view: "search",
+                  ...(ctx.query ? { query: ctx.query } : {}),
+                  ...(nextFilter
+                    ? { filter: nextFilter, lane: ctx.lane }
+                    : ctx.lane === "anime"
+                      ? { lane: ctx.lane }
+                      : {}),
+                },
+                false,
+                true,
+              );
+            },
+          },
+          chip.label,
+          icon("failed"),
+        ),
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "chip-action",
+          click: () => {
+            if (ctx.query) {
+              go({ view: "search", query: ctx.query }, false, true);
+            } else {
+              go(
+                { view: "search", ...(ctx.lane === "anime" ? { lane: ctx.lane } : {}) },
+                false,
+                false,
+              );
+            }
+          },
+        },
+        "Clear",
+      ),
+      ctx.canSave
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "chip-action",
+              click: () =>
+                openSaveFilter({
+                  lane: ctx.lane,
+                  f: ctx.f,
+                  defaultName: ctx.defaultName,
+                  onSaved: () => {
+                    noteHost.hidden = false;
+                    noteHost.textContent = "Saved to Yours.";
+                  },
+                }),
+            },
+            "Save",
+          )
+        : null,
+    ),
+  );
+}
+
+/** @param {string | undefined} text */
+function renderNote(text) {
+  if (!text) {
+    noteHost.hidden = true;
+    noteHost.textContent = "";
+    return;
+  }
+  noteHost.hidden = false;
+  noteHost.textContent = text;
+}
+
+/** @param {PhoneCategory} item */
+function savedCard(item) {
+  return h(
+    "div",
+    { class: "saved-item" },
+    h(
+      "button",
+      {
+        type: "button",
+        class: "category-card saved-open",
+        click: () => go({ view: "search", filter: item.f, lane: item.lane }),
+      },
+      h("strong", {}, item.name),
+      item.detail ? h("small", { class: "dim" }, item.detail) : null,
+    ),
+    h(
+      "div",
+      { class: "saved-actions" },
+      h(
+        "button",
+        {
+          type: "button",
+          class: "step saved-act",
+          "aria-label": `Rename ${item.name}`,
+          click: () => openRenameFilter({ item, onRenamed: () => drawing.show() }),
+        },
+        icon("edit"),
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "step saved-act",
+          "aria-label": `Remove ${item.name}`,
+          click: () => openRemoveFilter({ item, onRemoved: () => drawing.show() }),
+        },
+        icon("failed"),
       ),
     ),
   );
+}
+
+/**
+ * @param {PhoneLane} lane
+ * @param {AbortSignal} signal
+ */
+async function showCategories(lane, signal) {
+  renderChips([], { query: "", lane, f: "", canSave: false, defaultName: "" });
+  renderNote(undefined);
+  if (!body.querySelector(".categories-view")) {
+    body.replaceChildren(h("div", { class: "categories-loading" }, searchBones()));
+  } else {
+    body.classList.add("old");
+  }
+  try {
+    /** @type {PhoneCategories} */
+    const data = await ask(`/api/categories?${new URLSearchParams({ lane })}`, undefined, signal);
+    if (signal.aborted) return;
+    body.classList.remove("old");
+    const allItems = data.sections.flatMap((section) => section.items);
+
+    const laneSwitch = h(
+      "div",
+      { class: "lane-switch categories-lane", role: "group", "aria-label": "Catalog" },
+      ...data.lanes.map((option) =>
+        h(
+          "button",
+          {
+            type: "button",
+            class: "lane-option",
+            "aria-pressed": option.id === data.lane ? "true" : "false",
+            click: () => {
+              if (option.id === data.lane) return;
+              activeLane = option.id;
+              go({ view: "search", ...(option.id === "anime" ? { lane: "anime" } : {}) }, true);
+            },
+          },
+          option.label,
+        ),
+      ),
+    );
+
+    const sections = data.sections.map((section) => {
+      if (section.id === "yours") {
+        return h(
+          "section",
+          { class: "row" },
+          h("h2", {}, section.label),
+          h("div", { class: "saved-list" }, ...section.items.map(savedCard)),
+        );
+      }
+      if (section.id === "start") {
+        const surprise =
+          allItems.length > 0
+            ? h(
+                "button",
+                {
+                  type: "button",
+                  class: "category-card surprise-card",
+                  click: () => {
+                    const pick = allItems[Math.floor(Math.random() * allItems.length)];
+                    if (pick) go({ view: "search", filter: pick.f, lane: pick.lane });
+                  },
+                },
+                h("strong", {}, "Surprise me"),
+                h("small", { class: "dim" }, "Pick a category at random"),
+              )
+            : null;
+        return h(
+          "section",
+          { class: "row" },
+          h("h2", {}, section.label),
+          h(
+            "div",
+            { class: "category-cards" },
+            ...section.items.map((item) =>
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "category-card",
+                  click: () => go({ view: "search", filter: item.f, lane: item.lane }),
+                },
+                h("strong", {}, item.name),
+                item.detail ? h("small", { class: "dim" }, item.detail) : null,
+              ),
+            ),
+            surprise,
+          ),
+        );
+      }
+      return h(
+        "section",
+        { class: "row" },
+        h("h2", {}, section.label),
+        h(
+          "div",
+          { class: "genres" },
+          ...section.items.map((item) =>
+            h(
+              "button",
+              {
+                type: "button",
+                click: () => go({ view: "search", filter: item.f, lane: item.lane }),
+              },
+              item.name,
+            ),
+          ),
+        ),
+      );
+    });
+
+    body.replaceChildren(h("div", { class: "categories-view" }, laneSwitch, ...sections));
+    settle();
+  } catch (error) {
+    if (signal.aborted) return;
+    body.classList.remove("old");
+    body.replaceChildren(problem(message(error), drawing.show));
+  }
+}
+
+/**
+ * Wires infinite scroll + manual button for appending later pages to one grid.
+ *
+ * @param {HTMLElement} gridEl
+ * @param {Set<string>} seen
+ * @param {{ query: string, filter: string, lane: PhoneLane, nextPage: number | undefined }} state
+ * @param {AbortSignal} signal
+ */
+function attachMore(gridEl, seen, state, signal) {
+  if (!state.nextPage) return null;
+  /** @type {number | undefined} */
+  let nextPage = state.nextPage;
+  let busy = false;
+
+  const button = h(
+    "button",
+    { class: "quiet load-more", type: "button", click: () => void loadNext() },
+    "Load more",
+  );
+  const status = h("p", { class: "small dim more-status", role: "status" });
+  const sentinel = h("div", { class: "more-sentinel" }, button, status);
+
+  async function loadNext() {
+    if (busy || !nextPage || signal.aborted) return;
+    busy = true;
+    button.disabled = true;
+    button.hidden = true;
+    status.textContent = "Loading more…";
+    const params = new URLSearchParams({ lane: state.lane, page: String(nextPage) });
+    if (state.query) params.set("q", state.query);
+    if (state.filter) params.set("f", state.filter);
+    try {
+      /** @type {PhoneSearch} */
+      const more = await ask(`/api/search?${params}`, undefined, signal);
+      if (signal.aborted) return;
+      const fresh = more.cards.filter((card) => {
+        if (seen.has(card.key)) return false;
+        seen.add(card.key);
+        return true;
+      });
+      if (fresh.length > 0) {
+        gridEl.append(...fresh.map((card) => cardButton(card)));
+      }
+      nextPage = more.nextPage;
+      busy = false;
+      if (!nextPage) {
+        sentinel.remove();
+        stopMoreObserver();
+        return;
+      }
+      status.textContent = "";
+      button.disabled = false;
+      button.hidden = false;
+      button.textContent = "Load more";
+      // If the page returned only duplicates (e.g., overlapping catalog pages), fetch next if visible.
+      if (fresh.length === 0 && sentinel.getBoundingClientRect().top < innerHeight + 320) {
+        void loadNext();
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      busy = false;
+      status.textContent = message(error);
+      button.disabled = false;
+      button.hidden = false;
+      button.textContent = "Try again";
+    }
+  }
+
+  if ("IntersectionObserver" in window) {
+    scrollObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void loadNext();
+      },
+      { rootMargin: "320px" },
+    );
+    scrollObserver.observe(sentinel);
+  }
+
+  return sentinel;
+}
 
 /**
  * @param {HTMLElement} view
- * @param {string} query
+ * @param {Place} place
  * @param {AbortSignal} signal
  */
-export async function showSearch(view, query, signal) {
-  document.title = query ? `${query} | Kunai` : "Search | Kunai";
-  // Letters still waiting to be searched must not pull someone back from another page.
-  signal.addEventListener("abort", cancelTyping, { once: true });
+export async function showSearch(view, place, signal) {
+  stopMoreObserver();
+  const query = place.query ?? "";
+  const filter = place.filter ?? "";
+  const lane = place.lane ?? activeLane;
+  if (place.lane) activeLane = place.lane;
+  const preserveScroll = consumeKeepScroll();
+  const savedY = preserveScroll ? scrollY : 0;
+
+  document.title = query
+    ? `${query} | Kunai`
+    : filter
+      ? "Filtered search | Kunai"
+      : "Search | Kunai";
+  signal.addEventListener(
+    "abort",
+    () => {
+      cancelTyping();
+      stopMoreObserver();
+    },
+    { once: true },
+  );
+
   if (input.value.trim() !== query || document.activeElement !== input) input.value = query;
   // Moving the box would close the keyboard someone is typing on.
   if (bar.parentElement !== view) {
     view.replaceChildren(bar, body);
-    if (!query) input.focus({ preventScroll: true });
+    if (!query && !filter) input.focus({ preventScroll: true });
   }
-  if (!query) {
-    body.classList.remove("old");
-    body.replaceChildren(genres("screen"), genres("anime"));
-    return settle();
+
+  if (!query && !filter) {
+    await showCategories(lane, signal);
+    return;
   }
-  // What was found for the letters so far stays, a little paler, until the next arrives.
+
+  // What was found so far stays, a little paler, until the next arrives — keeping scroll height intact.
   if (body.querySelector(".found")) body.classList.add("old");
   else body.replaceChildren(searchBones());
+
+  const finishScroll = () => {
+    if (preserveScroll) scrollTo(0, savedY);
+    else settle();
+  };
+
+  if (filter) {
+    const params = new URLSearchParams({ lane, f: filter, page: "1" });
+    if (query) params.set("q", query);
+    try {
+      /** @type {PhoneSearch} */
+      const found = await ask(`/api/search?${params}`, undefined, signal);
+      if (signal.aborted) return;
+      body.classList.remove("old");
+      const chips = found.chips ?? [];
+      renderChips(chips, {
+        query,
+        lane,
+        f: found.f ?? filter,
+        canSave: Boolean(found.canSave),
+        defaultName: found.defaultName ?? "",
+      });
+      renderNote(found.note);
+      if (chips.length > 0 && !query) {
+        document.title = `${chips.map((c) => c.label).join(", ")} | Kunai`;
+      }
+      if (found.cards.length > 0) {
+        const seen = new Set(found.cards.map((card) => card.key));
+        const cardsGrid = grid(found.cards);
+        const sentinel = attachMore(
+          cardsGrid,
+          seen,
+          { query, filter: found.f ?? filter, lane, nextPage: found.nextPage },
+          signal,
+        );
+        body.replaceChildren(
+          h(
+            "section",
+            { class: "row" },
+            found.laneLabel ? h("h2", {}, found.laneLabel) : null,
+            cardsGrid,
+            sentinel,
+          ),
+        );
+      } else if (found.failed) {
+        body.replaceChildren(problem("Search is not answering right now.", drawing.show));
+      } else {
+        body.replaceChildren(
+          h(
+            "div",
+            { class: "note", role: "alert" },
+            h(
+              "p",
+              {},
+              query
+                ? `Nothing found for ${query} with these filters.`
+                : "Nothing matched those filters.",
+            ),
+            h(
+              "div",
+              { class: "actions" },
+              h(
+                "button",
+                { class: "quiet", type: "button", click: () => filterButton.click() },
+                "Change filters",
+              ),
+              h(
+                "button",
+                {
+                  class: "quiet",
+                  type: "button",
+                  click: () =>
+                    go(
+                      query
+                        ? { view: "search", query }
+                        : { view: "search", ...(lane === "anime" ? { lane } : {}) },
+                      false,
+                      true,
+                    ),
+                },
+                "Clear filters",
+              ),
+            ),
+          ),
+        );
+      }
+      finishScroll();
+    } catch (error) {
+      if (signal.aborted) return;
+      body.classList.remove("old");
+      body.replaceChildren(problem(message(error), drawing.show));
+    }
+    return;
+  }
+
+  // Plain typed search without filters: ask both lanes at once, just as before.
+  renderChips([], { query, lane, f: "", canSave: false, defaultName: "" });
+  renderNote(undefined);
 
   /** @type {Record<PhoneLane, PhoneSearch | null>} */
   const found = { screen: null, anime: null };
   let failure = "";
-  const draw = () => {
+  const drawBoth = () => {
     const answered = [found.screen, found.anime];
     const waiting = answered.includes(null);
     // The film catalog lists anime too. The anime one knows them better.
@@ -152,17 +647,41 @@ export async function showSearch(view, query, signal) {
       ({ kind }) => kind !== "anime" || anime.length === 0,
     );
     const sections = [
-      { lane: /** @type {PhoneLane} */ ("screen"), some: screen },
-      { lane: /** @type {PhoneLane} */ ("anime"), some: anime },
+      {
+        lane: /** @type {PhoneLane} */ ("screen"),
+        label: found.screen?.laneLabel ?? "Films and series",
+        some: screen,
+        nextPage: found.screen?.nextPage,
+      },
+      {
+        lane: /** @type {PhoneLane} */ ("anime"),
+        label: found.anime?.laneLabel ?? "Anime",
+        some: anime,
+        nextPage: found.anime?.nextPage,
+      },
     ].filter(({ some }) => some.length > 0);
     if (sections.length === 0 && waiting) return;
     body.classList.remove("old");
-    if (sections.length > 0)
+    if (sections.length > 0) {
+      stopMoreObserver();
+      const single = sections.length === 1 ? sections[0] : null;
       return body.replaceChildren(
-        ...sections.map(({ lane, some }) =>
-          h("section", { class: "row" }, h("h2", {}, LANES[lane]), grid(some)),
-        ),
+        ...sections.map(({ lane: sectionLane, label, some, nextPage }) => {
+          const cardsGrid = grid(some);
+          const seen = new Set(some.map((card) => card.key));
+          const sentinel =
+            !waiting && (single || sectionLane === "screen") && nextPage
+              ? attachMore(
+                  cardsGrid,
+                  seen,
+                  { query, filter: "", lane: sectionLane, nextPage },
+                  signal,
+                )
+              : null;
+          return h("section", { class: "row" }, h("h2", {}, label), cardsGrid, sentinel);
+        }),
       );
+    }
     const broken = failure || answered.every((one) => one?.failed);
     body.replaceChildren(
       broken
@@ -177,68 +696,19 @@ export async function showSearch(view, query, signal) {
           ),
     );
   };
+
   await Promise.all(
-    /** @type {PhoneLane[]} */ (["screen", "anime"]).map(async (lane) => {
-      const words = new URLSearchParams({ q: query, lane });
+    /** @type {PhoneLane[]} */ (["screen", "anime"]).map(async (searchLane) => {
+      const words = new URLSearchParams({ q: query, lane: searchLane, page: "1" });
       try {
-        found[lane] = await ask(`/api/search?${words}`, undefined, signal);
+        found[searchLane] = await ask(`/api/search?${words}`, undefined, signal);
       } catch (error) {
         if (signal.aborted) return;
-        found[lane] = { cards: [], failed: true };
+        found[searchLane] = { cards: [], failed: true };
         failure = message(error);
       }
-      if (!signal.aborted) draw();
+      if (!signal.aborted) drawBoth();
     }),
   );
-  if (!signal.aborted) settle();
+  if (!signal.aborted) finishScroll();
 }
-
-/**
- * @param {HTMLElement} view
- * @param {string} genre
- * @param {PhoneLane} lane
- * @param {AbortSignal} signal
- */
-export async function showGenre(view, genre, lane, signal) {
-  const name = GENRES[lane].find(([known]) => known === genre)?.[1] ?? genre;
-  const title = lane === "anime" ? `${name} anime` : name;
-  document.title = `${title} | Kunai`;
-  const list = h("div", {}, searchBones());
-  view.replaceChildren(heading(title), list);
-  scrollTo(0, 0);
-  try {
-    /** @type {{ cards: readonly PhoneCard[] }} */
-    const { cards } = await ask(
-      `/api/genre?${new URLSearchParams({ name: genre, lane })}`,
-      undefined,
-      signal,
-    );
-    if (signal.aborted) return;
-    list.replaceChildren(
-      cards.length > 0
-        ? grid(cards)
-        : problem("The catalog did not answer. Check your connection.", drawing.show),
-    );
-    settle();
-  } catch (error) {
-    if (!signal.aborted) list.replaceChildren(problem(message(error), drawing.show));
-  }
-}
-
-/** @param {string} title */
-const heading = (title) =>
-  h(
-    "header",
-    { class: "heading" },
-    h(
-      "button",
-      {
-        class: "step",
-        type: "button",
-        "aria-label": "Back",
-        click: returnToSearch,
-      },
-      icon("back"),
-    ),
-    h("h1", {}, title),
-  );

@@ -21,7 +21,7 @@ import { applyDeArrowTitles } from "@/services/youtube/dearrow";
 import { enrichAnimeSearchResultsWithAniList } from "./anime-metadata";
 import { askInTurn } from "./ask-in-turn";
 import { aniListGenres } from "./definitions/anilist";
-import type { CountMatches } from "./search-pages";
+import type { CountMatches, SearchPageOptions } from "./search-pages";
 import type { SearchRegistry } from "./SearchRegistry";
 
 export type SearchRoutingContext = {
@@ -35,6 +35,8 @@ export type SearchRoutingContext = {
   providerRegistry: ProviderRegistry;
   enrichAnimeMetadata?: boolean;
   countLibraryMatches?: CountMatches;
+  /** 1-indexed catalog page when loading more results as the user scrolls. */
+  page?: number;
   /** Test seam for the TMDB-outage search fallback. */
   searchWikidata?: typeof searchWikidataTmdbTitles;
 };
@@ -79,6 +81,7 @@ export type SearchRoutingResult = {
   readonly sourceName: string;
   readonly strategy: "provider-native" | "registry" | "unsupported";
   readonly evidence: SearchFilterEvidence;
+  readonly nextPage?: number;
   readonly diagnosis?: SearchRoutingDiagnosis;
   readonly providerSearchFailures?: readonly ProviderSearchFailure[];
 };
@@ -99,6 +102,16 @@ export async function searchTitles(
   const resolvedLane = shellModeToProviderLane(routing.mode);
   const provider = context.providerRegistry.get(routing.providerId);
   const advanced = hasAdvancedSearchFilters(intent);
+  let nextPage: number | undefined;
+  const pageOptions: SearchPageOptions | undefined =
+    context.page !== undefined
+      ? {
+          startPage: context.page,
+          onNextPage: (page) => {
+            nextPage = page;
+          },
+        }
+      : undefined;
 
   if (provider && routing.mode === "youtube" && provider.search) {
     const youtubeProfile = context.youtubeLanguageProfile ?? {
@@ -155,7 +168,13 @@ export async function searchTitles(
                 : matches.length;
             }
           : undefined;
-      const candidates = await compatibleSearch.search(query, context.signal, intent, countMatches);
+      const candidates = await compatibleSearch.search(
+        query,
+        context.signal,
+        intent,
+        countMatches,
+        pageOptions,
+      );
       const results = local(candidates);
       recordSearchAnswer(
         resolvedLane,
@@ -170,6 +189,7 @@ export async function searchTitles(
         sourceName: compatibleSearch.metadata.name,
         strategy: "registry",
         evidence,
+        ...(nextPage !== undefined ? { nextPage } : {}),
       };
     }
 
@@ -229,7 +249,7 @@ export async function searchTitles(
 
   const providerSearchFailures: ProviderSearchFailure[] = [];
 
-  if (routing.mode === "anime") {
+  if (routing.mode === "anime" && (context.page ?? 1) === 1) {
     /* The configured provider leads; the rest of the lane follows in priority
      * order. One provider's outage must not read as "no results" or hide the
      * search three working providers could have answered (#464). */
@@ -311,7 +331,9 @@ export async function searchTitles(
   const evidence = classifySearchEvidence(intent, searchService.metadata.id, context.mode);
   let upstream: SearchResult[];
   try {
-    upstream = [...(await searchService.search(query, context.signal, intent))];
+    upstream = [
+      ...(await searchService.search(query, context.signal, intent, undefined, pageOptions)),
+    ];
   } catch (error) {
     // An anime provider without its own search (Miruro) reaches the catalog
     // only through this registry service, so an AniList outage — it answers
@@ -369,6 +391,7 @@ export async function searchTitles(
     sourceName: searchService.metadata.name,
     strategy: "registry",
     evidence,
+    ...(nextPage !== undefined ? { nextPage } : {}),
     providerSearchFailures: providerSearchFailures.length > 0 ? providerSearchFailures : undefined,
   };
 }
