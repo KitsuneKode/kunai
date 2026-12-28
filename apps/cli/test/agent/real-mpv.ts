@@ -30,8 +30,12 @@ import { startTmuxSession, type TmuxSession, type TmuxSessionOptions } from "./t
 // synthetic movie at 5x so it still takes about eight seconds to finish.
 const MEDIA_SECONDS = 40;
 
-export function realMpvStatus(): { ok: true } | { ok: false; reason: string } {
-  if (process.env.KUNAI_REAL_MPV !== "1") {
+export function realMpvRequested(): boolean {
+  return process.env.KUNAI_REAL_MPV === "1";
+}
+
+function realMpvStatus(): { ok: true } | { ok: false; reason: string } {
+  if (!realMpvRequested()) {
     return { ok: false, reason: "KUNAI_REAL_MPV=1 not set" };
   }
   if (!Bun.which("mpv")) return { ok: false, reason: "mpv not on PATH" };

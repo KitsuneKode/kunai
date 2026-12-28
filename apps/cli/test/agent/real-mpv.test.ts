@@ -14,16 +14,12 @@
 import { describe, expect, it } from "bun:test";
 
 import { onBrowse } from "./frame-match";
-import { realMpvStatus, startRealMpvSession } from "./real-mpv";
+import { realMpvRequested, startRealMpvSession } from "./real-mpv";
 
-const status = realMpvStatus();
-if (!status.ok && process.env.KUNAI_REAL_MPV === "1") throw new Error(status.reason);
-if (!status.ok) {
-  // Loud skip — printed so the skip line carries the reason, not silence.
-  console.log(`real-mpv tier skipped: ${status.reason}`);
-}
-
-const itReal = status.ok ? it : it.skip;
+// Only opt-out skips. An explicit request with a missing binary fails in startRealMpvSession.
+const requested = realMpvRequested();
+if (!requested) console.log("real-mpv tier skipped: KUNAI_REAL_MPV=1 not set");
+const itReal = requested ? it : it.skip;
 
 describe("agent driver · real mpv tier", () => {
   itReal(
