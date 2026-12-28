@@ -1,0 +1,37 @@
+{
+  "signature": "4PYR3suoHOHiAabAGxZuUH7Qmtm9d5ZpAUN2eIncnDODvVO5kCLBuYTZv9xpXsbbhH+K2ZMmZzOG/inQzWKjBQ==",
+  "manifest": {
+    "schemaVersion": 1,
+    "api": 1,
+    "revision": 1798495680,
+    "file": "sources-1798495680.js.gz",
+    "sha256": "0f57af0fcee8a5951653372c3f3f1dd855c1b0036c1999a0f15fd06bb9d84bd3",
+    "commit": "5b085dbb224d6a1ae967597e3ae02e6e276a671f",
+    "sources": [
+      "vidlink",
+      "vidrock",
+      "rivestream",
+      "movy",
+      "cineruv",
+      "modiplay",
+      "punkflix",
+      "kaizoku-films",
+      "imovies",
+      "hianime",
+      "miruro",
+      "animegg",
+      "kickassanime",
+      "anilight",
+      "kaizoku",
+      "anizone",
+      "piratexplay",
+      "anidap",
+      "allanime",
+      "koianime",
+      "cyneva",
+      "vumeto",
+      "animelok",
+      "animesalt"
+    ]
+  }
+}
