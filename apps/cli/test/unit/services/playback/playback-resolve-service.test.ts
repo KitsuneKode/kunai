@@ -2991,3 +2991,23 @@ test("a disabled built-in cannot replay from an enabled provider's cache slot", 
   expect(result.providerId).toBe("primary");
   expect(result.stream?.url).toBe("https://primary.example/stream.m3u8");
 });
+
+test("a manually selected provider cannot return another provider from its cache slot", async () => {
+  const cached = { ...stream, providerResolveResult: createResolvedProviderResult("alternate") };
+  const service = new PlaybackResolveService({
+    engine: createMockEngine(createResolvedEngineOutput("primary")),
+    cacheStore: createMemoryCache(cached),
+  });
+  const result = await service.resolve({
+    title,
+    episode: { season: 1, episode: 1 },
+    mode: "series",
+    providerId: "primary",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    recoveryMode: "manual",
+    signal: new AbortController().signal,
+  });
+  expect(result.providerId).toBe("primary");
+  expect(result.stream?.url).toBe("https://primary.example/stream.m3u8");
+});

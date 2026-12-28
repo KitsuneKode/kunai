@@ -30,6 +30,7 @@ import type {
   PlaybackResolveOutput,
 } from "@/services/playback/PlaybackResolveService";
 import type { PlaybackResolveWorkRequest } from "@/services/playback/PlaybackResolveWorkService";
+import { orderAfterFailedStart } from "@/services/playback/provider-ordering";
 import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
 import {
   mergeSubtitleTracks,
@@ -45,7 +46,7 @@ import { elsewhere, NO_GATEWAY } from "./phone-elsewhere";
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia, opensAlone } from "./phone-opens";
 import { type Place, quickestPlace } from "./phone-quickest";
-import { bestFirst, whyNothing } from "./phone-sources";
+import { bestFirst, browserSources, whyNothing } from "./phone-sources";
 import { phoneSubtitles, toWebVtt } from "./phone-subtitles";
 import type {
   PhoneAsked,
@@ -100,6 +101,7 @@ type Session = {
   readonly blocked: readonly string[];
   /** Sources asked so far. Another version comes from the rest first. */
   readonly askedSources: readonly string[];
+  readonly failedSources: readonly string[];
   readonly ledger: PlaybackHistoryLedger;
   tracking: boolean;
   position: number;
@@ -177,7 +179,11 @@ type Found = {
   readonly direct?: string;
 };
 /** What a Play has asked so far. A retry goes on from the one before it. */
-type Trail = { readonly blocked: string[]; readonly asked: Set<string> };
+type Trail = {
+  readonly blocked: string[];
+  readonly asked: Set<string>;
+  readonly failed: Set<string>;
+};
 
 const communityTiming = new PlaybackTimingAggregator([IntroDbTimingSource, AniSkipTimingSource]);
 
@@ -238,9 +244,12 @@ export class PhonePlayback {
     const trail: Trail = {
       blocked: retry ? [...before.blocked, before.streamUrl] : [],
       asked: new Set(retry ? before.askedSources : []),
+      failed: new Set(retry ? [...before.failedSources, before.providerId] : []),
     };
-    if (!request.source && request.avoid && this.sourcesOf(request).includes(request.avoid))
+    if (!request.source && request.avoid && this.sourcesOf(request).includes(request.avoid)) {
       trail.asked.add(request.avoid);
+      trail.failed.add(request.avoid);
+    }
     const found = this.options.direct
       ? await this.race(request, trail, this.options.direct)
       : await this.oneByOne(request, trail);
@@ -264,6 +273,7 @@ export class PhonePlayback {
       subtitleUrls: opened.subtitleUrls,
       blocked: trail.blocked,
       askedSources: [...trail.asked],
+      failedSources: [...trail.failed],
     };
     this.devices.set(device, session);
     return {
@@ -317,6 +327,7 @@ export class PhonePlayback {
       subtitleUrls: [],
       blocked: [],
       askedSources: [],
+      failedSources: [],
     });
     const detail =
       title.type === "series" ? seasonEpisodeCode(episode.season, episode.episode) : undefined;
@@ -359,15 +370,20 @@ export class PhonePlayback {
   }
 
   /** Asks a source and then the next, the way Kunai does for mpv. */
-  private async oneByOne(request: PhoneRequest, { blocked, asked }: Trail): Promise<Found | null> {
-    const sources = this.sourcesFor(request, asked);
+  private async oneByOne(
+    request: PhoneRequest,
+    { blocked, asked, failed }: Trail,
+  ): Promise<Found | null> {
+    const sources = browserSources(this.sourcesOf(request), request, asked, failed);
     const unplayable = new Set<string>();
     for (let tried = 0; tried < MAX_STREAMS; tried += 1) {
       request.signal.throwIfAborted();
       const [source] = sources;
       if (!source) return null;
       this.tell(request.device, source, "asking");
-      const found = await this.resolve({ ...request, providerId: source }, [...blocked]);
+      const found = await this.resolve({ ...request, providerId: source }, [...blocked], {
+        failed,
+      });
       // Asked for one source, the finder may fall back to another.
       const askedBefore = sources.length > 1 && asked.has(found.providerId);
       asked.add(source).add(found.providerId);
@@ -382,6 +398,7 @@ export class PhonePlayback {
       if (opened) return { stream, providerId: found.providerId, opened };
       blocked.push(stream.url);
       unplayable.add(source);
+      failed.add(found.providerId);
       this.tell(request.device, source, "unplayable");
     }
     return null;
@@ -420,7 +437,7 @@ export class PhonePlayback {
   /** Asks several sources at once, for the first stream the phone's own player opens. */
   private race(
     request: PhoneRequest,
-    { blocked, asked }: Trail,
+    { blocked, asked, failed }: Trail,
     { first, get }: NonNullable<PhonePlaybackOptions["direct"]>,
   ): Promise<Found | null> {
     const { device } = request;
@@ -430,7 +447,8 @@ export class PhonePlayback {
     const places = [
       ...order.filter((id) => !asked.has(id)),
       ...order.filter((id) => asked.has(id)),
-    ].slice(0, MAX_RACING);
+    ];
+    if (!request.source) orderAfterFailedStart(places, failed);
     const look = async (id: string, signal: AbortSignal): Promise<Look<Found> | null> => {
       this.tell(device, id, "asking");
       const timedOut = () => {
@@ -446,6 +464,7 @@ export class PhonePlayback {
       try {
         const answer = await this.resolve({ ...request, providerId: id, signal }, blocked, {
           alone: true,
+          failed,
         });
         if (signal.aborted) return null;
         asked.add(id);
@@ -473,6 +492,7 @@ export class PhonePlayback {
             recordPlaybackStreamOutcome(providerHealth, { providerId: id, survived: false, at });
           }
           blocked.push(stream.url);
+          failed.add(answer.providerId);
           return null;
         }
         const direct = alone ? stream.url : undefined;
@@ -487,7 +507,7 @@ export class PhonePlayback {
       }
     };
     return firstToPlay(
-      places,
+      places.slice(0, MAX_RACING),
       async (id, signal) => {
         const answer = await look(id, signal);
         if (answer && !signal.aborted && this.newest.get(device) === request)
@@ -573,23 +593,10 @@ export class PhonePlayback {
     for (const device of this.devices.keys()) this.stop(device);
   }
 
-  /**
-   * Where to ask, in order. A stream that would not start is often a slow site,
-   * and its next file is as slow, so what was asked before comes after the others.
-   */
-  private sourcesFor(request: PhoneRequest, asked: ReadonlySet<string>): string[] {
-    const { providerId, source } = request;
-    if (source) return this.sourcesOf(request).includes(source) ? [source] : [];
-    if (asked.size === 0) return [providerId];
-    const others = this.sourcesOf(request).filter((id) => id !== providerId && !asked.has(id));
-    if (request.avoid && request.avoid !== providerId) return [providerId, ...others];
-    return [...others.slice(0, MAX_STREAMS - 1), providerId];
-  }
-
   private resolve(
     { title, episode, known, providerId, source, audio, signal }: PhoneRequest,
     blocked: readonly string[],
-    { alone = false, early = false } = {},
+    { alone = false, early = false, failed = new Set<string>() } = {},
   ) {
     const { config } = this.container;
     const mode = modeOf(known.lane);
@@ -609,6 +616,7 @@ export class PhonePlayback {
         recoveryMode: alone || source ? "manual" : config.recoveryMode,
         preferFreshStream: blocked.length > 0,
         blockedStreamUrls: blocked,
+        failedStartupProviders: source ? undefined : [...failed],
         excludeStremioAddons: true,
         signal,
       },

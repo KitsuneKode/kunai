@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-28T15:09:12Z"
+lastReviewed: "2026-12-28T15:30:40Z"
 ---
 
 # Kunai — Provider Guide
@@ -444,7 +444,7 @@ Provider priority is user-configurable:
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
   New profiles start with `vidrock`. The fallback order in
-  `packages/config/src/defaults.ts` is `["imovies", "rivestream", "cyneva", "punkflix", "movy", "kaizoku-films", "cineruv", "modiplay", "vumeto", "vidlink"]`.
+  `packages/config/src/defaults.ts` is `["imovies", "kaizoku-films", "punkflix", "movy", "cyneva", "rivestream", "cineruv", "vumeto", "modiplay", "vidlink"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
@@ -881,9 +881,8 @@ check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and req
 decode of the requested frame count. Record a skipped player check as unverified.
 
 `hianime` is the **default** anime provider (`animeProvider: "hianime"`,
-`animeProviderPriority: ["anizone", "kaizoku", "koianime", "piratexplay", "kickassanime", "animesalt", "anilight", "animelok", "animegg", "anidap", "allanime", "miruro"]`,
-provider-defaults revision 25). Revision 25 puts AniZone and Kaizoku first in anime fallback,
-and iMovies and RiveStream first for film and TV fallback. Cyneva uses its TMDB proxy and
+`animeProviderPriority: ["kaizoku", "koianime", "anizone", "anilight", "kickassanime", "animegg", "piratexplay", "animesalt", "animelok", "anidap", "allanime", "miruro"]`,
+provider-defaults revision 26). Kaizoku and KOIanime lead anime fallback. The first film and TV alternatives are iMovies, Kaizoku Films and PunkFlix. Cyneva uses its TMDB proxy and
 AnimeLok looks up a Ravok player by AniList episode. They share some upstream servers
 with other providers. Custom orders and disabled providers remain in effect.
 

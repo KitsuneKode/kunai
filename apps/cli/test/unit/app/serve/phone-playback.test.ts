@@ -502,6 +502,33 @@ describe("on the phone itself", () => {
     },
   );
 
+  test.each([true, false])(
+    "a failed catalog yields to a different player, but a manual choice still wins (direct %s)",
+    async (direct) => {
+      const sources = ["piratexplay", "animelok", "animesalt", "kaizoku"];
+      const { play, asked } = harness({
+        sources,
+        streams: [
+          { ...stream(A), from: "piratexplay" },
+          { ...stream(B), from: "animelok" },
+          { ...stream(C), from: "kaizoku" },
+        ],
+        files: { [A]: MP4, [B]: MP4, [C]: MP4 },
+        direct: direct
+          ? { first: sources, get: site({ [A]: MP4, [B]: MP4, [C]: MP4 }) }
+          : undefined,
+        race,
+      });
+      const first = await play({ providerId: "piratexplay" });
+      expect(first?.sourceId).toBe("piratexplay");
+      const retry = await play({ providerId: "piratexplay", failed: first?.session, start: 37 });
+      expect(retry).toMatchObject({ sourceId: "kaizoku", start: 37 });
+      expect(asked[1]?.failedStartupProviders).toEqual(["piratexplay"]);
+      const manual = await play({ providerId: "piratexplay", source: "animelok" });
+      expect(manual?.sourceId).toBe("animelok");
+    },
+  );
+
   test("a stream its own player opens wins over one that needs Kunai", async () => {
     const { play, phone } = harness({
       sources: ["picky", "open"],

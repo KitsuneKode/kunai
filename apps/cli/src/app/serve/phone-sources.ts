@@ -1,7 +1,10 @@
 import type { Container } from "@/container";
 import type { PlaybackResolveOutput } from "@/services/playback/PlaybackResolveService";
 import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
-import { orderProviderCandidates } from "@/services/playback/provider-ordering";
+import {
+  orderAfterFailedStart,
+  orderProviderCandidates,
+} from "@/services/playback/provider-ordering";
 
 import type { PhoneAsked } from "./phone-types";
 
@@ -36,4 +39,26 @@ export function bestFirst(
     ] as const;
   });
   return orderProviderCandidates(ids, Object.fromEntries(known));
+}
+
+/**
+ * Where to ask, in order. A stream that would not start is often a slow site,
+ * and its next file is as slow, so what was asked before comes after the others.
+ */
+export function browserSources(
+  compatible: readonly string[],
+  request: { providerId: string; source?: string; avoid?: string },
+  asked: ReadonlySet<string>,
+  failed: ReadonlySet<string>,
+): string[] {
+  const { providerId, source } = request;
+  if (source) return compatible.includes(source) ? [source] : [];
+  if (asked.size === 0) return [providerId];
+  const others = compatible.filter((id) => id !== providerId && !asked.has(id));
+  const ids =
+    request.avoid && request.avoid !== providerId
+      ? [providerId, ...others]
+      : [...others, providerId];
+  orderAfterFailedStart(ids, failed);
+  return ids;
 }

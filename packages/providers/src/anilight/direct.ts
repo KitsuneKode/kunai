@@ -12,6 +12,7 @@ import { z } from "zod";
 
 import { resolveAnimeAudioIntent } from "../shared/anime-audio-intent";
 import { formatAnimeEpisodeLabel } from "../shared/anime-metadata";
+import { firstThenSoon } from "../shared/first-then-soon";
 import { markupToPlainText } from "../shared/markup-text";
 import {
   resolveMultiSourceProvider,
@@ -426,47 +427,50 @@ async function fetchAnilightPayload(
   }
 
   const sessionToken = await createSourceSession(context);
-  const streams: MultiSourceStreamInput[] = [];
-  const subtitles: MultiSourceSubtitleInput[] = [];
-  const [primaryOutcome, backupOutcome] = await Promise.allSettled([
-    fetchSources(context, {
-      slug: show.slug,
-      episode: requestedEpisode,
-      language: mode,
-      backup: false,
-      sessionToken,
-    }),
-    fetchSources(context, {
-      slug: show.slug,
-      episode: requestedEpisode,
-      language: mode,
-      backup: true,
-      sessionToken,
-    }),
-  ]);
-  if (primaryOutcome.status === "rejected") {
-    throw primaryOutcome.reason;
-  }
-  collectSources(
-    primaryOutcome.value,
-    { mode, backup: false, episode: requestedEpisode },
-    streams,
-    subtitles,
-  );
-  if (backupOutcome.status === "fulfilled") {
-    collectSources(
-      backupOutcome.value,
-      { mode, backup: true, episode: requestedEpisode },
-      streams,
-      subtitles,
-    );
-  } else {
-    const error = backupOutcome.reason;
-    if (error instanceof ProviderHttpError && error.code === "not-found") {
-      // Backup absence is normal catalog shape, not a failure of the primary row.
-    } else if (!(error instanceof ProviderHttpError)) {
-      throw error;
+  const stop = new AbortController();
+  const signal = context.signal ? AbortSignal.any([context.signal, stop.signal]) : stop.signal;
+  const ask = async (backup: boolean) => {
+    const streams: MultiSourceStreamInput[] = [];
+    const subtitles: MultiSourceSubtitleInput[] = [];
+    try {
+      const payload = await fetchSources(
+        { ...context, signal },
+        {
+          slug: show.slug,
+          episode: requestedEpisode,
+          language: mode,
+          backup,
+          sessionToken,
+        },
+      );
+      collectSources(payload, { mode, backup, episode: requestedEpisode }, streams, subtitles);
+      return { streams, subtitles };
+    } catch (error) {
+      return { streams: [], subtitles: [], error };
     }
+  };
+  // Keep the full inventory for a specific selection. On automatic starts,
+  // a stalled mirror must not cost a working answer the entire startup budget.
+  const both = [ask(false), ask(true)];
+  const complete =
+    input.preferredSourceId ||
+    input.preferredStreamId ||
+    input.favoriteSourceNames?.length ||
+    input.startupPriority === "quality-first";
+  const results = await (
+    complete ? Promise.all(both) : firstThenSoon(both, (result) => result.streams.length > 0)
+  ).finally(() => stop.abort());
+  context.signal?.throwIfAborted();
+  const streams = results.flatMap((result) => result?.streams ?? []);
+  const subtitles = results.flatMap((result) => (result?.streams.length ? result.subtitles : []));
+  if (!streams.length) {
+    const [primary, backup] = results;
+    if (primary?.error) throw primary.error;
+    if (
+      backup?.error &&
+      !(backup.error instanceof ProviderHttpError && backup.error.code === "not-found")
+    )
+      throw backup.error;
   }
 
   return {

@@ -321,16 +321,16 @@ export class PlaybackResolveService {
     const isAdmitted = (providerId: ProviderId) =>
       !admittedIds || admittedIds.has(resolveProviderId(providerId));
     const providerAdmitted = isAdmitted(input.providerId);
-    const automatic =
-      input.recoveryMode !== "manual" &&
-      !input.keepPrimaryFirst &&
-      !input.selectedSourceId &&
-      !input.selectedStreamId;
+    const pinned = input.keepPrimaryFirst || input.selectedSourceId || input.selectedStreamId;
+    const automatic = input.recoveryMode !== "manual" && !pinned;
     const failedProducers = new Set<ProviderId>(input.failedStartupProviders);
     // A fallback can populate another provider's cache slot. Apply the same retry
     // order to prefetch, cache and inventory before a fresh signed URL hides a failure.
     const mayReplay = (id = input.providerId) =>
-      isAdmitted(id) && (!automatic || !failedProducers.has(id));
+      isAdmitted(id) &&
+      (automatic
+        ? !failedProducers.has(id)
+        : resolveProviderId(id) === resolveProviderId(input.providerId));
 
     if (
       providerAdmitted &&

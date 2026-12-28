@@ -27,14 +27,14 @@ const PHONE = "phone";
 const OPENS_ALONE = [
   "vidrock",
   "imovies",
-  "cineruv",
   "kaizoku-films",
+  "cineruv",
   "rivestream",
+  "hianime",
+  "kaizoku",
   "anizone",
   "anilight",
-  "hianime",
   "kickassanime",
-  "kaizoku",
 ];
 
 const STOPPED = "iOS stopped Kunai in the background. Close Kunai and open it again.";

@@ -304,6 +304,26 @@ const INHERITED_ANIME_DEFAULTS: readonly {
       ],
     ],
   },
+  {
+    revision: 25,
+    animeProvider: "hianime",
+    priorities: [
+      [
+        "anizone",
+        "kaizoku",
+        "koianime",
+        "piratexplay",
+        "kickassanime",
+        "animesalt",
+        "anilight",
+        "animelok",
+        "animegg",
+        "anidap",
+        "allanime",
+        "miruro",
+      ],
+    ],
+  },
 ];
 
 export function shouldMigrateInheritedAnimeDefaults(loaded: Partial<KitsuneConfig>): boolean {
@@ -482,6 +502,24 @@ const INHERITED_SERIES_DEFAULTS: readonly {
         "vidlink",
         "cyneva",
         "modiplay",
+      ],
+    ],
+  },
+  {
+    revision: 25,
+    provider: "vidrock",
+    priorities: [
+      [
+        "imovies",
+        "rivestream",
+        "cyneva",
+        "punkflix",
+        "movy",
+        "kaizoku-films",
+        "cineruv",
+        "modiplay",
+        "vumeto",
+        "vidlink",
       ],
     ],
   },
