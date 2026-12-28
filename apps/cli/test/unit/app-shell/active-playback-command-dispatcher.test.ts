@@ -1,9 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 
 import {
   dispatchActivePlaybackCommand,
   type ActivePlaybackCommandDispatchDeps,
 } from "@/app-shell/active-playback-command-dispatcher";
+import { clearHomeRequest } from "@/app-shell/go-home";
 import type { ShellAction } from "@/app-shell/types";
 import {
   DETACHED_HANDOFF_CAPABILITIES,
@@ -13,6 +14,9 @@ import {
 type ActivePlaybackState = ReturnType<
   ActivePlaybackCommandDispatchDeps["stateManager"]["getState"]
 >;
+
+// A request nobody took would send the next Browse mounted in this process home.
+afterEach(clearHomeRequest);
 
 describe("dispatchActivePlaybackCommand", () => {
   test("fallback cancels active work before asking player control to fallback", async () => {
