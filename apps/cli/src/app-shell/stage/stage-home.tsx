@@ -170,6 +170,7 @@ export function StageHome({
   onSelect,
   onRun,
   onOpen,
+  onCategories,
 }: {
   readonly shelves: readonly HomeShelf[];
   readonly position: HomePosition;
@@ -187,6 +188,8 @@ export function StageHome({
   readonly onRun: (card: HomeCard) => void;
   /** Right click: the title's page. */
   readonly onOpen: (card: HomeCard) => void;
+  /** Quiet link beside the shelf tabs to browse by mood, genre or decade. */
+  readonly onCategories?: () => void;
 }) {
   const shelf = shelves[position.shelf];
   const card = shelf?.cards[position.card];
@@ -237,14 +240,33 @@ export function StageHome({
       </Box>
 
       <Box flexDirection="column">
-        <StageTabs
-          tabs={shelves}
-          selected={shelf.id}
-          active={active}
-          onSelect={(id) =>
-            onSelect({ shelf: shelves.findIndex((candidate) => candidate.id === id), card: 0 })
-          }
-        />
+        <Box justifyContent="space-between" flexShrink={0}>
+          <StageTabs
+            tabs={shelves}
+            selected={shelf.id}
+            active={active}
+            width={onCategories && width >= 56 ? Math.max(24, width - 14) : width}
+            onSelect={(id) =>
+              onSelect({ shelf: shelves.findIndex((candidate) => candidate.id === id), card: 0 })
+            }
+          />
+          {onCategories && width >= 56 && !plainModeEnabled() ? (
+            <MouseTarget
+              id="home:categories"
+              active={active}
+              flexShrink={0}
+              onClick={onCategories}
+              render={(state) => (
+                <Text
+                  color={state === "idle" ? palette.muted : palette.accent}
+                  underline={state !== "idle"}
+                >
+                  Categories
+                </Text>
+              )}
+            />
+          ) : null}
+        </Box>
         <Box
           marginTop={posterRows > 0 ? 1 : 0}
           flexDirection={posterRows > 0 ? "row" : "column"}

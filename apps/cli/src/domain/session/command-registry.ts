@@ -381,6 +381,8 @@ function resolveCommandState(id: AppCommandId, state: SessionState): ResolvedCom
     case "setup":
     case "search":
     case "filters":
+    case "categories":
+    case "save-filter":
     case "trending":
     case "recommendation":
     case "calendar":

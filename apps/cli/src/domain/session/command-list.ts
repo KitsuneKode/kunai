@@ -4,6 +4,8 @@ export type AppCommandId =
   | "setup"
   | "search"
   | "filters"
+  | "categories"
+  | "save-filter"
   | "trending"
   | "recommendation"
   | "calendar"
@@ -140,6 +142,18 @@ export const COMMANDS: readonly AppCommand[] = [
     label: "Filters",
     aliases: ["filters", "advanced-search", "filter"],
     description: "Narrow a search by year, genre, rating and more",
+  },
+  {
+    id: "categories",
+    label: "Categories",
+    aliases: ["categories", "browse", "genres", "genre", "category"],
+    description: "Browse by mood, genre, decade or saved filters",
+  },
+  {
+    id: "save-filter",
+    label: "Save Filter",
+    aliases: ["save-filter", "save-filters"],
+    description: "Save the current filters to Categories",
   },
   {
     id: "trending",

@@ -16,6 +16,8 @@ export type ShellAction =
   | "setup"
   | "search"
   | "filters"
+  | "categories"
+  | "save-filter"
   | "narrow-results"
   | "back-to-search"
   | "trending"
@@ -564,6 +566,8 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
   switch (commandId) {
     case "search":
     case "filters":
+    case "categories":
+    case "save-filter":
     case "setup":
     case "trending":
     case "recommendation":

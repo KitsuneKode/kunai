@@ -9,14 +9,14 @@ import { routeSearchShellAction } from "@/app-shell/command-router";
 import { resolveCommands } from "@/app-shell/commands";
 import { noteWhatsNew, tipHandlers } from "@/app-shell/contextual-tips";
 import { noteForExternalOpenFailure } from "@/app-shell/external-open-fallback";
-import { openBrowseShell } from "@/app-shell/ink-shell";
+import { openBrowseShell, openCategoriesShell } from "@/app-shell/ink-shell";
 import { pickQueuedTitle } from "@/app-shell/lists/launch-from-list";
 import {
   launchPaletteTitle,
   pickPaletteTitle,
   takePaletteTitleLaunch,
 } from "@/app-shell/palette-title-launch";
-import { chooseFromListShell } from "@/app-shell/pickers";
+import { chooseFromListShell, chooseTextInputShell } from "@/app-shell/pickers";
 import { getRootContentSession, waitForRootContentSlot } from "@/app-shell/root-content-state";
 import type { BrowseIdleContext } from "@/app-shell/types";
 import {
@@ -61,10 +61,19 @@ import {
 import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/search-suggestions";
 import { syncSelectedResultIndex } from "@/app/search/sync-selected-result";
 import { spawnTrailerMpv } from "@/app/search/trailer-mpv";
+import { setSessionLane } from "@/app/session/mode-switch";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
 import { titleInfoFromQueueEntry } from "@/domain/media/media-item-adapters";
+import {
+  canSaveFilterQuery,
+  laneForMode,
+  modeForLane,
+  savedFilterDefaultName,
+} from "@/domain/search/categories";
+import { filterWordsFor } from "@/domain/search/filter-catalog";
 import { createSearchIntentEngine } from "@/domain/search/SearchIntentEngine";
+import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 import { ensureSessionProviderMatchesLane } from "@/domain/session/session-display";
 import { countLabel } from "@/domain/text-display";
 import type { SearchResult, ShellMode, TitleInfo } from "@/domain/types";
@@ -79,6 +88,7 @@ import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-ev
 import { seedCaughtUpReleaseProgressFromCatalogCount } from "@/services/history-metadata/history-catalog-seed";
 import { observeOnline } from "@/services/network/network-observation";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
+import { savedFilters } from "@/services/persistence/saved-filters";
 import { addSearchQuery } from "@/services/persistence/search-history";
 import {
   enqueueReleaseReconciliation,
@@ -821,6 +831,61 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         }
 
         if (outcome.type === "action") {
+          if (outcome.action === "categories") {
+            const picked = await openCategoriesShell({
+              initialMode: stateManager.getState().mode,
+              store: savedFilters,
+              sessionUndo: container.sessionUndo,
+            });
+            if (picked.kind === "open") {
+              const targetMode = modeForLane(picked.category.lane);
+              if (stateManager.getState().mode !== targetMode) {
+                setSessionLane(stateManager, targetMode, providerRegistry);
+              }
+              routeSubtitle = undefined;
+              stateManager.dispatch({ type: "RESET_SEARCH" });
+              stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: picked.category.query });
+              browseQueryDraft.value = picked.category.query;
+              browseQueryDraft.mode = targetMode;
+            }
+            continue;
+          }
+
+          if (outcome.action === "save-filter") {
+            const activeQuery = (
+              browseQueryDraft.value || stateManager.getState().searchQuery
+            ).trim();
+            if (!canSaveFilterQuery(activeQuery)) {
+              stateManager.dispatch({
+                type: "SET_PLAYBACK_FEEDBACK",
+                note: "Add a filter first.",
+              });
+              continue;
+            }
+            const defaultName = savedFilterDefaultName(activeQuery);
+            const subtitle = filterWordsFor(parseSearchIntentText(activeQuery).filterState)
+              .map((word) => word.label)
+              .join(", ");
+            const name = await chooseTextInputShell({
+              title: "Save filter",
+              subtitle,
+              initialValue: defaultName,
+              label: "Name",
+            });
+            if (name) {
+              savedFilters.add({
+                name,
+                query: activeQuery,
+                lane: laneForMode(stateManager.getState().mode),
+              });
+              stateManager.dispatch({
+                type: "SET_PLAYBACK_FEEDBACK",
+                note: `Saved filter "${name}"`,
+              });
+            }
+            continue;
+          }
+
           if (outcome.action === "filters") {
             const chip = await chooseSearchFilterChip(stateManager.getState().searchQuery, {
               sessionMode: stateManager.getState().mode,
