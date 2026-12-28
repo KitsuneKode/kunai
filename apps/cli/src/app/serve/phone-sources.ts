@@ -1,4 +1,7 @@
 import type { Container } from "@/container";
+import { providerMetadataMatchesLane } from "@/domain/provider-lane";
+import { isProviderEnabled, setProviderEnabled } from "@/domain/provider/provider-switches";
+import { isStremioAddonProviderId } from "@/domain/provider/stremio-addons";
 import type { StreamInfo } from "@/domain/types";
 import type { PlaybackResolveOutput } from "@/services/playback/PlaybackResolveService";
 import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
@@ -7,8 +10,16 @@ import {
   orderAfterFailedStart,
   orderProviderCandidates,
 } from "@/services/playback/provider-ordering";
+import { isJsonString, type JsonObject } from "@kunai/types";
 
-import type { PhoneAsked, PhoneAudio } from "./phone-types";
+import type {
+  PhoneAsked,
+  PhoneAudio,
+  PhoneLane,
+  PhoneSourceItem,
+  PhoneSources,
+  PhoneSourcesLane,
+} from "./phone-types";
 
 const NOT_REACHED = new Set(["network-error", "timeout", "provider-unavailable"]);
 
@@ -73,4 +84,220 @@ export function spoken({ providerResolveResult, audioLanguages }: StreamInfo): P
   );
   const says = chosen?.presentation ?? (audioLanguages?.includes("en") ? "dub" : "sub");
   return says === "dub" ? "dub" : "original";
+}
+
+function dedupeIds(ids: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of ids) {
+    const trimmed = id.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+export type PhoneSourcesContainer = {
+  readonly config: Pick<Container["config"], "getRaw"> &
+    Partial<Pick<Container["config"], "update" | "save">>;
+  readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible"> &
+    Partial<Pick<Container["providerRegistry"], "getAllRegistered" | "setPriority">>;
+  readonly providerHealth?: Pick<Container["providerHealth"], "get"> &
+    Partial<Pick<Container["providerHealth"], "delete" | "deleteMany">>;
+  readonly endpointHealth?: Partial<Pick<Container["endpointHealth"], "deleteByProvider">>;
+};
+
+const LANES = [
+  { lane: "screen", providerLane: "series", label: "Series and films" },
+  { lane: "anime", providerLane: "anime", label: "Anime" },
+] as const;
+
+function laneProviders(container: PhoneSourcesContainer, lane: PhoneLane) {
+  const target = lane === "anime" ? "anime" : "series";
+  const all = container.providerRegistry.getAllRegistered?.() ?? [];
+  return all.filter(
+    ({ metadata }) =>
+      providerMetadataMatchesLane(metadata, target) && !isStremioAddonProviderId(metadata.id),
+  );
+}
+
+function configuredOrder(container: PhoneSourcesContainer, lane: PhoneLane): string[] {
+  const raw = container.config.getRaw();
+  const base =
+    lane === "anime"
+      ? [raw.animeProvider, ...raw.animeProviderPriority]
+      : [raw.provider, ...raw.providerPriority];
+  const registered = laneProviders(container, lane).map(({ metadata }) => metadata.id);
+  const valid = new Set(registered);
+  return dedupeIds([...base.filter((id) => valid.has(id)), ...registered]);
+}
+
+function applyPriority(container: PhoneSourcesContainer): void {
+  const raw = container.config.getRaw();
+  container.providerRegistry.setPriority?.({
+    providerPriority: dedupeIds([raw.provider, ...raw.providerPriority]),
+    animeProviderPriority: dedupeIds([raw.animeProvider, ...raw.animeProviderPriority]),
+    youtubeProviderPriority: dedupeIds([raw.youtubeProvider, ...raw.youtubeProviderPriority]),
+    disabledProviderIds: raw.disabledProviders,
+  });
+}
+
+function sourceStatus(
+  container: PhoneSourcesContainer,
+  id: string,
+): { readonly failing: boolean; readonly status?: string } {
+  const effective = resolveEffectiveProviderHealth(container.providerHealth?.get(id));
+  if (!effective) return { failing: false };
+  const status = effective.stored?.status;
+  if (status === "down" || status === "degraded") {
+    return { failing: true, status: status === "down" ? "Down lately" : "Failed lately" };
+  }
+  return { failing: false };
+}
+
+/** Reads every source in both lanes, using the terminal's config and failure memory. */
+export function readSources(container: PhoneSourcesContainer): PhoneSources {
+  const raw = container.config.getRaw();
+  const lanes: PhoneSourcesLane[] = LANES.map(({ lane, label }) => {
+    const byId = new Map(laneProviders(container, lane).map((p) => [p.metadata.id, p]));
+    const order = configuredOrder(container, lane);
+    const defaultId = lane === "anime" ? raw.animeProvider : raw.provider;
+    const items: PhoneSourceItem[] = order.flatMap((id) => {
+      const provider = byId.get(id);
+      if (!provider) return [];
+      const health = sourceStatus(container, id);
+      return [
+        {
+          id,
+          name: provider.metadata.name,
+          enabled: isProviderEnabled(raw.disabledProviders, id),
+          default: id === defaultId,
+          ...health,
+        },
+      ];
+    });
+    return { lane, label, items };
+  });
+  return { lanes };
+}
+
+export type SourceChangeResult =
+  | { readonly ok: true; readonly sources: PhoneSources }
+  | { readonly ok: false; readonly status: 400; readonly error: string };
+
+/** Validates and persists source order, toggles, or lane default in the shared terminal config. */
+export async function changeSources(
+  container: PhoneSourcesContainer,
+  body: JsonObject,
+): Promise<SourceChangeResult> {
+  const lane: PhoneLane | null = body.lane === "screen" || body.lane === "anime" ? body.lane : null;
+  if (!lane) return { ok: false, status: 400, error: "Choose Series and films or Anime." };
+  if (!container.config.update || !container.config.save) {
+    return { ok: false, status: 400, error: "Sources cannot be changed here." };
+  }
+  const raw = container.config.getRaw();
+  const registered = laneProviders(container, lane).map(({ metadata }) => metadata.id);
+  const valid = new Set(registered);
+  if (valid.size === 0) return { ok: false, status: 400, error: "No sources available." };
+
+  const patch: Parameters<Container["config"]["update"]>[0] = {};
+
+  if (body.order !== undefined) {
+    if (!Array.isArray(body.order) || !body.order.every(isJsonString)) {
+      return { ok: false, status: 400, error: "The source order was not valid." };
+    }
+    const filtered = dedupeIds(body.order.filter((id) => valid.has(id)));
+    if (filtered.length !== body.order.length) {
+      return { ok: false, status: 400, error: "Unknown source in order." };
+    }
+    const full = dedupeIds([...filtered, ...registered]);
+    const first = full[0];
+    if (!first) return { ok: false, status: 400, error: "Keep at least one source in the order." };
+    if (lane === "anime") {
+      patch.animeProvider = first;
+      patch.animeProviderPriority = full.slice(1);
+    } else {
+      patch.provider = first;
+      patch.providerPriority = full.slice(1);
+    }
+  }
+
+  if (body.defaultId !== undefined) {
+    if (!isJsonString(body.defaultId) || !valid.has(body.defaultId)) {
+      return { ok: false, status: 400, error: "Unknown default source." };
+    }
+    if (!isProviderEnabled(raw.disabledProviders, body.defaultId)) {
+      return { ok: false, status: 400, error: "Turn that source on before making it the default." };
+    }
+    const current = configuredOrder(container, lane);
+    const nextOrder = dedupeIds([body.defaultId, ...current]);
+    if (lane === "anime") {
+      patch.animeProvider = body.defaultId;
+      patch.animeProviderPriority = nextOrder.slice(1);
+    } else {
+      patch.provider = body.defaultId;
+      patch.providerPriority = nextOrder.slice(1);
+    }
+  }
+
+  if (body.id !== undefined || body.enabled !== undefined) {
+    if (!isJsonString(body.id) || !valid.has(body.id) || typeof body.enabled !== "boolean") {
+      return { ok: false, status: 400, error: "Choose a valid source and on/off setting." };
+    }
+    const nextDisabled = setProviderEnabled(raw.disabledProviders, body.id, body.enabled);
+    const remaining = registered.filter((id) => isProviderEnabled(nextDisabled, id));
+    if (remaining.length === 0) {
+      return { ok: false, status: 400, error: "Keep at least one source turned on." };
+    }
+    patch.disabledProviders = [...nextDisabled];
+    const currentDefault = lane === "anime" ? raw.animeProvider : raw.provider;
+    if (!body.enabled && currentDefault === body.id) {
+      const order = configuredOrder(container, lane);
+      const replacement = order.find((id) => isProviderEnabled(nextDisabled, id)) ?? remaining[0];
+      if (replacement) {
+        if (lane === "anime") patch.animeProvider = replacement;
+        else patch.provider = replacement;
+      }
+    }
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return { ok: false, status: 400, error: "Nothing to change." };
+  }
+
+  await container.config.update(patch);
+  await container.config.save();
+  applyPriority(container);
+  return { ok: true, sources: readSources(container) };
+}
+
+/** Forgets recent failure memory for one source, one lane, or all sources. */
+export function resetSourceHealth(
+  container: PhoneSourcesContainer,
+  body: JsonObject,
+): PhoneSources | null {
+  let ids: string[];
+  if (body.id !== undefined) {
+    if (!isJsonString(body.id)) return null;
+    const all = (container.providerRegistry.getAllRegistered?.() ?? []).map(
+      ({ metadata }) => metadata.id,
+    );
+    if (!all.includes(body.id)) return null;
+    ids = [body.id];
+  } else if (body.lane !== undefined) {
+    if (body.lane !== "screen" && body.lane !== "anime") return null;
+    ids = laneProviders(container, body.lane).map(({ metadata }) => metadata.id);
+  } else {
+    ids = [
+      ...laneProviders(container, "screen").map(({ metadata }) => metadata.id),
+      ...laneProviders(container, "anime").map(({ metadata }) => metadata.id),
+    ];
+  }
+  const unique = dedupeIds(ids);
+  if (unique.length > 0) {
+    container.providerHealth?.deleteMany?.(unique);
+    for (const id of unique) container.endpointHealth?.deleteByProvider?.(id);
+  }
+  return readSources(container);
 }

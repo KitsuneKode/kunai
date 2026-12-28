@@ -218,6 +218,25 @@ export type PhoneInside = {
   readonly openOutside: (address: string) => void | Promise<void>;
 };
 
+export type PhoneSourceItem = {
+  readonly id: string;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly default: boolean;
+  readonly failing: boolean;
+  readonly status?: string;
+};
+
+export type PhoneSourcesLane = {
+  readonly lane: PhoneLane;
+  readonly label: string;
+  readonly items: readonly PhoneSourceItem[];
+};
+
+export type PhoneSources = {
+  readonly lanes: readonly PhoneSourcesLane[];
+};
+
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };
 
 /** What the Android app shows on the lock screen. `Playing.java` reads it. Times are in seconds. */

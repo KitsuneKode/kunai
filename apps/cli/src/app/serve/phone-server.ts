@@ -42,6 +42,8 @@ import pageSettings from "./web/settings.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageShelf from "./web/shelf.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pageSources from "./web/sources.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageStates from "./web/states.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageSteady from "./web/steady.js" with { type: "text" };
@@ -94,6 +96,7 @@ const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/search.js", pageSearch],
   ["/settings.js", pageSettings],
   ["/shelf.js", pageShelf],
+  ["/sources.js", pageSources],
   ["/title.js", pageTitle],
   ["/player.js", pagePlayer],
   ["/states.js", pageStates],

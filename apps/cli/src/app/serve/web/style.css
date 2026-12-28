@@ -1586,3 +1586,86 @@ body.pairing {
     display: none;
   }
 }
+
+/* Sources manager */
+.sources-manager {
+  display: grid;
+  gap: var(--s4);
+}
+.source-lane {
+  display: grid;
+  gap: var(--s2);
+}
+.source-lane h2 {
+  font-size: var(--fact);
+  font-weight: 600;
+  color: var(--dim);
+  margin: 0;
+}
+.source-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: var(--setting);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--control);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.source-main {
+  min-width: 0;
+  display: grid;
+  gap: var(--s1);
+}
+.source-main strong {
+  overflow-wrap: anywhere;
+}
+.source-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+}
+.source-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: var(--caption);
+  color: var(--dim);
+}
+.source-tag.bad {
+  color: var(--bad);
+}
+.source-tag .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+.source-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  flex-shrink: 0;
+}
+.source-controls .step {
+  min-width: var(--target);
+  min-height: var(--target);
+}
+.source-controls .step:disabled {
+  opacity: 0.35;
+}
+.source-controls input[type="checkbox"][role="switch"] {
+  min-width: var(--target);
+  min-height: var(--target);
+  cursor: pointer;
+}
+.ok {
+  color: var(--ok);
+}

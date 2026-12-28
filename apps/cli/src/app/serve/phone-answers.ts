@@ -25,6 +25,7 @@ import type {
   PhoneSettings,
   PhoneShelf as Shelf,
   PhoneSkip,
+  PhoneSources,
   PhoneTitle,
 } from "./phone-types";
 
@@ -50,6 +51,7 @@ type Answer =
   | PhoneAround
   | Shelf
   | PhoneSettings
+  | PhoneSources
   | { readonly cards: readonly PhoneCard[] }
   | { readonly skips: readonly PhoneSkip[] }
   | { readonly done: true }
@@ -118,7 +120,8 @@ export type PhoneAnswersDeps = {
   readonly playback: Pick<
     PhonePlayback,
     "play" | "ready" | "elsewhere" | "subtitle" | "progress" | "asked" | "skips" | "release"
-  >;
+  > &
+    Partial<Pick<PhonePlayback, "sources" | "changeSources" | "resetSources">>;
   readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget" | "clearHistory">;
   readonly settings: {
     readonly read: () => PhoneSettings;
@@ -161,6 +164,8 @@ export function createPhoneAnswers(
         return json(await shelf.all(signal));
       case "/api/settings":
         return json(settings.read());
+      case "/api/sources":
+        return playback.sources ? json(playback.sources()) : refuse("Not found.", 404);
       case "/api/title": {
         const title = await library.title(key, signal);
         return title ? json(title) : refuse(NOT_FOUND, 404);
@@ -281,6 +286,16 @@ export function createPhoneAnswers(
     if (request.method === "POST") {
       if (pathname === "/api/play") return play(device, body, signal);
       if (pathname === "/api/elsewhere") return elsewhere(device, body, signal);
+      if (pathname === "/api/sources") {
+        if (!playback.changeSources) return refuse("Not found.", 404);
+        const result = await playback.changeSources(body);
+        return result.ok ? json(result.sources) : refuse(result.error, result.status);
+      }
+      if (pathname === "/api/sources/reset") {
+        if (!playback.resetSources) return refuse("Not found.", 404);
+        const result = playback.resetSources(body);
+        return result ? json(result) : refuse(BAD_REQUEST, 400);
+      }
       if (pathname === "/api/release") {
         const session = text(body.session);
         if (!session) return refuse(BAD_REQUEST, 400);

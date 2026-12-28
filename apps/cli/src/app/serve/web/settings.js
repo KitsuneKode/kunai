@@ -8,6 +8,7 @@ import { dismiss, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
 import { drawing, settle } from "./places.js";
 import { problem } from "./states.js";
+import { openSources } from "./sources.js";
 import { quality, soundtrack } from "./stream.js";
 import { ask, inside } from "./talk.js";
 
@@ -247,6 +248,12 @@ export async function showSettings(view, signal) {
         "Next goes past anime episodes that only look back",
         now.skipRecapEpisodes,
         (skipRecapEpisodes) => save({ skipRecapEpisodes }),
+      ),
+      h("h2", {}, "Sources"),
+      h(
+        "button",
+        { class: "quiet", type: "button", click: openSources },
+        "Manage sources",
       ),
       h("h2", {}, "History"),
       clearButton,
