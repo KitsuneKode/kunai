@@ -191,4 +191,50 @@ describe("Kaizoku", () => {
       undefined,
     );
   });
+
+  test("retries POST /resolve once on ECONNRESET but never on HTTP 429", async () => {
+    let resolveCalls = 0;
+    const resetCtx: ProviderRuntimeContext = {
+      providerId: "kaizoku",
+      now: () => "2026-12-23T00:00:00.000Z",
+      fetch: {
+        runtime: "direct-http",
+        fetch: async (input: string | URL | Request) => {
+          const url = input instanceof Request ? input.url : String(input);
+          if (url.includes("/resolve")) {
+            resolveCalls += 1;
+            if (resolveCalls === 1) throw new Error("read ECONNRESET");
+            return new Response(withProxiedSubtitles(fixture.first), {
+              headers: { "content-type": "application/json" },
+            });
+          }
+          if (url.endsWith("first.m3u8")) return new Response(MASTER);
+          if (url.endsWith(".m3u8")) return new Response(MEDIA);
+          return new Response(transportStream(), {
+            status: 206,
+            headers: { "content-type": "video/mp2t" },
+          });
+        },
+      },
+    };
+    const ok = await kaizokuProviderModule.resolve(INPUT, resetCtx);
+    expect(ok.status).toBe("resolved");
+    expect(resolveCalls).toBe(2);
+
+    let rateLimitCalls = 0;
+    const limitCtx: ProviderRuntimeContext = {
+      providerId: "kaizoku",
+      now: () => "2026-12-23T00:00:00.000Z",
+      fetch: {
+        runtime: "direct-http",
+        fetch: async () => {
+          rateLimitCalls += 1;
+          return new Response("COOLDOWN", { status: 429 });
+        },
+      },
+    };
+    const limited = await kaizokuProviderModule.resolve(INPUT, limitCtx);
+    expect(limited.status).toBe("exhausted");
+    expect(rateLimitCalls).toBe(1);
+  });
 });

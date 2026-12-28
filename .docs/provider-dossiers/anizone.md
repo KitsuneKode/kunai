@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22T17:30:27Z"
+lastReviewed: "2026-12-29"
 ---
 
 # AniZone Provider Dossier
@@ -22,6 +22,15 @@ lastReviewed: "2026-12-22T17:30:27Z"
 3. **Episode stream:** `GET https://anizone.to/anime/<slug>/<ep>`
    - Embeds player `JSON.parse('...')` with `src` (`master.m3u8`), `subtitles[]` (`.srt`), `chapter` (`.vtt`), `snapshot`, and `storyboard`.
 4. **Media:** Standard AES-128 HLS (`#EXT-X-KEY:METHOD=AES-128`) requiring `Referer: https://anizone.to/` and `Origin: https://anizone.to`. The master playlist is kept whole so `mpv` selects both video resolution and audio language rendition.
+
+## Live Verification & Fixes (2026-12-29)
+
+- **Root cause:** `anizone.to` intermittently drops TLS/HTTP connections with `read ECONNRESET` (baseline `9/12`, `6.2 s`: Naruto and Mushi-Shi reset, A Silent Voice unmatched).
+- **Fix:** `fetchHtml` in `packages/providers/src/anizone/direct.ts` retries HTML GET requests once on `ECONNRESET` / `socket hang up` (never on HTTP errors or aborted signals).
+- **Measured after fix (`providers:sweep anizone`, two passes + 4 extra titles):**
+  - Pass 1: **`10/12`**, median **`5.9 s`** (Mushi-Shi and A Silent Voice unmatched).
+  - Pass 2: **`10/12`**, median **`5.5 s`** (Mushi-Shi and A Silent Voice unmatched).
+  - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`4/4`** (`3.4–7.0 s`).
 
 ## Live Verification & Fixes (2026-12-22)
 

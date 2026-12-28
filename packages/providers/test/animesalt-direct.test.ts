@@ -51,3 +51,44 @@ test("wrong title or episode cannot reach the player", async () => {
     expect(requests).toHaveLength(1);
   }
 });
+
+test("retries the episode fetch once on ECONNRESET but never on HTTP 404", async () => {
+  const provider = await SOURCE_ROSTER.find((s) => String(s.id) === "animesalt")?.load();
+  if (!provider) throw new Error("missing Anime Salt");
+
+  let resetCalls = 0;
+  const resetContext: ProviderRuntimeContext = {
+    now: () => new Date(0).toISOString(),
+    fetch: {
+      runtime: "direct-http",
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        if (url.host === "animesalt.cx") {
+          resetCalls += 1;
+          if (resetCalls === 1) throw new Error("read ECONNRESET");
+          return new Response(page);
+        }
+        if (url.pathname === "/player/index.php")
+          return Response.json({ hls: true, videoSource: "https://cdn.example/master.m3u8" });
+        if (url.pathname === "/master.m3u8") return new Response("#EXTM3U\n#EXTINF:6,\nseg.ts\n");
+        return new Response(new Uint8Array(2048), { status: 206 });
+      },
+    },
+  };
+  expect((await provider.resolve(wanted, resetContext)).status).toBe("resolved");
+  expect(resetCalls).toBe(2);
+
+  let notFoundCalls = 0;
+  const notFoundContext: ProviderRuntimeContext = {
+    now: () => new Date(0).toISOString(),
+    fetch: {
+      runtime: "direct-http",
+      fetch: async () => {
+        notFoundCalls += 1;
+        return new Response("missing", { status: 404 });
+      },
+    },
+  };
+  expect((await provider.resolve(wanted, notFoundContext)).status).toBe("exhausted");
+  expect(notFoundCalls).toBe(1);
+});

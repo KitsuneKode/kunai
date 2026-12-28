@@ -12,6 +12,25 @@ import { ANIMESALT_PROVIDER_ID, animesaltManifest } from "./manifest";
 
 const origin = "https://animesalt.cx";
 const page = createDirectProviderResponseFetch(ANIMESALT_PROVIDER_ID, "Anime Salt", 5000);
+
+function isConnectionReset(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if ("code" in error && error.code === "ECONNRESET") return true;
+  return /ECONNRESET|socket hang up/i.test(error.message);
+}
+
+async function fetchEpisodePage(
+  context: Parameters<typeof page>[0],
+  url: string,
+): Promise<Response> {
+  try {
+    return await page(context, url, "episode");
+  } catch (error) {
+    if (context.signal?.aborted || !isConnectionReset(error)) throw error;
+    return page(context, url, "episode");
+  }
+}
+
 export const animesaltProviderModule: CoreProviderModule = {
   providerId: ANIMESALT_PROVIDER_ID,
   manifest: animesaltManifest,
@@ -47,7 +66,7 @@ export const animesaltProviderModule: CoreProviderModule = {
           "x" +
           episode +
           "/";
-        const response = await page(context, url, "episode");
+        const response = await fetchEpisodePage(context, url);
         const html = await readBoundedTextBody(response.body, undefined, context.signal);
         if (!html) return null;
         const canonical = /<meta\s+property="og:url"\s+content="([^"]+)"/i.exec(html)?.[1];

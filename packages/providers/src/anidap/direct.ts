@@ -379,6 +379,20 @@ export function transformAnidapSourceUrl(url: string, provider: string): string 
   return out;
 }
 
+const NERO_MEDIA_HEADERS = {
+  Origin: "https://animex.one",
+  Referer: "https://animex.one/",
+} as const;
+
+function isMegavidHost(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+    return hostname === "megavid.se" || hostname.endsWith(".megavid.se");
+  } catch {
+    return false;
+  }
+}
+
 function collectProviderPayload(
   payload: AnidapSourcesPayload | null,
   slot: AnidapServerSlot,
@@ -422,11 +436,15 @@ function collectProviderPayload(
   if (outro) timing.outro = { start: outro.start ?? 0, end: outro.end ?? 0 };
   for (const source of payload?.sources ?? []) {
     if (!source.url || source.url.includes(":///")) continue;
+    const url = transformAnidapSourceUrl(source.url, slot.id);
+    if (!/^https?:\/\//i.test(url)) continue;
+    const streamHeaders =
+      headers ?? (slot.id === "nero" && isMegavidHost(url) ? { ...NERO_MEDIA_HEADERS } : undefined);
     const type = source.type?.toLowerCase() ?? "";
     streams.push({
       sourceKey,
       sourceLabel,
-      url: transformAnidapSourceUrl(source.url, slot.id),
+      url,
       qualityHint: source.quality,
       protocol:
         type.includes("mpegurl") || type.includes("m3u8")
@@ -438,7 +456,7 @@ function collectProviderPayload(
       presentation: slot.mode,
       subtitleDelivery: subtitleLanguages.length > 0 ? "external" : undefined,
       subtitleLanguages,
-      headers,
+      headers: streamHeaders,
       metadata: {
         audioMode: slot.mode,
         upstreamProvider: slot.id,

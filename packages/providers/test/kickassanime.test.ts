@@ -1090,3 +1090,75 @@ describe("discoverKaaBase", () => {
     expect(await discover("/")).toBeNull();
   });
 });
+
+describe("colon-joined titles and episode-0 movies", () => {
+  test("matches a colon-joined English:Romaji title when both halves agree with title_en and title", () => {
+    const rows = [
+      {
+        slug: "demon-slayer-kimetsu-no-yaiba-f28b",
+        title: "Kimetsu no Yaiba",
+        englishTitle: "Demon Slayer",
+        year: 2019,
+        locales: ["ja-JP", "en-US"],
+      },
+      {
+        slug: "demon-slayer-kimetsu-no-yaiba-hashira-training-arc-ed25",
+        title: "Kimetsu no Yaiba: Hashira Geiko-hen",
+        englishTitle: "Demon Slayer: Kimetsu no Yaiba Hashira Training Arc",
+        year: 2024,
+        locales: ["ja-JP", "en-US"],
+      },
+    ];
+    expect(matchKaaShow(rows, { title: "Demon Slayer: Kimetsu no Yaiba", year: 2019 })).toBe(
+      "demon-slayer-kimetsu-no-yaiba-f28b",
+    );
+    expect(matchKaaShow(rows, { title: "Demon Slayer: Kimetsu no Yaiba", year: 2020 })).toBeNull();
+    expect(matchKaaShow(rows, { title: "Demon Slayer: Unrelated", year: 2019 })).toBeNull();
+  });
+
+  test("resolves a single-file movie listed as episode 0 when episode 1 is requested", async () => {
+    const requests: string[] = [];
+    const route: Route = (url) => {
+      requests.push(url);
+      if (url.endsWith("/api/show/a-silent-voice-3f3b/episodes?ep=1&lang=ja-JP")) {
+        return Response.json({
+          current_page: 0,
+          pages: [{ number: 1, from: "00", to: "00", eps: ["0"] }],
+        });
+      }
+      if (url.endsWith("/api/show/a-silent-voice-3f3b/episodes?page=1&lang=ja-JP")) {
+        return Response.json({
+          current_page: 1,
+          pages: [{ number: 1, from: "00", to: "00", eps: ["0"] }],
+          result: [{ slug: "035c7a", episode_number: 0, episode_string: "0" }],
+        });
+      }
+      if (url.endsWith("/api/show/a-silent-voice-3f3b/episode/ep-0-035c7a")) {
+        return Response.json(SERVERS_BODY);
+      }
+      if (url.startsWith("https://krussdomi.com/cat-player/player")) {
+        return new Response(playerHtml(), { headers: { "content-type": "text/html" } });
+      }
+      if (url.endsWith("/master.m3u8")) return new Response(MASTER_PLAYLIST);
+      if (url.endsWith("/playlist.m3u8")) return new Response(MEDIA_PLAYLIST);
+      return new Response(new Uint8Array(2048), { status: 206 });
+    };
+    const result = await kickassanimeProviderModule.resolve(
+      {
+        title: {
+          id: "a-silent-voice-3f3b",
+          kind: "anime",
+          title: "A Silent Voice",
+          year: 2016,
+        },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      contextWith(route),
+    );
+    expect(result.status).toBe("resolved");
+    expect(requests.some((u) => u.endsWith("/episode/ep-0-035c7a"))).toBe(true);
+  });
+});

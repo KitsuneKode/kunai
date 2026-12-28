@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-26"
+lastReviewed: "2026-12-29"
 ---
 
 # AnimeLok
@@ -30,3 +30,11 @@ Recheck with `providers:check animelok` and `providers:sweep animelok` in the CL
 Synthetic regression cases in `packages/providers/test/directory-sources.test.ts` cover
 episode identity, untrusted embed hosts and blocked media. No sustained playback, audio or
 subtitle synchronization claim is made.
+
+### Live verification (2026-12-29)
+
+- **Shared HTTP 403 root cause fixed:** Fixed in `packages/core/src/stream-target-guard.ts` by trying the alternate vetted IP family once on HTTP 403 (Ravok binds `md5=` tokens to the requesting IP family).
+- **Measured after fix (`providers:sweep animelok`, two passes + 4 extra titles):**
+  - Pass 1: **`8/12`**, median **`6.7 s`** (baseline `0/12`, 8× HTTP 403).
+  - Pass 2: **`8/12`**, median **`6.6 s`** (0× HTTP 403; misses: One Piece, Cowboy Bebop, Mushi-Shi, A Silent Voice have no playable Ravok stream).
+  - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`3/4`** (`7.1–7.4 s`; Steins;Gate has no playable Ravok stream).

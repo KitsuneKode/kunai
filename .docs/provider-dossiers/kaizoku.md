@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24"
+lastReviewed: "2026-12-29"
 ---
 
 # Kaizoku dossier
@@ -51,3 +51,12 @@ film sources use it.
 The network used for the test resets about half of the connections to `api.kaizoku.site` during the
 TLS handshake. Kaizoku played 8 of 12 until the shared transport learned to connect again
 (`packages/relay/src/pinned-transport.ts`, `connectAttempts`).
+
+## Live verification, 2026-12-29
+
+- **Root cause:** `pinned-transport.ts` does not retry `POST` requests after `secureConnect`, so `read ECONNRESET` on `POST /api/streams/anime/sources/{id}/resolve` failed immediately (baseline `10/12`, `5.3 s`: Attack on Titan and Death Note).
+- **Fix:** `askForServer` in `packages/providers/src/kaizoku/direct.ts` retries once on `ECONNRESET` / `socket hang up` (never on HTTP 4xx/5xx/429 or aborted signals).
+- **Measured after fix (`providers:sweep kaizoku`, two passes + 4 extra titles):**
+  - Pass 1: **`11/12`**, median **`4.3 s`** (1× `read ECONNRESET` on Death Note).
+  - Pass 2: **`11/12`**, median **`5.0 s`** (1× `read ECONNRESET` on A Silent Voice).
+  - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`4/4`** (`4.0–5.6 s`).

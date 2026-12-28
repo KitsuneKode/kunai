@@ -198,4 +198,56 @@ describe("Anidap direct resolver", () => {
       "source:anidap:sub_yuki",
     );
   });
+
+  test("attaches animex.one Referer/Origin for nero megavid streams when API omits headers and skips opaque v1 tokens", async () => {
+    const seenHeaders: RequestInit["headers"][] = [];
+    const ctx = contextReturning((url, init) => {
+      if (url.includes("graphql")) return Response.json({ data: { anime: fixture.anime } });
+      if (url.includes("/rest/api/episodes")) return Response.json(fixture.episodes);
+      if (url.includes("/rest/api/servers")) {
+        return Response.json({
+          subProviders: [
+            { id: "nero", default: true },
+            { id: "yuki", default: false },
+          ],
+          dubProviders: [],
+        });
+      }
+      if (url.includes("/rest/api/sources") && url.includes("providerId=nero")) {
+        return Response.json({
+          sources: [
+            {
+              url: "https://s-91.megavid.se/i/abc/master.m3u8",
+              quality: "auto",
+              type: "application/vnd.apple.mpegurl",
+            },
+          ],
+        });
+      }
+      if (url.includes("/rest/api/sources") && url.includes("providerId=yuki")) {
+        return Response.json({
+          sources: [{ url: "v1.opaqueEncryptedToken", quality: "auto" }],
+        });
+      }
+      if (url.startsWith("https://s-91.megavid.se/")) {
+        seenHeaders.push(init?.headers);
+        const h = new Headers(init?.headers);
+        if (h.get("referer") !== "https://animex.one/") return new Response(null, { status: 403 });
+        if (url.endsWith("/master.m3u8")) {
+          return new Response("#EXTM3U\n#EXTINF:6.0,\nseg-1.ts\n");
+        }
+        return new Response(new Uint8Array(2048), { status: 206 });
+      }
+      return new Response("miss", { status: 404 });
+    });
+    const result = await anidapProviderModule.resolve(INPUT, ctx);
+    expect(result.status).toBe("resolved");
+    expect(result.streamReachabilityVerified).toBe(true);
+    expect(result.streams).toHaveLength(1);
+    expect(result.streams[0]?.headers).toEqual({
+      Origin: "https://animex.one",
+      Referer: "https://animex.one/",
+    });
+    expect(seenHeaders.length).toBeGreaterThan(0);
+  });
 });
