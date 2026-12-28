@@ -108,7 +108,12 @@ async function resolveRoute(
             routeCase,
             requireProvider(container, routeCase.configuredProvider),
             language,
-            { catalog: container.searchRegistry.getForProvider(routeCase.configuredProvider) },
+            {
+              catalog: container.searchRegistry.getForProvider(
+                routeCase.configuredProvider,
+                requireProvider(container, routeCase.configuredProvider).metadata.catalogIdentity,
+              ),
+            },
           )
         : routeCase.title;
 

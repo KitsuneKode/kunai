@@ -275,7 +275,7 @@ describe("ConfigServiceImpl", () => {
     expect(service.autoCleanupGraceDays).toBe(7);
     expect(service.protectedDownloadJobIds).toEqual([]);
     expect(service.updateChecksEnabled).toBe(true);
-    expect(service.updateCheckIntervalDays).toBe(7);
+    expect(service.updateCheckIntervalDays).toBe(1);
     expect(service.updateSnoozedUntil).toBe(0);
 
     await service.update({
@@ -678,9 +678,9 @@ describe("ConfigServiceImpl", () => {
         providerDefaultsRevision: 23,
       };
       const config = await ConfigServiceImpl.load(new MemoryConfigStore(shipped));
-      expect(config.animeProvider).toBe("hianime");
-      expect(config.animeProviderPriority[0]).toBe("kaizoku");
-      expect(config.providerPriority[0]).toBe("imovies");
+      expect(config.animeProvider).toBe("kaizoku");
+      expect(config.animeProviderPriority[0]).toBe("hianime");
+      expect(config.providerPriority[0]).toBe("vidrock");
       const custom = {
         ...shipped,
         providerPriority: ["movy", "vidrock"],
@@ -724,9 +724,9 @@ describe("ConfigServiceImpl", () => {
       const store = new MemoryConfigStore(shipped);
       const moved = await ConfigServiceImpl.load(store);
       expect(moved.getRaw()).toMatchObject({
-        provider: "vidrock",
+        provider: "imovies",
         providerPriority: DEFAULT_CONFIG.providerPriority,
-        animeProvider: "hianime",
+        animeProvider: "kaizoku",
         animeProviderPriority: DEFAULT_CONFIG.animeProviderPriority,
       });
 

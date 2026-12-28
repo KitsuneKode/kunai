@@ -48,11 +48,8 @@ describe("production provider defaults", () => {
     );
     const ids = modules.map((module) => module.providerId);
 
-    expect(DEFAULT_CONFIG.provider).toBe("vidrock");
-    // The anime lane default must be a provider that answers — search only
-    // queries the configured default. AniLight answers from every network
-    // vantage; HiAnime stays first fallback (2026-12-17 rotation, revision 16).
-    expect(DEFAULT_CONFIG.animeProvider).toBe("hianime");
+    expect(DEFAULT_CONFIG.provider).toBe("imovies");
+    expect(DEFAULT_CONFIG.animeProvider).toBe("kaizoku");
     expect(ids).toContain(DEFAULT_CONFIG.provider);
     expect(ids).toContain(DEFAULT_CONFIG.animeProvider);
     expect(ids).toContain(DEFAULT_CONFIG.youtubeProvider);

@@ -40,20 +40,15 @@ export const DEFAULT_YOUTUBE_EXTRACTOR_ARGS = "youtube:player_client=visionos,we
 
 export const DEFAULT_CONFIG: KitsuneConfig = {
   defaultMode: "series",
-  // Revision 23 orders both lanes by whether a source's video server sends faster
-  // than the picture plays, measured on 2026-12-26 from one line in India. Opening is
-  // not enough: a server slower than the film plays as a picture that keeps stopping.
-  // VidRock kept up on 6 of 6 titles. Movy, the default before it, sent 114 to 396 kB/s.
-  provider: "vidrock",
-  // HiAnime started four sampled titles in under seven seconds each.
-  // Kaizoku and KOIanime each started all twelve titles in the December 28 sweep.
-  animeProvider: "hianime",
+  // iMovies and Kaizoku played on both the December 29 hosted and desktop
+  // networks. Keep the fast regional choices next when the first route stalls.
+  provider: "imovies",
+  animeProvider: "kaizoku",
   youtubeProvider: "youtube",
   // `createProviderPrioritySnapshot` prepends `provider` to this array, so it
-  // holds the rest of the order. The first three backups each started at least
-  // five of six movies and five of six episodes on 2026-12-28.
+  // holds the rest of the order.
   providerPriority: [
-    "imovies",
+    "vidrock",
     "kaizoku-films",
     "punkflix",
     "movy",
@@ -68,7 +63,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // `createProviderPrioritySnapshot` prepends `animeProvider`, so this array
   // holds the *rest* of the order and must not repeat the lane default.
   animeProviderPriority: [
-    "kaizoku",
+    "hianime",
     "koianime",
     "anizone",
     "anilight",
@@ -111,7 +106,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 24 promotes fallbacks that reached a picture sooner and adds two secondary routes.
   // Revision 25 prioritizes providers that reached decoded frames on multiple titles.
   // Revision 26 promotes backups with broad decoded playback and separates shared host failures.
-  providerDefaultsRevision: 26,
+  // Revision 27 promotes sources with decoded playback on both networks.
+  providerDefaultsRevision: 27,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,
@@ -209,7 +205,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   desktopNotifications: false,
   updateChecksEnabled: true,
   autoApplyBinaryUpdates: true,
-  updateCheckIntervalDays: 7,
+  updateCheckIntervalDays: 1,
   updateSnoozedUntil: 0,
   lastUpdateCheckAt: 0,
   lastUpdateCheckFailedAt: 0,

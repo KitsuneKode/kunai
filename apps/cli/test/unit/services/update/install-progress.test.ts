@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, jest, test } from "bun:test";
 
 import {
   describeInstallStep,
@@ -8,7 +8,10 @@ import {
 } from "@/services/update/install-progress";
 import { showInstallProgress } from "@/services/update/upgrade-line";
 
-afterEach(() => reportInstallStep(null));
+afterEach(() => {
+  jest.useRealTimers();
+  reportInstallStep(null);
+});
 
 const half = {
   kind: "downloading",
@@ -62,6 +65,7 @@ function draw(isTTY: boolean, env: NodeJS.ProcessEnv) {
   const stop = showInstallProgress(
     {
       isTTY,
+      columns: 0,
       write: (more) => {
         text += more;
         return true;
@@ -95,4 +99,29 @@ test("a screen reader gets words, and KUNAI_PLAIN=0 does not", () => {
   expect(draw(true, { INK_SCREEN_READER: "true" })).toBe("Downloading.\nInstalling.\n");
   expect(draw(true, { KUNAI_PLAIN: "1" })).toBe("Downloading.\nInstalling.\n");
   expect(draw(true, { KUNAI_PLAIN: "0", NO_COLOR: "1" })).toContain("━");
+});
+
+test("a quiet network wait still animates and stopping clears the timer", () => {
+  jest.useFakeTimers();
+  const frames: string[] = [];
+  const output = { isTTY: true, columns: 30, write: (s: string) => !!frames.push(s) };
+  const stop = showInstallProgress(output, { NO_COLOR: "1" });
+  try {
+    expect(frames[0]).toContain("Preparing download");
+    reportInstallStep({ ...half, totalBytes: null });
+    jest.advanceTimersByTime(210);
+    expect(frames.at(-1)).toContain("15 MB so far");
+    expect(frames.at(-1)).not.toBe(frames[1]);
+    expect(frames.at(-1)).not.toContain("%");
+  } finally {
+    stop();
+  }
+  const ended = frames.length;
+  const finish = showInstallProgress(output, { NO_MOTION: "1" });
+  try {
+    jest.advanceTimersByTime(200);
+    expect(frames.length).toBe(ended + 1);
+  } finally {
+    finish();
+  }
 });

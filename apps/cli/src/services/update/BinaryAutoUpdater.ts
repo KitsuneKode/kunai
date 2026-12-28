@@ -104,12 +104,15 @@ export class BinaryAutoUpdater {
         throw new Error("Could not resolve latest version");
       }
 
-      await this.deps.config.update(
-        updateCheckCachePatch({ now: this.now(), latestVersion: latest, failed: false }),
-      );
-      await this.deps.config.save();
+      const record = async (failed: boolean) => {
+        await this.deps.config.update(
+          updateCheckCachePatch({ now: this.now(), latestVersion: latest, failed }),
+        );
+        await this.deps.config.save();
+      };
 
       if (compareVersions(latest, normalizeVersion(this.deps.currentVersion)) <= 0) {
+        await record(false);
         return { status: "up-to-date" };
       }
 
@@ -123,6 +126,7 @@ export class BinaryAutoUpdater {
             ? "update.marker"
             : undefined,
       });
+      await record(result.status === "failed" || result.status === "skipped");
       if (result.status === "installed") {
         return { status: "installed", version: result.version };
       }
@@ -146,14 +150,17 @@ export class BinaryAutoUpdater {
     }
   }
 
-  startBackground(options: { readonly runImmediately?: boolean } = {}): void {
-    if (options.runImmediately !== false) void this.runOnce().catch(() => {});
+  startBackground(
+    options: { readonly runImmediately?: boolean; readonly check?: () => Promise<void> } = {},
+  ): void {
+    const check = options.check ?? (() => this.runOnce());
+    if (options.runImmediately !== false) void check().catch(() => {});
     if (this.intervalHandle) return;
     this.intervalHandle = setInterval(() => {
       const now = Date.now();
       if (now - this.lastBackgroundRun < BACKGROUND_INTERVAL_MS) return;
       this.lastBackgroundRun = now;
-      void this.runOnce().catch(() => {});
+      void check().catch(() => {});
     }, BACKGROUND_INTERVAL_MS);
     this.intervalHandle.unref?.();
   }

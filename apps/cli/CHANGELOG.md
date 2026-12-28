@@ -4,6 +4,8 @@
 
 ### Minor Changes
 
+- Use `kunai update` or `kunai upgrade` to get the latest release. Kunai shows progress while it checks, downloads and installs. Failed automatic checks retry after half an hour while Kunai is open.
+
 - [#988](https://github.com/KitsuneKode/kunai/pull/988) [`8d4351f`](https://github.com/KitsuneKode/kunai/commit/8d4351f34390806231ced12734d91c8ffc856554) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - iMovies is a new source for films and series, up to 4K when its own server has the title.
 
 - [#988](https://github.com/KitsuneKode/kunai/pull/988) [`9ea0fdc`](https://github.com/KitsuneKode/kunai/commit/9ea0fdc8ba2f35772f141735b58cd1bde9b1e532) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - KOIanime is a new anime source: 1080p, Japanese and English sound in one stream, and styled subtitles.
@@ -18,13 +20,13 @@
 
 - [#994](https://github.com/KitsuneKode/kunai/pull/994) [`ad841e3`](https://github.com/KitsuneKode/kunai/commit/ad841e3d29778f432b247fd563aaf434a27abee9) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Sources find a stream sooner and fail less often. Kunai asks for packed pages, keeps connections open between requests, tries a second connection when the first goes quiet, and no longer waits for a source's slowest server. Video qualities also show up for sources where the list was missing.
 
-- [#998](https://github.com/KitsuneKode/kunai/pull/998) [`93cf7d2`](https://github.com/KitsuneKode/kunai/commit/93cf7d2e8f2863010ba48bc5d243e331d8d327e2) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Add Cyneva and Vumeto for films and TV, and AnimeLok and Anime Salt for anime. HiAnime leads anime playback. Automatic retries share a startup deadline across providers. Kunai checks video segments before accepting declared HLS streams and moves on sooner when a provider refuses playback. Existing custom orders and disabled sources stay in place.
+- [#998](https://github.com/KitsuneKode/kunai/pull/998) [`93cf7d2`](https://github.com/KitsuneKode/kunai/commit/93cf7d2e8f2863010ba48bc5d243e331d8d327e2) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Add Cyneva and Vumeto for films and TV, and AnimeLok and Anime Salt for anime. Automatic retries share a startup deadline across providers. Kunai checks video segments before accepting declared HLS streams and moves on sooner when a provider refuses playback. Existing custom orders and disabled sources stay in place.
 
 - [#995](https://github.com/KitsuneKode/kunai/pull/995) [`ca93eb6`](https://github.com/KitsuneKode/kunai/commit/ca93eb609565f3376dbcc510fd40719c7399b864) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Episodes start sooner. Resting on an episode, or on a series you are part way through, gets its stream ready, so pressing Enter continues that search instead of starting over.
 
 - [#987](https://github.com/KitsuneKode/kunai/pull/987) [`5baf792`](https://github.com/KitsuneKode/kunai/commit/5baf792cd45a60971ec32366aae14510fb68992b) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - New sources now arrive on their own, without updating Kunai. They join the list the next time you start it, and `kunai providers rollback` goes back to the sources you had before that update.
 
-- [#996](https://github.com/KitsuneKode/kunai/pull/996) [`173b551`](https://github.com/KitsuneKode/kunai/commit/173b551a07dbd89c0a406e06b438f1cdeb0a7f60) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Films and series now start with VidRock and anime with HiAnime. Automatic retries favor sources that started more of the titles we tested. If you chose your own source or order, it stays as it is.
+- [#996](https://github.com/KitsuneKode/kunai/pull/996) [`173b551`](https://github.com/KitsuneKode/kunai/commit/173b551a07dbd89c0a406e06b438f1cdeb0a7f60) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Films and series now start with iMovies and anime with Kaizoku. VidRock and HiAnime are next in line. Automatic retries favor sources that started more of the titles we tested. If you chose your own source or order, it stays as it is.
 
 - [#979](https://github.com/KitsuneKode/kunai/pull/979) [`b1001db`](https://github.com/KitsuneKode/kunai/commit/b1001dbf0d7ba65a061be8b13ef841d9dcb94f7d) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - The phone page and Kunai for iPhone start more titles, and sooner. Kunai asks several sources at once and prefers a stream the phone's own player can open by itself.
 

@@ -67,6 +67,36 @@ describe("BinaryAutoUpdater.runOnce", () => {
     lastUpdateCheckFailedAt: 0,
   };
 
+  test("a failed install is retried even when the version lookup succeeded", async () => {
+    let now = 1000;
+    let attempts = 0;
+    const raw = { ...enabled };
+    const instance = new BinaryAutoUpdater({
+      config: {
+        // SAFETY: this is the update-related subset of the config used by this test.
+        getRaw: () => raw as never,
+        update: async (patch) => {
+          Object.assign(raw, patch);
+        },
+        save: async () => {},
+      },
+      currentVersion: "0.3.0",
+      now: () => now,
+      readInstallManifest: async () => binaryManifest(),
+      getPendingRestartVersion: async () => null,
+      resolveLatestVersion: async () => "0.4.0",
+      installLatest: async () => {
+        attempts++;
+        return { status: "failed", error: "network unavailable" };
+      },
+    });
+    expect((await instance.runOnce()).status).toBe("error");
+    expect((await instance.runOnce()).status).toBe("fresh");
+    now += 30 * 60 * 1000;
+    expect((await instance.runOnce()).status).toBe("error");
+    expect(attempts).toBe(2);
+  });
+
   test("downloads and activates a newer native binary through the transactional installer", async () => {
     const patches: unknown[] = [];
     let installedVersion = "";

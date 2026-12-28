@@ -738,6 +738,10 @@ progress_tick() {
 render_download_progress() {
 	local label="$1" got="$2" total="$3" seconds="$4"
 	local rate=0 percent bar width filled i line mins secs columns
+	local tick=" " frames="|/-\\"
+	if [[ -n "${5:-}" && -z "${NO_MOTION:-}${KUNAI_REDUCED_MOTION:-}" ]]; then
+		tick="${frames:$5%4:1}"
+	fi
 
 	[[ "$seconds" -gt 0 ]] && rate=$((got / seconds))
 	mins=$((seconds / 60))
@@ -747,8 +751,8 @@ render_download_progress() {
 	# columns: an 80-column terminal is the floor worth designing to, and the
 	# label field holds the longest real asset name ("kunai-linux-x64.tar.gz")
 	# rather than clipping it to something that reads like a typo.
-	line="$(printf ' %-22.22s %9s %9s/s %02d:%02d' \
-		"$label" "$(human_bytes "$got")" "$(human_bytes "$rate")" "$mins" "$secs")"
+	line="$(printf '%s %-22.22s %9s %9s/s %02d:%02d' \
+		"$tick" "$label" "$(human_bytes "$got")" "$(human_bytes "$rate")" "$mins" "$secs")"
 
 	if [[ -n "$total" && "$total" -gt 0 ]]; then
 		percent=$((got * 100 / total))
@@ -777,14 +781,16 @@ render_download_progress() {
 bounded_download() {
 	local url="$1" dest="$2" max_bytes="$3" label="${4:-download}"
 	local attempt=1 code curl_rc remaining started elapsed delay_ms
-	local show_progress=0 total_bytes="" status_file curl_pid progress_started got
+	local show_progress=0 frame=0 total_bytes="" status_file curl_pid progress_started got
 	started="$(date +%s)"
 	BOUNDED_DOWNLOAD_HTTP_STATUS=""
 
 	# A progress line is for a payload on a terminal. Everywhere else — CI, a
 	# pipe, the two tiny checksum manifests — keep the single quiet line the
 	# installer has always printed.
-	if [[ -t 1 && "$max_bytes" -gt "$DOWNLOAD_PROGRESS_MIN_BYTES" ]]; then
+	if [[ -t 1 && "$max_bytes" -gt "$DOWNLOAD_PROGRESS_MIN_BYTES" &&
+		"${TERM:-}" != dumb && "${INK_SCREEN_READER:-}" != true &&
+		"${KUNAI_PLAIN:-0}" =~ ^(0|off|false|no)$ ]]; then
 		show_progress=1
 		total_bytes="$(probe_content_length "$url")"
 	fi
@@ -825,7 +831,8 @@ bounded_download() {
 				got=0
 				[[ -f "$dest" ]] && got="$(wc -c <"$dest" 2>/dev/null | tr -d ' ')"
 				render_download_progress "$label" "${got:-0}" "$total_bytes" \
-					"$(($(date +%s) - progress_started))"
+					"$(($(date +%s) - progress_started))" "$frame"
+				frame=$((frame + 1))
 				progress_tick
 			done
 			curl_rc=0

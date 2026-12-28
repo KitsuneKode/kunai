@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
+import { startBackgroundUpdate } from "@/services/update/background-update";
 import { shouldRunUpdateCheck, updateCheckCachePatch } from "@/services/update/update-check-cache";
 import { UpdateService } from "@/services/update/UpdateService";
 
@@ -125,4 +126,58 @@ describe("UpdateService", () => {
     await service.setChecksEnabled(false);
     expect(config.getRaw().updateChecksEnabled).toBe(false);
   });
+});
+
+test("failed checks retry in half an hour, but never over a snooze or opt-out", () => {
+  const now = Date.UTC(2026, 11, 29);
+  const failed = {
+    ...DEFAULT_CONFIG,
+    ...updateCheckCachePatch({ now, latestVersion: null, failed: true }),
+  };
+  const retry = now + 30 * 60 * 1000;
+  expect(shouldRunUpdateCheck(failed, retry - 1)).toBe(false);
+  expect(shouldRunUpdateCheck(failed, retry)).toBe(true);
+  expect(shouldRunUpdateCheck({ ...failed, updateSnoozedUntil: retry + 1 }, retry)).toBe(false);
+  expect(shouldRunUpdateCheck({ ...failed, updateChecksEnabled: false }, retry)).toBe(false);
+  expect(shouldRunUpdateCheck({ ...failed, lastUpdateCheckFailedAt: 0 }, retry)).toBe(false);
+});
+
+test("a long session announces later updates and respects offline mode", async () => {
+  const config = makeConfig({ autoApplyBinaryUpdates: true });
+  const notices: unknown[] = [];
+  const checks: Array<() => Promise<void>> = [];
+  let lookups = 0;
+  await startBackgroundUpdate(
+    {
+      config,
+      binaryAutoUpdater: {
+        runOnce: async () => ({ status: "not-applicable", channel: "npm-global" }),
+        startBackground: (options) => {
+          if (options?.check) checks.push(options.check);
+        },
+      },
+      updateService: {
+        checkForUpdate: async () => ({
+          status: ++lookups === 1 ? "up-to-date" : "update-available",
+          currentVersion: "0.7.0",
+          latestVersion: lookups === 1 ? "0.7.0" : "0.7.1",
+        }),
+      },
+      notificationService: {
+        recordSignals: (signals) => {
+          notices.push(...signals);
+        },
+      },
+    },
+    "0.7.0",
+  );
+  expect(notices).toHaveLength(0);
+  expect(checks).toHaveLength(1);
+  await checks[0]?.();
+  expect(notices).toEqual([
+    { type: "app-update", currentVersion: "0.7.0", latestVersion: "0.7.1" },
+  ]);
+  await config.update({ offlineMode: true });
+  await checks[0]?.();
+  expect(lookups).toBe(2);
 });

@@ -642,10 +642,9 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       }),
     );
   }
-  if (argv[0] === "upgrade") {
-    const { runUpgrade } = await import("./services/update/run-upgrade");
-    const checkOnly = argv.includes("--check");
-    process.exit(await runUpgrade({ checkOnly, currentVersion: KUNAI_VERSION }));
+  if (argv[0] === "upgrade" || argv[0] === "update") {
+    const { runUpgradeCommand } = await import("./services/update/run-upgrade");
+    process.exit(await runUpgradeCommand(argv.slice(1), KUNAI_VERSION));
   }
   if (argv[0] === "uninstall") {
     const { runUninstallCommand } = await import("./services/update/run-uninstall");
