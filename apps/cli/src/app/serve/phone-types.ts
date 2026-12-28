@@ -417,6 +417,28 @@ export type PhoneBackupResult = {
   readonly added: PhoneBackupSummary;
 };
 
+export type PhoneSyncTrackerState =
+  | "connected"
+  | "paused"
+  | "needs-reauth"
+  | "disconnected"
+  | "unavailable";
+
+export type PhoneSyncTracker = {
+  readonly id: "anilist" | "tmdb";
+  readonly name: string;
+  readonly state: PhoneSyncTrackerState;
+  readonly username?: string;
+  readonly enabled: boolean;
+};
+
+export type PhoneSync = {
+  readonly canSignIn: boolean;
+  readonly note?: string;
+  readonly trackers: readonly PhoneSyncTracker[];
+  readonly message?: string;
+};
+
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };
 
 /** What the Android app shows on the lock screen. `Playing.java` reads it. Times are in seconds. */

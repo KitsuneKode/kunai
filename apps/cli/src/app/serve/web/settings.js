@@ -12,6 +12,7 @@ import { SLEEP_OPTIONS } from "./sleep.js";
 import { openSources } from "./sources.js";
 import { problem } from "./states.js";
 import { quality, soundtrack } from "./stream.js";
+import { syncSection } from "./sync.js";
 import { app, ask, inside } from "./talk.js";
 import { updateSection } from "./updates.js";
 
@@ -292,6 +293,7 @@ export async function showSettings(view, signal) {
       h("h2", {}, "Sources"),
       h("button", { class: "quiet", type: "button", click: openSources }, "Manage sources"),
       ...backupSection(),
+      ...syncSection(signal),
       h("h2", {}, "History"),
       clearButton,
       said,

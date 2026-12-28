@@ -1,0 +1,158 @@
+import type { Container } from "@/container";
+import type { SyncAdapter } from "@/services/sync/SyncAdapter";
+import type { SyncPushSummary } from "@/services/sync/SyncService";
+import type { SyncCapabilities } from "@/services/sync/types";
+
+import type { PhoneSync, PhoneSyncTracker, PhoneSyncTrackerState } from "./phone-types";
+
+export type PhoneSyncDeps = {
+  readonly syncService: Pick<
+    Container["syncService"],
+    "adapters" | "syncNow" | "resumeAfterReauth" | "deliverSoon"
+  >;
+  readonly historyRepository: Pick<Container["historyRepository"], "listRecent">;
+  readonly config: Pick<Container["config"], "getRaw" | "update" | "save">;
+  /** False on iPhone where Scriptable cannot finish an interactive OAuth sign-in. */
+  readonly canSignIn: boolean;
+  readonly unavailableNote?: string;
+};
+
+function isTrackerId(value: unknown): value is "anilist" | "tmdb" {
+  return value === "anilist" || value === "tmdb";
+}
+
+function trackerState(
+  adapter: Pick<SyncAdapter, "getConnection">,
+  enabled: boolean,
+): { readonly state: PhoneSyncTrackerState; readonly username?: string } {
+  const connection = adapter.getConnection();
+  if (connection.state === "connected") {
+    return {
+      state: enabled ? "connected" : "paused",
+      ...(connection.username ? { username: connection.username } : {}),
+    };
+  }
+  if (connection.state === "unavailable" && connection.savedSession) {
+    return { state: "paused" };
+  }
+  if (connection.state === "needs-reauth") return { state: "needs-reauth" };
+  if (connection.state === "unavailable") return { state: "unavailable" };
+  return { state: "disconnected" };
+}
+
+function describeSummary(summary: SyncPushSummary): string {
+  if (summary.connected === 0) return "No services connected.";
+  if (summary.failed > 0) {
+    return `${summary.failed} failed.${summary.failures[0] ? ` ${summary.failures[0]}` : ""}`;
+  }
+  return `Synced ${summary.succeeded} item${summary.succeeded === 1 ? "" : "s"}.`;
+}
+
+async function setTrackerEnabled(
+  config: PhoneSyncDeps["config"],
+  id: "anilist" | "tmdb",
+  capabilities: SyncCapabilities,
+  enabled: boolean,
+  linking: boolean,
+): Promise<void> {
+  const sync = config.getRaw().sync;
+  const current = sync[id];
+  const next =
+    linking && enabled
+      ? {
+          ...current,
+          enabled: true,
+          trackWatched: capabilities.episodeProgress || current.trackWatched,
+          syncList:
+            capabilities.watchlistMembership || capabilities.favoriteMembership || current.syncList,
+        }
+      : { ...current, enabled };
+  await config.update({ sync: { ...sync, [id]: next } });
+  await config.save();
+}
+
+export function createPhoneSync(deps: PhoneSyncDeps) {
+  function status(message?: string): PhoneSync {
+    const syncConfig = deps.config.getRaw().sync;
+    const trackers: PhoneSyncTracker[] = deps.syncService.adapters
+      .filter((adapter): adapter is SyncAdapter & { readonly id: "anilist" | "tmdb" } =>
+        isTrackerId(adapter.id),
+      )
+      .map((adapter) => {
+        const enabled = syncConfig[adapter.id]?.enabled ?? false;
+        const { state, username } = trackerState(adapter, enabled);
+        return {
+          id: adapter.id,
+          name: adapter.displayName,
+          state,
+          ...(username ? { username } : {}),
+          enabled,
+        };
+      });
+    return {
+      canSignIn: deps.canSignIn,
+      ...(deps.unavailableNote ? { note: deps.unavailableNote } : {}),
+      trackers,
+      ...(message ? { message } : {}),
+    };
+  }
+
+  async function connect(
+    id: unknown,
+    signal: AbortSignal,
+  ): Promise<PhoneSync | { readonly error: string; readonly status: number }> {
+    if (!deps.canSignIn) {
+      return { error: deps.unavailableNote ?? "Sign-in is not available here.", status: 400 };
+    }
+    if (!isTrackerId(id)) return { error: "Unknown tracker.", status: 400 };
+    const adapter = deps.syncService.adapters.find((item) => item.id === id);
+    if (!adapter) return { error: "Tracker is not available.", status: 404 };
+    if (adapter.getConnection().state === "connected") {
+      await setTrackerEnabled(deps.config, id, adapter.capabilities, true, false);
+      return status(`${adapter.displayName} is already connected.`);
+    }
+    const result = await adapter.connect({ signal });
+    if (signal.aborted) return { error: "Cancelled.", status: 499 };
+    if (!result.ok) return { error: result.error, status: 400 };
+    await setTrackerEnabled(deps.config, id, adapter.capabilities, true, true);
+    const resumed = deps.syncService.resumeAfterReauth(adapter.id);
+    if (resumed > 0) deps.syncService.deliverSoon();
+    return status(`Connected to ${adapter.displayName}.`);
+  }
+
+  async function pause(
+    id: unknown,
+    paused: boolean,
+  ): Promise<PhoneSync | { readonly error: string; readonly status: number }> {
+    if (!isTrackerId(id)) return { error: "Unknown tracker.", status: 400 };
+    const adapter = deps.syncService.adapters.find((item) => item.id === id);
+    if (!adapter) return { error: "Tracker is not available.", status: 404 };
+    await setTrackerEnabled(deps.config, id, adapter.capabilities, !paused, false);
+    if (!paused) deps.syncService.deliverSoon();
+    return status(paused ? `${adapter.displayName} paused.` : `${adapter.displayName} resumed.`);
+  }
+
+  async function disconnect(
+    id: unknown,
+    signal: AbortSignal,
+  ): Promise<PhoneSync | { readonly error: string; readonly status: number }> {
+    if (!isTrackerId(id)) return { error: "Unknown tracker.", status: 400 };
+    const adapter = deps.syncService.adapters.find((item) => item.id === id);
+    if (!adapter) return { error: "Tracker is not available.", status: 404 };
+    await adapter.disconnect({ signal });
+    await setTrackerEnabled(deps.config, id, adapter.capabilities, false, false);
+    return status(`Disconnected from ${adapter.displayName}.`);
+  }
+
+  async function push(): Promise<PhoneSync> {
+    const entries = deps.historyRepository.listRecent(20);
+    const result = await deps.syncService.syncNow(entries);
+    const note =
+      result.status === "already-running"
+        ? "Already sending. The rest will follow."
+        : describeSummary(result.summary);
+    return status(note);
+  }
+
+  return { status, connect, pause, disconnect, push };
+}

@@ -6,6 +6,7 @@ import { PhoneLibrary } from "@/app/serve/phone-library";
 import { PhonePlayback } from "@/app/serve/phone-playback";
 import { changeSettings, readSettings } from "@/app/serve/phone-settings";
 import { PhoneShelf } from "@/app/serve/phone-shelf";
+import { createPhoneSync } from "@/app/serve/phone-sync";
 import { bootstrapCoreInfra, bootstrapPersistence } from "@/container/bootstrap-persistence";
 import { bootstrapProviders } from "@/container/bootstrap-providers";
 import { fetchArmIdGraph } from "@/services/catalog/arm-client";
@@ -145,16 +146,24 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     savedFilters,
     settings,
   });
+  const sync = createPhoneSync({
+    syncService: persistence.syncService,
+    historyRepository: persistence.historyRepository,
+    config: persistence.config,
+    canSignIn: false,
+    unavailableNote: "Sign-in isn’t available on iPhone yet.",
+  });
   const answers = createPhoneAnswers({
     library,
     playback,
-    shelf: new PhoneShelf(container, library, mirror, mirror),
+    shelf: new PhoneShelf(container, library, mirror, mirror, mirror),
     calendar: createPhoneCalendar({
       container,
       register: (result, lane) => library.register(result, lane),
     }),
     following,
     backup,
+    sync,
     settings,
   });
 

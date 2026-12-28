@@ -35,6 +35,10 @@ declare module "*/web/stream.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/sync.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/cards.js" {
   const source: string;
   export default source;

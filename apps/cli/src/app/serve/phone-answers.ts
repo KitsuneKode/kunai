@@ -23,6 +23,7 @@ import type { createPhoneFollowing } from "./phone-following";
 import type { PhoneLibrary } from "./phone-library";
 import type { PhonePlayback, PhoneRequest } from "./phone-playback";
 import type { PhoneShelf } from "./phone-shelf";
+import type { createPhoneSync } from "./phone-sync";
 import type {
   PhoneAround,
   PhoneAsked,
@@ -48,6 +49,7 @@ import type {
   PhoneShelf as Shelf,
   PhoneSkip,
   PhoneSources,
+  PhoneSync,
   PhoneTitle,
 } from "./phone-types";
 
@@ -80,6 +82,7 @@ type Answer =
   | Shelf
   | PhoneSettings
   | PhoneSources
+  | PhoneSync
   | PhoneBackupSummary
   | PhoneBackupResult
   | { readonly cards: readonly PhoneCard[] }
@@ -184,6 +187,7 @@ export type PhoneAnswersDeps = {
   readonly calendar?: ReturnType<typeof createPhoneCalendar>;
   readonly following?: ReturnType<typeof createPhoneFollowing>;
   readonly backup?: ReturnType<typeof createPhoneBackup>;
+  readonly sync?: ReturnType<typeof createPhoneSync>;
 };
 
 /**
@@ -283,6 +287,8 @@ export function createPhoneAnswers(
         return json(settings.read());
       case "/api/sources":
         return playback.sources ? json(playback.sources()) : refuse("Not found.", 404);
+      case "/api/sync":
+        return deps.sync ? json(deps.sync.status()) : refuse("Not found.", 404);
       case "/api/title": {
         const title = await library.title(key, signal);
         return title ? json(title) : refuse(NOT_FOUND, 404);
@@ -517,6 +523,27 @@ export function createPhoneAnswers(
         if (!playback.resetSources) return refuse("Not found.", 404);
         const result = playback.resetSources(body);
         return result ? json(result) : refuse(BAD_REQUEST, 400);
+      }
+      if (pathname === "/api/sync/connect") {
+        if (!deps.sync) return refuse("Not found.", 404);
+        const result = await deps.sync.connect(body.id, signal);
+        return "error" in result ? refuse(result.error, result.status) : json(result);
+      }
+      if (pathname === "/api/sync/pause") {
+        if (!deps.sync) return refuse("Not found.", 404);
+        if (body.paused !== true && body.paused !== false) return refuse(BAD_REQUEST, 400);
+        const result = await deps.sync.pause(body.id, body.paused);
+        return "error" in result ? refuse(result.error, result.status) : json(result);
+      }
+      if (pathname === "/api/sync/disconnect") {
+        if (!deps.sync) return refuse("Not found.", 404);
+        if (body.confirm !== true) return refuse(BAD_REQUEST, 400);
+        const result = await deps.sync.disconnect(body.id, signal);
+        return "error" in result ? refuse(result.error, result.status) : json(result);
+      }
+      if (pathname === "/api/sync/push") {
+        if (!deps.sync) return refuse("Not found.", 404);
+        return json(await deps.sync.push());
       }
       if (pathname === "/api/release") {
         const session = text(body.session);

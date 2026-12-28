@@ -261,6 +261,29 @@ input::-webkit-search-cancel-button {
   flex-wrap: wrap;
   gap: var(--s2);
 }
+.sync-list {
+  display: grid;
+  gap: var(--s2);
+}
+.sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--control);
+  background: var(--surface);
+}
+.sync-meta {
+  display: grid;
+  gap: 2px;
+}
+.sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
 /* Where a thumb reaches, on every page but the player. */
 #tabs {
   position: fixed;

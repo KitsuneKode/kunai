@@ -3,6 +3,7 @@ import type { Container } from "@/container";
 import type { MediaItemIdentity } from "@/domain/media/media-item-identity";
 import { isFinished } from "@/services/continuation/history-progress";
 import { resolveCanonicalCatalogTitleId } from "@kunai/core";
+import type { HistoryProgress } from "@kunai/storage";
 import type { MediaKind } from "@kunai/types";
 
 import { historyLookup, isListed, type KnownTitle, type PhoneLibrary } from "./phone-library";
@@ -28,6 +29,8 @@ export class PhoneShelf {
     private readonly onListed?: (item: MediaItemIdentity, present: boolean) => void,
     /** Told after Favorites has changed, so iPhone reconciliation can follow. */
     private readonly onFavorited?: (item: MediaItemIdentity, present: boolean) => void,
+    /** Told after watched state is toggled manually, so trackers follow too. */
+    private readonly onWatched?: (titleId: string, saved: HistoryProgress) => void,
   ) {}
 
   async all(signal: AbortSignal): Promise<Shelf> {
@@ -136,9 +139,14 @@ export class PhoneShelf {
       )
       .map((row) => ({ title: { ...identity, id: row.titleId, kind: row.mediaKind }, row }));
     const places = rows.length > 0 ? rows : [{ title: identity, row: number }];
-    for (const place of places)
+    for (const place of places) {
       if (watched) historyRepository.markWatched(place.title, place.row);
       else historyRepository.markUnwatched(place.title, place.row);
+      if (this.onWatched) {
+        const saved = historyRepository.getProgress(place.title, place.row);
+        if (saved) this.onWatched(place.title.id, saved);
+      }
+    }
   }
 
   /** Marks a season or all episodes up to a given episode as watched, keeping an undo snapshot. */

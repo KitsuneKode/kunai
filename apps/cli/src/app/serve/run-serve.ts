@@ -21,6 +21,7 @@ import { PhonePlayback } from "./phone-playback";
 import { createPhoneHandler, listenForPhones } from "./phone-server";
 import { changeSettings, readSettings } from "./phone-settings";
 import { PhoneShelf } from "./phone-shelf";
+import { createPhoneSync } from "./phone-sync";
 import { drawQrCode, qrCode } from "./qr-code";
 
 export const SERVE_PORT = 8486;
@@ -169,9 +170,17 @@ export async function serve(
     updateService: container.updateService,
     register: registerNotification,
   });
-  const shelf = new PhoneShelf(container, library, (item, present) => {
-    void mirrorListMembershipChange(container, item, { list: "watchlist", present });
-  });
+  const shelf = new PhoneShelf(
+    container,
+    library,
+    (item, present) => {
+      void mirrorListMembershipChange(container, item, { list: "watchlist", present });
+    },
+    (item, present) => {
+      void mirrorListMembershipChange(container, item, { list: "favorite", present });
+    },
+    (titleId, saved) => queueHistoryMirror(container, titleId, saved),
+  );
   const settings = {
     read: () => readSettings(container.config),
     change: (body: Parameters<typeof changeSettings>[1]) => changeSettings(container.config, body),
@@ -182,6 +191,12 @@ export async function serve(
     queueService: container.queueService,
     savedFilters,
     settings,
+  });
+  const sync = createPhoneSync({
+    syncService: container.syncService,
+    historyRepository: container.historyRepository,
+    config: container.config,
+    canSignIn: true,
   });
   const handler = createPhoneHandler({
     gate,
@@ -195,6 +210,7 @@ export async function serve(
     }),
     following,
     backup,
+    sync,
     settings,
     closing: stopping.signal,
     onError: (message) =>
