@@ -12,6 +12,7 @@ import {
   runProviderCycle,
   type CoreProviderModule,
 } from "@kunai/core";
+import { isJsonString } from "@kunai/types";
 import type {
   CachePolicy,
   ProviderCycleCandidate,
@@ -109,10 +110,12 @@ const USER_AGENT = CHROME_124_USER_AGENT;
 /** Live client adds `cb` only for these two providers (`Date.now()/3e6`). */
 const RIVESTREAM_CACHE_BUSTER_PROVIDERS = new Set(["primevids", "citadel"]);
 const RIVESTREAM_PROVIDER_SERVICES_TTL_MS = 24 * 60 * 60 * 1000;
+const RIVESTREAM_PROVIDERS_CACHE_NAMESPACE = "rivestream:providers";
 /**
- * `/api/providers` sometimes takes 2–3s; a tighter limit falls back to stale names.
+ * Keep discovery bounded so a resetting `/api/providers` fails over to the
+ * static list promptly; successful discoveries are persisted in `context.cache`.
  */
-const RIVESTREAM_DISCOVERY_TIMEOUT_MS = 3_000;
+const RIVESTREAM_DISCOVERY_TIMEOUT_MS = 1_500;
 /**
  * The cycle is sequential and stops at the first playable server. Opening
  * more than that next server stalls scrapper.rivestream.app, so nothing else
@@ -140,11 +143,11 @@ export const RIVESTREAM_SOURCE_TIMEOUT_MS = 3_500;
  * loudly here, not as wasted live attempts.
  */
 export const RIVESTREAM_STATIC_PROVIDER_SERVICES = [
-  "kaizo",
   "citadel",
-  "vaultis",
-  "fortress",
-  "kismet",
+  "nomis",
+  "kaizo",
+  "asiacloud",
+  "cinevo",
   "phantom",
   "ridge",
   "riona",
@@ -155,12 +158,10 @@ export const RIVESTREAM_STATIC_PROVIDER_SERVICES = [
   "pulse",
   "primetime",
   "primevids",
-  "asiacloud",
+  "vaultis",
   "astron",
   "cynis",
   "ionis",
-  "nomis",
-  "cinevo",
   "rune",
 ] as const;
 let providerServicesCache:
@@ -195,7 +196,9 @@ export function clearRivestreamCachesForTest(): void {
  * case-insensitive; discovery casing is upstream-controlled.
  */
 export const RIVESTREAM_DEMOTED_BACKENDS: ReadonlySet<string> = new Set(
-  ["savannah", "prometheus", "quasar", "solstice"].map((name) => name.toLowerCase()),
+  ["savannah", "prometheus", "quasar", "solstice", "fortress", "kismet"].map((name) =>
+    name.toLowerCase(),
+  ),
 );
 
 export function isRivestreamDemotedBackend(provider: string): boolean {
@@ -214,6 +217,31 @@ export function demoteRivestreamDeadBackends(providers: readonly string[]): read
   if (healthy.length === providers.length) return [...providers];
   const demoted = providers.filter((provider) => isRivestreamDemotedBackend(provider));
   return [...healthy, ...demoted];
+}
+
+const RIVESTREAM_FAST_LIVE_BACKENDS = ["citadel", "nomis"] as const;
+
+/**
+ * When live discovery puts slow `kaizo` ahead of proven-fast `citadel`/`nomis`,
+ * promote those fast backends ahead of `kaizo` so a `kaizo` miss or 3.5s
+ * scraper timeout does not abort the walk before fast mirrors are tried.
+ */
+function promoteFastRivestreamBackends(providers: readonly string[]): readonly string[] {
+  const kaizoIndex = providers.findIndex((p) => p.toLowerCase() === "kaizo");
+  if (kaizoIndex < 0) return providers;
+  const promoted: string[] = [];
+  const promotedSet = new Set<string>();
+  for (const fast of RIVESTREAM_FAST_LIVE_BACKENDS) {
+    const match = providers.find((p) => p.toLowerCase() === fast);
+    if (match) {
+      promoted.push(match);
+      promotedSet.add(match.toLowerCase());
+    }
+  }
+  if (promoted.length === 0) return providers;
+  const before = providers.slice(0, kaizoIndex).filter((p) => !promotedSet.has(p.toLowerCase()));
+  const fromKaizo = providers.slice(kaizoIndex).filter((p) => !promotedSet.has(p.toLowerCase()));
+  return [...before, ...promoted, ...fromKaizo];
 }
 
 export { generateSecretKey };
@@ -290,7 +318,9 @@ export const rivestreamProviderModule: CoreProviderModule = {
       // sequential cycle reaches a working lane before spending an attempt on
       // them. Nothing is dropped — a recovered mirror still resolves as the
       // last resort, and the working fallbacks keep their discovery order.
-      const providers = demoteRivestreamDeadBackends(discoveredProviders);
+      const providers = promoteFastRivestreamBackends(
+        demoteRivestreamDeadBackends(discoveredProviders),
+      );
       const demotedProviders = discoveredProviders.filter((provider) =>
         isRivestreamDemotedBackend(provider),
       );
@@ -791,6 +821,21 @@ async function getRivestreamProviderServices(
     return { providers: providerServicesCache.providers, origin: "cache" };
   }
 
+  const persisted = await context.cache
+    ?.read<readonly string[]>(RIVESTREAM_PROVIDERS_CACHE_NAMESPACE, scraperBase)
+    .catch(() => null);
+  if (Array.isArray(persisted) && persisted.length > 0) {
+    const valid = persisted.filter(isJsonString);
+    if (valid.length > 0) {
+      providerServicesCache = {
+        scraperBase,
+        providers: valid,
+        expiresAtMs: cacheNow + RIVESTREAM_PROVIDER_SERVICES_TTL_MS,
+      };
+      return { providers: valid, origin: "cache" };
+    }
+  }
+
   try {
     const servicesSignal = createTimeoutSignal(context.signal, RIVESTREAM_DISCOVERY_TIMEOUT_MS);
     const provData = await providerJson<RivestreamProviderServicesResponse>(
@@ -812,6 +857,14 @@ async function getRivestreamProviderServices(
         providers,
         expiresAtMs: cacheNow + RIVESTREAM_PROVIDER_SERVICES_TTL_MS,
       };
+      void context.cache
+        ?.write(
+          RIVESTREAM_PROVIDERS_CACHE_NAMESPACE,
+          scraperBase,
+          providers,
+          RIVESTREAM_PROVIDER_SERVICES_TTL_MS,
+        )
+        .catch(() => {});
       return { providers, origin: "discovery" };
     }
   } catch {

@@ -1,11 +1,28 @@
 ---
 status: current
-lastReviewed: "2026-12-22T17:30:27Z"
+lastReviewed: "2026-12-29"
 ---
 
 # Provider: Rivestream
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live sweep & server-order/discovery-cache fix (2026-12-29)
+
+**Status: qualified — 12/12 on two sweeps (usually 5.1 s / 5.9 s, down from 10/12 at 9.1 s), 4/4 on non-sweep titles (3.1 s), `providers:check` 2.2 s.**
+
+- Root causes of misses on The Lives of Others / Dark and 9.1 s typical wait:
+  1. `kaizo` led the walk (2–3.5 s, empty on Dark and timing out on The Lives of Others, which triggered `shouldStopRivestreamWalk` before fast working mirrors `citadel` and `nomis` were tried).
+  2. `fortress` and `kismet` sat near the front and timed out at 4–6 s.
+  3. `/api/providers` discovery was only memoized in memory with a 3 s timeout, paying up to 1.7–3 s on cold starts (often resetting with `ECONNRESET`).
+- Fix:
+  - Reordered `RIVESTREAM_STATIC_PROVIDER_SERVICES` to lead with `citadel`, `nomis`, `kaizo`, `asiacloud`, promoted `citadel`/`nomis` ahead of `kaizo` on live discovery lists, and added `fortress`/`kismet` to `RIVESTREAM_DEMOTED_BACKENDS`.
+  - Persisted discovered `/api/providers` lists in `context.cache` (`rivestream:providers`, 24 h TTL) and tightened `RIVESTREAM_DISCOVERY_TIMEOUT_MS` to `1_500` ms.
+- Measured after fix:
+  - Sweep #1 (12 titles): **12/12**, usually **5.1 s**.
+  - Sweep #2 (12 titles): **12/12**, usually **5.9 s**.
+  - Extra 4 titles (The Matrix, In the Mood for Love, Chernobyl S1E1, Better Call Saul S3E5): **4/4**, usually **3.1 s**.
+  - `providers:check rivestream` (Fight Club, 30 frames): **plays** (**2.2 s**).
 
 ## Live five-title check (2026-12-22)
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import type { ProviderRuntimeContext } from "@kunai/types";
+import type { ProviderCachePort, ProviderRuntimeContext } from "@kunai/types";
 
 import {
   buildRivestreamCycleCandidates,
@@ -165,5 +165,70 @@ describe("rivestream demoted-backend prefetch", () => {
         event.message.includes("Demoted dead backends trail the cycle"),
       ),
     ).toBe(true);
+  });
+
+  test("promotes fast citadel and nomis ahead of kaizo and persists discovered services in context.cache", async () => {
+    const requestedServices: string[] = [];
+    let discoveryCalls = 0;
+    const store = new Map<string, string>();
+    const cache: ProviderCachePort = {
+      read: async (ns, key) => {
+        const raw = store.get(`${ns}:${key}`);
+        return raw ? JSON.parse(raw) : null;
+      },
+      write: async (ns, key, value) => {
+        store.set(`${ns}:${key}`, JSON.stringify(value));
+      },
+    };
+    const makeContext = (): ProviderRuntimeContext => ({
+      now: () => "2026-12-29T00:00:00.000Z",
+      signal: AbortSignal.timeout(30_000),
+      emit: () => {},
+      cache,
+      fetch: {
+        runtime: "direct-http",
+        fetch: async (input) => {
+          const url = String(input);
+          if (url.includes("/api/providers")) {
+            discoveryCalls += 1;
+            return jsonResponse({ data: ["kaizo", "fortress", "citadel", "nomis"] });
+          }
+          if (url.includes("/api/provider?")) {
+            const name = new URL(url).searchParams.get("provider") ?? "";
+            requestedServices.push(name);
+            if (name === "nomis") {
+              return jsonResponse({
+                data: {
+                  sources: [{ url: "https://cdn.example/video.mp4", quality: "1080" }],
+                  captions: [],
+                },
+              });
+            }
+            return jsonResponse({ data: { sources: [], captions: [] } });
+          }
+          return new Response("ok", { status: 200 });
+        },
+      },
+    });
+
+    const input = {
+      title: { id: "582", tmdbId: "582", kind: "movie" as const, title: "The Lives of Others" },
+      mediaKind: "movie" as const,
+      startupPriority: "balanced" as const,
+      intent: "play" as const,
+      allowedRuntimes: ["direct-http" as const],
+    };
+
+    const first = await rivestreamProviderModule.resolve(input, makeContext());
+    expect(first.status).toBe("resolved");
+    // citadel and nomis ran before kaizo (and slow fortress was demoted).
+    expect(requestedServices).toEqual(["citadel", "nomis"]);
+    expect(discoveryCalls).toBe(1);
+
+    // Clearing in-memory cache still reuses context.cache without re-fetching /api/providers.
+    clearRivestreamCachesForTest();
+    const second = await rivestreamProviderModule.resolve(input, makeContext());
+    expect(second.status).toBe("resolved");
+    expect(discoveryCalls).toBe(1);
   });
 });
