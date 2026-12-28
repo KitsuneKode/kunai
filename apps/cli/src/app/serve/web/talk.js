@@ -10,7 +10,7 @@ import { Refused } from "./parts.js";
 /** On an iPhone all of Kunai runs inside this page, so there is no computer to lose. */
 export const inside = "KunaiInside" in globalThis;
 /** The Android app around this page. A browser has none. */
-export const app = /** @type {{ KunaiApp?: PhoneApp }} */ (/** @type {unknown} */ (window))
+export const app = /** @type {{ KunaiApp?: PhoneApp }} */ (/** @type {unknown} */ (globalThis))
   .KunaiApp;
 
 /** A trailer is on another site, so it opens there. @param {string} address */

@@ -9,6 +9,7 @@ import { drawing, settle } from "./places.js";
 import { problem } from "./states.js";
 import { soundtrack } from "./stream.js";
 import { ask, inside } from "./talk.js";
+import { updateSection } from "./updates.js";
 
 const LANGUAGES = "en es pt fr de it nl pl tr ru ar hi id vi th ja ko zh".split(" ");
 const names = new Intl.DisplayNames(["en"], { type: "language" });
@@ -139,6 +140,7 @@ export async function showSettings(view, signal) {
         (skipRecapEpisodes) => save({ skipRecapEpisodes }),
       ),
       said,
+      ...(updateSection(signal) ?? []),
       h(
         "p",
         { class: "small dim" },
