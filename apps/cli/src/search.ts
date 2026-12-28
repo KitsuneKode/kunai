@@ -24,7 +24,6 @@ import {
 } from "@/services/catalog/tmdb-proxy";
 import {
   collectSearchPages,
-  distinctTitles,
   type CountMatches,
   type SearchPage,
 } from "@/services/search/search-pages";
@@ -179,12 +178,10 @@ export async function discoverTmdbCatalog(
 ): Promise<SearchResult[]> {
   if (intent.query.trim()) {
     if (!countMatches) return searchTmdbCatalog(intent.query, signal);
-    return distinctTitles(
-      await collectSearchPages(
-        [(page) => readTextPage(intent.query, page, signal)],
-        signal,
-        countMatches,
-      ),
+    return collectSearchPages(
+      [(page) => readTextPage(intent.query, page, signal)],
+      signal,
+      countMatches,
     );
   }
   const { urls } = buildTmdbDiscoverPlan(intent);
@@ -200,7 +197,12 @@ export async function discoverTmdbCatalog(
       .map((record) => tmdbRecordToSearchResult(record, type));
     return { results, lastPage: Number(data.total_pages ?? 1) };
   });
-  const rows = distinctTitles(await collectSearchPages(sources, signal, countMatches));
+  const limit = intent.filters.maxMinutes;
+  const verify =
+    limit !== undefined && urls.some((row) => row.type === "movie")
+      ? (rows: SearchResult[]) => verifyFilmLengths(rows, limit, signal)
+      : undefined;
+  const rows = await collectSearchPages(sources, signal, countMatches, verify);
   if (intent.sort === "relevance" || intent.sort === "progress") {
     // Each endpoint already ranks its own titles. Share the first page equally.
     const films = rows.filter((row) => row.type === "movie");
@@ -216,6 +218,33 @@ export async function discoverTmdbCatalog(
   }
   rows.sort((a, b) => compareTmdbResults(a, b, intent.sort));
   return countMatches ? rows : rows.slice(0, 20);
+}
+
+// Discover sometimes accepts a shorter cut than the runtime on the film's page.
+// Check only length searches, four detail reads at a time, in discovery order.
+async function verifyFilmLengths(
+  rows: SearchResult[],
+  limit: number,
+  signal?: AbortSignal,
+): Promise<SearchResult[]> {
+  const verified: SearchResult[] = [];
+  for (let index = 0; index < rows.length; index += 4) {
+    signal?.throwIfAborted();
+    const batch = await Promise.allSettled(
+      rows.slice(index, index + 4).map(async (row) => {
+        const detail = readSearchRecord(
+          await fetchTmdbSearchJson(`/movie/${encodeURIComponent(row.id)}?language=en-US`, signal),
+        );
+        const minutes = detail.runtime;
+        return typeof minutes === "number" && minutes > 0 && minutes <= limit ? row : null;
+      }),
+    );
+    signal?.throwIfAborted();
+    for (const item of batch)
+      if (item.status === "fulfilled" && item.value) verified.push(item.value);
+    if (verified.length >= 20) break;
+  }
+  return verified;
 }
 
 export function compareTmdbResults(
@@ -282,7 +311,8 @@ export function buildTmdbDiscoverPlan(intent: SearchIntent): TmdbDiscoverPlan {
       language: "en-US",
       page: "1",
       sort_by: tmdbSortBy(sort, mediaType),
-      "vote_count.gte": sort === "rating" ? "150" : "20",
+      include_adult: "false",
+      "vote_count.gte": String(voteFloor(type, intent)),
     });
     if (include.length) params.set("with_genres", include.join(","));
     if (exclude.length) params.set("without_genres", exclude.join(","));
@@ -309,6 +339,23 @@ export function buildTmdbDiscoverPlan(intent: SearchIntent): TmdbDiscoverPlan {
   if (filters.year) upstream.push("year");
   if (sort !== "relevance" && sort !== "progress") upstream.push("sort");
   return { urls, evidence: { upstream, unsupported: unsupported ? ["genres"] : [] } };
+}
+
+/** A few votes can win a rating sort. Smaller catalogs need a lower floor to fill a page. */
+function voteFloor(type: TmdbType, { filters, sort }: SearchIntent): number {
+  if (sort !== "rating" && filters.minRating === undefined) return 20;
+  const end = typeof filters.year === "number" ? filters.year : filters.year?.to;
+  const old = end !== undefined && end < 1990;
+  const multiple = (filters.genres?.length ?? 0) > 1;
+  const nonEnglish = filters.origin !== undefined && filters.origin !== "en";
+  const step =
+    Number(sort !== "rating") +
+    Number(old) +
+    Number(multiple) +
+    Number(filters.maxMinutes !== undefined) +
+    2 * Number(nonEnglish);
+  const floors = type === "movie" ? [1000, 300, 100, 40] : [300, 100, 50, 25];
+  return floors[step] ?? 20;
 }
 
 function tmdbSortBy(sort: SearchSort, mediaType: "movie" | "tv"): string {

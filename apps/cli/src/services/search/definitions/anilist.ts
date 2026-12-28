@@ -8,12 +8,7 @@ import type { SearchMetadata, SearchResult, TitleAlias, TitleInfo } from "@/doma
 import { AniListRequestError, postAniListGraphql } from "@/services/catalog/anilist-client";
 import type { JsonObject, JsonValue } from "@kunai/types";
 
-import {
-  collectSearchPages,
-  distinctTitles,
-  type CountMatches,
-  type SearchPage,
-} from "../search-pages";
+import { collectSearchPages, type CountMatches, type SearchPage } from "../search-pages";
 import type { SearchDeps, SearchService } from "../SearchService";
 
 type AniListSearchMedia = {
@@ -73,6 +68,8 @@ export class AniListSearchService implements SearchService {
     const { genres } = aniListGenres(searchIntent);
     const intersection = genres.length > 1;
     const series = searchIntent.filters.type === "series";
+    const recent = searchIntent.sort === "recent";
+    const minimum = searchIntent.filters.minRating;
     const read = async (page: number): Promise<SearchPage> => {
       let payload: JsonObject;
       try {
@@ -108,6 +105,14 @@ export class AniListSearchService implements SearchService {
       if (!answer) throw new Error("AniList search failed: missing page");
       const results = (answer.media ?? [])
         .filter((row) => !intersection || genres.every((genre) => row.genres?.includes(genre)))
+        // The API can return the boundary score itself and undated cancelled entries.
+        .filter(
+          (row) =>
+            minimum === undefined ||
+            typeof row.averageScore !== "number" ||
+            row.averageScore >= minimum * 10,
+        )
+        .filter((row) => !recent || row.startDate?.year)
         .map(anilistMediaToSearchResult)
         .filter((row) => !series || row.type === "series");
       const info = answer.pageInfo;
@@ -118,8 +123,10 @@ export class AniListSearchService implements SearchService {
     };
     const count =
       countMatches ??
-      (intersection || series ? async (rows: SearchResult[]) => rows.length : undefined);
-    const results = distinctTitles(await collectSearchPages([read], signal, count));
+      (intersection || series || recent || minimum !== undefined
+        ? async (rows: SearchResult[]) => rows.length
+        : undefined);
+    const results = await collectSearchPages([read], signal, count);
     this.deps.logger.info("AniList search complete", {
       query: searchIntent.query,
       count: results.length,

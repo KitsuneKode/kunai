@@ -382,3 +382,62 @@ test("AniList recent uses a date ceiling even for a future-dated season", () => 
   expect(anime("sort:recent").variables.before).toBe(Number(tomorrow));
   expect(anime("year:1990s sort:recent").variables.before).toBe(20000101);
 });
+
+test("film length verifies the runtime shown on the title and refills past misleading discovery matches", async () => {
+  const pages: number[] = [];
+  respond((url) => {
+    if (url.pathname.includes("/discover/")) {
+      const page = Number(url.searchParams.get("page"));
+      pages.push(page);
+      return { total_pages: 2, results: (page === 1 ? [1, 2, 3, 4] : [5]).map((id) => ({ id })) };
+    }
+    const id = Number(url.pathname.split("/").at(-1));
+    return { id, runtime: [null, 91, 90, 0, null, 82][id] };
+  });
+  const rows = await discoverTmdbCatalog(
+    normalizeSearchIntent({ mode: "movie", query: "", filters: { maxMinutes: 90 } }),
+  );
+  expect(rows.map((row) => row.id)).toEqual(["2", "5"]);
+  expect(pages).toEqual([1, 2]);
+});
+
+test("AniList can return a score on the exclusive boundary and an undated cancelled title", async () => {
+  respond(() => ({
+    data: {
+      Page: {
+        media: [
+          { id: 1, averageScore: 79, startDate: { year: 2025 } },
+          { id: 2, averageScore: 80, startDate: { year: 2025 } },
+          { id: 3, averageScore: 90, startDate: { year: null } },
+          { id: 4, averageScore: null, startDate: { year: 2024 } },
+        ],
+      },
+    },
+  }));
+  const results = await new AniListSearchService(deps).search(
+    "",
+    undefined,
+    normalizeSearchIntent({ mode: "anime", query: "", filters: { minRating: 8 }, sort: "recent" }),
+  );
+  expect(results.map((row) => row.id)).toEqual(["2", "4"]);
+});
+
+test("best rated discovery needs established votes, easing the threshold for smaller catalogs", () => {
+  const votes = (query: string) => {
+    const params = new URL(plan(query).urls[0]!.url).searchParams;
+    expect(params.get("include_adult")).toBe("false");
+    return Number(params.get("vote_count.gte"));
+  };
+  const films = votes("type:movie rating:8 sort:rating");
+  const series = votes("type:series sort:rating");
+  expect(films).toBe(1000);
+  expect(series).toBe(300);
+  expect(votes("type:movie genre:horror sort:rating")).toBe(films);
+  expect(votes("type:movie sort:rating origin:hi")).toBeLessThan(films);
+  expect(votes("type:series sort:rating origin:ko")).toBeLessThan(series);
+  const classics = votes("type:movie sort:rating year:1970s");
+  expect(classics).toBeLessThan(films);
+  expect(votes("type:movie sort:rating year:1970s genre:crime,drama")).toBeLessThan(classics);
+  expect(votes("type:movie rating:8")).toBeGreaterThan(100);
+  expect(votes("type:movie rating:7 length:90")).toBeGreaterThan(20);
+});

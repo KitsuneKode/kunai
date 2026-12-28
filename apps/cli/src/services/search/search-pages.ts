@@ -13,35 +13,40 @@ export async function collectSearchPages(
   sources: readonly ReadPage[],
   signal?: AbortSignal,
   countMatches?: CountMatches,
+  verify?: (rows: SearchResult[]) => Promise<SearchResult[]>,
 ): Promise<SearchResult[]> {
   signal?.throwIfAborted();
   const first = await Promise.allSettled(sources.map((read) => read(1)));
   signal?.throwIfAborted();
-  const results: SearchResult[] = [];
+  const firstFailure = first.find((page) => page.status === "rejected");
+  if (firstFailure && first.every((page) => page.status === "rejected")) throw firstFailure.reason;
+  const rowsFrom = async (pages: PromiseSettledResult<SearchPage>[]) => {
+    const rows = distinctTitles(
+      pages.flatMap((page) => (page.status === "fulfilled" ? page.value.results : [])),
+    );
+    return verify ? verify(rows) : rows;
+  };
+  const results = await rowsFrom(first);
+  if (!countMatches && !verify) return results;
   const more: (() => Promise<SearchPage>)[] = [];
-  for (const page of first) {
-    if (page.status === "fulfilled") results.push(...page.value.results);
-    else if (first.every((answer) => answer.status === "rejected")) throw page.reason;
-  }
-  if (!countMatches) return results;
   for (let next = 2; next <= 4; next++) {
     for (const [index, page] of first.entries()) {
       const read = sources[index];
       if (read && page.status === "fulfilled" && page.value.lastPage >= next && more.length < 3) {
-        const number = next;
-        more.push(() => read(number));
+        more.push(() => read(next));
       }
     }
   }
-  if (!more.length || (await countMatches(results)) >= 12) return results;
+  if (!more.length) return results;
+  const matches = countMatches ? await countMatches(results) : results.length;
   signal?.throwIfAborted();
+  if (matches >= 12) return results;
   const refill = await Promise.allSettled(more.map((read) => read()));
   signal?.throwIfAborted();
-  for (const page of refill) if (page.status === "fulfilled") results.push(...page.value.results);
-  return results;
+  return distinctTitles([...results, ...(await rowsFrom(refill))]);
 }
 
-export function distinctTitles<T extends Pick<SearchResult, "type" | "id">>(rows: T[]): T[] {
+function distinctTitles(rows: SearchResult[]): SearchResult[] {
   const seen = new Set<string>();
   return rows.filter((row) => {
     const key = row.type + ":" + row.id;
