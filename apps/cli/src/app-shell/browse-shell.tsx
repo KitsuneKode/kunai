@@ -337,6 +337,7 @@ export function BrowseShell<T>({
     [openOptions, resultFilter],
   );
   const clearResults = useCallback(() => {
+    searchRequests.invalidate();
     setOptions([]);
     setSelectedIndex(0);
     setSearchState("idle");
@@ -348,7 +349,7 @@ export function BrowseShell<T>({
     setResultFilter("");
     setFilterModeOpen(false);
     setFocusZone("query");
-  }, []);
+  }, [searchRequests]);
   const {
     textDraft,
     textDraftRef,
@@ -535,12 +536,12 @@ export function BrowseShell<T>({
 
   const loadDiscovery = async () => {
     if (!onLoadDiscovery) return;
-    const { isCurrent } = beginList("Finding what is popular…");
+    const { isCurrent, signal } = beginList("Finding what is popular…");
     lastListRef.current = "trending";
     setSplitQuery("");
     setLastSearchedQuery("");
     try {
-      const response = await onLoadDiscovery();
+      const response = await onLoadDiscovery(signal);
       if (isCurrent())
         showList(response, response.emptyMessage ?? "Could not load what is popular.");
     } catch (error) {
@@ -1076,7 +1077,6 @@ export function BrowseShell<T>({
   };
 
   useHomeRequest(() => {
-    searchRequests.invalidate();
     setFilterPanelOpen(false);
     page.close();
     closePalette();
@@ -1300,9 +1300,6 @@ export function BrowseShell<T>({
       });
 
       if (escLayer === "loading") {
-        // Invalidate the request gate so the late resolve lands stale and is
-        // dropped, then return to the idle surface rather than closing out.
-        searchRequests.invalidate();
         clearResults();
         return;
       }

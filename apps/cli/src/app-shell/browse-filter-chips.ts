@@ -26,7 +26,7 @@ export function shouldResearchAfterFilterChange(input: {
   readonly lastSearchedQuery: string;
   readonly nextQuery: string;
 }): boolean {
-  if (input.searchState !== "ready" && input.searchState !== "error") return false;
+  if (input.searchState === "idle") return false;
   if (input.lastSearchedQuery.trim().length === 0) return false;
   return input.nextQuery.trim().length > 0;
 }
