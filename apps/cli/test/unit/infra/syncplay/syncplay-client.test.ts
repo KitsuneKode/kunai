@@ -75,20 +75,41 @@ describe("getting into a room", () => {
     expect(seen.news.find(({ kind }) => kind === "welcome")).toMatchObject({ name: "Guest_" });
   });
 
+  for (const tls of ["false", "error"] as const) {
+    test("a password never downgrades to plaintext when TLS reports " + tls, () => {
+      const { clock, join, attempts, server } = visitor((to) => {
+        to.tls = tls;
+      });
+      const { seen } = join("Sam", crypto.randomUUID());
+      clock.pass(120);
+      expect(seen.stopped).toEqual([
+        { kind: "refused", message: "A password requires an encrypted connection" },
+      ]);
+      expect(server.names()).toEqual([]);
+      expect(attempts()).toBe(1);
+    });
+  }
+
   test("a wrong password ends it instead of trying for ever", () => {
-    const { clock, join, attempts } = visitor((to) => (to.password = "other"));
-    const { seen } = join("Sam", "secret");
+    const { clock, join, attempts } = visitor((to) => {
+      to.tls = "true";
+      to.password = Bun.CryptoHasher.hash("md5", crypto.randomUUID(), "hex");
+    });
+    const { seen } = join("Sam", crypto.randomUUID());
     clock.pass(120);
     expect(seen.stopped).toEqual([{ kind: "password" }]);
     expect(attempts()).toBe(1);
   });
 
   test("sends the password hashed, as servers compare it", () => {
-    // md5 of "secret"
-    const { clock, join } = visitor((to) => (to.password = "5ebe2294ecd0e0f08eab7690d2a6ee69"));
-    const { seen } = join("Sam", "secret");
+    const input = crypto.randomUUID();
+    const { clock, join } = visitor((to) => {
+      to.tls = "true";
+      to.password = Bun.CryptoHasher.hash("md5", input, "hex");
+    });
+    const { seen } = join("Sam", input);
     clock.pass(2);
-    expect(seen.up).toHaveLength(1);
+    expect(seen.up).toEqual([true]);
   });
 });
 

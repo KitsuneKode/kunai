@@ -90,8 +90,8 @@ const manifestOf = (id: string) => ({
 
 /** A pack with one source that answers with `says`. */
 function script(says: string, id = "vidlink"): string {
-  return `kunaiHost.provide(async () => [{ providerId: "${id}", manifest: ${JSON.stringify(manifestOf(id))},
-    resolve: async () => { throw new Error(decodeURIComponent("${encodeURIComponent(says)}")); } }]);`;
+  return `kunaiHost.provide(async () => [{ providerId: ${JSON.stringify(id)}, manifest: ${JSON.stringify(manifestOf(id))},
+    resolve: async () => { throw new Error(${JSON.stringify(says)}); } }]);`;
 }
 
 function publish(
@@ -137,6 +137,13 @@ test("a signed newer pack is downloaded, runs, and is still there on the next st
   requests = [];
   expect((await updateSourcePack(store())).status).toBe("current");
   expect(requests).toEqual(["sources.json"]);
+});
+
+test("a source fixture keeps quotes and line breaks as data", async () => {
+  const words = 'Line one "in quotes"\nLine two \\\\';
+  publish(2000, script(words));
+  expect((await updateSourcePack(store())).status).toBe("updated");
+  expect(await answer((await loadActiveSourcePack(store()))?.modules)).toBe(words);
 });
 
 test("nothing runs unless the release key signed exactly those bytes", async () => {
