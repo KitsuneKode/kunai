@@ -1,6 +1,4 @@
----
-"@kitsunekode/kunai": patch
----
+# Kunai 0.7.1
 
 Press Ctrl+N to add or remove the selected title from Queue. On larger terminals Ctrl+E expands a short queue when the search field is empty. Update settings now show their current state.
 

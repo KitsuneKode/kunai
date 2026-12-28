@@ -1,6 +1,24 @@
 [
   {
     "schemaVersion": 2,
+    "status": "staged",
+    "publishedAt": null,
+    "packageName": "@kitsunekode/kunai",
+    "version": "0.7.1",
+    "tag": "v0.7.1",
+    "title": "Kunai 0.7.1",
+    "date": null,
+    "summary": "Press Ctrl+N to add or remove the selected title from Queue. On larger terminals Ctrl+E expands a short queue when the search field is empty. Update settings now show their current state.\n\nThe phone player can turn sideways and switch compatible soundtracks. The iPhone app reads saved titles locally, waits for Scriptable to acknowledge library changes and retries pending writes when it reconnects.\n\nThe phone tries independent sources sooner and starts on the first verified fast mirror for the same audio and subtitle version. If the sources time out, Kunai says so. AnimeGG also checks an alternate catalog name when the first name returns no results.\n\nDownloads share a limited number of parallel requests and fail if a required video fragment is missing. Password-protected Syncplay rooms require an encrypted connection.",
+    "sections": [],
+    "changelogBody": "Press Ctrl+N to add or remove the selected title from Queue. On larger terminals Ctrl+E expands a short queue when the search field is empty. Update settings now show their current state.\n\nThe phone player can turn sideways and switch compatible soundtracks. The iPhone app reads saved titles locally, waits for Scriptable to acknowledge library changes and retries pending writes when it reconnects.\n\nThe phone tries independent sources sooner and starts on the first verified fast mirror for the same audio and subtitle version. If the sources time out, Kunai says so. AnimeGG also checks an alternate catalog name when the first name returns no results.\n\nDownloads share a limited number of parallel requests and fail if a required video fragment is missing. Password-protected Syncplay rooms require an encrypted connection.",
+    "install": {
+      "npm": "npm install -g @kitsunekode/kunai@0.7.1",
+      "bunx": "bunx @kitsunekode/kunai@0.7.1",
+      "binaryLatest": "https://github.com/KitsuneKode/kunai/releases/latest"
+    }
+  },
+  {
+    "schemaVersion": 2,
     "status": "published",
     "publishedAt": "2026-12-28T20:38:21Z",
     "packageName": "@kitsunekode/kunai",
