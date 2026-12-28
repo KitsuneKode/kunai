@@ -6,6 +6,13 @@ import { probeStreamReachability } from "../src/shared/stream-reachability";
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const JPEG_MAGIC = [0xff, 0xd8, 0xff, 0xe0];
 
+const WEBP_MAGIC = [0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50];
+const APNG_1X1_HEADER = [
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x08, 0x61, 0x63, 0x54, 0x4c,
+];
+
 function bytes(size: number, fill = 0xab): Uint8Array {
   return new Uint8Array(size).fill(fill);
 }
@@ -53,11 +60,24 @@ describe("decoy HLS segments", () => {
     expect(probe.status).toBe("reachable");
   });
 
-  test("TS hidden behind a small image header is media, not a decoy", async () => {
-    // ffmpeg resyncs past a fake picture header; refusing it would drop a playable lane.
-    const segment = withTsAt(withPrefix(PNG_MAGIC, 8 * 1024), 70);
-    const probe = await probeSegment(segment, "image/png");
-    expect(probe.status).toBe("reachable");
+  test("TS wrapped behind a PNG, APNG or WebP header is refused because mpv probes byte 0 as an image", async () => {
+    const fakePng = withTsAt(withPrefix(PNG_MAGIC, 8 * 1024), 70);
+    expect(await probeSegment(fakePng, "image/png")).toMatchObject({
+      status: "unreachable",
+      definitive: true,
+    });
+
+    const apngWrapped = withTsAt(withPrefix(APNG_1X1_HEADER, 8 * 1024), 122);
+    expect(await probeSegment(apngWrapped, "image/png")).toMatchObject({
+      status: "unreachable",
+      definitive: true,
+    });
+
+    const webpWrapped = withTsAt(withPrefix(WEBP_MAGIC, 8 * 1024), 64);
+    expect(await probeSegment(webpWrapped, "image/webp")).toMatchObject({
+      status: "unreachable",
+      definitive: true,
+    });
   });
 
   test("an image header with no TS run anywhere is still refused", async () => {

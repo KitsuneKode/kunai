@@ -230,6 +230,74 @@ test("VidRock detects extensionless HLS from bounded playlist bytes and exposes 
   expect(result.subtitles.map((s) => s.url)).toEqual(["https://worker.example/en.vtt"]);
 });
 
+test("VidRock skips an APNG-wrapped TS decoy lane and resolves a clean TS sibling lane", async () => {
+  const decoyCipher = await encryptLaneUrl("https://decoy.example/master.m3u8");
+  const cleanCipher = await encryptLaneUrl("https://clean.example/master.m3u8");
+  const apngWrappedTs = new Uint8Array(2048);
+  apngWrappedTs.set([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  ]);
+  apngWrappedTs[122] = 0x47;
+  apngWrappedTs[122 + 188] = 0x47;
+  apngWrappedTs[122 + 376] = 0x47;
+  const cleanTs = new Uint8Array(2048);
+  cleanTs[0] = 0x47;
+  cleanTs[188] = 0x47;
+  cleanTs[376] = 0x47;
+
+  const result = await vidrockProviderModule.resolve(
+    {
+      title: { id: "tmdb:582", kind: "movie", title: "The Lives of Others", tmdbId: "582" },
+      mediaKind: "movie",
+      intent: "play",
+      allowedRuntimes: ["direct-http"],
+    },
+    {
+      providerId: "vidrock",
+      now: () => "2026-12-29T00:00:00Z",
+      fetch: {
+        runtime: "direct-http",
+        fetch: async (target) => {
+          const url = String(target);
+          if (url.includes("/api/")) {
+            return Response.json({
+              Nova: { url: decoyCipher, language: "English" },
+              Astra: { url: cleanCipher, language: "English" },
+            });
+          }
+          if (url.startsWith("https://decoy.example/master")) {
+            return new Response(
+              "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080\n1080.m3u8\n",
+            );
+          }
+          if (url.startsWith("https://clean.example/master")) {
+            return new Response(
+              "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x800\n1080.m3u8\n",
+            );
+          }
+          if (url.endsWith("1080.m3u8")) return new Response("#EXTM3U\n#EXTINF:5,\nseg.png\n");
+          if (url.startsWith("https://decoy.example/seg.png")) {
+            return new Response(apngWrappedTs, {
+              status: 206,
+              headers: { "content-type": "image/png" },
+            });
+          }
+          if (url.startsWith("https://clean.example/seg.png")) {
+            return new Response(cleanTs, {
+              status: 206,
+              headers: { "content-type": "image/jpeg" },
+            });
+          }
+          return new Response("miss", { status: 404 });
+        },
+      },
+    },
+  );
+  expect(result.status).toBe("resolved");
+  const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+  expect(selected?.url).toBe("https://clean.example/1080.m3u8");
+});
+
 test("VidRock does not declare arbitrary worker bytes to be HLS", async () => {
   const ciphertext = await encryptLaneUrl("https://worker.example/opaque");
   const result = await vidrockProviderModule.resolve(

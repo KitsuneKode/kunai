@@ -1,11 +1,23 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-29"
 ---
 
 # Provider: VidRock
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live sweep & decoy-segment fix (2026-12-29)
+
+**Status: qualified — 12/12 on two sweeps (usually 3.2 s), 4/4 on non-sweep titles (2.7 s), `providers:check` 4.2 s.**
+
+- Root cause of 1-frame EOF on Fight Club, Spirited Away, and The Lives of Others: `Nova` (`planetaryodyssey.xyz`) wraps MPEG-TS inside a complete 1×1 APNG (`IHDR` + `acTL` + `fcTL` + `IDAT` + custom `tsDa` chunk holding TS at offset 122) or WebP header. The shared resolve gate (`packages/providers/src/shared/stream-reachability.ts`) previously allowed image-magic segments whenever TS sync appeared anywhere in the first 4 KiB, so `Nova` passed the gate and then `mpv` probed byte 0 as `apng (1x1)`, decoded 1 frame, and exited 0 before EOF.
+- Fix: the shared gate now requires TS or fMP4 at offset 0 whenever byte 0 carries image-container magic, rejecting APNG/PNG/WebP-wrapped TS definitively while still accepting genuine TS/fMP4 segments merely mislabelled `image/*`. `vidrock/direct.ts` also raises `resolveGateMaxProbes` to `5` so multi-rung decoy lanes cannot exhaust the gate before clean siblings (`Astra` on `vedge.cursed.st`, `Lyra` on `img1.hscow.com`) are probed.
+- Measured after fix (isolated profile, real `mpv` decode + duration floor):
+  - Sweep #1 (12 titles): **12/12**, usually **3.2 s**.
+  - Sweep #2 (12 titles): **12/12**, usually **3.2 s**.
+  - Extra 4 titles (The Matrix, In the Mood for Love, Chernobyl S1E1, Better Call Saul S3E5): **4/4**, usually **2.7 s**.
+  - `providers:check vidrock` (Fight Club, 30 frames): **plays** (**4.2 s**).
 
 ## Live five-title check (2026-12-22)
 

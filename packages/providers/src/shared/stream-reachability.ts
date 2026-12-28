@@ -491,7 +491,10 @@ async function probeHlsMediaSegment(
         : strictUnencrypted
           ? hasPositiveSegmentMedia
           : imageLabeled
-            ? (prefix) => hasTransportStreamSyncAnywhere(prefix) || hasFragmentedMp4Prefix(prefix)
+            ? (prefix) =>
+                hasTransportStreamSync(prefix) ||
+                hasFragmentedMp4Prefix(prefix) ||
+                (prefix.byteLength >= 377 && hasImageContainerMagic(prefix))
             : undefined,
     );
     // Some media CDNs mislabel TS/fMP4 as HTML. Only positive media evidence may
@@ -503,12 +506,14 @@ async function probeHlsMediaSegment(
         definitive: true,
       };
     }
-    // An image container with no media evidence is a definitive decoy. The
-    // media checks run first because the inverse disguise is real: working
-    // lanes serve TS bytes mislabeled image/jpeg, and those must still pass.
+    // An image container at byte 0 is a definitive refusal — even if TS bytes
+    // follow later (e.g. an APNG carrying TS in a custom `tsDa` chunk or a
+    // prepended PNG/WebP header), ffmpeg probes byte 0 as an image demuxer and
+    // exits after 1 frame or fails to decode. Genuine TS/fMP4 segments merely
+    // mislabelled `image/jpeg` start with TS/fMP4 at offset 0 and still pass.
     if (
       hasImageContainerMagic(firstBytes) &&
-      !hasTransportStreamSyncAnywhere(firstBytes) &&
+      !hasTransportStreamSync(firstBytes) &&
       !hasFragmentedMp4Prefix(firstBytes)
     ) {
       return {

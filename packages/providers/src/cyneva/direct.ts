@@ -147,7 +147,7 @@ export const cynevaProviderModule: CoreProviderModule = {
       supportedMediaKinds: ["movie", "series"],
       unsupportedMessage: "Cyneva requires a film or series",
       requireVerifiedStream: true,
-      maxGateProbes: 4,
+      maxGateProbes: 6,
       resolveGateTimeoutMs: 3500,
       fetchPayload: () => payload(input, context),
     });
