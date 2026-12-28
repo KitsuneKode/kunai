@@ -187,7 +187,6 @@ export async function probeStreamReachability(
     parentSignal: input.signal,
     resolveNamesFor,
     resolveAddresses: input.resolveAddresses,
-    healthyStatus: (status) => (status >= 200 && status < 300) || status === 206,
   });
   if (get.status === "reachable" && isHlsContentType(get.contentType)) {
     return probeHlsManifest(
@@ -478,8 +477,7 @@ async function probeHlsMediaSegment(
     }
     failedHop = outcome.finalUrl;
     const response = outcome.response;
-    const healthyStatus = (status: number) => (status >= 200 && status < 300) || status === 206;
-    if (!healthyStatus(response.status)) {
+    if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
       const definitive = isDefinitiveHttpStatus(response.status);
       return {
