@@ -57,6 +57,7 @@ import { downloadJobShellMode } from "./download-job-mode";
 export { downloadJobExternalIds, downloadTitleAliases } from "./download-identity";
 export { analyzeDownloadFailure } from "./download-failure";
 import { analyzeDownloadFailure, type DownloadFailureAnalysis } from "./download-failure";
+import { downloadFragments } from "./download-fragments";
 import { persistLanguageHintsFromEnqueueInput } from "./download-language-hints";
 import {
   matchPartial,
@@ -324,6 +325,7 @@ type DownloadQueueWorkerContext = {
 };
 
 type ActiveDownloadProcess = {
+  readonly fragments: number;
   readonly process: ManagedProcess;
   readonly cancel?: (reason?: string) => void;
   readonly releaseIo?: () => void;
@@ -1673,19 +1675,8 @@ export class DownloadService {
     // Re-reading durable metadata must not replace this attempt namespace.
     job = { ...job, tempPath: attemptPath };
 
-    // Bound TOTAL in-flight HLS fragments across all parallel downloads. 16/job
-    // buffered ~GBs of fragments in RAM; ×N parallel workers blew memory to
-    // 10s of GB. Keep the aggregate near ~8 fragments by dividing the budget
-    // across the configured parallelism (and ffmpeg buffers add on top, so stay
-    // conservative). Single download → 8; 3 parallel → ~2-3 each.
-    const parallelDownloads = Math.max(
-      1,
-      Math.min(5, Math.trunc(this.deps.config.maxConcurrentDownloads) || 1),
-    );
-    const fragmentConcurrency = Math.max(2, Math.floor(8 / parallelDownloads));
     const args = [
-      "--concurrent-fragments",
-      String(fragmentConcurrency),
+      "--abort-on-unavailable-fragments",
       // Cap HTTP read buffering so a stalled fragment can't balloon memory.
       "--buffer-size",
       "16K",
@@ -1774,6 +1765,12 @@ export class DownloadService {
       lastPersistedPercent = clamped;
     };
 
+    // Allocate after asynchronous preparation so a simultaneous start sees this claim.
+    const fragments = downloadFragments(
+      this.deps.config.maxConcurrentDownloads,
+      this.activeProcesses.values(),
+    );
+    args.unshift("--concurrent-fragments", String(fragments));
     let handle!: ReturnType<typeof runYtDlpProcess>;
     const started = this.deps.repo.withRunningClaim(claim, () => {
       if (this.cancellationRequests.has(job.id)) throw new Error("download aborted");
@@ -1796,6 +1793,7 @@ export class DownloadService {
 
     const cancellation = this.cancellationRequests.get(job.id);
     this.activeProcesses.set(job.id, {
+      fragments,
       process: handle.process,
       cancel: handle.cancel,
       cancelRequested: cancellation !== undefined,
@@ -2041,6 +2039,7 @@ export class DownloadService {
     const trackingKey = ownedJobId ?? `__probe__:${crypto.randomUUID()}`;
     const cancellation = ownedJobId ? this.cancellationRequests.get(ownedJobId) : undefined;
     this.activeProcesses.set(trackingKey, {
+      fragments: 0,
       process: proc,
       releaseIo: () => {
         void stdoutReader.cancel().catch(() => undefined);

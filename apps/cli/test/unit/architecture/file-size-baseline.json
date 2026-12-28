@@ -15,7 +15,7 @@
   "apps/cli/src/services/catalog/CatalogScheduleService.ts": 877,
   "apps/cli/src/services/catalog/TitleDetailService.ts": 970,
   "apps/cli/src/services/diagnostics/diagnostics-insight.ts": 979,
-  "apps/cli/src/services/download/DownloadService.ts": 2943,
+  "apps/cli/src/services/download/DownloadService.ts": 2942,
   "apps/cli/src/services/persistence/ConfigServiceImpl.ts": 1376,
   "apps/cli/src/services/playback/PlaybackResolveService.ts": 1187,
   "apps/cli/src/services/playback/PlaybackSourceInventoryProjection.ts": 1081,

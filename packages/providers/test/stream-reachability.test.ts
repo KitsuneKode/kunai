@@ -1169,19 +1169,22 @@ describe("direct-media probes", () => {
     ['#EXT-X-KEY:URI="key,METHOD=AES-128",METHOD=NONE', "unreachable"],
     ['#EXT-X-KEY:METHOD=AES-128,URI="key"\n#EXT-X-KEY:METHOD=NONE', "unreachable"],
     ["#EXT-X-KEY:".repeat(4000), "unreachable"],
-  ])("checks the actual HLS key method for the first segment (case %#)", async (tag, status) => {
-    const probe = await probeStreamReachability({
-      url: "https://cdn.example/index.m3u8",
-      requireVerifiedMedia: true,
-      fetchImpl: async (url) =>
-        url.endsWith(".m3u8")
-          ? response(200, "#EXTM3U\n" + tag + "\n#EXTINF:4.0,\nseg0.ts\n")
-          : response(206, new Uint8Array(2048).fill(0x81), {
-              "content-type": "application/octet-stream",
-            }),
-    });
-    expect(probe.status).toBe(status);
-  });
+  ] as const)(
+    "checks the actual HLS key method for the first segment (case %#)",
+    async (tag, status) => {
+      const probe = await probeStreamReachability({
+        url: "https://cdn.example/index.m3u8",
+        requireVerifiedMedia: true,
+        fetchImpl: async (url) =>
+          url.endsWith(".m3u8")
+            ? response(200, "#EXTM3U\n" + tag + "\n#EXTINF:4.0,\nseg0.ts\n")
+            : response(206, new Uint8Array(2048).fill(0x81), {
+                "content-type": "application/octet-stream",
+              }),
+      });
+      expect(probe.status).toBe(status);
+    },
+  );
 
   test("refuses an unencrypted HLS playlist whose segment has no media sync bytes", async () => {
     const probe = await probeStreamReachability({
