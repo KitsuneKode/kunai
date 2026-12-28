@@ -1,5 +1,4 @@
 import { episodeInfoFromAnimePickerOption } from "@/app/bootstrap/episode-info-from-catalog";
-import { titleFromHistorySelection } from "@/app/bootstrap/launch-entry";
 import { searchResultFromTitleInfo, titleInfoFromSearchResult } from "@/app/bootstrap/title-info";
 import { mapAnimeDiscoveryResultToProviderNative } from "@/app/discover/anime-provider-mapping";
 import { describeTrending, loadDiscoverySection } from "@/app/discover/discovery-lists";
@@ -13,22 +12,37 @@ import {
 import { enrichSelectedTitleIdentity } from "@/app/search/enrich-selected-title";
 import { resolveShellModeForSearchResult } from "@/app/search/search-selection-routing";
 import type { Container } from "@/container";
-import { resolveCatalogPosterUrl } from "@/domain/catalog/resolve-catalog-poster-url";
 import { resolveProvenNumericTmdbId } from "@/domain/catalog/tmdb-identity";
-import { classifyPersistedKind } from "@/domain/media/content-kind";
-import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { SearchIntent } from "@/domain/search/SearchIntent";
 import type { EpisodeInfo, EpisodePickerOption, SearchResult, TitleInfo } from "@/domain/types";
 import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 import { fetchTitlePage } from "@/services/catalog/title-page";
-import { historyProviderLane, isFinished } from "@/services/continuation/history-progress";
+import { isFinished } from "@/services/continuation/history-progress";
 import { searchTitles } from "@/services/search/SearchRoutingService";
 import { fetchEpisodes, fetchSeasons } from "@/tmdb";
-import { resolveCanonicalCatalogTitleId } from "@kunai/core";
-import type { HistoryProgress, HistoryTitleLookup, ListItem, QueueEntry } from "@kunai/storage";
-import type { ProviderExternalIds } from "@kunai/types";
+import type { HistoryProgress, ListItem } from "@kunai/storage";
 
 import { phoneAround, phoneMarks, type PhoneEpisodeList } from "./phone-around";
+import {
+  ALLOWED_TRAILER_URL,
+  cardOf,
+  catalogId,
+  continueCards,
+  fraction,
+  fromHistory,
+  fromList,
+  historyLookup,
+  isListed,
+  modeOf,
+  newTitleNote,
+  poster,
+  queueItems,
+  ROW_LIMIT,
+  tonightFirst,
+  WATCHED_LIMIT,
+  watchedCards,
+  type KnownTitle,
+} from "./phone-cards";
 import {
   buildPhoneChips,
   laneLabel,
@@ -50,19 +64,12 @@ import type {
   PhoneTitle,
 } from "./phone-types";
 
+export { ALLOWED_TRAILER_URL, historyLookup, isListed, modeOf, type KnownTitle };
+
 /** A page asks for one title at a time, so this only has to outlast a long evening of browsing. */
 const MAX_TITLES = 2_000;
-const ROW_LIMIT = 20;
-const WATCHED_LIMIT = 60;
-/** Must match the allowlist in `apps/iphone/src/host/Kunai.js`. */
-export const ALLOWED_TRAILER_URL =
-  /^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/|youtu\.be\/|(?:www\.)?dailymotion\.com\/|dai\.ly\/|(?:www\.)?vimeo\.com\/)/;
 const CAST_LIMIT = 12;
 const STALE_MS = 24 * 60 * 60_000;
-/** A film is in cinemas for about this long before it can be watched at home. */
-const CINEMA_MS = 45 * 24 * 60 * 60_000;
-
-export type KnownTitle = { readonly title: TitleInfo; readonly lane: PhoneLane };
 
 /** Catalog calls, so tests can answer them without the network. */
 export type PhoneCatalog = {
@@ -80,67 +87,6 @@ const liveCatalog: PhoneCatalog = {
   seasons: fetchSeasons,
   episodes: fetchEpisodes,
 };
-
-export const modeOf = (lane: PhoneLane) => (lane === "anime" ? "anime" : "series");
-
-function poster(candidate: string | null | undefined, size = "w342"): string | undefined {
-  const tmdb = candidate?.replace(/^(https:\/\/image\.tmdb\.org\/t\/p\/)w\d+/, `$1${size}`);
-  return resolveCatalogPosterUrl(tmdb, { tmdbSize: size }) ?? undefined;
-}
-
-const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-
-/** Said about a title that is still to come, or a film that has just come out. */
-function newTitleNote(title: TitleInfo, now: number, date = title.release?.airDate) {
-  const out = date ? Date.parse(date) : Number.NaN;
-  if (out > now) return `Comes out on ${day.format(out)}, so sources do not have it yet.`;
-  // A series is watched at home from its first day.
-  return title.type === "movie" && out >= now - CINEMA_MS
-    ? `Came out on ${day.format(out)}. Sources often do not have a film this new.`
-    : undefined;
-}
-
-/** What can be watched tonight goes first. */
-const tonightFirst = (cards: readonly PhoneCard[]) =>
-  cards.toSorted((one, two) => Number(one.tooNew ?? false) - Number(two.tooNew ?? false));
-
-/** The catalog wants a bare number; older history rows keep it behind "tmdb:". */
-const catalogId = (title: TitleInfo) => resolveProvenNumericTmdbId(title, "series") ?? title.id;
-
-/** How the history knows a title: under the kind it was saved as, or by an id both catalogs share. */
-export function historyLookup({ title, lane }: KnownTitle): HistoryTitleLookup {
-  return {
-    id: title.id,
-    kind: classifyPersistedKind(title, modeOf(lane)),
-    title: title.name,
-    externalIds: title.externalIds,
-  };
-}
-
-/** One title can be on the list as `123` from a search and as `tmdb:123` from the history. */
-export function isListed(
-  item: { titleId: string; mediaKind: string; externalIds?: ProviderExternalIds },
-  known: KnownTitle,
-): boolean {
-  const { id, kind, externalIds } = historyLookup(known);
-  if (item.mediaKind !== kind) return false;
-  const [one, other] = [
-    { id: item.titleId, kind, externalIds: item.externalIds },
-    { id, kind, externalIds },
-  ].map((title) => resolveCanonicalCatalogTitleId(title).replace(/^tmdb:/, ""));
-  return one === other;
-}
-
-function timeLeft(row: HistoryProgress): string | undefined {
-  if (!row.durationSeconds || isFinished(row)) return undefined;
-  const minutes = Math.ceil((row.durationSeconds - row.positionSeconds) / 60);
-  return minutes > 0 ? `${minutes} min left` : undefined;
-}
-
-function fraction(row: HistoryProgress | undefined): number | undefined {
-  if (!row?.durationSeconds || row.positionSeconds <= 0) return undefined;
-  return Math.min(1, row.positionSeconds / row.durationSeconds);
-}
 
 /**
  * Everything the phone page shows about titles.
@@ -198,21 +144,18 @@ export class PhoneLibrary {
   localHome(): PhoneHome {
     const rows = [
       { label: "Continue watching", cards: this.continueCards() },
-      { label: "Up Next", cards: this.queueCards() },
+      { label: "Up Next", cards: this.queueItems().map(({ card }) => card) },
       { label: "My list", cards: this.localSaved(ROW_LIMIT) },
     ];
     return { rows: rows.filter((row) => row.cards.length > 0) };
   }
 
   localSaved(limit = MAX_TITLES - WATCHED_LIMIT): readonly PhoneCard[] {
-    return this.container.listService
-      .getWatchlist()
-      .toReversed()
-      .slice(0, limit)
-      .flatMap((entry) => {
-        const found = this.fromList(entry);
-        return found ? [this.cardOf(found.key, found.known)] : [];
-      });
+    return this.localListCards(this.container.listService.getWatchlist(), limit);
+  }
+
+  localFavorites(limit = MAX_TITLES - WATCHED_LIMIT): readonly PhoneCard[] {
+    return this.localListCards(this.container.listService.getFavorites(), limit);
   }
 
   async home(signal: AbortSignal): Promise<PhoneHome> {
@@ -225,7 +168,7 @@ export class PhoneLibrary {
     ]);
     const rows = [
       { label: "Continue watching", cards: this.continueCards() },
-      { label: "Up Next", cards: this.queueCards() },
+      { label: "Up Next", cards: this.queueItems().map(({ card }) => card) },
       { label: "My list", cards: saved },
       ...popular.filter((row) => row !== null),
       because,
@@ -263,7 +206,7 @@ export class PhoneLibrary {
     const nothing: PhoneRow = { label: "", cards: [] };
     const last = this.container.historyRepository
       .listLatestByTitle(ROW_LIMIT)
-      .map((row) => this.fromHistory(row))
+      .map((row) => fromHistory(row, this.keepKnown))
       .find((found) => found?.known.lane === "screen");
     if (!last) return nothing;
     const cards = await this.similarTo(last.known, last.known.title, signal).catch(() => []);
@@ -376,7 +319,7 @@ export class PhoneLibrary {
     const minutes = detail?.runtimeMinutes;
     const score = detail?.score;
     return {
-      card: this.cardOf(key, known),
+      card: cardOf(key, known, this.now()),
       overview: detail?.synopsis ?? title.overview,
       backdrop: poster(detail?.artwork?.backdrop ?? title.artwork?.backdropUrl, "w780"),
       facts: [
@@ -605,61 +548,11 @@ export class PhoneLibrary {
   }
 
   continueCards(): readonly PhoneCard[] {
-    return this.container.continueWatchingService.recentRow(ROW_LIMIT).flatMap((decision) => {
-      const { anchor } = decision;
-      if (!anchor || (decision.state !== "resume" && decision.state !== "next-up")) return [];
-      const found = this.fromHistory(anchor);
-      if (!found) return [];
-      const { key, known } = found;
-      const episode =
-        known.title.type === "series"
-          ? { season: decision.season ?? 1, episode: decision.episode ?? 1 }
-          : undefined;
-      const resuming = decision.state === "resume";
-      const parts = [
-        episode ? seasonEpisodeCode(episode.season, episode.episode) : undefined,
-        resuming ? timeLeft(anchor) : "Next episode",
-      ].filter((part) => part !== undefined);
-      return [
-        {
-          ...this.cardOf(key, known),
-          detail: parts.join(", ") || undefined,
-          progress: resuming ? fraction(anchor) : undefined,
-          episode,
-        },
-      ];
-    });
+    return continueCards(this.container.continueWatchingService, this.keepKnown, this.now());
   }
 
-  private fromHistory(row: HistoryProgress) {
-    const provider = historyProviderLane(row);
-    if (provider === "youtube") return null;
-    return this.keep({
-      title: titleFromHistorySelection({ titleId: row.titleId, entry: row }),
-      lane: provider === "anime" ? "anime" : "screen",
-    });
-  }
-
-  /** Every title that was started, the last one first. */
   watchedCards(): readonly PhoneCard[] {
-    return this.container.historyRepository.listLatestByTitle(WATCHED_LIMIT).flatMap((row) => {
-      const found = this.fromHistory(row);
-      if (!found) return [];
-      const number = row.episode ?? row.absoluteEpisode;
-      const parts = [
-        found.known.title.type === "series" && number
-          ? seasonEpisodeCode(row.season ?? 1, number)
-          : undefined,
-        isFinished(row) ? "Watched" : timeLeft(row),
-      ].filter((part) => part !== undefined);
-      return [
-        {
-          ...this.cardOf(found.key, found.known),
-          detail: parts.join(", ") || undefined,
-          progress: isFinished(row) ? undefined : fraction(row),
-        },
-      ];
-    });
+    return watchedCards(this.container.historyRepository, this.keepKnown, this.now());
   }
 
   /** My list, the newest first. It keeps no posters, so a missing one is looked up. */
@@ -678,41 +571,17 @@ export class PhoneLibrary {
     return this.resolveListCards(this.container.listService.getFavorites(), signal, limit);
   }
 
-  localFavorites(limit = MAX_TITLES - WATCHED_LIMIT): readonly PhoneCard[] {
-    return this.container.listService
-      .getFavorites()
+  queueItems(): readonly PhoneQueueItem[] {
+    return queueItems(this.container, this.keepKnown, this.now());
+  }
+
+  private localListCards(rawItems: readonly ListItem[], limit: number): readonly PhoneCard[] {
+    return rawItems
       .toReversed()
       .slice(0, limit)
       .flatMap((item) => {
-        const found = this.fromList(item);
-        return found ? [this.cardOf(found.key, found.known)] : [];
-      });
-  }
-
-  /** Up Next items with their queue row ids for reordering and removal. */
-  queueItems(): readonly PhoneQueueItem[] {
-    return this.container.queueService
-      .getUnplayed()
-      .slice(0, ROW_LIMIT)
-      .flatMap((entry) => {
-        const found = this.fromList(entry);
-        if (!found) return [];
-        const { key, known } = found;
-        const number = entry.episode ?? entry.absoluteEpisode;
-        const episode =
-          known.title.type === "series" && number
-            ? { season: entry.season ?? 1, episode: number }
-            : undefined;
-        return [
-          {
-            id: entry.id,
-            card: {
-              ...this.cardOf(key, known),
-              detail: episode && seasonEpisodeCode(episode.season, episode.episode),
-              episode,
-            },
-          },
-        ];
+        const found = fromList(this.container.historyRepository, item, this.keepKnown);
+        return found ? [cardOf(found.key, found.known, this.now())] : [];
       });
   }
 
@@ -724,10 +593,10 @@ export class PhoneLibrary {
     const items = rawItems.toReversed().slice(0, limit);
     const cards = await Promise.all(
       items.map(async (item) => {
-        const found = this.fromList(item);
+        const found = fromList(this.container.historyRepository, item, this.keepKnown);
         if (!found) return null;
         const { key, known } = found;
-        if (known.title.posterUrl) return this.cardOf(key, known);
+        if (known.title.posterUrl) return cardOf(key, known, this.now());
         const { title, lane } = known;
         const detail = await this.catalog
           .page(title.id, title.type, signal, {
@@ -735,7 +604,7 @@ export class PhoneLibrary {
             isAnime: lane === "anime",
           })
           .catch(() => null);
-        const withPoster = this.keep({
+        const withPoster = this.keepKnown({
           lane,
           title: {
             ...title,
@@ -743,74 +612,23 @@ export class PhoneLibrary {
             posterUrl: detail?.artwork?.poster,
           },
         });
-        return withPoster && this.cardOf(key, withPoster.known);
+        return withPoster && cardOf(key, withPoster.known, this.now());
       }),
     );
     return cards.filter((card) => card !== null);
   }
 
-  private fromList(entry: ListItem | QueueEntry) {
-    if (entry.mediaKind === "video" || entry.externalIds?.youtubeId) return null;
-    const anime = entry.mediaKind === "anime";
-    return this.keep({
-      lane: anime ? "anime" : "screen",
-      title: {
-        id: entry.titleId,
-        type: entry.contentType ?? (entry.mediaKind === "movie" ? "movie" : "series"),
-        name: entry.title,
-        externalIds: entry.externalIds,
-        isAnime: anime || undefined,
-        posterUrl: this.container.historyRepository.getLatestForTitle(entry.titleId)?.posterUrl,
-      },
-    });
-  }
-
-  private keep(title: KnownTitle) {
+  private readonly keepKnown = (title: KnownTitle) => {
     const key = this.remember(title);
     const known = this.titles.get(key);
     return known ? { key, known } : null;
-  }
-
-  private queueCards(): readonly PhoneCard[] {
-    return this.container.queueService
-      .getUnplayed()
-      .slice(0, ROW_LIMIT)
-      .flatMap((entry) => {
-        const found = this.fromList(entry);
-        if (!found) return [];
-        const { key, known } = found;
-        const number = entry.episode ?? entry.absoluteEpisode;
-        const episode =
-          known.title.type === "series" && number
-            ? { season: entry.season ?? 1, episode: number }
-            : undefined;
-        return [
-          {
-            ...this.cardOf(key, known),
-            detail: episode && seasonEpisodeCode(episode.season, episode.episode),
-            episode,
-          },
-        ];
-      });
-  }
+  };
 
   private card(result: SearchResult, asked: PhoneLane): PhoneCard {
     const lane =
       resolveShellModeForSearchResult(result, modeOf(asked)) === "anime" ? "anime" : "screen";
     const known = { title: titleInfoFromSearchResult(result), lane } satisfies KnownTitle;
-    return this.cardOf(this.remember(known), known);
-  }
-
-  private cardOf(key: string, { title, lane }: KnownTitle): PhoneCard {
-    const kind = classifyPersistedKind(title, modeOf(lane));
-    return {
-      key,
-      title: title.name,
-      kind: kind === "anime" ? "anime" : title.type === "movie" ? "film" : "series",
-      year: title.year || undefined,
-      poster: poster(title.posterUrl),
-      tooNew: newTitleNote(title, this.now()) ? true : undefined,
-    };
+    return cardOf(this.remember(known), known, this.now());
   }
 
   private remember(known: KnownTitle): string {
