@@ -35,6 +35,10 @@ declare module "*/web/cards.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/calendar.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/episodes.js" {
   const source: string;
   export default source;

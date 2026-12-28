@@ -140,6 +140,79 @@ input::placeholder {
 input::-webkit-search-cancel-button {
   filter: grayscale(1);
 }
+.chip[aria-selected="true"] {
+  background: var(--sakura);
+  color: var(--ground);
+  border-color: var(--sakura);
+}
+.calendar-tabs {
+  display: flex;
+  gap: var(--s2);
+  overflow-x: auto;
+  padding: 0 var(--edge) var(--s2);
+  scrollbar-width: none;
+}
+.calendar-tabs::-webkit-scrollbar {
+  display: none;
+}
+.calendar-summary,
+.calendar-empty {
+  padding: var(--s2) var(--edge);
+}
+.calendar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--edge);
+  display: grid;
+  gap: var(--s2);
+}
+.calendar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 4.5rem;
+  padding: var(--s2);
+  border-radius: var(--control);
+  background: var(--surface);
+  transition: transform var(--quick) var(--out);
+}
+.calendar-row:active {
+  transform: scale(0.99);
+}
+.calendar-row.watched {
+  opacity: 0.72;
+}
+.calendar-poster {
+  flex: none;
+  width: 2.75rem;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--s1);
+  overflow: hidden;
+  background: var(--raised);
+  display: grid;
+  place-items: center;
+}
+.calendar-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.calendar-copy {
+  min-width: 0;
+  display: grid;
+  gap: var(--s1);
+}
+.calendar-copy strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.calendar-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* Where a thumb reaches, on every page but the player. */
 #tabs {
   position: fixed;

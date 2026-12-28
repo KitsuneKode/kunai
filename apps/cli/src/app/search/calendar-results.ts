@@ -48,7 +48,7 @@ export type CalendarResultBundle = {
   readonly savedAtMs?: number;
 };
 
-type CalendarContainer = Pick<Container, "stateManager" | "timelineService" | "listService"> & {
+type CalendarContainer = Pick<Container, "timelineService" | "listService"> & {
   readonly continueWatchingService?: Pick<ContinueWatchingService, "titleDecision">;
   readonly historyRepository?: Pick<HistoryRepository, "listLatestByTitle">;
   readonly followedTitleRepository?: Pick<FollowedTitleRepository, "listByPreference">;

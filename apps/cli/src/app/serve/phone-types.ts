@@ -355,6 +355,32 @@ export type PhoneSources = {
   readonly lanes: readonly PhoneSourcesLane[];
 };
 
+export type PhoneCalendarTab = "all" | "yours" | "anime" | "series" | "films";
+
+export type PhoneCalendarItem = {
+  readonly id: string;
+  readonly card: PhoneCard;
+  readonly part?: string;
+  readonly when: string;
+  readonly tie?: "following" | "saved" | "watching";
+  readonly out: boolean;
+  readonly watched: boolean;
+};
+
+export type PhoneCalendarGroup = {
+  readonly label: string;
+  readonly items: readonly PhoneCalendarItem[];
+};
+
+export type PhoneCalendar = {
+  readonly tab: PhoneCalendarTab;
+  readonly summary?: string;
+  readonly groups: readonly PhoneCalendarGroup[];
+  readonly missing?: readonly ("anime" | "series" | "movie")[];
+  readonly savedAt?: string;
+  readonly stale?: true;
+};
+
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };
 
 /** What the Android app shows on the lock screen. `Playing.java` reads it. Times are in seconds. */

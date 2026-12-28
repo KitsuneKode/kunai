@@ -124,6 +124,11 @@ export class PhoneLibrary {
     return this.titles.get(key);
   }
 
+  /** Registers a catalog result (for example from the release calendar) so its title page opens. */
+  register(result: SearchResult, asked: PhoneLane): PhoneCard {
+    return this.card(result, asked);
+  }
+
   currentYear(): number {
     return new Date(this.now()).getUTCFullYear();
   }

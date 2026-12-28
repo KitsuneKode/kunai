@@ -2,7 +2,7 @@
  * Where the page is. The address keeps it, so Back and a reload both work.
  *
  * @import { PhoneLane } from "../phone-types"
- * @typedef {"home" | "search" | "list" | "settings"} Tab
+ * @typedef {"home" | "search" | "calendar" | "list" | "settings"} Tab
  * @typedef {{ view: Tab | "title", key?: string, query?: string, filter?: string, lane?: PhoneLane }} Place
  */
 
@@ -60,7 +60,7 @@ export function here(search = location.search) {
   const legacyGenre = query.get("genre");
   const filter = (query.get("f") ?? (legacyGenre ? `genre:${legacyGenre}` : "")).trim();
   const page = query.get("page");
-  if (page === "list" || page === "settings") return { view: page };
+  if (page === "calendar" || page === "list" || page === "settings") return { view: page };
   const words = (query.get("q") ?? "").trim();
   if (words || filter || page === "search") {
     return {

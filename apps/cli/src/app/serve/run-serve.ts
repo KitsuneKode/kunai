@@ -10,6 +10,7 @@ import {
 import { BACKGROUND_REFRESH_INTERVAL_MS } from "@/services/providers/provider-hotfix-manifest";
 
 import { homeAddresses, type HomeAddress } from "./home-network";
+import { createPhoneCalendar } from "./phone-calendar";
 import { createPhoneGate } from "./phone-gate";
 import { PhoneLibrary } from "./phone-library";
 import { PhonePlayback } from "./phone-playback";
@@ -147,6 +148,10 @@ export async function serve(
     library,
     playback,
     shelf,
+    calendar: createPhoneCalendar({
+      container,
+      register: (result, lane) => library.register(result, lane),
+    }),
     settings: {
       read: () => readSettings(container.config),
       change: (body) => changeSettings(container.config, body),

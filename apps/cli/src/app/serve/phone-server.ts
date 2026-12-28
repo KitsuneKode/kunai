@@ -17,6 +17,8 @@ import type { PhonePlayback } from "./phone-playback";
 // oxlint-disable-next-line import/default -- imported as text
 import pageScript from "./web/app.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pageCalendar from "./web/calendar.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageCards from "./web/cards.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageControls from "./web/controls.js" with { type: "text" };
@@ -98,6 +100,7 @@ const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/controls.js", pageControls],
   ["/parts.js", pageParts],
   ["/cards.js", pageCards],
+  ["/calendar.js", pageCalendar],
   ["/elsewhere.js", pageElsewhere],
   ["/episodes.js", pageEpisodes],
   ["/filters.js", pageFilters],

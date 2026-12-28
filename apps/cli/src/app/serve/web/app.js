@@ -7,6 +7,7 @@
  * @import { Tab } from "./places.js"
  */
 
+import { showCalendar } from "./calendar.js";
 import { leadCard, row } from "./cards.js";
 import { covered, sheet, reconcile, resetLayers } from "./layers.js";
 import { sources } from "./media.js";
@@ -37,6 +38,7 @@ const tabs = need("tabs", HTMLElement);
 const TABS = [
   { tab: "home", label: "Home" },
   { tab: "search", label: "Search" },
+  { tab: "calendar", label: "Calendar" },
   { tab: "list", label: "My list" },
   { tab: "settings", label: "Settings" },
 ];
@@ -81,6 +83,7 @@ async function show(place = here()) {
     else link.removeAttribute("aria-current");
   }
   if (place.view === "search") await showSearch(view, place, signal);
+  else if (place.view === "calendar") await showCalendar(view, signal);
   else if (place.view === "list") await showShelf(view, signal);
   else if (place.view === "settings") await showSettings(view, signal);
   else await showHome(signal);

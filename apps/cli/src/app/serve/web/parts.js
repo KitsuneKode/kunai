@@ -94,6 +94,7 @@ const ICONS = {
   after: "M6 6l9 6-9 6zM18 6v12",
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
   search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   list: "M7 4h10v16l-5-4-5 4z",
   settings: "M4 8h9M17 8h3M4 16h3M11 16h9M15 5.5v5M9 13.5v5",
   filter: "M4 6h16M7 12h10M10 18h4",

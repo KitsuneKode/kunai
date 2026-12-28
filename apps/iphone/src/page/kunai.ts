@@ -1,4 +1,5 @@
 import { bodyOf, createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
+import { createPhoneCalendar } from "@/app/serve/phone-calendar";
 import { PhoneLibrary } from "@/app/serve/phone-library";
 import { PhonePlayback } from "@/app/serve/phone-playback";
 import { changeSettings, readSettings } from "@/app/serve/phone-settings";
@@ -7,7 +8,9 @@ import { bootstrapCoreInfra, bootstrapPersistence } from "@/container/bootstrap-
 import { bootstrapProviders } from "@/container/bootstrap-providers";
 import { fetchArmIdGraph } from "@/services/catalog/arm-client";
 import { CatalogIdentityService } from "@/services/catalog/CatalogIdentityService";
+import { createCatalogScheduleService } from "@/services/catalog/CatalogScheduleService";
 import { createEpisodeMarksService } from "@/services/catalog/create-episode-marks-service";
+import { TimelineService } from "@/services/catalog/TimelineService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
 import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
@@ -74,6 +77,7 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       arm: { fetchIds: fetchArmIdGraph },
       cache: persistence.catalogCrosswalk,
     }),
+    timelineService: new TimelineService(createCatalogScheduleService(persistence.scheduleCache)),
   };
   const mirror = () => {
     void reconcileSyncMutations(container, {
@@ -102,6 +106,10 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     library,
     playback,
     shelf: new PhoneShelf(container, library, mirror, mirror),
+    calendar: createPhoneCalendar({
+      container,
+      register: (result, lane) => library.register(result, lane),
+    }),
     settings: {
       read: () => readSettings(persistence.config),
       change: (body) => changeSettings(persistence.config, body),

@@ -8,6 +8,7 @@ import {
   type LooseJsonValue,
 } from "@kunai/types";
 
+import { parseCalendarTab, type createPhoneCalendar } from "./phone-calendar";
 import {
   buildPhoneCategories,
   buildPhoneFilters,
@@ -23,6 +24,7 @@ import type { PhoneShelf } from "./phone-shelf";
 import type {
   PhoneAround,
   PhoneAsked,
+  PhoneCalendar,
   PhoneCard,
   PhoneCategories,
   PhoneElsewhere,
@@ -57,6 +59,7 @@ type Answer =
   | PhoneSearch
   | PhoneFilters
   | PhoneCategories
+  | PhoneCalendar
   | PhoneTitle
   | PhonePlay
   | PhoneElsewhere
@@ -167,6 +170,7 @@ export type PhoneAnswersDeps = {
     readonly change: (body: JsonObject) => Promise<PhoneSettings | null>;
   };
   readonly savedFilters?: PhoneSavedFiltersStore;
+  readonly calendar?: ReturnType<typeof createPhoneCalendar>;
 };
 
 /**
@@ -217,6 +221,11 @@ export function createPhoneAnswers(
         const lane = parsePhoneLane(url.searchParams.get("lane"));
         if (!lane) return refuse(BAD_REQUEST, 400);
         return json(buildPhoneCategories({ lane, year: yearNow(), saved: savedStore.list() }));
+      }
+      case "/api/calendar": {
+        if (!deps.calendar) return refuse("Not found.", 404);
+        const tab = parseCalendarTab(url.searchParams.get("tab"));
+        return json(await deps.calendar(tab, signal));
       }
       case "/api/saved-filters": {
         const rawLane = url.searchParams.get("lane");
