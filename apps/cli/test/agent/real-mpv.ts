@@ -15,8 +15,7 @@ import { join } from "node:path";
  *   2. the app's own watch-progress/history write (Kunai says it noticed).
  *
  * Opt-in like every heavy tier: `KUNAI_REAL_MPV=1` AND `mpv`/`ffmpeg`/`tmux`
- * on PATH, else `realMpvStatus()` reports a skip reason — call sites skip
- * loudly, never silently pass. Headless flags ride on the wrapper so the
+ * on PATH. Missing tools fail an explicitly requested run. Headless flags ride on the wrapper so the
  * app's own argv stays untouched.
  */
 import type { Socket } from "bun";
@@ -27,10 +26,16 @@ import {
 } from "../integration/helpers/isolated-container";
 import { startTmuxSession, type TmuxSession, type TmuxSessionOptions } from "./tmux-session";
 
-const MEDIA_SECONDS = 8;
+// The app rejects provider notices of 30 seconds or less. Play a longer
+// synthetic movie at 5x so it still takes about eight seconds to finish.
+const MEDIA_SECONDS = 40;
 
-export function realMpvStatus(): { ok: true } | { ok: false; reason: string } {
-  if (process.env.KUNAI_REAL_MPV !== "1") {
+export function realMpvRequested(): boolean {
+  return process.env.KUNAI_REAL_MPV === "1";
+}
+
+function realMpvStatus(): { ok: true } | { ok: false; reason: string } {
+  if (!realMpvRequested()) {
     return { ok: false, reason: "KUNAI_REAL_MPV=1 not set" };
   }
   if (!Bun.which("mpv")) return { ok: false, reason: "mpv not on PATH" };
@@ -128,7 +133,7 @@ export async function startRealMpvSession(
     }
     writeFileSync(
       join(binDir, "mpv"),
-      `#!/bin/sh\nexec ${JSON.stringify(realMpv)} --vo=null --ao=null "$@"\n`,
+      `#!/bin/sh\nexec ${JSON.stringify(realMpv)} --vo=null --ao=null --speed=5 "$@"\n`,
       { mode: 0o755 },
     );
 

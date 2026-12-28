@@ -57,6 +57,7 @@
       // User-path verification loop (test/agent): drives real sessions,
       // tmux, and optionally real mpv — never cacheable.
       "dependsOn": ["transit"],
+      "env": ["KUNAI_REAL_MPV"],
       "cache": false,
       "outputs": []
     },
