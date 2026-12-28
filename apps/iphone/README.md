@@ -73,9 +73,10 @@ bun run --cwd apps/iphone page   # dist/page.html, Kunai.js, version.txt
 bun run --cwd apps/iphone test
 ```
 
-The offline interaction simulator runs with `node apps/iphone/test/simulator/interface.cjs`
-after building the page. It needs ffmpeg with libx264 and a locally installed playwright-core
-with Chromium. Set `BROWSER` to a Chromium executable if using a separate installation.
+Run `BROWSER=/path/to/chrome bun run --cwd apps/iphone test:interface` to build the page
+and test the interface offline. The workspace pins playwright-core. Use an installed Chrome
+or Chromium and ffmpeg with libx264. The required CI test runs this on changes to the phone
+or its shared dependencies.
 It simulates the disk and catalog, blocks outside requests and decodes a synthetic clip.
 The separate Mac simulator script uses live sites.
 
