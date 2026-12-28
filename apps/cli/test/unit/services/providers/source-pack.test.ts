@@ -88,10 +88,21 @@ const manifestOf = (id: string) => ({
   runtimePorts: [],
 });
 
-/** A pack with one source that answers with `says`. */
+// Keep the program fixed. Bun emits the fixture as a literal from a JSON
+// compiler definition, so names and error messages never become source text.
 function script(says: string, id = "vidlink"): string {
-  return `kunaiHost.provide(async () => [{ providerId: ${JSON.stringify(id)}, manifest: ${JSON.stringify(manifestOf(id))},
-    resolve: async () => { throw new Error(${JSON.stringify(says)}); } }]);`;
+  const compiler = new Bun.Transpiler({
+    loader: "js",
+    define: { FIXTURE: JSON.stringify({ id, manifest: manifestOf(id), says }) },
+  });
+  return compiler.transformSync(`
+    const fixture = FIXTURE;
+    kunaiHost.provide(async () => [{
+      providerId: fixture.id,
+      manifest: fixture.manifest,
+      resolve: async () => { throw new Error(fixture.says); }
+    }]);
+  `);
 }
 
 function publish(

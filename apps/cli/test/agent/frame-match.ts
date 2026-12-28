@@ -21,7 +21,7 @@ export function advertisedKeys(frame: string): readonly string[] {
     const key = match[1];
     if (key !== undefined) keys.add(key);
   }
-  const footer = frame.trimEnd().split("\n").at(-1)?.trim() ?? "";
+  const footer = keyRow(frame).trim();
   const hints = footer.split(/ {3,}/).map((hint) => /^(\S+) [a-z]/i.exec(hint)?.[1]);
   if (hints.length > 1 && hints.every((key) => key !== undefined)) {
     for (const key of hints) if (key !== undefined && !key.startsWith("[")) keys.add(key);
@@ -41,14 +41,18 @@ export function onPlaying(frame: string): boolean {
 
 /** The key row at the foot of a stage screen. */
 export function keyRow(frame: string): string {
-  return frame.trimEnd().split("\n").at(-1) ?? "";
+  const lines = frame.trimEnd().split("\n");
+  const last = lines.at(-1) ?? "";
+  if (!last.trimStart().startsWith("╰")) return last;
+  const inner = lines.at(-2)?.trim() ?? "";
+  return inner.startsWith("│") && inner.endsWith("│") ? inner.slice(1, -1).trim() : last;
 }
 
 /** One of the lists of your things: its name on top, its keys at the foot. */
 function listScreen(frame: string): string | null {
   if (!/ {2}Esc /.test(keyRow(frame))) return null;
   const named =
-    /(?:^|\n) *(Calendar|History|Up Next|Playlists|Saved|Downloads|Notifications)(?: {2,}[^\n]*)?\n/;
+    /(?:^|\n) *(?:│ )?(Calendar|History|Queue|Up Next|Playlists|Saved|Downloads|Notifications)(?: {2,}[^\n]*)?\n/;
   return named.exec(frame)?.[1] ?? null;
 }
 
