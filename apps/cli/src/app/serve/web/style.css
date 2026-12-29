@@ -1580,7 +1580,8 @@ input[type="url"] {
   justify-content: flex-start;
 }
 .sheet:focus,
-#player:focus {
+#player:focus,
+#video:focus {
   outline: none;
 }
 @media (min-width: 60rem) {

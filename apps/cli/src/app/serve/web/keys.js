@@ -78,9 +78,13 @@ export function playerShortcut(key) {
     case "ArrowRight":
     case "MediaFastForward":
       return "forward10";
-    case "ArrowUp":
+    case "=":
+    case "+":
+    case "AudioVolumeUp":
       return "volUp";
-    case "ArrowDown":
+    case "-":
+    case "_":
+    case "AudioVolumeDown":
       return "volDown";
     case "MediaTrackPrevious":
       return "prev";
@@ -170,12 +174,83 @@ function focusablesIn(scope) {
   );
 }
 
-/** @param {KeyboardEvent} event @param {() => void} dismiss */
-function handlePlayerKey(event, dismiss) {
-  const action = playerShortcut(event.key);
-  if (!action) return false;
+/**
+ * Pure decision for whether a key in `#player` should act as a player shortcut
+ * rather than spatial focus navigation. On a TV remote, arrows move between
+ * controls whenever controls are showing or a control is focused; left/right
+ * seek only when the video alone has focus. Volume stays on keyboard keys.
+ *
+ * @param {{
+ *   key: string,
+ *   controlsVisible: boolean,
+ *   videoFocused: boolean,
+ *   controlFocused: boolean,
+ *   videoReady: boolean,
+ *   locked: boolean,
+ * }} state
+ * @returns {ReturnType<typeof playerShortcut>}
+ */
+export function resolvePlayerKeyAction({
+  key,
+  controlsVisible,
+  videoFocused,
+  controlFocused,
+  videoReady,
+  locked,
+}) {
+  if (key === "ArrowUp" || key === "ArrowDown") return null;
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    if (controlsVisible || controlFocused || !videoFocused || !videoReady || locked) return null;
+    return key === "ArrowLeft" ? "back10" : "forward10";
+  }
+  if (key === "Enter") {
+    if (!controlsVisible && !controlFocused && videoFocused && videoReady && !locked) {
+      return "toggle";
+    }
+    return null;
+  }
+  const action = playerShortcut(key);
+  if (!action) return null;
+  if (action === "close") return locked ? null : "close";
+  if (locked) return null;
+  if (key === " " && controlFocused) return null;
+  if (action === "prev" || action === "next") return action;
+  return videoReady ? action : null;
+}
+
+/** @param {KeyboardEvent} event @param {HTMLElement} player @param {() => void} dismiss */
+function handlePlayerKey(event, player, dismiss) {
   const video = document.getElementById("video");
   if (!(video instanceof HTMLVideoElement)) return false;
+  const screen = document.getElementById("screen");
+  const transport = player.querySelector(".transport");
+  const coveredVideo =
+    screen instanceof HTMLElement &&
+    (screen.classList.contains("covered-video") ||
+      screen.classList.contains("failed") ||
+      screen.classList.contains("external"));
+  const controlsVisible =
+    !coveredVideo &&
+    transport instanceof HTMLElement &&
+    !transport.classList.contains("asleep") &&
+    transport.getClientRects().length > 0;
+  const videoReady = !coveredVideo && video.readyState > 0;
+  const active = document.activeElement;
+  const videoFocused = active === video;
+  const controlFocused =
+    active instanceof HTMLElement &&
+    player.contains(active) &&
+    active !== player &&
+    active !== video;
+  const action = resolvePlayerKeyAction({
+    key: event.key,
+    controlsVisible,
+    videoFocused,
+    controlFocused,
+    videoReady,
+    locked: player.classList.contains("locked"),
+  });
+  if (!action) return false;
   event.preventDefault();
   switch (action) {
     case "toggle":
@@ -213,9 +288,9 @@ function handlePlayerKey(event, dismiss) {
       document.dispatchEvent(new Event("kunai:next"));
       return true;
     case "fullscreen": {
-      const screen = document.getElementById("screen") ?? video;
+      const target = screen ?? video;
       if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
-      else void screen.requestFullscreen?.().catch(() => {});
+      else void target.requestFullscreen?.().catch(() => {});
       return true;
     }
     case "close":
@@ -250,7 +325,7 @@ export function installKeys({ covered, dismiss }) {
     const scope = activeScope();
     const playerOnTop = player instanceof HTMLElement && !player.hidden && scope === player;
 
-    if (playerOnTop && handlePlayerKey(event, dismiss)) return;
+    if (playerOnTop && handlePlayerKey(event, player, dismiss)) return;
 
     if (BACK_KEYS.has(event.key)) {
       if (covered()) {
@@ -283,6 +358,13 @@ export function installKeys({ covered, dismiss }) {
       event.preventDefault();
       next.focus();
       next.scrollIntoView({ block: "nearest", inline: "nearest" });
+    } else if (current === document.getElementById("video")) {
+      const fallback = candidates.find((item) => !item.closest(".handle")) ?? candidates[0];
+      if (fallback instanceof HTMLElement) {
+        event.preventDefault();
+        fallback.focus();
+        fallback.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
     }
   });
 }

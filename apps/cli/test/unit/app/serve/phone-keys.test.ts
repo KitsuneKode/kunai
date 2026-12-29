@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { pickNextFocusable, playerShortcut, shouldNavigateKey } from "@/app/serve/web/keys.js";
+import {
+  pickNextFocusable,
+  playerShortcut,
+  resolvePlayerKeyAction,
+  shouldNavigateKey,
+} from "@/app/serve/web/keys.js";
 
 describe("TV remote and keyboard navigation", () => {
   test("moves focus spatially across a grid in all four directions", () => {
@@ -23,19 +28,154 @@ describe("TV remote and keyboard navigation", () => {
     expect(pickNextFocusable(layout[0]!.rect, layout.slice(1), "ArrowLeft")).toBeNull();
   });
 
-  test("maps space, arrows, media keys, and back for the player", () => {
+  test("maps space, media keys, keyboard volume keys, and back for the player", () => {
     expect(playerShortcut(" ")).toBe("toggle");
     expect(playerShortcut("MediaPlayPause")).toBe("toggle");
     expect(playerShortcut("ArrowLeft")).toBe("back10");
     expect(playerShortcut("MediaRewind")).toBe("back10");
     expect(playerShortcut("ArrowRight")).toBe("forward10");
     expect(playerShortcut("MediaFastForward")).toBe("forward10");
-    expect(playerShortcut("ArrowUp")).toBe("volUp");
-    expect(playerShortcut("ArrowDown")).toBe("volDown");
+    // Volume stays on keyboards / hardware volume keys, never hijacking TV D-pad vertical arrows.
+    expect(playerShortcut("ArrowUp")).toBeNull();
+    expect(playerShortcut("ArrowDown")).toBeNull();
+    expect(playerShortcut("+")).toBe("volUp");
+    expect(playerShortcut("=")).toBe("volUp");
+    expect(playerShortcut("AudioVolumeUp")).toBe("volUp");
+    expect(playerShortcut("-")).toBe("volDown");
+    expect(playerShortcut("_")).toBe("volDown");
+    expect(playerShortcut("AudioVolumeDown")).toBe("volDown");
     expect(playerShortcut("MediaTrackNext")).toBe("next");
     expect(playerShortcut("MediaTrackPrevious")).toBe("prev");
     expect(playerShortcut("BrowserBack")).toBe("close");
     expect(playerShortcut("Escape")).toBe("close");
+  });
+
+  test("player arrows navigate controls when controls show or a control is focused, and seek only when video alone has focus", () => {
+    // 1. Controls showing -> all four arrows yield to spatial focus navigation.
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
+      expect(
+        resolvePlayerKeyAction({
+          key,
+          controlsVisible: true,
+          videoFocused: true,
+          controlFocused: false,
+          videoReady: true,
+          locked: false,
+        }),
+      ).toBeNull();
+    }
+
+    // 2. A control button is focused (even if transport is asleep) -> all four arrows navigate.
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
+      expect(
+        resolvePlayerKeyAction({
+          key,
+          controlsVisible: false,
+          videoFocused: false,
+          controlFocused: true,
+          videoReady: true,
+          locked: false,
+        }),
+      ).toBeNull();
+    }
+
+    // 3. Failure screen (video not ready) -> arrows navigate to Try again / Close, keyboard volume ignored.
+    for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "+", "-"]) {
+      expect(
+        resolvePlayerKeyAction({
+          key,
+          controlsVisible: false,
+          videoFocused: false,
+          controlFocused: true,
+          videoReady: false,
+          locked: false,
+        }),
+      ).toBeNull();
+    }
+    expect(
+      resolvePlayerKeyAction({
+        key: "Escape",
+        controlsVisible: false,
+        videoFocused: false,
+        controlFocused: true,
+        videoReady: false,
+        locked: false,
+      }),
+    ).toBe("close");
+
+    // 4. Video alone has focus and controls are asleep -> Left/Right seek, Up/Down navigate to controls, Enter toggles.
+    expect(
+      resolvePlayerKeyAction({
+        key: "ArrowLeft",
+        controlsVisible: false,
+        videoFocused: true,
+        controlFocused: false,
+        videoReady: true,
+        locked: false,
+      }),
+    ).toBe("back10");
+    expect(
+      resolvePlayerKeyAction({
+        key: "ArrowRight",
+        controlsVisible: false,
+        videoFocused: true,
+        controlFocused: false,
+        videoReady: true,
+        locked: false,
+      }),
+    ).toBe("forward10");
+    expect(
+      resolvePlayerKeyAction({
+        key: "ArrowUp",
+        controlsVisible: false,
+        videoFocused: true,
+        controlFocused: false,
+        videoReady: true,
+        locked: false,
+      }),
+    ).toBeNull();
+    expect(
+      resolvePlayerKeyAction({
+        key: "ArrowDown",
+        controlsVisible: false,
+        videoFocused: true,
+        controlFocused: false,
+        videoReady: true,
+        locked: false,
+      }),
+    ).toBeNull();
+    expect(
+      resolvePlayerKeyAction({
+        key: "Enter",
+        controlsVisible: false,
+        videoFocused: true,
+        controlFocused: false,
+        videoReady: true,
+        locked: false,
+      }),
+    ).toBe("toggle");
+
+    // 5. Keyboard volume keys still adjust volume while video is ready.
+    expect(
+      resolvePlayerKeyAction({
+        key: "+",
+        controlsVisible: true,
+        videoFocused: false,
+        controlFocused: true,
+        videoReady: true,
+        locked: false,
+      }),
+    ).toBe("volUp");
+    expect(
+      resolvePlayerKeyAction({
+        key: "-",
+        controlsVisible: false,
+        videoFocused: true,
+        controlFocused: false,
+        videoReady: true,
+        locked: false,
+      }),
+    ).toBe("volDown");
   });
 
   test("arrow keys escape single-line inputs and selects so TV remotes are never trapped", () => {

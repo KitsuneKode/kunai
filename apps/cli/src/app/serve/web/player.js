@@ -7,7 +7,7 @@
 import { controls, neighbours } from "./controls.js";
 import { asksOutside, showElsewhere } from "./elsewhere.js";
 import { around } from "./episodes.js";
-import { present, sheet, dismissAbove } from "./layers.js";
+import { dismissAbove, focusLayer, present, sheet } from "./layers.js";
 import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { playbackChoices } from "./settings.js";
 import { createSleepTimer } from "./sleep.js";
@@ -563,6 +563,7 @@ function fail(words) {
   // One that had not answered yet did not say that it has nothing.
   for (const [name, { state }] of now?.asked ?? []) if (state === "asking") now?.asked.delete(name);
   drawPlaying(words);
+  if (!player.hidden && !player.inert) focusLayer(player);
 }
 
 /** @param {PhonePlay} play */
