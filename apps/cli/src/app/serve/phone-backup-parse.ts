@@ -32,6 +32,7 @@ const FORBIDDEN_SETTING_KEYS = new Set([
   "password",
   "cookies",
   "secret",
+  "stremioAddons",
 ]);
 
 export const SAFE_SETTINGS_KEYS = [

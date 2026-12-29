@@ -5,6 +5,7 @@ import {
   preserveUnchangedNestedDiskSecrets,
   readVaultedField,
   scrubVaultedFields,
+  VAULTED_CONFIG_FIELDS,
   writeVaultedField,
   type VaultedConfigField,
 } from "@/services/persistence/config-vault-fields";
@@ -190,5 +191,30 @@ describe("config-vault-fields", () => {
     );
     expect(overwritten.youtubeMetadata.poToken).toBe("disk-po");
     expect(overwritten.providerRelay.token).toBe("old-rel");
+  });
+
+  test("reads, writes, scrubs, and dirties stremioAddons as a vaulted field", () => {
+    expect(VAULTED_CONFIG_FIELDS).toContain("stremioAddons");
+    const urlA = "https://addon.example/SECRET_A/manifest.json";
+    const urlB = "https://b.example/manifest.json";
+    const cfg = makeConfig({
+      stremioAddons: [{ url: urlA }, { url: urlB, name: "Beta" }],
+    });
+
+    const encoded = readVaultedField(cfg, "stremioAddons");
+    expect(encoded).toBe(JSON.stringify([{ url: urlA }, { url: urlB, name: "Beta" }]));
+    expect(readVaultedField(makeConfig({ stremioAddons: [] }), "stremioAddons")).toBe("");
+
+    const hydrated = writeVaultedField(makeConfig({}), "stremioAddons", encoded);
+    expect(hydrated.stremioAddons).toEqual([{ url: urlA }, { url: urlB, name: "Beta" }]);
+    expect(writeVaultedField(cfg, "stremioAddons", "").stremioAddons).toEqual([]);
+    expect(writeVaultedField(cfg, "stremioAddons", "not-json").stremioAddons).toEqual([]);
+
+    const scrubbed = scrubVaultedFields(cfg, new Set<VaultedConfigField>(["stremioAddons"]));
+    expect(scrubbed.stremioAddons).toEqual([]);
+
+    expect(
+      collectDirtyVaultFields(makeConfig({}), cfg, { stremioAddons: cfg.stremioAddons }),
+    ).toEqual(["stremioAddons"]);
   });
 });

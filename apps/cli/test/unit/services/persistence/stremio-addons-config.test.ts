@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { StoredStremioAddons } from "@/domain/provider/stremio-addons";
 import { ConfigServiceImpl } from "@/services/persistence/ConfigServiceImpl";
 import { DEFAULT_CONFIG, type KitsuneConfig } from "@/services/persistence/ConfigStore";
+import { CREDENTIAL_KEYS, type CredentialVaultPort } from "@/services/persistence/credential-vault";
 
 const A = "https://a.example.com/manifest.json";
 const B = "https://b.example.com/manifest.json";
@@ -305,5 +306,131 @@ describe("consent across two writers on one file", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+function memoryVault(
+  backend: CredentialVaultPort["backend"] = "secret-service",
+): CredentialVaultPort & { readonly entries: Map<string, string> } {
+  const entries = new Map<string, string>();
+  return {
+    backend,
+    entries,
+    get: async (key) => entries.get(key),
+    set: async (key, value) => {
+      entries.set(key, value);
+    },
+    delete: async (key) => {
+      entries.delete(key);
+    },
+  };
+}
+
+describe("stremioAddons in the OS credential vault", () => {
+  const PRIVATE_A = "https://addon.example.com/realdebrid=SECRET_TOKEN_A/manifest.json";
+  const PRIVATE_B = "https://addon2.example.com/token=SECRET_TOKEN_B/manifest.json";
+
+  test("existing plaintext addon URLs migrate to the vault without loss and scrub config.json", async () => {
+    const vault = memoryVault();
+    const { state, store } = memoryStore({
+      stremioAddons: [{ url: PRIVATE_A }, { url: B, name: "Beta" }],
+      experimentalStremioAddons: true,
+      stremioAddonsRiskAcknowledgedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    const config = await ConfigServiceImpl.load(store, vault);
+
+    expect(config.stremioAddons).toEqual([{ url: PRIVATE_A }, { url: B, name: "Beta" }]);
+    expect(state.disk.stremioAddons).toEqual([]);
+    expect(JSON.stringify(state.disk)).not.toContain("SECRET_TOKEN_A");
+    expect(vault.entries.get(CREDENTIAL_KEYS.stremioAddons)).toBe(
+      JSON.stringify([{ url: PRIVATE_A }, { url: B, name: "Beta" }]),
+    );
+
+    const relaunched = await ConfigServiceImpl.load(store, vault);
+    expect(relaunched.stremioAddons).toEqual([{ url: PRIVATE_A }, { url: B, name: "Beta" }]);
+    expect(state.disk.stremioAddons).toEqual([]);
+  });
+
+  test("removing one addon drops its address from the vault; removing the last deletes the entry", async () => {
+    const vault = memoryVault();
+    const { state, store } = memoryStore({});
+    const config = await ConfigServiceImpl.load(store, vault);
+
+    await config.update({ stremioAddons: [{ url: PRIVATE_A }, { url: PRIVATE_B }] });
+    await saved(config);
+    expect(state.disk.stremioAddons).toEqual([]);
+    expect(vault.entries.get(CREDENTIAL_KEYS.stremioAddons)).toContain("SECRET_TOKEN_A");
+    expect(vault.entries.get(CREDENTIAL_KEYS.stremioAddons)).toContain("SECRET_TOKEN_B");
+
+    await config.update({ stremioAddons: [{ url: PRIVATE_B }] });
+    await saved(config);
+    expect(state.disk.stremioAddons).toEqual([]);
+    expect(vault.entries.get(CREDENTIAL_KEYS.stremioAddons)).not.toContain("SECRET_TOKEN_A");
+    expect(vault.entries.get(CREDENTIAL_KEYS.stremioAddons)).toContain("SECRET_TOKEN_B");
+
+    await config.update({ stremioAddons: [] });
+    await saved(config);
+    expect(vault.entries.has(CREDENTIAL_KEYS.stremioAddons)).toBe(false);
+    expect(state.disk.stremioAddons).toEqual([]);
+  });
+
+  test("file fallback backend and absent vault keep addon URLs in config.json", async () => {
+    for (const vault of [memoryVault("file"), undefined]) {
+      const { state, store } = memoryStore({});
+      const config = await ConfigServiceImpl.load(store, vault);
+      await config.update({ stremioAddons: [{ url: PRIVATE_A }] });
+      await saved(config);
+      expect(state.disk.stremioAddons).toEqual([{ url: PRIVATE_A }]);
+      if (vault) expect(vault.entries.size).toBe(0);
+    }
+  });
+
+  test("unverified vault write retains plaintext on disk instead of losing addons", async () => {
+    const vault: CredentialVaultPort = {
+      backend: "secret-service",
+      get: async () => "mismatched",
+      set: async () => {},
+      delete: async () => {},
+    };
+    const { state, store } = memoryStore({ stremioAddons: [{ url: PRIVATE_A }] });
+    const config = await ConfigServiceImpl.load(store, vault);
+    expect(config.stremioAddons).toEqual([{ url: PRIVATE_A }]);
+    expect(state.disk.stremioAddons).toEqual([{ url: PRIVATE_A }]);
+  });
+
+  test("recordStremioAddonName updates vaulted entries without re-adding removed addons", async () => {
+    const vault = memoryVault();
+    vault.entries.set(CREDENTIAL_KEYS.stremioAddons, JSON.stringify([{ url: A }, { url: B }]));
+    const { state, store } = memoryStoreWithLock({ stremioAddons: [] });
+    const config = await ConfigServiceImpl.load(store, vault);
+
+    await config.recordStremioAddonName(A, "Alpha Addon");
+    expect(state.disk.stremioAddons).toEqual([]);
+    expect(vault.entries.get(CREDENTIAL_KEYS.stremioAddons)).toBe(
+      JSON.stringify([{ url: A, name: "Alpha Addon" }, { url: B }]),
+    );
+    expect(config.stremioAddons).toEqual([{ url: A, name: "Alpha Addon" }, { url: B }]);
+
+    // Sibling removed B from the vault; refreshing B's name must not resurrect it.
+    vault.entries.set(
+      CREDENTIAL_KEYS.stremioAddons,
+      JSON.stringify([{ url: A, name: "Alpha Addon" }]),
+    );
+    await config.recordStremioAddonName(B, "Beta Addon");
+    expect(vault.entries.get(CREDENTIAL_KEYS.stremioAddons)).toBe(
+      JSON.stringify([{ url: A, name: "Alpha Addon" }]),
+    );
+  });
+
+  test("reset clears vaulted addon URLs", async () => {
+    const vault = memoryVault();
+    const { state, store } = memoryStore({ stremioAddons: [{ url: PRIVATE_A }] });
+    const config = await ConfigServiceImpl.load(store, vault);
+    expect(vault.entries.has(CREDENTIAL_KEYS.stremioAddons)).toBe(true);
+
+    await config.reset();
+    expect(vault.entries.has(CREDENTIAL_KEYS.stremioAddons)).toBe(false);
+    expect(state.disk.stremioAddons).toEqual([]);
   });
 });

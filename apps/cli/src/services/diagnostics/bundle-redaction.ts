@@ -10,7 +10,7 @@ export type BundleRedactionOptions = {
 };
 
 const HOME_PATH_RE = /(?:^|[\s"'=])(\/(?:home|Users)\/[^/\s"'<>]+)/g;
-const URL_RE = /https?:\/\/[^\s"'<>]+/gi;
+const URL_RE = /(?:https?|stremio):\/\/[^\s"'<>]+/gi;
 /** Inventory / evidence lines often embed `host cdn.example` without a full URL. */
 const HOST_HINT_RE =
   /\bhost\s+([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)\b/gi;
@@ -35,6 +35,7 @@ const SENSITIVE_CONTENT_KEYS = new Set([
   "seriestitle",
   "movietitle",
   "episodetitle",
+  "stremioaddons",
 ]);
 
 const HOST_FIELD_KEYS = new Set(["host", "streamhost", "cdnhost"]);
@@ -178,11 +179,20 @@ function redactBundleUrl(value: string): string {
     url.password = "";
     url.search = "";
     url.hash = "";
-    if (looksLikeStreamUrl(url)) {
+    const lowerPath = url.pathname.toLowerCase();
+    if (url.protocol === "stremio:" || lowerPath.endsWith("/manifest.json")) {
+      if (lowerPath !== "/manifest.json") {
+        url.pathname = lowerPath.endsWith("/manifest.json")
+          ? "/[redacted]/manifest.json"
+          : url.pathname && url.pathname !== "/"
+            ? "/[redacted]"
+            : url.pathname;
+      }
+    } else if (looksLikeStreamUrl(url)) {
       url.host = "redacted-host";
     }
     // URL() may emit empty auth as "://" artifacts; normalize.
-    return url.toString().replace("://@", "://");
+    return url.toString().replace("://@", "://").replaceAll("%5Bredacted%5D", "[redacted]");
   } catch {
     return "[redacted-url]";
   }

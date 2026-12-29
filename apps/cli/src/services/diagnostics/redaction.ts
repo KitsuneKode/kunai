@@ -43,6 +43,7 @@ const SENSITIVE_KEYS = new Set([
   "secret",
   "clientsecret",
   "privatekey",
+  "stremioaddons",
 ]);
 
 /**
@@ -108,7 +109,7 @@ function redactString(value: string, options: RedactionOptions): string {
 }
 
 function redactEmbeddedUrls(value: string): string {
-  return value.replace(/https?:\/\/[^\s"'<>]+/gi, (url) => redactUrl(url));
+  return value.replace(/(?:https?|stremio):\/\/[^\s"'<>]+/gi, (url) => redactUrl(url));
 }
 
 function redactPath(value: string, options: RedactionOptions): string {
@@ -123,7 +124,11 @@ function redactUrl(value: string): string {
     const url = new URL(value);
     url.username = "";
     url.password = "";
-    url.pathname = redactPathIds(url.pathname);
+    if (url.protocol === "stremio:" || url.pathname.toLowerCase().endsWith("/manifest.json")) {
+      url.pathname = redactStremioManifestPathname(url.pathname);
+    } else {
+      url.pathname = redactPathIds(url.pathname);
+    }
 
     // Collect first, rewrite after: mutating `searchParams` while iterating it
     // is the kind of subtlety that only misbehaves on the input you did not test.
@@ -212,14 +217,26 @@ function isSensitiveQueryKey(key: string): boolean {
   );
 }
 
+function redactStremioManifestPathname(pathname: string): string {
+  const lower = pathname.toLowerCase();
+  if (lower === "/manifest.json") return pathname;
+  if (lower.endsWith("/manifest.json")) return "/[redacted]/manifest.json";
+  return pathname === "" || pathname === "/" ? pathname : "/[redacted]";
+}
+
 function redactPathIds(pathname: string): string {
   // Live manifests write the query into the path: `/ip/<address>/…/sig/<token>/`.
+  // Configured Stremio addon paths carry `key=value` or opaque token segments.
   return pathname
     .split("/")
     .map((part, index, parts) => {
       const value = decodePathPart(part);
       const named = index > 0 && isSensitiveQueryKey(parts[index - 1] ?? "") && value !== "";
-      return named || isOpaqueIdentifier(part) || looksLikeIpAddress(value)
+      return named ||
+        isOpaqueIdentifier(part) ||
+        looksLikeIpAddress(value) ||
+        value.includes("=") ||
+        isOpaqueQueryValue(value)
         ? "[redacted-id]"
         : part;
     })
