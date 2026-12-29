@@ -14,12 +14,12 @@ It is a small screen around the same program the terminal uses. Android unpacks
 | `PlaybackService.java` | Lock screen, notification and headset controls                          |
 | `Playing.java`         | What the page says is on (`PhoneNowPlaying` in `phone-types.ts`)        |
 | `UpdateFile.java`      | Checks the update address, size, checksum, app, version and signing key |
-| `Updater.java`         | Reads `android.json`, downloads on Wi-Fi, verifies and installs         |
+| `UpdateSource.java`    | Reads `android.json`, downloads the APK and checks its signing key      |
+| `Updater.java`         | Keeps update settings, waits for the player and starts the install      |
 | `UpdateJob.java`       | Schedules the daily update check with `JobScheduler`                    |
 | `UpdateReceiver.java`  | Handles Android's `PackageInstaller` result and confirmation prompt     |
 
-There are no libraries and no Gradle. The Java comes to about 60 KB; the
-rest is Kunai.
+Android’s own tools build the app. There are no extra libraries or Gradle.
 
 ## Build
 
@@ -44,24 +44,30 @@ A published app needs one key, kept for good, in `KUNAI_ANDROID_KEYSTORE` and
 
 ## Updates
 
-Installed apps check `android.json` on the `published` branch (and its jsDelivr
-backup) on open and about once a day through `JobScheduler`. In **Settings**,
-the Android app offers **Automatic**, **Ask me** and **Off** along with the
-installed version and a state line with one action.
+**Source fixes** arrive separately. Once the page is listening, `kunai serve`
+loads the installed source pack and looks for signed fixes every six hours.
+Offline mode and the **Fix sources automatically** setting control those checks.
 
-- Before installing, the app requires HTTPS from this repository's
-  `android-v*` releases, the exact byte size and SHA-256 checksum, the same
-  package name, a strictly higher `versionCode`, and the same signing key.
-- Background downloads run only on unmetered networks; tapping **Update**
-  downloads immediately. Offline mode stops checks and downloads.
-- Updating stops the process, so the app never installs while a video plays, is
-  paused in the player, or sits in the small window.
-- After granting install permission once, Android 12+ updates automatically and
-  Android 9–11 ask with one tap.
-- After an update finishes, Home shows the new version once.
+**App updates** are in **Settings → Kunai for Android**. The installed version,
+update status and next action appear together. Kunai checks `android.json` on
+the `published` branch when it opens and about once a day through Android’s
+`JobScheduler`. It can also read a backup from jsDelivr.
 
-Debug builds can read a local test URL from `files/debug-update-url.txt` to
-verify updates on an emulator. Release builds ignore that file.
+- **Automatic** is the default. Tap **Allow** and turn on **Allow from this
+  source** in Android Settings. Kunai downloads on unmetered networks.
+  Tap **Update** to use a metered connection.
+- **Ask me** checks for new versions and waits for **Update** before downloading.
+- **Off** cancels scheduled checks. Offline mode also stops checks and downloads.
+
+Kunai checks the HTTPS release address, byte count, SHA-256, package name,
+higher version code and matching signing certificate. It waits for you to
+close the player, including paused video and the small window. Installing
+stops the app. Open it again to see the new version on Home.
+
+Android 12 and newer can install automatically. Android 9–11 ask you to
+confirm, and newer versions can also ask. Cancelling leaves that version
+available until you choose **Update**. An older build without this updater
+needs one manual APK install first.
 
 ## Publish
 
@@ -72,6 +78,23 @@ release named `android-v0.6.0`. After the release exists, it writes `android.jso
 `PUBLISH_NEWEST_BY: .versionCode` so an older run cannot overwrite a newer release.
 The key is in the `release-production` environment as
 `KUNAI_ANDROID_KEYSTORE_BASE64` and `KUNAI_ANDROID_KEYSTORE_PASSWORD`.
+
+## Test an update
+
+From `apps/android`, check the download and install rules with a JDK alone.
+
+```sh
+javac --release 17 -d dist/update-test src/in/kitsunekode/kunai/UpdateFile.java test/UpdateFileTest.java
+java -cp dist/update-test in.kitsunekode.kunai.UpdateFileTest
+```
+
+For a private emulator test, use `--debug --version 0.7.1` and
+`--debug --version 0.7.2` with separate `--out` paths and the same throwaway
+key. Serve the second APK and its `android.json` on loopback. Point the
+manifest’s `url` at the APK on that same server. Install the first build,
+then use `adb reverse` for the port and `run-as in.kitsunekode.kunai` to
+write the manifest URL to `files/debug-update-url.txt` before starting the app.
+Only a debug build reads that file, and both test URLs must use `127.0.0.1`.
 
 ## Test on a device
 
