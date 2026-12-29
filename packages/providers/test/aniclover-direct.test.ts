@@ -166,4 +166,39 @@ describe("Aniclover", () => {
       }),
     ).toBeUndefined();
   });
+
+  test("drops a cached session cookie that is within 4 hours of expiry before requesting a stream", async () => {
+    const sentCookies: (string | null)[] = [];
+    const fetchPort = {
+      runtime: "direct-http" as const,
+      fetch: async (input: string | URL | Request, init?: RequestInit) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.includes("/api/stream?")) {
+          sentCookies.push(new Headers(init?.headers).get("cookie"));
+          return new Response(JSON.stringify(fixture.ok), {
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+              "set-cookie": "ac_ss=tok-1; Path=/api; Max-Age=3600; HttpOnly; Secure",
+            },
+          });
+        }
+        if (url.includes("master-token")) return new Response(MASTER);
+        if (url.includes("video-playlist-token")) return new Response(MEDIA);
+        return new Response(transportStream(), {
+          status: 206,
+          headers: { "content-type": "video/mp2t" },
+        });
+      },
+    };
+    const ctx: ProviderRuntimeContext = {
+      providerId: "aniclover",
+      now: () => "2026-12-29T00:00:00.000Z",
+      fetch: fetchPort,
+    };
+    await anicloverProviderModule.resolve(INPUT, ctx);
+    await anicloverProviderModule.resolve(INPUT, ctx);
+    // Max-Age=3600 is inside the 4-hour headroom, so the second call omits it.
+    expect(sentCookies).toEqual([null, null]);
+  });
 });

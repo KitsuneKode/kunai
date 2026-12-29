@@ -43,10 +43,40 @@ const BASE_HEADERS = {
   "Sec-Fetch-Dest": "empty",
 } as const;
 
-const sessionCookieByScope = new WeakMap<object, string>();
+type CachedCookie = {
+  readonly cookie: string;
+  readonly expiresAt: number;
+};
+
+/** Start plays with a fresh cookie if the cached one is within 4 hours of expiring. */
+const COOKIE_FRESH_HEADROOM_MS = 4 * 60 * 60_000;
+const COOKIE_DEFAULT_TTL_MS = 24 * 60 * 60_000;
+
+const sessionCookieByScope = new WeakMap<object, CachedCookie>();
+
+function nowMs(context: ProviderRuntimeContext): number {
+  return Date.parse(context.now()) || Date.now();
+}
 
 function sessionCookieFor(context: ProviderRuntimeContext): string | undefined {
-  return sessionCookieByScope.get(context.fetch ?? context);
+  const cached = sessionCookieByScope.get(context.fetch ?? context);
+  if (!cached) return undefined;
+  if (cached.expiresAt - COOKIE_FRESH_HEADROOM_MS <= nowMs(context)) {
+    sessionCookieByScope.delete(context.fetch ?? context);
+    return undefined;
+  }
+  return cached.cookie;
+}
+
+function parseCookieExpiry(setCookie: string, now: number): number {
+  const maxAge = /;\s*Max-Age=(\d+)/i.exec(setCookie)?.[1];
+  if (maxAge) return now + Number.parseInt(maxAge, 10) * 1_000;
+  const expires = /;\s*Expires=([^;]+)/i.exec(setCookie)?.[1];
+  if (expires) {
+    const parsed = Date.parse(expires);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return now + COOKIE_DEFAULT_TTL_MS;
 }
 
 function storeSessionCookie(
@@ -57,7 +87,8 @@ function storeSessionCookie(
   if (!raw) return sessionCookieFor(context);
   const match = /(?:^|,\s*)(ac_ss=[A-Za-z0-9._~-]{4,256})/.exec(raw);
   if (!match?.[1]) return sessionCookieFor(context);
-  sessionCookieByScope.set(context.fetch ?? context, match[1]);
+  const expiresAt = parseCookieExpiry(raw, nowMs(context));
+  sessionCookieByScope.set(context.fetch ?? context, { cookie: match[1], expiresAt });
   return match[1];
 }
 
