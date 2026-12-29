@@ -46,6 +46,25 @@ export const searchBones = () =>
 export const titleBones = () =>
   h("div", { class: "bones title" }, said("Loading"), ...["line", "line", "line short"].map(bone));
 
+/**
+ * Adds plain visible words above a skeleton if a slow network keeps it on screen
+ * for more than a few seconds, so loading never looks like stuck grey bars.
+ *
+ * @param {HTMLElement} host
+ * @param {string} words
+ * @param {AbortSignal} signal
+ * @param {number} [afterMs]
+ */
+export function showSlowWords(host, words, signal, afterMs = 3_000) {
+  const note = h("p", { class: "small dim slow-note", role: "status", hidden: true }, words);
+  host.prepend(note);
+  const timer = setTimeout(() => {
+    if (!signal.aborted && note.isConnected) note.hidden = false;
+  }, afterMs);
+  signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+  return () => clearTimeout(timer);
+}
+
 export const episodeBones = () =>
   h(
     "div",

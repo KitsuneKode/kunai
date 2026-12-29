@@ -6,7 +6,7 @@
 
 import { h, message, picture } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
-import { calendarBones, notice, problem } from "./states.js";
+import { calendarBones, notice, problem, showSlowWords } from "./states.js";
 import { ask, cards } from "./talk.js";
 
 /** @type {readonly { id: PhoneCalendarTab, label: string }[]} */
@@ -83,6 +83,7 @@ export async function renderCalendar(host, signal) {
   signal.addEventListener("abort", onAbort, { once: true });
 
   const body = h("div", { class: "calendar-body" }, calendarBones());
+  const stopSlow = showSlowWords(body, "Loading calendar…", mine.signal);
   const tabBar = h(
     "div",
     { class: "calendar-tabs", role: "tablist", "aria-label": "Calendar filter" },
@@ -112,6 +113,7 @@ export async function renderCalendar(host, signal) {
       undefined,
       mine.signal,
     );
+    stopSlow();
     if (signal.aborted || mine.signal.aborted) return;
     const notes = [];
     if (data.stale) notes.push(notice("Offline. Showing your last saved calendar.", drawing.show));
@@ -143,6 +145,7 @@ export async function renderCalendar(host, signal) {
     );
     settle();
   } catch (error) {
+    stopSlow();
     if (!signal.aborted && !mine.signal.aborted)
       body.replaceChildren(problem(message(error), () => void renderCalendar(host, signal)));
   } finally {

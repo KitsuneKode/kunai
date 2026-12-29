@@ -27,7 +27,7 @@ import {
 import { cancelTyping, showSearch } from "./search.js";
 import { showSettings } from "./settings.js";
 import { showShelf } from "./shelf.js";
-import { homeBones, notice, problem } from "./states.js";
+import { homeBones, notice, problem, showSlowWords } from "./states.js";
 import { ask, app, lastHome, newHome, unpaired } from "./talk.js";
 import { showTitle } from "./title.js";
 import { updatedNotice } from "./updates.js";
@@ -307,16 +307,22 @@ async function showHome(signal) {
   const updated = updatedNotice();
   view.replaceChildren(brand, surpriseNote, ...(updated ? [updated] : []), body);
   const last = lastHome();
+  let stopSlow = () => {};
   if (last && (last.rows.length > 0 || last.featured)) {
     drawRows(last, signal);
     settle();
-  } else body.replaceChildren(homeBones());
+  } else {
+    body.replaceChildren(homeBones());
+    stopSlow = showSlowWords(body, "Loading Home…", signal);
+  }
   try {
     const home = await newHome((local) => {
       if (last?.rows.length || signal.aborted || covered()) return;
+      stopSlow();
       drawRows(local, signal);
       settle();
     });
+    stopSlow();
     if (signal.aborted) return;
     if (home.failed && (last?.rows.length || last?.featured)) {
       if (!body.querySelector(".notice"))
@@ -346,6 +352,7 @@ async function showHome(signal) {
       );
     if (!last) settle();
   } catch (error) {
+    stopSlow();
     if (signal.aborted) return;
     if (drawn.home && drawn.rows.length) {
       drawRows(drawn.home, signal);

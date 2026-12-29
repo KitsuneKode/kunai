@@ -139,6 +139,65 @@ describe("phone bug regressions", () => {
     }
   });
 
+  test("askKnown shares one deadline across waiting on Home and retrying a title", async () => {
+    const prevFetch = globalThis.fetch;
+    const prevAddEventListener = globalThis.addEventListener;
+    Object.defineProperty(globalThis, "addEventListener", {
+      configurable: true,
+      value: () => {},
+    });
+    let homeTimer: ReturnType<typeof setTimeout> | undefined;
+    let titleCalls = 0;
+    const stub = (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes("/api/home")) {
+        return new Promise<Response>((resolve, reject) => {
+          homeTimer = setTimeout(() => resolve(Response.json({ rows: [] })), 120);
+          init?.signal?.addEventListener("abort", () => {
+            clearTimeout(homeTimer);
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        });
+      }
+      titleCalls += 1;
+      if (titleCalls === 1) {
+        return Promise.resolve(Response.json({ error: "Not known yet" }, { status: 404 }));
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("Aborted", "AbortError")),
+        );
+      });
+    };
+    globalThis.fetch = Object.assign(stub, { preconnect: prevFetch.preconnect });
+    try {
+      const { askKnown, newHome } = await import("@/app/serve/web/talk.js");
+      const homePromise = newHome().catch(() => null);
+      const started = performance.now();
+      const ac = new AbortController();
+      // Single 60ms deadline must expire while waiting for Home (120ms), not wait 120ms + 10s.
+      await expect(askKnown("/api/title?key=test", ac.signal, 60)).rejects.toThrow(/too long/i);
+      const elapsed = performance.now() - started;
+      expect(elapsed).toBeLessThan(110);
+      clearTimeout(homeTimer);
+      await Promise.race([homePromise, new Promise((r) => setTimeout(r, 20))]);
+    } finally {
+      clearTimeout(homeTimer);
+      globalThis.fetch = prevFetch;
+      Object.defineProperty(globalThis, "addEventListener", {
+        configurable: true,
+        value: prevAddEventListener,
+      });
+    }
+  });
+
+  test("backup export uses a timed fetch instead of an unbounded raw fetch", async () => {
+    const backupSource = await Bun.file(
+      new URL("../../../../../cli/src/app/serve/web/backup.js", import.meta.url),
+    ).text();
+    expect(backupSource).not.toMatch(/\bfetch\(["']\/api\/library\/export["']\)/);
+  });
+
   test("Android MediaSession handles skip to next and previous", async () => {
     const java = await Bun.file(
       new URL(

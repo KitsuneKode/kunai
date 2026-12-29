@@ -7,7 +7,7 @@
 import { downloadsSupported, queueDownload } from "./downloads.js";
 import { dismiss, sheet } from "./layers.js";
 import { flips, guardTap, h, icon, message, meter, picture } from "./parts.js";
-import { episodeBones, problem } from "./states.js";
+import { episodeBones, problem, showSlowWords } from "./states.js";
 import { ask } from "./talk.js";
 
 /** @param {string} key @param {number} season @param {AbortSignal} [signal] @returns {Promise<PhoneEpisode[]>} */
@@ -267,12 +267,14 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
   /** @param {number} season */
   const load = async (season, refresh = false) => {
     activeSeason = season;
+    let stopSlow = () => {};
     if (!refresh) {
       activePart = 0;
       redraw = () => {};
       currentEpisodes = [];
       syncBulkButtons();
       list.replaceChildren(episodeBones());
+      stopSlow = showSlowWords(list, "Loading episodes…", signal);
     }
     newest += 1;
     const mine = newest;
@@ -284,6 +286,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
       );
     try {
       const episodes = await episodesOf(key, season, signal);
+      stopSlow();
       if (stale()) return;
       currentEpisodes = episodes;
       syncBulkButtons();
@@ -336,6 +339,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
       const chosen = parts.children[part];
       if (chosen instanceof HTMLElement) parts.scrollLeft = chosen.offsetLeft - 16;
     } catch (error) {
+      stopSlow();
       if (!stale()) list.replaceChildren(problem(message(error), () => void load(season)));
     }
   };

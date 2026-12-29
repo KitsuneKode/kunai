@@ -10,7 +10,7 @@ import { cardButton, grid, recentSearchesSection, rememberSearch } from "./cards
 import { openFilters, openRemoveFilter, openRenameFilter, openSaveFilter } from "./filters.js";
 import { h, icon, message } from "./parts.js";
 import { consumeKeepScroll, drawing, go, here, returnToSearch, settle } from "./places.js";
-import { problem, searchBones } from "./states.js";
+import { problem, searchBones, showSlowWords } from "./states.js";
 import { ask } from "./talk.js";
 
 const TYPING_MS = 210;
@@ -602,7 +602,10 @@ export async function showSearch(view, place, signal) {
   const waitHint = hadFound
     ? undefined
     : setTimeout(() => {
-        if (!signal.aborted) body.replaceChildren(searchBones());
+        if (!signal.aborted) {
+          body.replaceChildren(searchBones());
+          showSlowWords(body, "Searching…", signal, 2_800);
+        }
       }, 120);
   const stopWait = () => {
     clearTimeout(waitHint);

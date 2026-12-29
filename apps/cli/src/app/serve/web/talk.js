@@ -181,30 +181,100 @@ export function newHome(showLocal) {
   return coming;
 }
 
+/**
+ * Fetches a raw response with the same timeout and offline/error wording as `ask`.
+ *
+ * @param {string} path
+ * @param {AbortSignal} [signal]
+ * @param {number} [timeoutMs]
+ */
+export async function askRaw(path, signal, timeoutMs = ASK_TIMEOUT_MS) {
+  const timer = timeoutMs > 0 ? new AbortController() : null;
+  let timedOut = false;
+  const limit = timer
+    ? setTimeout(() => {
+        timedOut = true;
+        timer.abort();
+      }, timeoutMs)
+    : undefined;
+  const requestSignal = timer ? anySignal([signal, timer.signal]) : (signal ?? null);
+  try {
+    const answer = await fetch(path, { signal: requestSignal });
+    clearTimeout(limit);
+    return answer;
+  } catch (error) {
+    clearTimeout(limit);
+    if (signal?.aborted) throw error;
+    if (timedOut) throw new Refused({ error: timedOutAnswer() });
+    throw new Refused({ error: noAnswer() });
+  }
+}
+
+/** @template T @param {Promise<T>} promise @param {AbortSignal} [signal] @returns {Promise<T>} */
+function waitWithSignal(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted)
+    return Promise.reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+        return undefined;
+      },
+      (error) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 /** Kunai knows a title once it has listed it, and the last home is drawn before that. */
-/** @param {string} [key] */
-export async function listed(key) {
+/** @param {string} [key] @param {AbortSignal} [signal] */
+export async function listed(key, signal) {
   if (inside && key) {
-    const saved = await local;
+    const saved = await waitWithSignal(local, signal);
     if (saved?.rows.some((row) => row.cards.some((card) => card.key === key))) return;
   }
-  await home.coming;
+  await waitWithSignal(home.coming, signal);
 }
 
 /**
  * Asks about a title at once, and again when Kunai has listed it: most are known long
- * before the whole home is here.
+ * before the whole home is here. One deadline covers both tries and waiting on Home.
  *
- * @param {string} path @param {AbortSignal} signal
+ * @param {string} path @param {AbortSignal} signal @param {number} [timeoutMs]
  */
-export async function askKnown(path, signal) {
+export async function askKnown(path, signal, timeoutMs = ASK_TIMEOUT_MS) {
+  const deadline = performance.now() + timeoutMs;
   try {
-    return await ask(path, undefined, signal);
+    return await ask(path, undefined, signal, timeoutMs);
   } catch (error) {
     if (signal.aborted || home.here || !(error instanceof Refused && error.status === 404))
       throw error;
-    await listed();
-    return ask(path, undefined, signal);
+    const leftForHome = Math.ceil(deadline - performance.now());
+    if (leftForHome <= 0) throw new Refused({ error: timedOutAnswer() });
+    const timer = new AbortController();
+    let timedOut = false;
+    const limit = setTimeout(() => {
+      timedOut = true;
+      timer.abort();
+    }, leftForHome);
+    try {
+      await listed(undefined, anySignal([signal, timer.signal]));
+    } catch (waitError) {
+      if (signal.aborted) throw waitError;
+      if (timedOut) throw new Refused({ error: timedOutAnswer() });
+      throw waitError;
+    } finally {
+      clearTimeout(limit);
+    }
+    const leftForRetry = Math.ceil(deadline - performance.now());
+    if (leftForRetry <= 0) throw new Refused({ error: timedOutAnswer() });
+    return ask(path, undefined, signal, leftForRetry);
   }
 }
 

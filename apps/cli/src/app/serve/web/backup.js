@@ -6,7 +6,7 @@
 
 import { dismiss, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
-import { app, ask } from "./talk.js";
+import { app, ask, askRaw } from "./talk.js";
 
 /** @param {PhoneBackupSummary} summary */
 function summaryLines(summary) {
@@ -22,12 +22,12 @@ function summaryLines(summary) {
   return parts.map(([label, count]) => `${label}: ${count}`).join(", ");
 }
 
-/** @param {HTMLElement} status */
-async function exportLibrary(status) {
+/** @param {HTMLElement} status @param {AbortSignal} [signal] */
+async function exportLibrary(status, signal) {
   status.className = "small dim";
   status.textContent = "Preparing backup…";
   try {
-    const response = await fetch("/api/library/export");
+    const response = await askRaw("/api/library/export", signal);
     if (!response.ok) throw new Error("Could not export your library.");
     const content = await response.text();
     const header = response.headers.get("content-disposition") ?? "";
@@ -242,7 +242,7 @@ export function backupSection(signal) {
         {
           class: "quiet",
           type: "button",
-          click: () => void exportLibrary(status),
+          click: () => void exportLibrary(status, signal),
         },
         "Export library",
       ),

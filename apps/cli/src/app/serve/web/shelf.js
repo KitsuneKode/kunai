@@ -11,7 +11,7 @@ import { openNotifications } from "./following.js";
 import { dismiss, sheet } from "./layers.js";
 import { h, icon, keepFocus, message } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
-import { problem, searchBones } from "./states.js";
+import { problem, searchBones, showSlowWords } from "./states.js";
 import { openStats } from "./stats.js";
 import { ask } from "./talk.js";
 
@@ -293,6 +293,7 @@ function drawQueue(items, section, state, focusFallbacks = []) {
 export async function showShelf(view, signal, section = "library") {
   document.title = section === "calendar" ? "Calendar | Kunai" : "My list | Kunai";
   const body = h("div", {}, searchBones());
+  const stopSlow = showSlowWords(body, "Loading your list…", signal);
   const alertsBtn = h(
     "button",
     { class: "quiet", type: "button", click: openNotifications },
@@ -359,6 +360,7 @@ export async function showShelf(view, signal, section = "library") {
     })
     .catch(() => {});
   if (section === "calendar") {
+    stopSlow();
     await renderCalendar(body, signal);
     return;
   }
@@ -370,6 +372,7 @@ export async function showShelf(view, signal, section = "library") {
       queue = [],
       watched,
     } = await ask("/api/shelf", undefined, signal);
+    stopSlow();
     if (signal.aborted) return;
     const queueSection = h("section", { class: "row" });
     const queueState = { serial: 0 };
@@ -408,6 +411,7 @@ export async function showShelf(view, signal, section = "library") {
     );
     settle();
   } catch (error) {
+    stopSlow();
     if (!signal.aborted) body.replaceChildren(problem(message(error), drawing.show));
   }
 }

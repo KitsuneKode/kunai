@@ -1172,6 +1172,9 @@ body::before {
 .bones {
   animation: breathe var(--pulse) ease-in-out infinite alternate;
 }
+.slow-note {
+  padding: var(--s2) var(--edge) 0;
+}
 @keyframes breathe {
   to {
     opacity: 0.5;

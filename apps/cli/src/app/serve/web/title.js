@@ -11,7 +11,7 @@ import { dismiss, focusLayer, sheet } from "./layers.js";
 import { clock, code, flips, guardTap, h, icon, message, picture } from "./parts.js";
 import { drawing } from "./places.js";
 import { start } from "./player.js";
-import { problem, titleBones } from "./states.js";
+import { problem, showSlowWords, titleBones } from "./states.js";
 import { art, ask, askKnown, cards, openOutside, similarCards, summaries } from "./talk.js";
 
 /** Long enough to tell reading a title from passing by. */
@@ -66,6 +66,7 @@ export async function showTitle(view, key, signal) {
   }
 
   const rest = h("div", {}, titleBones());
+  const stopSlow = showSlowWords(rest, "Still loading…", signal);
   // What the card already knows is drawn at once, including Play / Resume.
   const quickLabel = card
     ? card.episode
@@ -114,10 +115,12 @@ export async function showTitle(view, key, signal) {
   try {
     /** @type {PhoneTitle} */
     const title = await askKnown(`/api/title?${new URLSearchParams({ key })}`, signal);
+    stopSlow();
     if (signal.aborted) return;
     if (headerTitle) headerTitle.textContent = title.card.title;
     draw(view, key, title, top, signal);
   } catch (error) {
+    stopSlow();
     if (!signal.aborted)
       rest.replaceChildren(problem(message(error), () => void showTitle(view, key, signal)));
   }
