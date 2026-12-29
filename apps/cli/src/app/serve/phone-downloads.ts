@@ -82,6 +82,8 @@ export type PhoneDownloadsDeps = {
     | "complete"
     | "fail"
     | "pause"
+    | "abort"
+    | "requeue"
     | "delete"
   >;
   readonly historyRepository: Pick<HistoryRepository, "getProgress" | "upsertProgress">;
@@ -103,7 +105,8 @@ export type PhoneDownloadsDeps = {
 function mapState(job: DownloadJobRecord): PhoneDownloadState {
   if (job.status === "completed" || job.status === "completed-with-notes") return "completed";
   if (job.status === "running") return "running";
-  if (job.status === "queued") return "queued";
+  if (job.status === "aborted") return "paused";
+  if (job.status === "queued") return job.failureKind === "interrupted" ? "paused" : "queued";
   if (job.status === "failed" || job.status === "repairable") return "failed";
   return "paused";
 }
@@ -116,6 +119,7 @@ export class PhoneDownloadManager {
   private readonly now: () => string;
   private readonly controllers = new Map<string, AbortController>();
   private readonly pausedIds = new Set<string>();
+  private readonly resumeAgain = new Set<string>();
   private readonly working = new Set<string>();
   private readonly tasks = new Set<Promise<void>>();
   private wifiOnly = true;
@@ -361,10 +365,10 @@ export class PhoneDownloadManager {
   pause(id: string): boolean {
     const job = this.deps.downloadJobs.get(id);
     if (!job) return false;
+    this.resumeAgain.delete(id);
     this.pausedIds.add(id);
     this.controllers.get(id)?.abort();
-    const ts = this.now();
-    this.deps.downloadJobs.pause(id, "", ts, ts);
+    this.deps.downloadJobs.abort(id, this.now());
     return true;
   }
 
@@ -378,6 +382,11 @@ export class PhoneDownloadManager {
       };
     }
     this.pausedIds.delete(id);
+    if (this.working.has(id)) {
+      this.resumeAgain.add(id);
+      return { ok: true };
+    }
+    this.deps.downloadJobs.requeue(id, this.now());
     void this.startJob(id, true);
     return { ok: true };
   }
@@ -385,6 +394,7 @@ export class PhoneDownloadManager {
   async remove(id: string): Promise<boolean> {
     const job = this.deps.downloadJobs.get(id);
     if (!job) return false;
+    this.resumeAgain.delete(id);
     this.pausedIds.add(id);
     this.controllers.get(id)?.abort();
     this.controllers.delete(id);
@@ -465,8 +475,10 @@ export class PhoneDownloadManager {
       }
     } catch (error) {
       const ts = this.now();
-      if (this.pausedIds.has(id) || controller.signal.aborted) {
-        this.deps.downloadJobs.pause(id, "", ts, ts, claim);
+      if (this.pausedIds.has(id)) {
+        this.deps.downloadJobs.abort(id, ts, claim);
+      } else if (controller.signal.aborted) {
+        this.deps.downloadJobs.pause(id, "Paused when Kunai closed.", ts, ts, claim);
       } else if (isLowSpaceError(error)) {
         this.deps.downloadJobs.pause(id, "Stopped: low storage space.", ts, ts, claim);
       } else {
@@ -476,6 +488,10 @@ export class PhoneDownloadManager {
     } finally {
       this.controllers.delete(id);
       this.working.delete(id);
+      if (this.resumeAgain.delete(id) && !this.pausedIds.has(id)) {
+        this.deps.downloadJobs.requeue(id, this.now());
+        void this.startJob(id, true);
+      }
     }
   }
 
@@ -628,24 +644,41 @@ export class PhoneDownloadManager {
     path: string,
     signal: AbortSignal,
   ): Promise<void> {
-    const outcome = await fetchGuardedStreamTarget({
-      fetchImpl: this.fetchImpl,
-      url,
-      init: { method: "GET", headers },
-      signal,
-      ...(this.deps.resolvesLocally ? { resolvesLocally: this.deps.resolvesLocally } : {}),
-    });
-    if (outcome.kind !== "response" || !outcome.response.ok) {
-      throw new Error("Could not download a stream segment.");
+    const backoffs = [0, 400, 1000];
+    let lastError: unknown;
+    for (let attempt = 0; attempt < backoffs.length; attempt += 1) {
+      signal.throwIfAborted();
+      const waitMs = backoffs[attempt] ?? 0;
+      if (waitMs > 0) await Bun.sleep(waitMs);
+      signal.throwIfAborted();
+      try {
+        const outcome = await fetchGuardedStreamTarget({
+          fetchImpl: this.fetchImpl,
+          url,
+          init: { method: "GET", headers },
+          signal,
+          ...(this.deps.resolvesLocally ? { resolvesLocally: this.deps.resolvesLocally } : {}),
+        });
+        if (outcome.kind !== "response" || !outcome.response.ok) {
+          throw new Error("Could not download a stream segment.");
+        }
+        const bytes = new Uint8Array(await outcome.response.arrayBuffer());
+        const free = await this.freeBytes();
+        if (free > 0 && free - bytes.byteLength < this.reserveBytes) {
+          throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+        }
+        const temp = `${path}.part`;
+        await writeFile(temp, bytes);
+        await rename(temp, path);
+        return;
+      } catch (error) {
+        if (signal.aborted || isLowSpaceError(error)) throw error;
+        lastError = error;
+      }
     }
-    const bytes = new Uint8Array(await outcome.response.arrayBuffer());
-    const free = await this.freeBytes();
-    if (free > 0 && free - bytes.byteLength < this.reserveBytes) {
-      throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
-    }
-    const temp = `${path}.part`;
-    await writeFile(temp, bytes);
-    await rename(temp, path);
+    throw lastError instanceof Error
+      ? lastError
+      : new Error("Could not download a stream segment.");
   }
 
   /** Serves a downloaded local file with Range support for offline playback. */

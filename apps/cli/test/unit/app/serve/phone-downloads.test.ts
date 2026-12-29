@@ -75,7 +75,22 @@ function makeFakeRepos() {
     },
     pause: (id: string, msg?: string) => {
       const j = jobs.get(id);
-      if (j) jobs.set(id, { ...j, status: "aborted", errorMessage: msg });
+      if (j)
+        jobs.set(id, { ...j, status: "queued", failureKind: "interrupted", errorMessage: msg });
+      return true;
+    },
+    abort: (id: string) => {
+      const j = jobs.get(id);
+      if (j && j.status !== "completed") {
+        jobs.set(id, { ...j, status: "aborted", failureKind: "aborted", errorMessage: undefined });
+      }
+      return true;
+    },
+    requeue: (id: string) => {
+      const j = jobs.get(id);
+      if (j && j.status !== "running") {
+        jobs.set(id, { ...j, status: "queued", failureKind: undefined, errorMessage: undefined });
+      }
       return true;
     },
     delete: (id: string) => {
@@ -199,6 +214,11 @@ describe("phone-downloads", () => {
     expect(added.ok).toBe(true);
     if (!added.ok) return;
 
+    // Pause transitions to paused (aborted) and Resume requeues cleanly
+    expect(downloads.pause(added.id)).toBe(true);
+    expect((await downloads.list()).items[0]?.state).toBe("paused");
+    expect(downloads.resume(added.id, false).ok).toBe(true);
+
     // Wait deterministically for the in-memory transfer task to finish.
     await downloads.waitForIdle();
     const list = await downloads.list();
@@ -229,10 +249,11 @@ describe("phone-downloads", () => {
     expect((await downloads.list()).items).toHaveLength(0);
   });
 
-  test("saves plain unencrypted HLS segments locally without ffmpeg", async () => {
+  test("saves plain unencrypted HLS segments locally without ffmpeg and retries transient segment errors", async () => {
     const root = makeTemp();
     const { downloadJobs, historyRepository } = makeFakeRepos();
     const segData = new Uint8Array(188).fill(0x47);
+    let seg2Tries = 0;
     const downloads = new PhoneDownloadManager({
       supported: true,
       downloadJobs,
@@ -248,6 +269,9 @@ describe("phone-downloads", () => {
             "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\nseg1.ts\n#EXTINF:4.0,\nseg2.ts\n#EXT-X-ENDLIST\n",
             { status: 200 },
           );
+        }
+        if (url.endsWith("seg2.ts") && seg2Tries++ === 0) {
+          return new Response("boom", { status: 503 });
         }
         if (url.endsWith("subs.vtt")) {
           return new Response("WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nHello\n", {
