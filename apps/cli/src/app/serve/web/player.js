@@ -8,10 +8,10 @@ import { controls, neighbours } from "./controls.js";
 import { asksOutside, showElsewhere } from "./elsewhere.js";
 import { around } from "./episodes.js";
 import { dismissAbove, focusLayer, present, sheet } from "./layers.js";
-import { code, h, icon, message, need, nowPlaying, picture, publishNowPlaying } from "./parts.js";
+import { code, h, icon, message, need, nowPlaying, publishNowPlaying } from "./parts.js";
 import { playbackChoices, showQuality } from "./settings.js";
 import { createSleepTimer } from "./sleep.js";
-import { askedList, playbackPanel } from "./states.js";
+import { askedList, playbackPanel, videoCover } from "./states.js";
 import { steady } from "./steady.js";
 import {
   canHelp,
@@ -21,7 +21,7 @@ import {
   releaseTracks,
   wantsPieces,
 } from "./stream.js";
-import { app, art, ask, begin, cards, inside, listed, releaseSession, took } from "./talk.js";
+import { app, ask, begin, cards, inside, listed, releaseSession, took } from "./talk.js";
 import {
   createSkipOffer,
   fetchSkips,
@@ -136,26 +136,7 @@ function releasePending() {
   pendingSession = undefined;
 }
 
-/**
- * What stands in the picture's place until there is one.
- *
- * @param {string} words
- * @param {Node} [mark]
- */
-function show(words, mark = h("i", { class: "spin" })) {
-  screen.classList.add("covered-video");
-  screen.classList.toggle("buffering", Boolean(now?.begun || player.classList.contains("locked")));
-  const image = now ? (art.get(now.key) ?? cards.get(now.key)?.poster) : undefined;
-  // The same picture stays put while the words under it change.
-  const old = cover.querySelector("img");
-  const still = old && old.getAttribute("src") === image ? old : picture(image, true);
-  cover.replaceChildren(...(still ? [still] : []), mark, h("p", {}, words));
-}
-
-function uncover() {
-  screen.classList.remove("covered-video", "buffering");
-  cover.replaceChildren();
-}
+const { show, uncover } = videoCover(screen, player, cover, () => now);
 
 /** Where they are. A video that broke, or has yet to start, says 0, which is not where they were. */
 const place = () =>

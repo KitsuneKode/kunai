@@ -5,8 +5,8 @@
  */
 
 import { dismiss } from "./layers.js";
-import { code, h, icon, keepFocus } from "./parts.js";
-import { app, cards, report } from "./talk.js";
+import { code, h, icon, keepFocus, picture } from "./parts.js";
+import { app, art, cards, report } from "./talk.js";
 
 const bone = (/** @type {string} */ name) => h("span", { class: `bone ${name}` });
 
@@ -269,4 +269,39 @@ export function playbackPanel(
         : "",
     );
   }, ["play:options", "play:close"]);
+}
+
+/**
+ * @param {HTMLElement} screen
+ * @param {HTMLElement} player
+ * @param {HTMLElement} cover
+ * @param {() => { key: string, begun: boolean } | null} current
+ */
+export function videoCover(screen, player, cover, current) {
+  /**
+   * What stands in the picture's place until there is one.
+   *
+   * @param {string} words
+   * @param {Node} [mark]
+   */
+  function show(words, mark = h("i", { class: "spin" })) {
+    const now = current();
+    screen.classList.add("covered-video");
+    screen.classList.toggle(
+      "buffering",
+      Boolean(now?.begun || player.classList.contains("locked")),
+    );
+    const image = now ? (art.get(now.key) ?? cards.get(now.key)?.poster) : undefined;
+    // The same picture stays put while the words under it change.
+    const old = cover.querySelector("img");
+    const still = old && old.getAttribute("src") === image ? old : picture(image, true);
+    cover.replaceChildren(...(still ? [still] : []), mark, h("p", {}, words));
+  }
+
+  function uncover() {
+    screen.classList.remove("covered-video", "buffering");
+    cover.replaceChildren();
+  }
+
+  return { show, uncover };
 }
