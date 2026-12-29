@@ -306,7 +306,7 @@ test("online titles always offer a one-time search with a disclosure even withou
     );
     const row = data.groups
       .find((group) => group.section === "subtitle")
-      ?.rows.find((row) => row.value === "subtitle:search");
+      ?.rows.find((item) => item.value === "subtitle:search");
     if (mode === "youtube") expect(row).toBeUndefined();
     else {
       expect(row).toMatchObject({ label: "Find subtitles", enabled: true });

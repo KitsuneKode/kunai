@@ -308,8 +308,8 @@ async function resolveSubtitleTrackPick(
   const stream = before.stream;
   const player = container.playerControl.getActive();
   if (picked.value === "subtitle:search" && stream) {
-    const note = (note: string) =>
-      container.stateManager.dispatch({ type: "SET_PLAYBACK_FEEDBACK", note });
+    const note = (message: string) =>
+      container.stateManager.dispatch({ type: "SET_PLAYBACK_FEEDBACK", note: message });
     if (!player || !container.connectivity.isOnline()) {
       note(
         !player

@@ -159,10 +159,10 @@ export function describeServiceKeys(status: ServiceKeysStatus): ShellPanelLine {
   const subtitles = status.wyzieConfigured
     ? status.subtitleAddon
       ? "Subtitles use your Wyzie key first, then TheSubtitleDB"
-      : "Subtitles use your Wyzie key"
+      : "Manual subtitle searches use your Wyzie key first"
     : status.subtitleAddon
       ? "Subtitles use TheSubtitleDB"
-      : "No Wyzie key. Online subtitle search is off";
+      : "No Wyzie key. Use Find subtitles to search once";
   return {
     label: "Your keys",
     detail: `${tmdb.replace(/\.$/, "")}. ${subtitles}`,
