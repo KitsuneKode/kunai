@@ -26,6 +26,7 @@ import { isDefinitiveHttpStatus, isDefinitiveNetworkError } from "./refusal-clas
 import {
   hasFragmentedMp4Prefix,
   hasImageContainerMagic,
+  isImageDecoy,
   hasTransportStreamSync,
   hasTransportStreamSyncAnywhere,
   isHlsContentType,
@@ -525,16 +526,7 @@ async function probeHlsMediaSegment(
         definitive: true,
       };
     }
-    // An image container at byte 0 is a definitive refusal — even if TS bytes
-    // follow later (e.g. an APNG carrying TS in a custom `tsDa` chunk or a
-    // prepended PNG/WebP header), ffmpeg probes byte 0 as an image demuxer and
-    // exits after 1 frame or fails to decode. Genuine TS/fMP4 segments merely
-    // mislabelled `image/jpeg` start with TS/fMP4 at offset 0 and still pass.
-    if (
-      hasImageContainerMagic(firstBytes) &&
-      !hasTransportStreamSync(firstBytes) &&
-      !hasFragmentedMp4Prefix(firstBytes)
-    ) {
+    if (isImageDecoy(firstBytes)) {
       return {
         status: "unreachable",
         reason: "HLS segment unreachable: image-container decoy, not media",

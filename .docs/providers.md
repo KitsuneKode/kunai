@@ -113,8 +113,8 @@ provider is reported as working on Android.
 
 Kunai has two fallback layers, and they should stay separate:
 
-- **Global provider fallback** lives in `@kunai/core` / `PlaybackResolveService`. It chooses the next provider only after the active provider is exhausted, explicitly skipped, or unhealthy for the current request.
-- **Provider-local cycling** lives below a single provider. It tries that provider's source/server/variant candidates before global fallback. The shared `ProviderCycleEngine` contract models candidate IDs, source/server/variant IDs, native labels, normalized language facts, failure classes, retry count, cancellation, and fallback requests.
+- **Global provider fallback** lives in `@kunai/core` / `PlaybackResolveService`. Automatic Fast and Balanced starts overlap slow providers. Explicit choices and Quality-first use sequential resolution.
+- **Provider-local cycling** lives below a single provider. It tries that provider's sources, servers and variants within the provider attempt. The shared `ProviderCycleEngine` contract models candidate IDs, source/server/variant IDs, native labels, normalized language facts, failure classes, retry count, cancellation, and fallback requests.
 
 Current provider migration is incremental. The shared cycle contract and core engine exist for providers that are ready to use it; provider modules that still own their local loops must emit equivalent source/variant trace events and preserve provider-native labels so diagnostics and UI can explain the path.
 
@@ -132,22 +132,29 @@ User-control semantics:
 
 ### Fallback ordering
 
-The provider the user selected always leads the candidate list. The order of
-the _fallbacks_ behind it is a tie-break, applied in
-`services/playback/provider-ordering.ts`:
+A provider switch or an explicit source or stream selection gives that provider
+the first attempt. Manual recovery and `/recompute` stay with the chosen provider.
+Automatic playback can start with an eligible provider that worked for this
+title before. A recent failure gives healthy alternatives the lead for five
+minutes, including on a fresh cache hit. A successful lookup clears a lookup
+failure. Only playback success clears fresh player failure evidence early.
 
-1. configured priority, which is authoritative and preserved exactly whenever
-   health is equal
-2. effective health, so a `degraded` provider sorts below a healthy one
-3. `medianResolveMs`, which only ever separates providers that health has
-   already tied
+Among fallbacks, healthy and unknown providers precede degraded ones.
+Configured entries keep their relative order within a health group.
+`medianResolveMs` sorts only providers outside the configured list.
 
-Predictable ordering is a real UX property, so this must never become a speed
-sort — a user whose priority list already covers their providers sees no
-change. `unknown` health ranks alongside `healthy` because no data is not
-evidence of being broken, and an unmeasured latency sorts after a measured one
-for the same reason. Hedging amplifies the effect: whichever candidate is
-ordered first gets the head start.
+On desktop, the first backup starts after 650 ms on Balanced or 400 ms on Fast
+if the first provider is still resolving. A failed attempt frees its slot
+immediately. Two attempts normally run at most. Three more delay intervals
+without an answer permit one additional attempt.
+
+During a race, `verifyCandidateStream` uses a single probe of up to 2.5 seconds
+per stream. It reads up to 512 KiB of a direct file or first HLS segment.
+The phone and desktop share `videoKeepsUp` in `packages/core/src/video-pace.ts`.
+The engine keeps a slow stream or a known language mismatch in reserve for
+up to 1.2 seconds. A matching stream takes priority among reserves. The
+winner cancels outstanding work. A verified HLS candidate can reuse a guarded
+playlist read once during preparation if its URL and headers still match.
 
 ### Provider Geo Relay
 
@@ -194,7 +201,7 @@ Providers share a persisted endpoint-health gate on `ProviderRuntimeContext.endp
 - **server-error** (persistent 5xx): quarantine ~1h, triggered by failures across ≥2 distinct titles **or** ≥3 consecutive failures on a single title. The single-title trigger exists because normal viewing stays on one title, so the distinct-title rule alone never fired in practice. A success clears the streak.
 - **transient** (timeout/network): in-memory cooldown only; never persisted.
 
-`runProviderCycle` skips quarantined candidates (`source:skipped`, reason `quarantined`) and records failures/successes by class. Runtime quarantine learns dead endpoints; no production provider ships curated route seeds. VidLink participates per-endpoint across its two hard dependencies (`vidlink.pro` API and `enc-dec.app`): classified non-OK statuses feed the gate (429/403/timeout/network → transient, persistent 5xx → server-error), while 404 stays title-shaped and never records health evidence. AllManga keys its cycle candidates on the stream's own source host (`metadata.sourceHost`), so a mirror host that refuses the resolve-gate probe (`endpointScoped`) is quarantined once instead of being re-probed on every resolve; a host that merely lacks the title stays in the pool. A pinned title source is cleared when its endpoint is quarantined. Resolve-gate stream probes allow slow CDN timeouts (unverified) but fail on definitive 4xx/5xx; playback preflight re-resolves the same provider once with `intent: "refresh"` before cross-provider fallback.
+`runProviderCycle` skips quarantined candidates (`source:skipped`, reason `quarantined`) and records failures/successes by class. Runtime quarantine learns dead endpoints; no production provider ships curated route seeds. VidLink participates per-endpoint across its two hard dependencies (`vidlink.pro` API and `enc-dec.app`): classified non-OK statuses feed the gate (429/403/timeout/network → transient, persistent 5xx → server-error), while 404 stays title-shaped and never records health evidence. AllManga keys its cycle candidates on the stream's own source host (`metadata.sourceHost`), so a mirror host that refuses the resolve-gate probe (`endpointScoped`) is quarantined once instead of being re-probed on every resolve; a host that merely lacks the title stays in the pool. A pinned title source is cleared when its endpoint is quarantined. Sequential probes can accept a timeout as unverified. A timeout cannot win an automatic race. Definitive HTTP refusals fail the probe, and playback preflight re-resolves the same provider once with `intent: "refresh"` before cross-provider fallback.
 
 The same module DNS-checks probe answers only on the platform `fetch` captured
 at load. A stubbed or injected `fetchImpl` owns its destinations, so unit tests
@@ -209,7 +216,7 @@ so passing the gate only handed mpv a 587-byte nginx error page. Failing here is
 what lets a working provider take over. Any future exception needs evidence that
 the stream _plays_, not merely that a probe passed.
 
-HTML-labeled HLS fragments need positive TS or complete fMP4-header evidence.
+Automatic direct-file probes and HLS segment probes reject image containers even when labelled as video. HTML-labeled HLS fragments need positive TS or complete fMP4-header evidence.
 For fMP4, each track-run data offset must begin inside the declared `mdat`
 payload: at/after its payload start and strictly before a finite end. Declared
 `trun` sizes, or a `tfhd` default size when the run omits them, must fit the

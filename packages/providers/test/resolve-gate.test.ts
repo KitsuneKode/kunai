@@ -437,6 +437,34 @@ describe("automatic playback measures the same request it verifies", () => {
     expect(new Headers(seen[1]?.headers).get("referer")).toBe(stream.headers.referer);
   });
 
+  test("a still image labelled as a direct video cannot win the race", async () => {
+    const image = new Uint8Array(2048);
+    image.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const video = new Uint8Array(2048);
+    video.set([0, 0, 0, 16, ...new TextEncoder().encode("ftypisom")]);
+    const { context, seen } = contextRecording(
+      (url) =>
+        new Response(url.includes("still") ? image : video, {
+          status: 206,
+          headers: { "content-type": "video/mp4" },
+        }),
+    );
+    const samples: string[] = [];
+    const still = { url: "https://cdn.example/still.mp4", protocol: "mp4" } as const;
+    const movie = { url: "https://cdn.example/movie.mp4", protocol: "mp4" } as const;
+    const selection = await selectVerifiedStream({
+      streams: [still, movie],
+      context: {
+        ...context,
+        now: () => new Date().toISOString(),
+        onStreamPace: (url) => samples.push(url),
+      },
+    });
+    expect(selection).toMatchObject({ accepted: true, verified: true, stream: movie });
+    expect(samples).toEqual([movie.url]);
+    expect(seen).toHaveLength(2);
+  });
+
   test.each([403, 503, 0])(
     "dead or refused video (%i) never qualifies by headers alone",
     async (status) => {

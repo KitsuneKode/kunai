@@ -12,7 +12,7 @@ import {
   isDefinitiveNetworkError,
   streamUrlHost,
 } from "./refusal-classification";
-import { isHlsContentType } from "./segment-evidence";
+import { isHlsContentType, isImageDecoy } from "./segment-evidence";
 import type { StreamReachabilityProbeResult } from "./stream-reachability";
 import { readPrefixBytes } from "./verified-media-evidence";
 
@@ -63,6 +63,13 @@ export async function probeHttpStatus(
         undefined,
         deadline.signal,
       );
+      if (isImageDecoy(sample)) {
+        return {
+          status: "unreachable",
+          reason: "Direct video returned an image",
+          definitive: true,
+        };
+      }
       if (!sample.length || /text\/html|application\/json/i.test(type)) {
         return { status: "unreachable", reason: "Missing media body", definitive: true };
       }
