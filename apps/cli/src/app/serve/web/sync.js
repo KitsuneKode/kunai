@@ -85,39 +85,41 @@ function renderSync(data, container, status) {
           tracker.state === "paused" ? "Resume" : "Pause",
         ),
       );
-      controls.push(
-        h(
-          "button",
-          {
-            class: "quiet",
-            type: "button",
-            click: () => {
-              sheet(
-                `Disconnect ${tracker.name}?`,
-                h(
-                  "div",
-                  { class: "source" },
-                  h("p", { class: "small" }, "Your library on this device stays."),
+      if (data.canDisconnect !== false) {
+        controls.push(
+          h(
+            "button",
+            {
+              class: "quiet",
+              type: "button",
+              click: () => {
+                sheet(
+                  `Disconnect ${tracker.name}?`,
                   h(
-                    "button",
-                    {
-                      class: "go",
-                      type: "button",
-                      click: () => {
-                        dismiss();
-                        void act("/api/sync/disconnect", { id: tracker.id, confirm: true });
+                    "div",
+                    { class: "source" },
+                    h("p", { class: "small" }, "Your library on this device stays."),
+                    h(
+                      "button",
+                      {
+                        class: "go",
+                        type: "button",
+                        click: () => {
+                          dismiss();
+                          void act("/api/sync/disconnect", { id: tracker.id, confirm: true });
+                        },
                       },
-                    },
-                    "Disconnect",
+                      "Disconnect",
+                    ),
+                    h("button", { class: "quiet", type: "button", click: dismiss }, "Cancel"),
                   ),
-                  h("button", { class: "quiet", type: "button", click: dismiss }, "Cancel"),
-                ),
-              );
+                );
+              },
             },
-          },
-          "Disconnect",
-        ),
-      );
+            "Disconnect",
+          ),
+        );
+      }
     } else if (data.canSignIn && tracker.state !== "unavailable") {
       controls.push(
         h(

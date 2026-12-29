@@ -439,6 +439,7 @@ export type PhoneSyncTracker = {
 
 export type PhoneSync = {
   readonly canSignIn: boolean;
+  readonly canDisconnect?: boolean;
   readonly note?: string;
   readonly trackers: readonly PhoneSyncTracker[];
   readonly pending?: number;

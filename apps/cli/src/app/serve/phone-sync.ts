@@ -83,10 +83,15 @@ async function setTrackerEnabled(
   await config.save();
 }
 
+export const REMOTE_ACCOUNTS_NOTE = "Connect accounts in Kunai on the computer.";
+
+export type PhoneSyncScope = { readonly local?: boolean };
+
 export function createPhoneSync(deps: PhoneSyncDeps) {
   let pendingAuthUrl: string | undefined;
 
-  function status(message?: string): PhoneSync {
+  function status(message?: string, scope?: PhoneSyncScope): PhoneSync {
+    const local = scope?.local !== false;
     const syncConfig = deps.config.getRaw().sync;
     const trackers: PhoneSyncTracker[] = deps.syncService.adapters
       .filter((adapter): adapter is PhoneSyncAdapter & { readonly id: "anilist" | "tmdb" } =>
@@ -105,20 +110,26 @@ export function createPhoneSync(deps: PhoneSyncDeps) {
       });
     const pending = deps.syncService.getStatus?.().pending ?? 0;
     const result: PhoneSyncDraft = {
-      canSignIn: deps.canSignIn,
+      canSignIn: local && deps.canSignIn,
+      canDisconnect: local,
       trackers,
       pending,
     };
-    if (deps.unavailableNote) result.note = deps.unavailableNote;
+    if (!local) result.note = REMOTE_ACCOUNTS_NOTE;
+    else if (deps.unavailableNote) result.note = deps.unavailableNote;
     if (message) result.message = message;
-    if (pendingAuthUrl) result.authUrl = pendingAuthUrl;
+    if (local && pendingAuthUrl) result.authUrl = pendingAuthUrl;
     return result;
   }
 
   async function connect(
     id: JsonValue | undefined,
     signal: AbortSignal,
+    scope?: PhoneSyncScope,
   ): Promise<PhoneSync | { readonly error: string; readonly status: number }> {
+    if (scope?.local === false) {
+      return { error: REMOTE_ACCOUNTS_NOTE, status: 403 };
+    }
     if (!deps.canSignIn) {
       return { error: deps.unavailableNote ?? "Sign-in is not available here.", status: 400 };
     }
@@ -151,19 +162,27 @@ export function createPhoneSync(deps: PhoneSyncDeps) {
   async function pause(
     id: JsonValue | undefined,
     paused: boolean,
+    scope?: PhoneSyncScope,
   ): Promise<PhoneSync | { readonly error: string; readonly status: number }> {
     if (!isTrackerId(id)) return { error: "Unknown tracker.", status: 400 };
     const adapter = deps.syncService.adapters.find((item) => item.id === id);
     if (!adapter) return { error: "Tracker is not available.", status: 404 };
     await setTrackerEnabled(deps.config, id, adapter.capabilities, !paused, false);
     if (!paused) deps.syncService.deliverSoon();
-    return status(paused ? `${adapter.displayName} paused.` : `${adapter.displayName} resumed.`);
+    return status(
+      paused ? `${adapter.displayName} paused.` : `${adapter.displayName} resumed.`,
+      scope,
+    );
   }
 
   async function disconnect(
     id: JsonValue | undefined,
     signal: AbortSignal,
+    scope?: PhoneSyncScope,
   ): Promise<PhoneSync | { readonly error: string; readonly status: number }> {
+    if (scope?.local === false) {
+      return { error: REMOTE_ACCOUNTS_NOTE, status: 403 };
+    }
     if (!isTrackerId(id)) return { error: "Unknown tracker.", status: 400 };
     const adapter = deps.syncService.adapters.find((item) => item.id === id);
     if (!adapter) return { error: "Tracker is not available.", status: 404 };
@@ -172,14 +191,14 @@ export function createPhoneSync(deps: PhoneSyncDeps) {
     return status(`Disconnected from ${adapter.displayName}.`);
   }
 
-  async function push(): Promise<PhoneSync> {
+  async function push(scope?: PhoneSyncScope): Promise<PhoneSync> {
     const entries = deps.historyRepository.listRecent(20);
     const result = await deps.syncService.syncNow(entries);
     const note =
       result.status === "already-running"
         ? "Already sending. The rest will follow."
         : describeSummary(result.summary);
-    return status(note);
+    return status(note, scope);
   }
 
   return { status, connect, pause, disconnect, push };

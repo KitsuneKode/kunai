@@ -12,7 +12,13 @@ import {
   text,
 } from "./phone-answers";
 import { ELSEWHERE } from "./phone-elsewhere";
-import { isHomeAddress, isOwnRequest, type PairAttempt, type PhoneGate } from "./phone-gate";
+import {
+  isHomeAddress,
+  isLoopbackAddress,
+  isOwnRequest,
+  type PairAttempt,
+  type PhoneGate,
+} from "./phone-gate";
 import type { PhonePlayback } from "./phone-playback";
 // oxlint-disable-next-line import/default -- imported as text
 import pageScript from "./web/app.js" with { type: "text" };
@@ -157,7 +163,7 @@ export function createPhoneHandler(
   const scriptBundle = unpackPage(pageScript);
   const style = phoneStyle(unpackPage(pageStyle));
 
-  async function answer(request: Request): Promise<Response> {
+  async function answer(request: Request, peer: string): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
     if (request.method === "GET") {
@@ -188,7 +194,7 @@ export function createPhoneHandler(
 
     const device = gate.deviceOf(request);
     if (!device) return refuse("Connect this phone first.", 401, { pair: true });
-    return answers(request, body, device, signal);
+    return answers(request, body, device, signal, { isLocal: isLoopbackAddress(peer) });
   }
 
   function pair(attempt: PairAttempt): Response {
@@ -218,7 +224,7 @@ export function createPhoneHandler(
     if (!peer || !isHomeAddress(peer)) return refuse("Not allowed.", 403);
     if (!isOwnRequest(request, deps.hosts)) return refuse("Not allowed.", 403);
     try {
-      return await answer(request);
+      return await answer(request, peer);
     } catch (error) {
       if (request.signal.aborted || deps.closing.aborted) return refuse("Stopped.", 499);
       deps.onError?.(error instanceof Error ? error.message : String(error));

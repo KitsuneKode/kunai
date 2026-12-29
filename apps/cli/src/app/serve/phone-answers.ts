@@ -223,12 +223,18 @@ export type PhoneAnswersDeps = {
  */
 export function createPhoneAnswers(
   deps: PhoneAnswersDeps,
-): (request: Request, body: JsonObject, device: string, signal: AbortSignal) => Promise<Response> {
+): (
+  request: Request,
+  body: JsonObject,
+  device: string,
+  signal: AbortSignal,
+  options?: { readonly isLocal?: boolean },
+) => Promise<Response> {
   const { library, playback, shelf, settings } = deps;
   const savedStore = deps.savedFilters ?? savedFilters;
   const yearNow = () => library.currentYear?.() ?? new Date().getUTCFullYear();
 
-  async function browse(url: URL, signal: AbortSignal): Promise<Response> {
+  async function browse(url: URL, signal: AbortSignal, isLocal: boolean): Promise<Response> {
     const key = url.searchParams.get("key") ?? "";
     switch (url.pathname) {
       case "/api/home":
@@ -322,7 +328,9 @@ export function createPhoneAnswers(
       case "/api/sources":
         return playback.sources ? json(playback.sources()) : refuse("Not found.", 404);
       case "/api/sync":
-        return deps.sync ? json(deps.sync.status()) : refuse("Not found.", 404);
+        return deps.sync
+          ? json(deps.sync.status(undefined, { local: isLocal }))
+          : refuse("Not found.", 404);
       case "/api/downloads":
         return deps.downloads
           ? json(await deps.downloads.list())
@@ -554,7 +562,8 @@ export function createPhoneAnswers(
     );
   }
 
-  return async (request, body, device, signal) => {
+  return async (request, body, device, signal, options) => {
+    const isLocal = options?.isLocal ?? true;
     const url = new URL(request.url);
     const { pathname } = url;
     if (request.method === "POST") {
@@ -572,24 +581,24 @@ export function createPhoneAnswers(
       }
       if (pathname === "/api/sync/connect") {
         if (!deps.sync) return refuse("Not found.", 404);
-        const result = await deps.sync.connect(body.id, signal);
+        const result = await deps.sync.connect(body.id, signal, { local: isLocal });
         return "error" in result ? refuse(result.error, result.status) : json(result);
       }
       if (pathname === "/api/sync/pause") {
         if (!deps.sync) return refuse("Not found.", 404);
         if (body.paused !== true && body.paused !== false) return refuse(BAD_REQUEST, 400);
-        const result = await deps.sync.pause(body.id, body.paused);
+        const result = await deps.sync.pause(body.id, body.paused, { local: isLocal });
         return "error" in result ? refuse(result.error, result.status) : json(result);
       }
       if (pathname === "/api/sync/disconnect") {
         if (!deps.sync) return refuse("Not found.", 404);
         if (body.confirm !== true) return refuse(BAD_REQUEST, 400);
-        const result = await deps.sync.disconnect(body.id, signal);
+        const result = await deps.sync.disconnect(body.id, signal, { local: isLocal });
         return "error" in result ? refuse(result.error, result.status) : json(result);
       }
       if (pathname === "/api/sync/push") {
         if (!deps.sync) return refuse("Not found.", 404);
-        return json(await deps.sync.push());
+        return json(await deps.sync.push({ local: isLocal }));
       }
       if (pathname === "/api/downloads/add") {
         if (!deps.downloads) return refuse("Downloads are available in the Android app only.", 400);
@@ -685,7 +694,7 @@ export function createPhoneAnswers(
     if (downloadMedia?.[1] && downloadMedia[2] && deps.downloads) {
       return deps.downloads.serveMedia(downloadMedia[1], downloadMedia[2], request);
     }
-    return browse(url, signal);
+    return browse(url, signal, isLocal);
   };
 }
 
