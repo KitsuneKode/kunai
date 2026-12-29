@@ -145,6 +145,12 @@ type PoliteFetchGate = {
   readonly restore: () => void;
 };
 
+const TMDB_SITES = ["wingsdatabase.com", "themoviedb.org", "tmdb.org"];
+
+function isSite(host: string, site: string): boolean {
+  return host === site || host.endsWith(`.${site}`);
+}
+
 function installPoliteFetchGate(): PoliteFetchGate {
   const realFetch = globalThis.fetch;
   let requestCount = 0;
@@ -153,9 +159,9 @@ function installPoliteFetchGate(): PoliteFetchGate {
   let queue: Promise<void> = Promise.resolve();
 
   const waitTurn = async (host: string): Promise<void> => {
-    const gap = host.includes("anilist.co")
+    const gap = isSite(host, "anilist.co")
       ? ANILIST_GAP_MS
-      : host.includes("wingsdatabase") || host.includes("themoviedb") || host.includes("tmdb.org")
+      : TMDB_SITES.some((site) => isSite(host, site))
         ? TMDB_GAP_MS
         : OTHER_GAP_MS;
     const last = lastAtByHost.get(host) ?? 0;
