@@ -146,7 +146,9 @@ export async function showSettings(view, signal) {
         { class: "small dim" },
         inside
           ? "Your list, history and settings stay on this iPhone."
-          : app ? "Your list, history and settings stay on this phone." : "These belong to the Kunai you are connected to, so they change there too.",
+          : app
+            ? "Your list, history and settings stay on this phone."
+            : "These belong to the Kunai you are connected to, so they change there too.",
       ),
     );
     settle();

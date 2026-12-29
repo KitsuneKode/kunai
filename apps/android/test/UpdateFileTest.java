@@ -52,6 +52,10 @@ public final class UpdateFileTest {
     refuses(() -> file(URL.replace("github.com", "example.org"), 3), "address");
     refuses(() -> file("http://127.0.0.1:9000/Kunai.apk", 3), "address");
     UpdateFile update = file(URL, 3);
+    if (!update.needsConsent("auto", false, 1002003)
+        || update.needsConsent("auto", true, 1002003)
+        || update.needsConsent("auto", false, 1002002))
+      throw new AssertionError("a cancelled version must wait for Update");
     update.verify("app", 1, "key", "app", 1002003, "key");
     refuses(() -> update.verify("app", 1, "key", "other", 1002003, "key"), "another app");
     refuses(() -> update.verify("app", 1, "key", "app", 1002003, "other"), "different key");

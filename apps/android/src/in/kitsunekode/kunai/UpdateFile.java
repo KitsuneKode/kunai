@@ -60,7 +60,8 @@ final class UpdateFile {
         || !SHA256.matcher(cleanHash).matches()) {
       throw new IOException("The update details are not valid.");
     }
-    if (!isAllowedUrl(url, allowLocal) || (!allowLocal && !url.equals(RELEASE_PREFIX + cleanVersion + "/Kunai.apk"))) {
+    String release = RELEASE_PREFIX + cleanVersion + "/Kunai.apk";
+    if (allowLocal ? !isAllowedRedirect(url, true) : !release.equals(url)) {
       throw new IOException("The update address is not allowed.");
     }
     this.version = cleanVersion;
@@ -69,33 +70,6 @@ final class UpdateFile {
     this.size = size;
     this.sha256 = cleanHash;
     this.allowLocal = allowLocal;
-  }
-
-  static boolean isAllowedUrl(String raw, boolean allowLocal) {
-    if (raw == null) return false;
-    String url = raw.trim();
-    if (url.isEmpty() || url.length() > 512) return false;
-    URI uri;
-    try {
-      uri = URI.create(url);
-    } catch (IllegalArgumentException bad) {
-      return false;
-    }
-    if (uri.getRawUserInfo() != null || uri.getRawFragment() != null || uri.getRawQuery() != null)
-      return false;
-    String path = uri.getPath();
-    if (path == null || path.contains("..") || path.contains("\\")) return false;
-    if (allowLocal) {
-      String scheme = uri.getScheme();
-      String host = uri.getHost();
-      return ("http".equals(scheme) || "https".equals(scheme))
-          && "127.0.0.1".equals(host)
-          && uri.getPort() > 0;
-    }
-    return "https".equals(uri.getScheme())
-        && "github.com".equals(uri.getHost())
-        && url.startsWith(RELEASE_PREFIX)
-        && path.endsWith("/Kunai.apk");
   }
 
   static boolean isAllowedRedirect(String raw, boolean allowLocal) {
@@ -110,7 +84,7 @@ final class UpdateFile {
       return false;
     if (allowLocal) {
       return ("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
-          && "127.0.0.1".equals(uri.getHost());
+          && "127.0.0.1".equals(uri.getHost()) && uri.getPort() > 0;
     }
     return "https".equals(uri.getScheme())
         && (uri.getPort() == -1 || uri.getPort() == 443)
@@ -167,6 +141,10 @@ final class UpdateFile {
   /** Only Update is a request to download on a metered network or in Ask me mode. */
   static boolean mayDownload(String mode, boolean tappedUpdate, boolean metered) {
     return !"off".equals(mode) && (tappedUpdate || ("auto".equals(mode) && !metered));
+  }
+
+  boolean needsConsent(String mode, boolean tappedUpdate, long declinedVersion) {
+    return !tappedUpdate && ("ask".equals(mode) || versionCode == declinedVersion);
   }
 
   static MessageDigest sha256() {

@@ -49,6 +49,13 @@ jobs:
             "build-tools;36.0.0" "platforms;android-36" platform-tools emulator "$IMAGE" >/dev/null
           echo no | "$manager/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
 
+      - name: Check APK verification and update choices
+        working-directory: apps/android
+        run: |
+          "$JAVA_HOME/bin/javac" --release 17 -d "$RUNNER_TEMP/update-test" \
+            src/in/kitsunekode/kunai/UpdateFile.java test/UpdateFileTest.java
+          "$JAVA_HOME/bin/java" -cp "$RUNNER_TEMP/update-test" in.kitsunekode.kunai.UpdateFileTest
+
       - name: Start the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \

@@ -93,13 +93,17 @@ final class Updater {
     }
   }
 
-  void setOnScreen(boolean shown) {
+  synchronized void setOnScreen(boolean shown) {
     visible = shown;
+    if (shown && confirmation != null && !blocked() && activity != null) {
+      confirm();
+      return;
+    }
     if (shown && !permissionOpened && confirmation == null && deferred == null
         && !"installing".equals(state) && !"ready".equals(state)) run(false, null, null);
   }
 
-  void onAppResume() {
+  synchronized void onAppResume() {
     if (!permissionOpened) return;
     permissionOpened = false;
     if (canInstall()) run(explicit, deferred, null);
@@ -157,6 +161,11 @@ final class Updater {
     prefs.edit().putString("mode", next).apply();
     schedule();
     generation++;
+    if (confirmation != null) {
+      int session = prefs.getInt("session", -1);
+      prefs.edit().remove("session").apply();
+      if (session >= 0) worker.execute(() -> abandon(session));
+    }
     deferred = null;
     confirmation = null;
     explicit = false;
@@ -190,7 +199,7 @@ final class Updater {
   }
 
   synchronized void stopJob(int id) {
-    if (id != -1 && generation == id && !"installing".equals(state)) {
+    if (id != -1 && generation == id && ("checking".equals(state) || "downloading".equals(state))) {
       generation++;
       show("idle", "", "check");
     }
@@ -233,9 +242,8 @@ final class Updater {
         show("up-to-date", "", "auto".equals(mode()) && !canInstall() ? "allow" : "check");
         return;
       }
-      if (ready == null && !UpdateFile.mayDownload(mode(), tapped, source.metered())) {
-        if ("ask".equals(mode())) show("available", "", "update");
-        else show("waiting-wifi", "Waiting for an unmetered network.", "update");
+      if (ready == null && update.needsConsent(mode(), tapped, prefs.getLong("declined", -1))) {
+        show("available", "", "update");
         return;
       }
       if (!canInstall()) {
@@ -245,7 +253,7 @@ final class Updater {
     }
     if (ready == null || !source.apk.isFile()) {
       if (!UpdateFile.mayDownload(mode(), tapped, source.metered())) {
-        report(id, "available", "", "update");
+        report(id, "waiting-wifi", "Waiting for an unmetered network.", "update");
         return;
       }
       report(id, "downloading", "", null);
@@ -265,14 +273,16 @@ final class Updater {
     return true;
   }
 
-  private void install(int id, UpdateFile update) throws IOException {
-    for (PackageInstaller.SessionInfo old : installer.getMySessions()) {
-      try {
-        installer.abandonSession(old.getSessionId());
-      } catch (SecurityException | IllegalArgumentException gone) {
-        // The previous process may have left a session that Android already removed.
-      }
+  private void abandon(int session) {
+    try {
+      installer.abandonSession(session);
+    } catch (SecurityException | IllegalArgumentException gone) {
+      // Android already removed the session.
     }
+  }
+
+  private void install(int id, UpdateFile update) throws IOException {
+    for (PackageInstaller.SessionInfo old : installer.getMySessions()) abandon(old.getSessionId());
     PackageInstaller.SessionParams params =
         new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
     params.setAppPackageName(own.packageName);
@@ -298,13 +308,13 @@ final class Updater {
       synchronized (this) {
         // Playback may have started while copying. Block starts until Android answers.
         if (defer(id, update)) return;
-        prefs.edit().putInt("session", sessionId).apply();
+        prefs.edit().putInt("session", sessionId).putLong("target", update.versionCode).apply();
         show("installing", "", null);
         session.commit(pending.getIntentSender());
         committed = true;
       }
     } finally {
-      if (!committed) installer.abandonSession(sessionId);
+      if (!committed) abandon(sessionId);
     }
     source.clear();
   }
@@ -320,10 +330,13 @@ final class Updater {
       else show("ready", "Tap Install to finish updating.", "install");
       return;
     }
+    if (status == PackageInstaller.STATUS_FAILURE_ABORTED)
+      prefs.edit().putLong("declined", prefs.getLong("target", -1)).apply();
     prefs.edit().remove("session").apply();
     confirmation = null;
     if (status == PackageInstaller.STATUS_SUCCESS) show("up-to-date", "", "check");
-    else show("failed", failureReason(status), "retry");
+    else show("failed", failureReason(status),
+        status == PackageInstaller.STATUS_FAILURE_ABORTED ? "update" : "retry");
   }
 
   private void confirm() {
