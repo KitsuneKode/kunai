@@ -548,9 +548,7 @@ export type PhoneApp = {
   readonly ready: () => void;
   /** Returns `PhoneUpdateState` as JSON. */
   readonly updateState?: () => string;
-  readonly setUpdateMode?: (mode: PhoneUpdateMode) => void;
-  readonly updateAction?: (action: string) => void;
-  readonly dismissUpdated?: () => void;
+  readonly beginPlayback?: () => boolean;
   /** Saves a backup file via Android's Storage Access Framework. */
   readonly saveFile?: (filename: string, mimeType: string, content: string) => void;
   /** Opens an https:// link (such as AniList sign-in) in the device browser. */

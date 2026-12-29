@@ -28,7 +28,7 @@ public final class UpdateFileTest {
   }
 
   private static UpdateFile file(String url, long size) throws IOException {
-    return new UpdateFile("1.2.3", 1002003, url, size, HASH, "");
+    return new UpdateFile("1.2.3", 1002003, url, size, HASH);
   }
 
   private static void copy(String bytes) throws Exception {
@@ -36,6 +36,18 @@ public final class UpdateFileTest {
   }
 
   public static void main(String[] args) throws Exception {
+    if (UpdateFile.mayDownload("ask", false, false)
+        || UpdateFile.mayDownload("auto", false, true)
+        || UpdateFile.mayDownload("off", true, false)
+        || !UpdateFile.mayDownload("ask", true, true)
+        || !UpdateFile.mayDownload("auto", false, false)) throw new AssertionError("download policy");
+    if (UpdateFile.isAllowedRedirect("https://example.org/Kunai.apk", false)
+        || UpdateFile.isAllowedRedirect("http://github.com/Kunai.apk", false)
+        || !UpdateFile.isAllowedRedirect("https://release-assets.githubusercontent.com/a?b=c", false))
+      throw new AssertionError("redirect policy");
+    refuses(() -> file(URL.replace("1.2.3", "1.2.4"), 3), "address");
+    if (UpdateFile.reason(new IOException("unexpected end of stream on internal address"))
+        .contains("internal address")) throw new AssertionError("network details shown");
     copy("abc");
     refuses(() -> copy("abd"), "checksum");
     refuses(() -> copy("ab"), "size");
@@ -45,6 +57,10 @@ public final class UpdateFileTest {
     refuses(() -> file(URL.replace("github.com", "example.org"), 3), "address");
     refuses(() -> file("http://127.0.0.1:9000/Kunai.apk", 3), "address");
     UpdateFile update = file(URL, 3);
+    if (!update.needsConsent("auto", false, 1002003)
+        || update.needsConsent("auto", true, 1002003)
+        || update.needsConsent("auto", false, 1002002))
+      throw new AssertionError("a cancelled version must wait for Update");
     update.verify("app", 1, "key", "app", 1002003, "key");
     refuses(() -> update.verify("app", 1, "key", "other", 1002003, "key"), "another app");
     refuses(() -> update.verify("app", 1, "key", "app", 1002003, "other"), "different key");

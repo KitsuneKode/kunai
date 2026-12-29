@@ -5,15 +5,26 @@ import android.app.job.JobService;
 
 /** Looks for a newer Kunai release about once a day. */
 public final class UpdateJob extends JobService {
+  private int run = -1;
+  private JobParameters active;
+
   @Override
   public boolean onStartJob(JobParameters params) {
-    Updater.get(this).runJob(() -> jobFinished(params, false));
-    return true;
+    active = params;
+    run = Updater.get(this).runJob(() -> {
+      if (active != params) return;
+      jobFinished(params, false);
+      active = null;
+      run = -1;
+    });
+    return run != -1;
   }
 
   @Override
   public boolean onStopJob(JobParameters params) {
-    Updater.get(this).cancelActive();
+    active = null;
+    Updater.get(this).stopJob(run);
+    run = -1;
     return true;
   }
 }

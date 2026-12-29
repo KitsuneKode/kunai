@@ -18,6 +18,19 @@ import java.util.regex.Pattern;
  * Kept free of Android imports so {@code UpdateFileTest} can run on a plain JDK.
  */
 final class UpdateFile {
+  /** Other I/O errors can include addresses and platform details. Never put those on the page. */
+  static final class Problem extends IOException {
+    private static final long serialVersionUID = 1L;
+
+    Problem(String reason) {
+      super(reason);
+    }
+  }
+
+  static String reason(Exception error) {
+    return error instanceof Problem ? error.getMessage() : "Could not update Kunai. Check your connection.";
+  }
+
   static final String PRIMARY_URL =
       "https://raw.githubusercontent.com/KitsuneKode/kunai/published/android.json";
   static final String BACKUP_URL =
@@ -36,13 +49,12 @@ final class UpdateFile {
   final String url;
   final long size;
   final String sha256;
-  final String notes;
   final boolean allowLocal;
 
   UpdateFile(
-      String version, long versionCode, String url, long size, String sha256, String notes)
+      String version, long versionCode, String url, long size, String sha256)
       throws IOException {
-    this(version, versionCode, url, size, sha256, notes, false);
+    this(version, versionCode, url, size, sha256, false);
   }
 
   UpdateFile(
@@ -51,7 +63,6 @@ final class UpdateFile {
       String url,
       long size,
       String sha256,
-      String notes,
       boolean allowLocal)
       throws IOException {
     String cleanVersion = version == null ? "" : version.trim();
@@ -62,45 +73,18 @@ final class UpdateFile {
         || size <= 0
         || size > MAX_BYTES
         || !SHA256.matcher(cleanHash).matches()) {
-      throw new IOException("The update details are not valid.");
+      throw new Problem("The update details are not valid.");
     }
-    if (!isAllowedUrl(url, allowLocal)) {
-      throw new IOException("The update address is not allowed.");
+    String release = RELEASE_PREFIX + cleanVersion + "/Kunai.apk";
+    if (allowLocal ? !isAllowedRedirect(url, true) : !release.equals(url)) {
+      throw new Problem("The update address is not allowed.");
     }
     this.version = cleanVersion;
     this.versionCode = versionCode;
     this.url = url.trim();
     this.size = size;
     this.sha256 = cleanHash;
-    this.notes = notes == null ? "" : notes.trim();
     this.allowLocal = allowLocal;
-  }
-
-  static boolean isAllowedUrl(String raw, boolean allowLocal) {
-    if (raw == null) return false;
-    String url = raw.trim();
-    if (url.isEmpty() || url.length() > 512) return false;
-    URI uri;
-    try {
-      uri = URI.create(url);
-    } catch (IllegalArgumentException bad) {
-      return false;
-    }
-    if (uri.getRawUserInfo() != null || uri.getRawFragment() != null || uri.getRawQuery() != null)
-      return false;
-    String path = uri.getPath();
-    if (path == null || path.contains("..") || path.contains("\\")) return false;
-    if (allowLocal) {
-      String scheme = uri.getScheme();
-      String host = uri.getHost();
-      return ("http".equals(scheme) || "https".equals(scheme))
-          && "127.0.0.1".equals(host)
-          && uri.getPort() > 0;
-    }
-    return "https".equals(uri.getScheme())
-        && "github.com".equals(uri.getHost())
-        && url.startsWith(RELEASE_PREFIX)
-        && path.endsWith("/Kunai.apk");
   }
 
   static boolean isAllowedRedirect(String raw, boolean allowLocal) {
@@ -115,9 +99,15 @@ final class UpdateFile {
       return false;
     if (allowLocal) {
       return ("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
-          && "127.0.0.1".equals(uri.getHost());
+          && "127.0.0.1".equals(uri.getHost()) && uri.getPort() > 0;
     }
-    return "https".equals(uri.getScheme());
+    return "https".equals(uri.getScheme())
+        && (uri.getPort() == -1 || uri.getPort() == 443)
+        && ("github.com".equals(uri.getHost())
+            || "release-assets.githubusercontent.com".equals(uri.getHost())
+            || "objects.githubusercontent.com".equals(uri.getHost())
+            || "raw.githubusercontent.com".equals(uri.getHost())
+            || "cdn.jsdelivr.net".equals(uri.getHost()));
   }
 
   /** Copies exactly {@code size} bytes and checks the SHA-256 digest while streaming. */
@@ -126,23 +116,23 @@ final class UpdateFile {
     byte[] buffer = new byte[BUFFER_BYTES];
     long total = 0;
     while (true) {
-      if (!keepGoing.getAsBoolean()) throw new IOException("Update download cancelled.");
+      if (!keepGoing.getAsBoolean()) throw new Problem("Update download cancelled.");
       int count = from.read(buffer);
       if (count < 0) break;
       total += count;
-      if (total > size) throw new IOException("The update size does not match.");
+      if (total > size) throw new Problem("The update size does not match.");
       digest.update(buffer, 0, count);
       to.write(buffer, 0, count);
     }
-    if (total != size) throw new IOException("The update size does not match.");
+    if (total != size) throw new Problem("The update size does not match.");
     if (!hex(digest.digest()).equals(sha256)) {
-      throw new IOException("The update checksum does not match.");
+      throw new Problem("The update checksum does not match.");
     }
   }
 
   /** Verifies an existing file on disk matches the promised size and SHA-256 hash. */
   void verifyFile(File file) throws IOException {
-    if (file.length() != size) throw new IOException("The update size does not match.");
+    if (file.length() != size) throw new Problem("The update size does not match.");
     OutputStream discard =
         new OutputStream() {
           @Override
@@ -166,17 +156,26 @@ final class UpdateFile {
       String fileKey)
       throws IOException {
     if (ownPackage == null || ownPackage.isEmpty() || !ownPackage.equals(filePackage)) {
-      throw new IOException("This update is for another app.");
+      throw new Problem("This update is for another app.");
     }
     if (ownKey == null || ownKey.isEmpty() || fileKey == null || !ownKey.equalsIgnoreCase(fileKey)) {
-      throw new IOException("This update was signed with a different key.");
+      throw new Problem("This update was signed with a different key.");
     }
     if (fileVersion <= ownVersion) {
-      throw new IOException("This update is not newer than the installed version.");
+      throw new Problem("This update is not newer than the installed version.");
     }
     if (fileVersion != versionCode) {
-      throw new IOException("This update does not match the version it promised.");
+      throw new Problem("This update does not match the version it promised.");
     }
+  }
+
+  /** Only Update is a request to download on a metered network or in Ask me mode. */
+  static boolean mayDownload(String mode, boolean tappedUpdate, boolean metered) {
+    return !"off".equals(mode) && (tappedUpdate || ("auto".equals(mode) && !metered));
+  }
+
+  boolean needsConsent(String mode, boolean tappedUpdate, long declinedVersion) {
+    return !tappedUpdate && ("ask".equals(mode) || versionCode == declinedVersion);
   }
 
   static MessageDigest sha256() {
