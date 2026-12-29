@@ -1,5 +1,13 @@
 # @kitsunekode/kunai
 
+## 0.7.2
+
+### Patch Changes
+
+- [#1009](https://github.com/KitsuneKode/kunai/pull/1009) [`115d10c`](https://github.com/KitsuneKode/kunai/commit/115d10c5bfc2e70022294eb758b83eb9b241f7d9) Thanks [@KitsuneKode](https://github.com/KitsuneKode)! - Choose Series, Movies or Anime before or after typing a search. A TV search checks the TV catalog even when movie matches fill the first page.
+
+  Turn the phone sideways to watch in the full window. Fit keeps the whole picture, and Fill crops the edges. The Quality button shows the current resolution and lets you switch when the stream offers multiple sizes.
+
 ## 0.7.1
 
 ### Patch Changes

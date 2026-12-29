@@ -1,6 +1,4 @@
----
-"@kitsunekode/kunai": patch
----
+# Kunai 0.7.2
 
 Choose Series, Movies or Anime before or after typing a search. A TV search checks the TV catalog even when movie matches fill the first page.
 

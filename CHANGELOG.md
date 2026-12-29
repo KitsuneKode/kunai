@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.7.2
+
+Choose Series, Movies or Anime before or after typing a search. A TV search checks the TV catalog even when movie matches fill the first page.
+
+Turn the phone sideways to watch in the full window. Fit keeps the whole picture, and Fill crops the edges. The Quality button shows the current resolution and lets you switch when the stream offers multiple sizes.
+
 ## v0.7.1
 
 Press Ctrl+N to add or remove the selected title from Queue. On larger terminals Ctrl+E expands a short queue when the search field is empty. Update settings now show their current state.
