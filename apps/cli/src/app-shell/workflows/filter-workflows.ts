@@ -94,7 +94,7 @@ export function recordFilterPanelEvent(
   container: Container,
   event: { readonly applied: boolean; readonly query: string },
 ): void {
-  if (event.applied) {
+  if (event.applied && event.query !== container.stateManager.getState().searchQuery) {
     container.stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: event.query });
   }
   container.diagnosticsService.record(

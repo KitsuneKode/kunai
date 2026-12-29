@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-29"
+lastReviewed: "2026-12-29T03:48:27Z"
 ---
 
 # Kunai — UX Architecture
@@ -210,9 +210,11 @@ says plainly that categories are for films, series and anime and shows YouTube's
 catalog types. Picking any category runs the normal search with those filters —
 no second search path — so results, filter chips and `Esc` behave identically to
 a typed search. On filtered results, `/save-filter` asks for a name (offering
-the filter words) and stores the preset in `saved-filters.json` under the config
-directory; `Del` on `/categories` removes a saved filter at once with `Ctrl+Z`
-to undo.
+the filter words). The prompt warns about invalid tokens. Kunai saves the valid
+choices in `saved-filters.json` under the config directory and confirms the save
+after the write succeeds. If the write fails, the list reloads from disk. Each
+lane, including YouTube, shows its saved filters under `Yours`. On `/categories`,
+`Del` removes a saved filter and `Ctrl+Z` restores it.
 
 ### Session undo (`Ctrl+Z`)
 
@@ -386,7 +388,13 @@ current session results or enter search history.
 
 Startup and Enter store the full query including filter tokens. Offline, only the title
 words are matched against downloads and history. A completed search with no matches
-keeps its recovery actions when browse remounts.
+keeps its recovery actions when browse remounts, even if the user entered the filters
+in a different order from the panel. Changing the query clears the previous results
+before the new search runs.
+
+`-S --json` parses the same filter tokens. Its `filters` field lists applied and
+unsupported keys. Library filters appear under `unsupported` because this path has
+no library context. Parser warnings and partial runtime failures appear in `warnings`.
 
 ### Search type-ahead suggestion band
 

@@ -300,3 +300,42 @@ test("Popular completing after a filtered search cannot overwrite its session ro
     clearTmdbSessionCache();
   }
 });
+
+test("saving an unchanged empty search keeps its completed state", async () => {
+  const s = session();
+  let mounts = 0;
+  await s.run("type:series", async (input) => {
+    if (++mounts === 1) {
+      input.onFiltersEvent?.({ applied: true, query: "type:series" });
+      return { type: "cancelled", displaced: true };
+    }
+    return { type: "cancelled" };
+  });
+  expect(s.queries).toEqual([""]);
+});
+
+test("a failed replacement search never remounts the previous query's rows", async () => {
+  const s = session();
+  const rows: string[][] = [];
+  let errorMessage: string | undefined;
+  await s.run(
+    "dune type:movie",
+    async (input) => {
+      errorMessage = input.initialErrorMessage;
+      rows.push((input.initialResults ?? []).map((row) => row.value.type));
+      if (rows.length === 1) {
+        await input.onSearch("dune type:series").catch(() => undefined);
+        return { type: "cancelled", displaced: true };
+      }
+      return { type: "cancelled" };
+    },
+    async (intent, context) => {
+      if (typeof intent !== "string" && intent.filters.type === "series")
+        throw new Error("catalog unavailable");
+      return s.answer(intent, context);
+    },
+  );
+  expect(rows).toEqual([["movie"], []]);
+  expect(errorMessage).toBe("Search is not answering right now.");
+  expect(s.state().searchState).toBe("error");
+});
