@@ -1,4 +1,4 @@
-import { h } from "./parts.js";
+import { anySignal, h } from "./parts.js";
 import { ask } from "./talk.js";
 
 // Plays an HLS stream in a browser that cannot open one by itself: Firefox,
@@ -395,7 +395,7 @@ export function mountSubtitles(video, play, signal) {
     const query = new URLSearchParams({ session: play.session });
     if (more) query.set("more", "1");
     if (more && language) query.set("language", language);
-    const limit = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
+    const limit = anySignal([signal, AbortSignal.timeout(12_000)]);
     const answer = await ask("/api/subtitles?" + query, undefined, limit).catch(() => null);
     if (signal.aborted) return null;
     const message = typeof answer?.message === "string" ? answer.message : "";

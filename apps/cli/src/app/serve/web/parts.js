@@ -48,6 +48,34 @@ export class Refused extends Error {
 export const message = (error) =>
   error instanceof Error ? error.message : "That did not work. Try again.";
 
+/**
+ * Combines multiple abort signals, falling back when `AbortSignal.any` is absent (iOS 17.1).
+ *
+ * @param {readonly (AbortSignal | null | undefined)[]} signals
+ * @returns {AbortSignal}
+ */
+export function anySignal(signals) {
+  const active = signals.filter(/** @returns {s is AbortSignal} */ (s) => Boolean(s));
+  if (active.length === 1 && active[0]) return active[0];
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(active);
+  const controller = new AbortController();
+  for (const signal of active) {
+    if (signal.aborted) {
+      controller.abort(signal.reason);
+      return controller.signal;
+    }
+  }
+  const cleanups = active.map((signal) => {
+    const onAbort = () => {
+      for (const stop of cleanups) stop();
+      controller.abort(signal.reason);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    return () => signal.removeEventListener("abort", onAbort);
+  });
+  return controller.signal;
+}
+
 let lastTapToken = "";
 let lastTapAt = 0;
 const clearTapGuard = () => {

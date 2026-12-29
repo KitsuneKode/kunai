@@ -80,6 +80,34 @@ describe("phone bug regressions", () => {
     expect(host).toContain(ALLOWED_TRAILER_URL.source);
   });
 
+  test("anySignal works on WebKit 17.1 without AbortSignal.any", async () => {
+    const prevAny = AbortSignal.any;
+    const prevAddEventListener = globalThis.addEventListener;
+    Object.defineProperty(globalThis, "addEventListener", {
+      configurable: true,
+      value: () => {},
+    });
+    // @ts-expect-error simulating Safari 17.1 where AbortSignal.any is undefined
+    AbortSignal.any = undefined;
+    try {
+      const { anySignal } = await import("@/app/serve/web/parts.js");
+      const first = new AbortController();
+      const second = new AbortController();
+      const combined = anySignal([first.signal, second.signal]);
+      expect(combined.aborted).toBe(false);
+      second.abort("stop");
+      expect(combined.aborted).toBe(true);
+      expect(combined.reason).toBe("stop");
+      expect(anySignal([second.signal, first.signal]).aborted).toBe(true);
+    } finally {
+      AbortSignal.any = prevAny;
+      Object.defineProperty(globalThis, "addEventListener", {
+        configurable: true,
+        value: prevAddEventListener,
+      });
+    }
+  });
+
   test("Android MediaSession handles skip to next and previous", async () => {
     const java = await Bun.file(
       new URL(
