@@ -4,6 +4,7 @@ import { CalendarList } from "@/app-shell/lists/calendar-list";
 import { DownloadsList } from "@/app-shell/lists/downloads-list";
 import { PlaylistsList } from "@/app-shell/lists/playlists-list";
 import { YoutubeList } from "@/app-shell/lists/youtube-list";
+import { browseRowMutations } from "@/app/search/browse-row-mutations";
 import type { Container } from "@/container";
 import { QueueService } from "@/domain/queue/QueueService";
 import type { SessionUndoRevertResult } from "@/domain/undo/session-undo-journal";
@@ -250,6 +251,65 @@ describe("playlists", () => {
     } as unknown as Container;
     return { container, service, playlist, undo, db };
   }
+
+  test("a legacy YouTube movie can be removed directly from search or a channel", async () => {
+    const { container, db } = setup();
+    const legacy = {
+      title: "Field notes",
+      titleId: "youtube:abcdefghijk",
+      externalIds: { youtubeId: "abcdefghijk" },
+      mediaKind: "movie",
+      contentType: "movie",
+      source: "search",
+    } as const;
+    Object.assign(container, {
+      sessionUndo: undefined,
+      providerRegistry: {
+        get: () => ({
+          listEpisodes: async () => [
+            { index: 1, name: legacy.title, label: "#1", externalIds: legacy.externalIds },
+          ],
+        }),
+      },
+    });
+    try {
+      const { queueService } = container;
+      const search = browseRowMutations(container, () => {});
+      const row = {
+        id: legacy.titleId,
+        externalIds: legacy.externalIds,
+        title: legacy.title,
+        type: "movie",
+        resolvedLane: "youtube",
+        year: "",
+        posterPath: null,
+        overview: "",
+      } as const;
+      queueService.enqueue(legacy);
+      expect(search.isQueued?.(row)).toBe(true);
+      await search.onQueueSelected?.(row);
+      expect(queueService.getUnplayed()).toHaveLength(0);
+      queueService.enqueue(legacy);
+      const { press, see } = show(
+        <YoutubeList
+          container={container}
+          collection={{ id: "youtube-channel:@author", title: "Channel" }}
+        />,
+      );
+      await see("Queued");
+      await press("\x0e");
+      expect(queueService.getUnplayed()).toHaveLength(0);
+      const movie = queueService.enqueue({
+        ...legacy,
+        titleId: "tmdb:100",
+        externalIds: { tmdbId: "100" },
+      });
+      expect(movie.mediaKind).toBe("movie");
+    } finally {
+      unmount();
+      db.close();
+    }
+  });
 
   test("queue two uploads and remove the second without leaving the channel", async () => {
     const { container, db } = setup();

@@ -774,7 +774,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             toOption: (result, display) => mapBrowseResultOption(container, display, result),
           }),
         });
-        noteWhatsNew(container);
+        void noteWhatsNew(container);
         recordCliStartupMilestone(diagnosticsService, "browse-mounted");
         const outcome = await outcomePromise.finally(requests.cancel);
         // A "loading" left behind by a closed screen belongs to no request.

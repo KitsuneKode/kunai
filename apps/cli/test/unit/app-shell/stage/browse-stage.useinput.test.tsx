@@ -343,3 +343,33 @@ test("Enter browses a channel and Ctrl+Y reaches the author without launching pl
   expect(opened).toEqual([RESULTS[0]!.value.title, RESULTS[1]!.value.title]);
   expect(shell.calls).toEqual([]);
 });
+
+test("Ctrl+Y restores the query without opening the creator behind the editor", async () => {
+  let opens = 0;
+  using shell = mount({
+    mode: "youtube",
+    provider: "youtube",
+    idleContext: {
+      continueWatching: {
+        titleId: "youtube:abcdefghijk",
+        title: "Field notes",
+        mediaKind: "video",
+        ep: "",
+        remainingLabel: "2 min left",
+        progress: 0.3,
+      },
+    },
+    youtubeTarget: () => ({
+      kind: "author",
+      open: () => {
+        opens++;
+      },
+    }),
+  });
+  await shell.press(..."dune", "\x15");
+  expect(shell.frame()).toContain("Field notes");
+  expect(shell.frame()).not.toContain("Ctrl+Y channel");
+  await shell.press("\x19");
+  expect(shell.frame()).toContain("dune");
+  expect(opens).toBe(0);
+});

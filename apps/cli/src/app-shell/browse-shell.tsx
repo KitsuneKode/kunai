@@ -825,9 +825,7 @@ export function BrowseShell<T>({
   };
 
   const youtube =
-    (listFocused || details || onHome) && focusOption
-      ? youtubeTarget?.(focusOption.value)
-      : undefined;
+    (listFocused || details) && focusOption ? youtubeTarget?.(focusOption.value) : undefined;
   const queuedHere =
     focusCard?.run.kind === "queued" || Boolean(focusOption && isQueued?.(focusOption.value));
   const { runRowCommand, runDetailsAction } = createBrowseRowActionHandlers<T>({
