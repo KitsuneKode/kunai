@@ -242,7 +242,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
                 try {
                   await ask("/api/watched-undo", { undoId, key });
                   undoBar.hidden = true;
-                  void load(activeSeason, true);
+                  if (playing) void load(activeSeason, true);
                 } catch (error) {
                   undoBar.replaceChildren(h("span", { class: "bad small" }, message(error)));
                 }
@@ -253,7 +253,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
         );
         undoBar.hidden = false;
       }
-      void load(activeSeason, true);
+      if (playing) void load(activeSeason, true);
     } catch (error) {
       undoBar.replaceChildren(h("span", { class: "bad small" }, message(error)));
       undoBar.hidden = false;
