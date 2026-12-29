@@ -454,9 +454,15 @@ function collectProviderPayload(
   }
 }
 
+type FallbackSlotsState = {
+  askRemaining: () => Promise<MultiSourceResolvePayload | null>;
+  triedRemaining: boolean;
+};
+
 async function fetchAnidapPayload(
   input: ProviderResolveInput,
   context: ProviderRuntimeContext,
+  fallbackState: FallbackSlotsState,
 ): Promise<MultiSourceResolvePayload | null> {
   const slug = await resolveSlug(input.title, context);
   if (!slug) return null;
@@ -510,16 +516,21 @@ async function fetchAnidapPayload(
   const streams: MultiSourceStreamInput[] = [];
   const subtitles: MultiSourceSubtitleInput[] = [];
   const emptySources: MultiSourceEmptySourceInput[] = [];
-  const results = await Promise.all(
-    modeSlots.slice(0, MAX_SOURCE_SLOTS).map(async (slot) => {
-      try {
-        return { slot, payload: await fetchSources(context, { slug, episode, slot }) };
-      } catch {
-        return { slot, payload: null };
-      }
-    }),
-  );
-  for (const { slot, payload } of results) {
+  const complete =
+    input.intent === "refresh" ||
+    Boolean(input.preferredSourceId) ||
+    Boolean(input.preferredStreamId) ||
+    Boolean(input.favoriteSourceNames?.length) ||
+    input.startupPriority === "quality-first";
+  const candidateSlots = modeSlots.slice(0, MAX_SOURCE_SLOTS);
+  const fetchSlot = async (slot: AnidapServerSlot) => {
+    try {
+      return { slot, payload: await fetchSources(context, { slug, episode, slot }) };
+    } catch {
+      return { slot, payload: null };
+    }
+  };
+  const collect = (slot: AnidapServerSlot, payload: AnidapSourcesPayload | null) => {
     const before = streams.length;
     collectProviderPayload(payload, slot, streams, subtitles);
     if (streams.length === before) {
@@ -529,25 +540,78 @@ async function fetchAnidapPayload(
         metadata: { audioMode: slot.mode, upstreamProvider: slot.id, upstreamTip: slot.tip },
       });
     }
-  }
+  };
+
+  const externalIds = {
+    anilistId: input.title.externalIds?.anilistId ?? input.title.anilistId,
+    malId: input.title.externalIds?.malId ?? input.title.malId,
+    providerNativeIds: { [ANIDAP_PROVIDER_ID]: slug },
+  };
   const oppositeSlots = slots.filter((slot) => slot.mode !== mode);
-  for (const slot of oppositeSlots) {
-    emptySources.push({
-      sourceKey: `${slot.mode}-${slot.id}`,
-      label: `${slot.mode === "dub" ? "Dub" : "Sub"} ${slot.id}`,
-      metadata: { audioMode: slot.mode, upstreamProvider: slot.id, upstreamTip: slot.tip },
-    });
+  const appendOpposite = (target: MultiSourceEmptySourceInput[]) => {
+    for (const slot of oppositeSlots) {
+      target.push({
+        sourceKey: `${slot.mode}-${slot.id}`,
+        label: `${slot.mode === "dub" ? "Dub" : "Sub"} ${slot.id}`,
+        metadata: { audioMode: slot.mode, upstreamProvider: slot.id, upstreamTip: slot.tip },
+      });
+    }
+  };
+
+  if (complete || candidateSlots.length <= 1) {
+    fallbackState.triedRemaining = true;
+    const results = await Promise.all(candidateSlots.map(fetchSlot));
+    for (const { slot, payload } of results) collect(slot, payload);
+  } else {
+    // Ask the default slot first on automatic starts so we do not hammer slots
+    // that currently return opaque tokens or risk 429s when the primary works.
+    const [firstSlot, ...restSlots] = candidateSlots;
+    fallbackState.askRemaining = async () => {
+      if (fallbackState.triedRemaining || restSlots.length === 0 || context.signal?.aborted) {
+        return null;
+      }
+      fallbackState.triedRemaining = true;
+      const restStreams: MultiSourceStreamInput[] = [];
+      const restSubtitles: MultiSourceSubtitleInput[] = [];
+      const restEmpty: MultiSourceEmptySourceInput[] = [];
+      const restResults = await Promise.all(restSlots.map(fetchSlot));
+      for (const { slot, payload } of restResults) {
+        const before = restStreams.length;
+        collectProviderPayload(payload, slot, restStreams, restSubtitles);
+        if (restStreams.length === before) {
+          restEmpty.push({
+            sourceKey: `${slot.mode}-${slot.id}`,
+            label: `${slot.mode === "dub" ? "Dub" : "Sub"} ${slot.id}`,
+            metadata: { audioMode: slot.mode, upstreamProvider: slot.id, upstreamTip: slot.tip },
+          });
+        }
+      }
+      if (restStreams.length === 0) return null;
+      appendOpposite(restEmpty);
+      return {
+        streams: restStreams,
+        subtitles: restSubtitles,
+        emptySources: restEmpty,
+        externalIds,
+      };
+    };
+    if (firstSlot) {
+      const firstResult = await fetchSlot(firstSlot);
+      collect(firstResult.slot, firstResult.payload);
+    }
+    if (streams.length === 0 && restSlots.length > 0 && !context.signal?.aborted) {
+      fallbackState.triedRemaining = true;
+      const restResults = await Promise.all(restSlots.map(fetchSlot));
+      for (const { slot, payload } of restResults) collect(slot, payload);
+    }
   }
+  appendOpposite(emptySources);
 
   return {
     streams,
     subtitles,
     emptySources,
-    externalIds: {
-      anilistId: input.title.externalIds?.anilistId ?? input.title.anilistId,
-      malId: input.title.externalIds?.malId ?? input.title.malId,
-      providerNativeIds: { [ANIDAP_PROVIDER_ID]: slug },
-    },
+    externalIds,
   };
 }
 
@@ -624,18 +688,29 @@ export const anidapProviderModule: CoreProviderModule = {
   },
 
   async resolve(input, context) {
-    return resolveMultiSourceProvider({
-      providerId: ANIDAP_PROVIDER_ID,
-      label: "Anidap",
-      input,
-      context,
-      supportedMediaKinds: ["anime"],
-      unsupportedMessage: "Anidap only supports anime",
-      traceMessage: "Resolved Anidap server-slot stream",
-      requireVerifiedStream: true,
-      // Every requested server needs a chance when the earlier ones refuse.
-      maxGateProbes: MAX_SOURCE_SLOTS,
-      fetchPayload: () => fetchAnidapPayload(input, context),
-    });
+    const fallbackState: FallbackSlotsState = {
+      askRemaining: async () => null,
+      triedRemaining: false,
+    };
+    const resolvePayload = (fetchPayload: () => Promise<MultiSourceResolvePayload | null>) =>
+      resolveMultiSourceProvider({
+        providerId: ANIDAP_PROVIDER_ID,
+        label: "Anidap",
+        input,
+        context,
+        supportedMediaKinds: ["anime"],
+        unsupportedMessage: "Anidap only supports anime",
+        traceMessage: "Resolved Anidap server-slot stream",
+        requireVerifiedStream: true,
+        // Every requested server needs a chance when the earlier ones refuse.
+        maxGateProbes: MAX_SOURCE_SLOTS,
+        fetchPayload,
+      });
+    const first = await resolvePayload(() => fetchAnidapPayload(input, context, fallbackState));
+    if (first.status === "resolved" || fallbackState.triedRemaining || context.signal?.aborted) {
+      return first;
+    }
+    const rest = await fallbackState.askRemaining();
+    return rest ? await resolvePayload(async () => rest) : first;
   },
 };
