@@ -146,6 +146,7 @@ export type DiagnosticsPanelLineInput = Omit<BuildDiagnosticsInsightInput, "memo
 export interface ServiceKeysStatus {
   readonly tmdb: TmdbCredentialStatus;
   readonly wyzieConfigured: boolean;
+  readonly subtitleAddon?: boolean;
 }
 
 export function describeServiceKeys(status: ServiceKeysStatus): ShellPanelLine {
@@ -156,8 +157,12 @@ export function describeServiceKeys(status: ServiceKeysStatus): ShellPanelLine {
       ? `TMDB: your ${active.kind === "bearer" ? "read token" : "key"} (${active.origin === "env" ? "KUNAI_TMDB_API_KEY" : "settings"}), direct to TMDB`
       : "TMDB: no key. Add one in Settings, Accounts for faster search";
   const subtitles = status.wyzieConfigured
-    ? "Subtitles use your Wyzie key"
-    : "No Wyzie key, so online subtitle search is off";
+    ? status.subtitleAddon
+      ? "Subtitles use your Wyzie key first, then TheSubtitleDB"
+      : "Subtitles use your Wyzie key"
+    : status.subtitleAddon
+      ? "Subtitles use TheSubtitleDB"
+      : "No Wyzie key. Online subtitle search is off";
   return {
     label: "Your keys",
     detail: `${tmdb.replace(/\.$/, "")}. ${subtitles}`,

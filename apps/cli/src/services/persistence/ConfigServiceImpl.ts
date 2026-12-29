@@ -704,6 +704,8 @@ export class ConfigServiceImpl implements ConfigService {
     };
   }
 
+  // Config files accept unknown keys. A string such as "false" must never
+  // grant permission to share a title with an external subtitle service.
   get subtitleAddon(): boolean {
     return this.config.subtitleAddon === true;
   }
