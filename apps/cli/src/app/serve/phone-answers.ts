@@ -373,8 +373,16 @@ export function createPhoneAnswers(
       }
       case "/api/episodes": {
         const season = whole(Number(url.searchParams.get("season")), 0) ?? 1;
-        const episodes = await library.episodes(key, season, signal);
-        return episodes ? json({ episodes }) : refuse(NOT_FOUND, 404);
+        try {
+          const episodes = await library.episodes(key, season, signal);
+          return episodes ? json({ episodes }) : refuse(NOT_FOUND, 404);
+        } catch (error) {
+          if (signal.aborted) throw error;
+          return refuse(
+            error instanceof Error ? error.message : "Episodes did not load. Try again.",
+            503,
+          );
+        }
       }
       case "/api/marks": {
         const marks = await library.marks(key, signal);

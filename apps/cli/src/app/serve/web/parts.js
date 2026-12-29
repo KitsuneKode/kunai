@@ -37,10 +37,11 @@ export function h(tag, props = {}, ...children) {
 }
 
 export class Refused extends Error {
-  /** @param {PhoneError} answer */
-  constructor(answer) {
+  /** @param {PhoneError} answer @param {number} [status] */
+  constructor(answer, status) {
     super(answer.error);
     this.answer = answer;
+    this.status = status;
   }
 }
 

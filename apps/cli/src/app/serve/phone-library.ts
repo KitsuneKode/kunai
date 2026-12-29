@@ -536,10 +536,9 @@ export class PhoneLibrary {
         rows: (await this.animeOptions(known, signal)) ?? [],
       });
     }
-    return episodeListCards(known.lane, season, seen, {
-      kind: "screen",
-      rows: (await this.catalog.episodes(catalogId(known.title), season)) ?? [],
-    });
+    const rows = await this.catalog.episodes(catalogId(known.title), season);
+    if (!rows) throw new Error("Episodes did not load. Check your connection and try again.");
+    return episodeListCards(known.lane, season, seen, { kind: "screen", rows });
   }
 
   /** Which of its episodes are filler or a recap, or null when the page made the key up. */

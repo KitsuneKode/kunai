@@ -108,6 +108,84 @@ describe("phone bug regressions", () => {
     }
   });
 
+  test("ask fails with a clear message when a request stalls past its timeout", async () => {
+    const prevFetch = globalThis.fetch;
+    const prevAddEventListener = globalThis.addEventListener;
+    Object.defineProperty(globalThis, "addEventListener", {
+      configurable: true,
+      value: () => {},
+    });
+    let aborted = false;
+    globalThis.fetch = ((_url: unknown, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          aborted = true;
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      })) as unknown as typeof fetch;
+    try {
+      const { ask } = await import("@/app/serve/web/talk.js");
+      await expect(ask("/api/title?key=test", undefined, undefined, 25)).rejects.toThrow(
+        /too long/i,
+      );
+      expect(aborted).toBe(true);
+    } finally {
+      globalThis.fetch = prevFetch;
+      Object.defineProperty(globalThis, "addEventListener", {
+        configurable: true,
+        value: prevAddEventListener,
+      });
+    }
+  });
+
+  test("episodes throws a retryable error instead of empty list when TMDB is unreachable", async () => {
+    const { PhoneLibrary } = await import("@/app/serve/phone-library");
+    const phone = new PhoneLibrary(
+      {
+        config: { provider: "vidrock", animeProvider: "hianime", defaultMode: "series" },
+        historyRepository: {
+          listLatestByTitle: () => [],
+          getLatestForTitle: () => null,
+          listByTitleIdentity: () => [],
+        },
+        continueWatchingService: {
+          recentRow: () => [],
+          episodeProgress: () => [],
+          projectTitle: () => ({ state: "new" }),
+        },
+        queueService: { getUnplayed: () => [] },
+        listService: { getWatchlist: () => [], getFavorites: () => [] },
+        providerRegistry: {},
+        searchRegistry: {},
+        catalogIdentityService: {},
+        recommendationService: { getForTitle: async () => ({ items: [] }) },
+        episodeMarks: { list: async () => [] },
+      } as never,
+      {
+        search: async () => ({ results: [] }) as never,
+        trending: async () => ({ results: [] }) as never,
+        page: async () => null as never,
+        seasons: async () => [1],
+        episodes: async () => null,
+      },
+    );
+    const card = phone.register(
+      {
+        id: "1396",
+        type: "series",
+        title: "Breaking Bad",
+        year: "2008",
+        overview: "",
+        posterPath: null,
+        metadataSource: "tmdb",
+      },
+      "screen",
+    );
+    await expect(phone.episodes(card.key, 1, new AbortController().signal)).rejects.toThrow(
+      /Episodes did not load/i,
+    );
+  });
+
   test("Android MediaSession handles skip to next and previous", async () => {
     const java = await Bun.file(
       new URL(
