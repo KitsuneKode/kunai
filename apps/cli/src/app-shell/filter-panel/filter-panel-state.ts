@@ -631,12 +631,12 @@ export function filterPanelKeys(input: {
     }
     const current = filterChoiceState(state.draft, focused.group.key, focused.choice.id);
     return [
+      { key: "Enter", label: "show results", press: PRESS.enter },
       {
         key: "Space",
         label: spaceActionLabel(current, focused.group.canExclude),
         press: PRESS.space,
       },
-      { key: "Enter", label: "show results", press: PRESS.enter },
       { key: "Esc", label: "clear", press: PRESS.escape },
     ];
   }
@@ -648,10 +648,10 @@ export function filterPanelKeys(input: {
     const onShowResults = state.groupIndex >= groups.length;
     return [
       { key: "Enter", label: onShowResults ? "show results" : "open", press: PRESS.enter },
+      { key: "Esc", label: "close", press: PRESS.escape },
+      ...saveHint,
       ...(!onShowResults && groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
       ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
-      ...saveHint,
-      { key: "Esc", label: "close", press: PRESS.escape },
     ];
   }
 
@@ -659,6 +659,7 @@ export function filterPanelKeys(input: {
     const choice = group.choices[state.choiceIndex];
     const current = choice ? filterChoiceState(state.draft, group.key, choice.id) : "off";
     return [
+      { key: "Enter", label: "show results", press: PRESS.enter },
       ...(choice
         ? [
             {
@@ -668,21 +669,20 @@ export function filterPanelKeys(input: {
             },
           ]
         : []),
-      { key: "Enter", label: "show results", press: PRESS.enter },
+      { key: "Esc", label: "close", press: PRESS.escape },
+      ...saveHint,
       ...(groups.length > 1 ? [{ key: leftKey, label: wide ? "groups" : "back" }] : []),
       ...(groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
       ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
-      ...saveHint,
-      { key: "Esc", label: "close", press: PRESS.escape },
     ];
   }
 
   return [
     { key: "Enter", label: "show results", press: PRESS.enter },
+    { key: "Esc", label: "close", press: PRESS.escape },
+    ...saveHint,
     ...(group ? [{ key: rightKey, label: "choices" }] : []),
     ...(groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
     ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
-    ...saveHint,
-    { key: "Esc", label: "close", press: PRESS.escape },
   ];
 }

@@ -186,8 +186,19 @@ describe("filter panel pure state", () => {
       groupIndex: 1,
       choiceIndex: 0, // Action is "on" -> Space will rule out
     };
-    const keys = filterPanelKeys({ state, context: SCREEN_CTX, wide: true, matches: [] });
-    expect(keys[0]).toMatchObject({ key: "Space", label: "rule out" });
+    const keys = filterPanelKeys({
+      state,
+      context: SCREEN_CTX,
+      wide: true,
+      matches: [],
+      canSave: true,
+    });
+    expect(keys.slice(0, 4).map((k) => `${k.key} ${k.label}`)).toEqual([
+      "Enter show results",
+      "Space rule out",
+      "Esc close",
+      "Ctrl+S save",
+    ]);
   });
 });
 

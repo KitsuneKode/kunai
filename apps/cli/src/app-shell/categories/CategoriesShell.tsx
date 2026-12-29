@@ -267,12 +267,11 @@ export function CategoriesShell({
   );
 
   const selectedLine = grid.itemLineIndex[at] ?? 0;
-  const reservedTop = isYoutube ? 2 : 0;
   const lineHeights = grid.lines.map((line, index) =>
     line.kind === "header" && index > 0 ? 2 : 1,
   );
-  const totalHeight = lineHeights.reduce((sum, h) => sum + h, 0) + reservedTop;
-  const bodyBudget = Math.max(1, space.rows - reservedTop - (totalHeight > space.rows ? 1 : 0));
+  const totalHeight = lineHeights.reduce((sum, h) => sum + h, 0);
+  const bodyBudget = Math.max(1, space.rows - (totalHeight > space.rows ? 1 : 0));
   const { start, end: rawEnd } = stageWindow(lineHeights, selectedLine, bodyBudget);
   // Never leave a section header stranded at the bottom with none of its rows visible.
   let end = rawEnd;
@@ -335,11 +334,6 @@ export function CategoriesShell({
       keys={keys}
       active={active}
     >
-      {isYoutube ? (
-        <Box flexShrink={0} marginBottom={1}>
-          <Text color={palette.muted}>Categories are for films, series and anime.</Text>
-        </Box>
-      ) : null}
       {grid.lines.length === 0 ? (
         <Text color={palette.muted}>
           {findQuery.trim()

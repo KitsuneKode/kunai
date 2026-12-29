@@ -543,4 +543,28 @@ describe("BrowseShell filter panel and active filter line", () => {
       handle.unmount();
     }
   });
+
+  test("Home bottom line shows Ctrl+F filters and plain mode uses Down instead of ↓", () => {
+    const normal = mountBrowse({ columns: 100, rows: 30 });
+    try {
+      const out = normal.frame();
+      expect(out).toContain("Ctrl+F filters");
+    } finally {
+      normal.handle.unmount();
+    }
+
+    const prev = process.env.KUNAI_PLAIN;
+    process.env.KUNAI_PLAIN = "1";
+    const plain = mountBrowse({ columns: 100, rows: 30 });
+    try {
+      const out = plain.frame();
+      expect(out).toContain("Down popular now");
+      expect(out).toContain("Ctrl+F filters");
+      expect(out).not.toContain("↓");
+    } finally {
+      if (prev === undefined) delete process.env.KUNAI_PLAIN;
+      else process.env.KUNAI_PLAIN = prev;
+      plain.handle.unmount();
+    }
+  });
 });

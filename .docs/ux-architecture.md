@@ -206,8 +206,8 @@ picture. Terminals without Kitty graphics get the same layout on flat ground.
 `/categories` (aliases: `browse`, `genres`, `genre`, `category`) opens a calm
 multi-column grid of `Good places to start`, `Yours` (saved filters), `Genres`
 and `Decades` (both read straight from `filterGroupsFor`). On `YouTube`, it
-says plainly that categories are for films, series and anime and shows YouTube's
-catalog types. Picking any category runs the normal search with those filters —
+shows YouTube's searchable catalog types (`Videos`, `Playlists`, `Channels`) and
+any saved YouTube filters. Picking any category runs the normal search with those filters —
 no second search path — so results, filter chips and `Esc` behave identically to
 a typed search. On filtered results, `/save-filter` asks for a name (offering
 the filter words) and stores the preset in `saved-filters.json` under the config

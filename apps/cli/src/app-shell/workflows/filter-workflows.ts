@@ -54,7 +54,9 @@ export async function runSaveFilterPhaseAction(
   const name = await chooseTextInputShell({
     title: "Save filter",
     subtitle: saveFilterSubtitle(activeQuery),
-    initialValue: defaultName,
+    initialValue: "",
+    defaultValue: defaultName,
+    placeholder: "Optional name",
     label: "Name",
   });
   if (!name) return null;
