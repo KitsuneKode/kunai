@@ -306,6 +306,35 @@ describe("phone-downloads with real SQLite repositories", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.position_seconds).toBe(600);
     expect(savedEvents.length).toBeGreaterThanOrEqual(1);
+
+    // Fault A: after a reload, play() resets lastOrderByJob so order 1 saves,
+    // while a stale order within that same viewing is still ignored.
+    downloads.recordProgress(added.id, {
+      position: 700,
+      duration: 1440,
+      state: "playing",
+      order: 50,
+    });
+    expect(downloads.play(added.id)?.start).toBe(700);
+    downloads.recordProgress(added.id, {
+      position: 820,
+      duration: 1440,
+      state: "playing",
+      order: 1,
+    });
+    downloads.recordProgress(added.id, {
+      position: 120,
+      duration: 1440,
+      state: "playing",
+      order: 0,
+    });
+    const afterReloadRows = db
+      .query<{ key: string; position_seconds: number }, []>(
+        "SELECT key, position_seconds FROM history_progress",
+      )
+      .all();
+    expect(afterReloadRows).toHaveLength(1);
+    expect(afterReloadRows[0]?.position_seconds).toBe(820);
     downloads.close();
   });
 

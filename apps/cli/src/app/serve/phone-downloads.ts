@@ -656,6 +656,7 @@ export class PhoneDownloadManager {
       ? join(this.jobDir(jobId), "index.m3u8")
       : join(this.jobDir(jobId), "video.mp4");
     if (!existsSync(localFile)) return null;
+    this.lastOrderByJob.delete(jobId);
     const savedProgress = this.deps.historyRepository.getProgressForTitleIdentity(
       { id: job.titleId, kind: job.mediaKind, title: job.titleName, externalIds: job.externalIds },
       job.contentType === "movie"

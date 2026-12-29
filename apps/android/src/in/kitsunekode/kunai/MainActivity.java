@@ -588,7 +588,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
         grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
     if (granted && lastDownloadActive > 0) {
       DownloadNoticeService.update(
-          this, onScreen, lastDownloadTitle, lastDownloadProgress, lastDownloadActive);
+          this, true, lastDownloadTitle, lastDownloadProgress, lastDownloadActive);
     }
   }
 

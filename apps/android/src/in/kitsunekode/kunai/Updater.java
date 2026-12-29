@@ -87,6 +87,7 @@ final class Updater {
   private boolean playerOpen;
   private boolean smallWindow;
   private boolean busy;
+  private int activeJobRunId = -1;
   private boolean autoInstallPending;
 
   private String state = "idle";
@@ -424,7 +425,23 @@ final class Updater {
   }
 
   void cancelActive() {
-    generation.incrementAndGet();
+    boolean changed = false;
+    synchronized (this) {
+      if (activeJobRunId < 0 || generation.get() != activeJobRunId) return;
+      generation.incrementAndGet();
+      activeJobRunId = -1;
+      if (MODE_OFF.equals(mode())) return;
+      if (!"checking".equals(state) && !"downloading".equals(state)) return;
+      if (pendingUpdate != null) {
+        setLocked("available", pendingUpdate.version, "", -1);
+      } else if (!availableVersion.isEmpty()) {
+        setLocked("available", availableVersion, "", -1);
+      } else {
+        setLocked("idle", "", "", -1);
+      }
+      changed = true;
+    }
+    if (changed) notifyChanged();
   }
 
   void runJob(Runnable done) {
@@ -432,18 +449,24 @@ final class Updater {
       done.run();
       return;
     }
-    checkAsync(false, done);
+    checkAsync(false, done, true);
   }
 
   private void checkAsync(boolean manual, Runnable done) {
+    checkAsync(manual, done, false);
+  }
+
+  private void checkAsync(boolean manual, Runnable done, boolean fromJob) {
+    final int runId;
     synchronized (this) {
       if (busy) {
         if (done != null) done.run();
         return;
       }
       busy = true;
+      runId = generation.incrementAndGet();
+      activeJobRunId = fromJob ? runId : -1;
     }
-    final int runId = generation.incrementAndGet();
     worker.execute(
         () -> {
           try {
@@ -451,6 +474,7 @@ final class Updater {
           } finally {
             synchronized (Updater.this) {
               busy = false;
+              if (activeJobRunId == runId) activeJobRunId = -1;
             }
             if (done != null) done.run();
           }
@@ -458,11 +482,13 @@ final class Updater {
   }
 
   private void startDownload(UpdateFile update, boolean manual) {
+    final int runId;
     synchronized (this) {
       if (busy) return;
       busy = true;
+      runId = generation.incrementAndGet();
+      activeJobRunId = -1;
     }
-    final int runId = generation.incrementAndGet();
     worker.execute(
         () -> {
           try {
