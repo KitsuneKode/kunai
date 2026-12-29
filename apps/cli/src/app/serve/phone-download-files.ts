@@ -2,14 +2,94 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdir, statfs, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
+import type { EpisodeInfo, TitleInfo } from "@/domain/types";
 import {
   fetchGuardedStreamTarget,
   filterCrossOriginStreamHeaders,
   type StreamReachabilityFetch,
 } from "@kunai/core";
+import type { DownloadJobRecord } from "@kunai/storage";
 import { isJsonObject } from "@kunai/types";
 
+import type { KnownTitle } from "./phone-cards";
 import type { HlsByteRange, SavedHlsSegment } from "./phone-download-hls";
+import type { PhoneDownloadItem, PhoneDownloadState } from "./phone-types";
+
+export function mapDownloadState(job: DownloadJobRecord): PhoneDownloadState {
+  if (job.status === "completed" || job.status === "completed-with-notes") return "completed";
+  if (job.status === "running") return "running";
+  if (job.status === "aborted") return "paused";
+  if (job.status === "queued") return job.failureKind === "interrupted" ? "paused" : "queued";
+  if (job.status === "failed" || job.status === "repairable") return "failed";
+  return "paused";
+}
+
+export type ResolveDownloadTarget = {
+  readonly known: KnownTitle;
+  readonly title: TitleInfo;
+  readonly episode: EpisodeInfo;
+};
+
+export function reconstructResolveTarget(job: DownloadJobRecord): ResolveDownloadTarget {
+  const title: TitleInfo = {
+    id: job.titleId,
+    type: job.contentType === "series" ? "series" : "movie",
+    name: job.titleName,
+    posterUrl: job.posterUrl,
+    externalIds: job.externalIds,
+  };
+  const episode: EpisodeInfo = {
+    season: job.contentType === "series" ? (job.season ?? 1) : 1,
+    episode: job.contentType === "series" ? (job.episode ?? 1) : 1,
+    providerEpisodeIdentity: job.providerEpisodeIdentity,
+  };
+  const lane = job.mode === "anime" || job.mediaKind === "anime" ? "anime" : "screen";
+  return { known: { lane, title }, title, episode };
+}
+
+export function sortDownloadJobsFifo(jobs: readonly DownloadJobRecord[]): DownloadJobRecord[] {
+  return [...jobs].sort(
+    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  );
+}
+
+type MutableDownloadItem = {
+  id: string;
+  titleId: string;
+  title: string;
+  kind: PhoneDownloadItem["kind"];
+  detail?: string;
+  state: PhoneDownloadState;
+  progress: number;
+  bytes: number;
+  error?: string;
+  hasSubtitles?: boolean;
+};
+
+export function buildDownloadItem(
+  job: DownloadJobRecord,
+  jobDir: string,
+  meta: DownloadMeta | null,
+): PhoneDownloadItem {
+  const detail =
+    job.contentType === "series" && job.episode !== undefined
+      ? seasonEpisodeCode(job.season ?? 1, job.episode)
+      : undefined;
+  const item: MutableDownloadItem = {
+    id: job.id,
+    titleId: job.titleId,
+    title: job.titleName,
+    kind: job.mediaKind === "anime" ? "anime" : job.contentType === "movie" ? "film" : "series",
+    state: mapDownloadState(job),
+    progress: Math.max(0, Math.min(100, Math.round(job.progressPercent))),
+    bytes: job.fileSize ?? directoryBytes(jobDir),
+  };
+  if (detail) item.detail = detail;
+  if (job.errorMessage) item.error = job.errorMessage;
+  if (meta?.subtitleFile) item.hasSubtitles = true;
+  return item;
+}
 
 export type DownloadMeta = {
   readonly format: "mp4" | "hls";
@@ -188,18 +268,43 @@ export async function detectStreamFormat(input: {
   return "mp4";
 }
 
-/** Serves a downloaded local file with Range support for offline playback. */
+const SERVED_EXTENSIONS = new Set([".m3u8", ".ts", ".m4s", ".aac", ".mp4", ".webm", ".vtt"]);
+
+const SERVE_MEDIA_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "no-referrer",
+  "content-security-policy": "sandbox; default-src 'none'",
+  "accept-ranges": "bytes",
+  "cache-control": "no-store",
+} as const;
+
+function hasAllowedExtension(name: string): boolean {
+  const dot = name.lastIndexOf(".");
+  if (dot <= 0) return false;
+  return SERVED_EXTENSIONS.has(name.slice(dot).toLowerCase());
+}
+
+/** Serves a downloaded local media or subtitle file with Range support and sandbox headers. */
 export function serveDownloadedFile(
   rootDir: string,
   jobId: string,
   fileName: string,
   request: Request,
+  jobExists?: (id: string) => boolean,
 ): Response {
-  if (!SAFE_JOB_ID.test(jobId) || !isSafeSegmentName(fileName)) {
-    return new Response("Not found", { status: 404 });
+  if (
+    !SAFE_JOB_ID.test(jobId) ||
+    !isSafeSegmentName(fileName) ||
+    !hasAllowedExtension(fileName) ||
+    (jobExists && !jobExists(jobId))
+  ) {
+    return new Response("Not found", { status: 404, headers: SERVE_MEDIA_HEADERS });
   }
   const fullPath = join(rootDir, jobId, fileName);
-  if (!existsSync(fullPath)) return new Response("Not found", { status: 404 });
+  if (!existsSync(fullPath)) {
+    return new Response("Not found", { status: 404, headers: SERVE_MEDIA_HEADERS });
+  }
   const file = Bun.file(fullPath);
   const size = file.size;
   const type = mimeForDownloadFile(fileName);
@@ -213,11 +318,10 @@ export function serveDownloadedFile(
         return new Response(file.slice(start, end + 1), {
           status: 206,
           headers: {
+            ...SERVE_MEDIA_HEADERS,
             "content-type": type,
             "content-length": String(end - start + 1),
             "content-range": `bytes ${start}-${end}/${size}`,
-            "accept-ranges": "bytes",
-            "cache-control": "no-store",
           },
         });
       }
@@ -226,10 +330,9 @@ export function serveDownloadedFile(
   return new Response(file, {
     status: 200,
     headers: {
+      ...SERVE_MEDIA_HEADERS,
       "content-type": type,
       "content-length": String(size),
-      "accept-ranges": "bytes",
-      "cache-control": "no-store",
     },
   });
 }

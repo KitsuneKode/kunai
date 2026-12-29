@@ -215,16 +215,27 @@ function draw(view, key, title, top, signal) {
   // Every episode row has its own button.
   const downloadBtn =
     downloadsSupported() && !isEpisodic
-      ? h(
-          "button",
-          {
-            class: "title-act",
-            type: "button",
-            click: () => void queueDownload(key, undefined, statusNote),
-          },
-          icon("download"),
-          h("span", {}, "Download"),
-        )
+      ? (() => {
+          const btn = h(
+            "button",
+            {
+              class: "title-act",
+              type: "button",
+              click: async () => {
+                if (btn.disabled) return;
+                btn.disabled = true;
+                try {
+                  await queueDownload(key, undefined, statusNote);
+                } finally {
+                  btn.disabled = false;
+                }
+              },
+            },
+            icon("download"),
+            h("span", {}, "Download"),
+          );
+          return btn;
+        })()
       : null;
 
   const openMore = () => {

@@ -281,24 +281,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
 
     @JavascriptInterface
     public void downloading(String json) {
-      runOnUiThread(
-          () -> {
-            try {
-              JSONObject data = new JSONObject(json);
-              int active = data.optInt("active", 0);
-              if (active <= 0) {
-                DownloadNoticeService.stop(MainActivity.this);
-              } else {
-                DownloadNoticeService.update(
-                    MainActivity.this,
-                    data.optString("title", "Downloading…"),
-                    data.optInt("progress", 0),
-                    active);
-              }
-            } catch (JSONException ignored) {
-              DownloadNoticeService.stop(MainActivity.this);
-            }
-          });
+      runOnUiThread(() -> onDownloadNotice(json));
     }
 
     @JavascriptInterface
@@ -573,9 +556,30 @@ public final class MainActivity extends Activity implements Engine.Listener {
   }
 
   @Override
+  public void onDownloadNotice(String json) {
+    try {
+      JSONObject data = new JSONObject(json);
+      int active = data.optInt("active", 0);
+      if (active <= 0) {
+        DownloadNoticeService.stop(this);
+      } else {
+        DownloadNoticeService.update(
+            this,
+            onScreen,
+            data.optString("title", "Downloading…"),
+            data.optInt("progress", 0),
+            active);
+      }
+    } catch (JSONException ignored) {
+      DownloadNoticeService.stop(this);
+    }
+  }
+
+  @Override
   protected void onDestroy() {
     PlaybackService.remote = null;
     PlaybackService.end();
+    DownloadNoticeService.stop(this);
     updater.setPlayerOpen(false);
     updater.detach(this);
     engine.stop();

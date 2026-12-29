@@ -317,7 +317,7 @@ final class Updater {
         readyApk = null;
         setLocked("idle", "", "", -1);
       }
-      cleanUpdatesDir();
+      cleanUpdatesDir(-2);
       notifyChanged();
       return;
     }
@@ -421,6 +421,10 @@ final class Updater {
     } catch (ActivityNotFoundException failed) {
       setState("failed", availableVersion, "Could not open the Android installer.", -1);
     }
+  }
+
+  void cancelActive() {
+    generation.incrementAndGet();
   }
 
   void runJob(Runnable done) {
@@ -545,7 +549,7 @@ final class Updater {
         readyApk = null;
         autoInstallPending = false;
       }
-      cleanUpdatesDir();
+      cleanUpdatesDir(-2);
       setState("up-to-date", "", "", -1);
       return;
     }
@@ -555,6 +559,7 @@ final class Updater {
     File existing = apkFileFor(found.versionCode);
     if (existing.isFile() && existing.length() == found.size) {
       try {
+        found.verifyFile(existing);
         verifyArchive(existing, found);
         synchronized (this) {
           readyApk = existing;
@@ -742,17 +747,16 @@ final class Updater {
       PackageInstaller.SessionParams params =
           new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
       params.setAppPackageName(context.getPackageName());
-      params.setSize(apk.length());
+      params.setSize(update.size);
       if (Build.VERSION.SDK_INT >= 31) {
         params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
       }
       sessionId = installer.createSession(params);
       try (PackageInstaller.Session session = installer.openSession(sessionId)) {
         try (InputStream in = new FileInputStream(apk);
-            OutputStream out = session.openWrite("kunai.apk", 0, apk.length())) {
-          byte[] buffer = new byte[64 * 1024];
-          int count;
-          while ((count = in.read(buffer)) >= 0) out.write(buffer, 0, count);
+            OutputStream out = session.openWrite("kunai.apk", 0, update.size)) {
+          // Hash and size-check the exact bytes entering the install session (closes TOCTOU gap).
+          update.copy(in, out, () -> true);
           session.fsync(out);
         }
         Intent callback = new Intent(context, UpdateReceiver.class);
@@ -1003,12 +1007,13 @@ final class Updater {
   private void cleanUpdatesDir(long keepVersionCode) {
     File[] files = updatesDir.listFiles();
     if (files == null) return;
+    boolean wipeAll = keepVersionCode == -2;
     long installed = ownVersionCode();
     for (File file : files) {
       String name = file.getName();
       if (keepVersionCode > 0 && name.equals("update-" + keepVersionCode + ".apk")) continue;
       if (name.endsWith(".part") || name.endsWith(".apk")) {
-        if (keepVersionCode <= 0 && name.startsWith("update-") && name.endsWith(".apk")) {
+        if (!wipeAll && keepVersionCode <= 0 && name.startsWith("update-") && name.endsWith(".apk")) {
           try {
             long code = Long.parseLong(name.substring(7, name.length() - 4));
             if (code > installed) continue;

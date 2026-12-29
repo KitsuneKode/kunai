@@ -1,5 +1,7 @@
 package in.kitsunekode.kunai;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -135,6 +137,22 @@ final class UpdateFile {
     if (total != size) throw new IOException("The update size does not match.");
     if (!hex(digest.digest()).equals(sha256)) {
       throw new IOException("The update checksum does not match.");
+    }
+  }
+
+  /** Verifies an existing file on disk matches the promised size and SHA-256 hash. */
+  void verifyFile(File file) throws IOException {
+    if (file.length() != size) throw new IOException("The update size does not match.");
+    OutputStream discard =
+        new OutputStream() {
+          @Override
+          public void write(int b) {}
+
+          @Override
+          public void write(byte[] b, int off, int len) {}
+        };
+    try (InputStream in = new FileInputStream(file)) {
+      copy(in, discard, () -> true);
     }
   }
 

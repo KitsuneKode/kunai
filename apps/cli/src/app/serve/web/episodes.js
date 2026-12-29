@@ -99,20 +99,33 @@ function episodeRow(key, episode, mark, playing, click, ticked) {
       ),
     ),
     !playing && downloadsSupported()
-      ? h(
-          "button",
-          {
-            class: "step",
-            type: "button",
-            "aria-label": `Download episode ${episode.episode}`,
-            click: () => {
-              const note = h("p", { class: "small dim", role: "status" });
-              sheet(`Download E${episode.episode}`, h("div", { class: "source" }, note));
-              void queueDownload(key, { season: episode.season, episode: episode.episode }, note);
+      ? (() => {
+          const btn = h(
+            "button",
+            {
+              class: "step",
+              type: "button",
+              "aria-label": `Download episode ${episode.episode}`,
+              click: async () => {
+                if (btn.disabled) return;
+                btn.disabled = true;
+                try {
+                  const note = h("p", { class: "small dim", role: "status" });
+                  sheet(`Download E${episode.episode}`, h("div", { class: "source" }, note));
+                  await queueDownload(
+                    key,
+                    { season: episode.season, episode: episode.episode },
+                    note,
+                  );
+                } finally {
+                  btn.disabled = false;
+                }
+              },
             },
-          },
-          icon("download"),
-        )
+            icon("download"),
+          );
+          return btn;
+        })()
       : null,
     tick(key, episode, ticked),
   );

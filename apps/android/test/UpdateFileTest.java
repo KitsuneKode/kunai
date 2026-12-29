@@ -2,7 +2,10 @@ package in.kitsunekode.kunai;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 
 /** Runs on a JDK, without an Android SDK or a phone. */
 public final class UpdateFileTest {
@@ -48,5 +51,20 @@ public final class UpdateFileTest {
     refuses(() -> update.verify("app", 1002003, "key", "app", 1002003, "key"), "newer");
     refuses(() -> update.verify("app", 10, "key", "app", 9, "key"), "newer");
     refuses(() -> update.verify("app", 1, "key", "app", 2, "key"), "version");
+    File good = Files.createTempFile("kunai-update-good-", ".apk").toFile();
+    File bad = Files.createTempFile("kunai-update-bad-", ".apk").toFile();
+    try {
+      try (FileOutputStream out = new FileOutputStream(good)) {
+        out.write("abc".getBytes("UTF-8"));
+      }
+      try (FileOutputStream out = new FileOutputStream(bad)) {
+        out.write("abd".getBytes("UTF-8"));
+      }
+      update.verifyFile(good);
+      refuses(() -> update.verifyFile(bad), "checksum");
+    } finally {
+      good.delete();
+      bad.delete();
+    }
   }
 }
