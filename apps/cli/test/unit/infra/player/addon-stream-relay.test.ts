@@ -525,6 +525,54 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
     }
   });
 
+  test.each(["mpv", "terminal"])(
+    "switching in %s during preflight skips the pending episode",
+    async (origin) => {
+      const h = createMockSessionHarness();
+      const session = await h.start();
+      try {
+        const first = session.waitForCurrentPlayback();
+        h.callbacks().onFileLoaded?.({ observedAt: 1 });
+        h.callbacks().onEndFile({ reason: "eof", observedAt: 2 });
+        await first;
+        const entered = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        h.runtime.checkAddonPreflight = async () => {
+          entered.resolve();
+          await release.promise;
+          return { status: "reachable" };
+        };
+        h.commands.length = 0;
+        const second = session.play(addonStream({ url: "https://addon-cdn.example/ep2.m3u8" }), {
+          displayTitle: "Episode 2",
+          primarySubtitle: null,
+        });
+        await entered.promise;
+        // Idle mpv acknowledges stop but has no file to send an end-file event for.
+        if (origin === "mpv")
+          h.callbacks().onPropertyUpdate({
+            name: "user-data/kunai-request",
+            value: "next",
+            observedAt: 3,
+          });
+        else await session.getControl().stopCurrentFile?.();
+        release.resolve();
+        let settled = false;
+        void second.then(() => {
+          settled = true;
+          return true;
+        });
+        await waitForCondition(() => settled || h.commands.some(([name]) => name === "loadfile"));
+        expect(h.commands.some(([name]) => name === "loadfile")).toBe(false);
+        expect(await second).toMatchObject({ endReason: "quit", watchedSeconds: 0 });
+        expect(session.isReusable()).toBe(true);
+      } finally {
+        h.endProcess();
+        await session.close();
+      }
+    },
+  );
+
   test("start, next episode, reconnect, and stop only ever pass loopback URLs and clean up every relay", async () => {
     const h = createMockSessionHarness();
     const preflightUrls: string[] = [];
