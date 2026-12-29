@@ -1600,7 +1600,7 @@ export function BrowseShell<T>({
               placeholder={plainPlaceholder(
                 offlineMode.active
                   ? "Search downloads"
-                  : `${opening ? OPEN_EXAMPLES[mode] : placeholder}${band.hasRecent && !band.visible && structuredFilterChips.length === 0 ? "   ↑ recent" : ""}`,
+                  : `${opening ? OPEN_EXAMPLES[mode] : placeholder}${band.hasRecent && !band.visible && structuredFilterChips.length === 0 ? (plain ? "   Up recent" : "   ↑ recent") : ""}`,
               )}
               focus={!commandMode && !details && !resultFilterFocused && !listFocused}
               ghostSuffix={band.ghost?.suffix}
