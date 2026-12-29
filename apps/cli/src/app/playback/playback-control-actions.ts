@@ -25,6 +25,7 @@ import {
   streamSelectionFromTrackPick,
   type StreamSelectionIntent,
 } from "@/app/playback/source-quality";
+import { audioPreferenceFromStreamCandidate } from "@/domain/media/audio-track-preference";
 import { toHistoryTimestamp } from "@/domain/playback/playback-history";
 import type { PlaybackResult } from "@/domain/types";
 import type { ProviderResolveResult } from "@kunai/types";
@@ -124,6 +125,18 @@ export async function applyPlaybackControlAction(
     );
     const nextSelection = planAudioCycle(preparedStream.providerResolveResult);
     if (nextSelection) {
+      const candidate = nextSelection.streamId
+        ? preparedStream.providerResolveResult?.streams.find(
+            (row) => row.id === nextSelection.streamId,
+          )
+        : undefined;
+      const audio = audioPreferenceFromStreamCandidate(candidate);
+      if (audio) {
+        container.stateManager.dispatch({
+          type: "SET_SESSION_TRACK_PREFERENCES",
+          preferences: { audio },
+        });
+      }
       run.pendingStart = await applyConfirmedPlaybackTrackSelection(
         "pick-stream",
         nextSelection,

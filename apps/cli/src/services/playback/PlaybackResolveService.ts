@@ -472,16 +472,16 @@ export class PlaybackResolveService {
           result: inventoryResult,
           title: input.title.name,
           subtitlePreference: input.subtitlePreference,
+          audioPreference: input.audioPreference,
           selectedSourceId: input.selectedSourceId,
           selectedStreamId: input.selectedStreamId,
           blockedStreamUrls: input.blockedStreamUrls,
         });
         if (inventoryStream) {
           input.onEvent?.({ type: "source-inventory-hit", providerId: input.providerId });
-          // Stamp the row's real age so the health plan's staleness window can
-          // skip probing a fresh entry; `force` survives for ports that cannot
-          // report the row's age — and for a corrupt timestamp, so the probe
-          // stays mandatory rather than depending on NaN comparison semantics.
+          // Stamp the row's real age so the health plan's staleness window skips
+          // probing a fresh entry; `force` survives when age is missing or
+          // corrupt (NaN) so the probe stays mandatory.
           const inventoryCreatedMs =
             inventoryEntry?.createdAt !== undefined
               ? Date.parse(inventoryEntry.createdAt)

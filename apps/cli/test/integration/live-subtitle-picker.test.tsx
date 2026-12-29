@@ -364,6 +364,138 @@ test.each(["vidlink", "youtube"] as const)(
   },
 );
 
+test("Tracks audio pick is remembered per title across source switches and episodes without writing global settings", async () => {
+  const { applyPreferredStreamSelection, streamSelectionFromTrackPick } =
+    await import("@/app/playback/source-quality");
+  const { playbackAudioPreference } = await import("@/app/playback/playback-profile-context");
+  const { container, dispose } = await createIsolatedContainer("session-audio-preference");
+  const title = { id: "tmdb:42", type: "series" as const, name: "Multi-Audio Series" };
+  const ep1 = { season: 1, episode: 1 };
+  const ep2 = { season: 1, episode: 2 };
+  const base = subtitleStream();
+  const inventory = base.providerResolveResult!;
+  const makeCandidate = (
+    id: string,
+    sourceId: string,
+    audioLanguages: string[],
+    qualityRank = 1080,
+  ) => ({
+    id,
+    providerId: "vidlink",
+    sourceId,
+    protocol: "hls" as const,
+    qualityRank,
+    qualityLabel: `${qualityRank}p`,
+    audioLanguages,
+    url: `https://media.example/${id}.m3u8`,
+    confidence: 1,
+    cachePolicy: {
+      ttlClass: "stream-manifest" as const,
+      scope: "local" as const,
+      keyParts: [],
+    },
+  });
+  const stream: StreamInfo = {
+    ...base,
+    providerResolveResult: {
+      ...inventory,
+      providerId: "vidlink",
+      selectedStreamId: "a-en",
+      sources: [
+        { id: "src-a", providerId: "vidlink", kind: "mirror", status: "selected", confidence: 1 },
+        { id: "src-b", providerId: "vidlink", kind: "mirror", status: "available", confidence: 1 },
+        { id: "src-c", providerId: "vidlink", kind: "mirror", status: "available", confidence: 1 },
+      ],
+      streams: [
+        makeCandidate("a-en", "src-a", ["en"], 1080),
+        makeCandidate("a-fr", "src-a", ["fr"], 1080),
+        makeCandidate("b-en", "src-b", ["en"], 1080),
+        makeCandidate("b-fr", "src-b", ["fr"], 720),
+        makeCandidate("c-en", "src-c", ["en"], 1080),
+      ],
+    },
+  };
+  const savedConfig = structuredClone(container.config.getRaw());
+  container.stateManager.dispatch({ type: "SELECT_TITLE", title });
+  container.stateManager.dispatch({ type: "SELECT_EPISODE", episode: ep1 });
+  container.stateManager.dispatch({ type: "SET_STREAM", stream });
+  try {
+    const pick = { section: "audio" as const, value: "a-fr" };
+    const resolved = await resolveTracksPanelPick(pick, streamSelectionFromTrackPick(pick), {
+      container,
+      title,
+      episode: ep1,
+      currentProviderId: "vidlink",
+      resumeSeconds: 10,
+      reason: "audio-pick-test",
+    });
+    expect(resolved.kind).toBe("stream-selection");
+    expect(container.stateManager.getState().playbackTrackPreferences.audio).toBe("fr");
+    expect(container.config.getRaw()).toEqual(savedConfig);
+
+    // Switching to src-b (has French and English) keeps French.
+    const onSrcB = applyPreferredStreamSelection(
+      stream,
+      { sourceId: "src-b", streamId: null },
+      "best",
+      undefined,
+      undefined,
+      container.stateManager.getState().playbackTrackPreferences.audio,
+    );
+    expect(onSrcB.providerResolveResult?.selectedStreamId).toBe("b-fr");
+
+    // Switching to src-c (English only) falls back quietly to English.
+    const onSrcC = applyPreferredStreamSelection(
+      stream,
+      { sourceId: "src-c", streamId: null },
+      "best",
+      undefined,
+      undefined,
+      container.stateManager.getState().playbackTrackPreferences.audio,
+    );
+    expect(onSrcC.providerResolveResult?.selectedStreamId).toBe("c-en");
+
+    // Moving to Episode 2 of the same title preserves the French audio preference.
+    container.stateManager.dispatch({ type: "SELECT_EPISODE", episode: ep2 });
+    expect(
+      playbackAudioPreference({
+        mode: container.stateManager.getState().mode,
+        title,
+        config: container.config.getRaw(),
+        overrides: container.stateManager.getState().playbackTrackPreferences,
+      }),
+    ).toBe("fr");
+
+    // Anime audio-mode pick also stays session-scoped and never mutates global settings.
+    const modePick = { section: "audio" as const, value: "audio-mode:dub" };
+    const modeResult = await resolveTracksPanelPick(
+      modePick,
+      streamSelectionFromTrackPick(modePick),
+      {
+        container,
+        title,
+        episode: ep2,
+        currentProviderId: "vidlink",
+        resumeSeconds: 0,
+        reason: "audio-mode-test",
+      },
+    );
+    expect(modeResult).toEqual({ kind: "audio-mode-switch", audioMode: "dub" });
+    expect(container.stateManager.getState().playbackTrackPreferences.audio).toBe("dub");
+    expect(container.config.getRaw()).toEqual(savedConfig);
+
+    // Moving to another title resets the per-title audio choice.
+    container.stateManager.dispatch({
+      type: "SELECT_TITLE",
+      title: { id: "tmdb:99", type: "series", name: "Another Series" },
+    });
+    expect(container.stateManager.getState().playbackTrackPreferences).toEqual({});
+  } finally {
+    await disposeContainer(container);
+    dispose();
+  }
+});
+
 test("native observations arriving before acknowledgement preserve the accepted Off preference", async () => {
   const { container, dispose } = await createIsolatedContainer("subtitle-observation-ack");
   const stream = { ...subtitleStream(), subtitle: subtitleUrl };

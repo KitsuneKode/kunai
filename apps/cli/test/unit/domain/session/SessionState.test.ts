@@ -1012,15 +1012,34 @@ test("session track choices survive source and episode changes but reset for ano
   state = reduceState(state, { type: "SELECT_TITLE", title });
   state = reduceState(state, {
     type: "SET_SESSION_TRACK_PREFERENCES",
+    preferences: { audio: "fr" },
+  });
+  state = reduceState(state, {
+    type: "SET_SESSION_TRACK_PREFERENCES",
     preferences: { subtitle: "none" },
   });
   state = reduceState(state, {
     type: "SET_SESSION_TRACK_PREFERENCES",
     preferences: { quality: "720p" },
   });
+  state = reduceState(state, {
+    type: "SET_PROVIDER",
+    provider: "videasy",
+    forceFreshResolve: true,
+  });
   state = reduceState(state, { type: "SELECT_EPISODE", episode: { season: 1, episode: 2 } });
   state = reduceState(state, { type: "SELECT_TITLE", title });
-  expect(state.playbackTrackPreferences).toEqual({ subtitle: "none", quality: "720p" });
+  expect(state.playbackTrackPreferences).toEqual({
+    audio: "fr",
+    subtitle: "none",
+    quality: "720p",
+  });
   state = reduceState(state, { type: "SELECT_TITLE", title: { ...title, id: "other" } });
+  expect(state.playbackTrackPreferences).toEqual({});
+  state = reduceState(state, {
+    type: "SET_SESSION_TRACK_PREFERENCES",
+    preferences: { audio: "de" },
+  });
+  state = reduceState(state, { type: "RESET_CONTENT" });
   expect(state.playbackTrackPreferences).toEqual({});
 });

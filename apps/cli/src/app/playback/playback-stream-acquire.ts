@@ -809,10 +809,10 @@ export async function acquireEpisodeStream(
     stream = applyPreferredStreamSelection(
       stream,
       getPreferredStreamSelection(sourceProviderId, currentEpisode),
-      // A recovery step-down caps quality for the rest of this episode.
       capQualityPreference(playbackQualityPreference(profileContext), run.recoveryQualityCeiling),
       playbackSubtitlePreference(profileContext),
       config.hdrMode,
+      playbackAudioPreference(profileContext),
     );
   }
   if (!stream || resolveController.signal.aborted) {
