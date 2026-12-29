@@ -116,6 +116,7 @@ export type PhoneSearch = {
   readonly failed: boolean;
   /** Next page number when the catalog has more results, omitted at the end. */
   readonly nextPage?: number;
+  readonly mixed?: boolean;
   /** Plain lane label supplied by the server. */
   readonly laneLabel?: string;
   /** Active filter chips from the shared model, with any source caveats. */

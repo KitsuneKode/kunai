@@ -123,3 +123,47 @@ describe("advanced search builders", () => {
     }
   });
 });
+
+test("series pagination keeps the mixed catalog after a typed outage", async () => {
+  const original = globalThis.fetch;
+  let recovered = false;
+  const intent = normalizeSearchIntent({
+    query: "stable mirror test",
+    mode: "series",
+    filters: { type: "series" },
+  });
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    const mixed = url.pathname.endsWith("/search/multi");
+    if (!mixed && !recovered) throw new Error("typed search unavailable");
+    if (mixed) recovered = true;
+    const page = Number(url.searchParams.get("page"));
+    return Response.json({
+      total_pages: 5,
+      results: [
+        { id: mixed ? page : 100 + page, name: "Series", media_type: "tv" },
+        { id: 200 + page, title: "Movie", media_type: "movie" },
+      ],
+    });
+  }) as typeof fetch;
+  try {
+    let mixed = false;
+    let next: number | undefined;
+    const rows = await discoverTmdbCatalog(intent, undefined, {
+      narrow: async (matches) => matches,
+      onNextPage: (page) => {
+        next = page;
+      },
+      onMixed: () => {
+        mixed = true;
+      },
+    });
+    expect(rows.map((row) => row.id)).toEqual(["1", "2", "3", "4"]);
+    expect(mixed).toBe(true);
+    expect(next).toBe(5);
+    const more = await discoverTmdbCatalog(intent, undefined, { startPage: next, mixed });
+    expect(more.map((row) => row.id)).toEqual(["5"]);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

@@ -442,7 +442,7 @@ async function showCategories(lane, signal) {
  *
  * @param {HTMLElement} gridEl
  * @param {Set<string>} seen
- * @param {{ query: string, filter: string, lane: PhoneLane, nextPage: number | undefined }} state
+ * @param {{ query: string, filter: string, lane: PhoneLane, nextPage: number | undefined, mixed?: boolean }} state
  * @param {AbortSignal} signal
  */
 function attachMore(gridEl, seen, state, signal) {
@@ -466,6 +466,7 @@ function attachMore(gridEl, seen, state, signal) {
     button.hidden = true;
     status.textContent = "Loading more…";
     const params = new URLSearchParams({ lane: state.lane, page: String(nextPage) });
+    if (state.mixed) params.set("catalog", "multi");
     if (state.query) params.set("q", state.query);
     if (state.filter) params.set("f", state.filter);
     try {
@@ -566,9 +567,13 @@ export async function showSearch(view, place, signal) {
     return;
   }
 
-  // What was found so far stays, a little paler, until the next arrives — keeping scroll height intact.
-  if (body.querySelector(".found")) body.classList.add("old");
-  else body.replaceChildren(searchBones());
+  // Keep scroll height while the next query loads. A retained result from
+  // the last query must not open, including by keyboard or assistive tech.
+  const previous = body.querySelectorAll(".found");
+  if (previous.length) {
+    body.classList.add("old");
+    for (const results of previous) results.setAttribute("inert", "");
+  } else body.replaceChildren(searchBones());
 
   const finishScroll = () => {
     if (preserveScroll) scrollTo(0, savedY);
@@ -601,7 +606,7 @@ export async function showSearch(view, place, signal) {
         const sentinel = attachMore(
           cardsGrid,
           seen,
-          { query, filter: found.f ?? filter, lane, nextPage: found.nextPage },
+          { query, filter: found.f ?? filter, lane, nextPage: found.nextPage, mixed: found.mixed },
           signal,
         );
         body.replaceChildren(

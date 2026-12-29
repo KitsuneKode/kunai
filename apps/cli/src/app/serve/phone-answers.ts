@@ -254,7 +254,12 @@ export function createPhoneAnswers(
         const query = (url.searchParams.get("q") ?? "").trim().slice(0, MAX_QUERY);
         const f = (url.searchParams.get("f") ?? "").trim().slice(0, MAX_FILTER_QUERY);
         if (!query && !f) return json({ cards: [], failed: false });
-        const result = await library.search(query, lane, signal, { f, page });
+        const mixed = page > 1 && url.searchParams.get("catalog") === "multi";
+        const result = await library.search(query, lane, signal, {
+          f,
+          page,
+          ...(mixed && { mixed }),
+        });
         return json(
           result.f
             ? {

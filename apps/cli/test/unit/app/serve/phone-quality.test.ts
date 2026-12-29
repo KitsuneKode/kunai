@@ -15,24 +15,26 @@ test("in-player quality picker exposes hls levels sorted high-to-low and switche
       playlistLoadPolicy: { default: { maxTimeToFirstByteMs: 1000, maxLoadTimeMs: 1000 } },
       manifestLoadPolicy: { default: { maxTimeToFirstByteMs: 1000, maxLoadTimeMs: 1000 } },
     };
-    levels = [
+    variants = [
       { height: 480, bitrate: 800_000 },
       { height: 1080, bitrate: 4_500_000 },
       { height: 1080, bitrate: 2_800_000 },
       { height: 720, bitrate: 1_500_000 },
     ];
+    levels: typeof this.variants = [];
+    manifest?: () => void;
     audioTracks: { name: string; lang: string }[] = [];
     audioTrack = 0;
     currentLevel = -1;
     autoLevelEnabled = true;
     media: HTMLVideoElement | null = null;
-    constructor() {
+    constructor(readonly config: { audioPreference?: { lang: string } }) {
       instances.push(this);
     }
     startLevel = -1;
     loadLevel = -1;
     once(event: string, ready: () => void) {
-      if (event === FakeHls.Events.MANIFEST_PARSED) ready();
+      if (event === FakeHls.Events.MANIFEST_PARSED) this.manifest = ready;
     }
     on() {}
     attachMedia(v: HTMLVideoElement) {
@@ -72,6 +74,7 @@ test("in-player quality picker exposes hls levels sorted high-to-low and switche
     const stop = await stream.playInPieces(video, play, 0, () => {}, new AbortController().signal);
     const menu = stream.quality(video);
     const instance = instances[0]!;
+    instance.levels = instance.variants;
     expect(menu.selected).toBe(-1);
     expect(menu.levels.map((l) => l.label)).toEqual([
       "1080p (4.5 Mbps)",
@@ -88,13 +91,19 @@ test("in-player quality picker exposes hls levels sorted high-to-low and switche
     expect(stream.quality(video).levels).toEqual([]);
     const release = await stream.playInPieces(
       video,
-      play,
+      { ...play, audio: "dub" },
       33,
       () => {},
       new AbortController().signal,
       720,
     );
-    expect(instances.at(-1)?.startLevel).toBe(3);
+    const next = instances.at(-1)!;
+    expect(next.config.audioPreference?.lang).toBe("en");
+    expect(next.startLevel).toBe(-1);
+    expect(next.loadLevel).toBe(-1);
+    next.levels = next.variants;
+    next.manifest?.();
+    expect(next.startLevel).toBe(3);
     expect(instances.at(-1)?.loadLevel).toBe(3);
     release();
   } finally {

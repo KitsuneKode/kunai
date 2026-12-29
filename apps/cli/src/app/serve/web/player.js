@@ -97,7 +97,7 @@ const worked = new Map();
 
 export const isOpen = () => !player.hidden;
 
-/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, resume: number | undefined, wanted: boolean, reopened: boolean, near: PhoneAround, whole: AbortController, outside: (PhoneElsewhere & { at: number, duration: number }) | null } | null} */
+/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, resume: number | undefined, wanted: boolean, keepPaused: boolean, reopened: boolean, near: PhoneAround, whole: AbortController, outside: (PhoneElsewhere & { at: number, duration: number }) | null } | null} */
 let now = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let startLimit;
@@ -244,6 +244,7 @@ export async function start(key, ref, from, offlineJobId) {
     at: 0,
     resume: from,
     wanted: false,
+    keepPaused: false,
     reopened: false,
     whole: new AbortController(),
     outside: null,
@@ -447,6 +448,14 @@ function open(play) {
 
 /** @param {PhonePlay} play */
 function roll(play) {
+  // Reopening a paused quality selection can take several attempts, even
+  // across sources. Only a real play event clears this intent.
+  if (now?.keepPaused) {
+    endWait();
+    now.begun = true;
+    uncover();
+    return;
+  }
   video.play().catch((error) => {
     if (now?.play !== play) return;
     took(`play: ${error instanceof Error ? error.name : error}`);
@@ -475,6 +484,7 @@ function roll(play) {
 async function openInPieces(play, from, height) {
   if (!now) return;
   beginWait();
+  if (height) now.keepPaused = video.paused;
   now.at = from;
   now.resume = from;
   now.pieces = true;
@@ -483,15 +493,12 @@ async function openInPieces(play, from, height) {
   clearTimeout(startLimit);
   startLimit = setTimeout(tooSlow, START_LIMIT_MS);
   const { signal } = now.work;
-  const paused = height && video.paused;
+
   try {
     const release = await playInPieces(video, play, from, broke, signal, height);
     if (signal.aborted || now?.play !== play) return release();
     letGo = release;
-    if (paused) {
-      endWait();
-      now.begun = true;
-    } else roll(play);
+    roll(play);
   } catch {
     if (!signal.aborted && now?.play === play) another();
   }
@@ -750,6 +757,7 @@ video.addEventListener("playing", () => {
   worked.set(now.key, now.play.sourceId);
   now.begun = true;
   now.wanted = true;
+  now.keepPaused = false;
   took("playing");
   endWait();
   uncover();

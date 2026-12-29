@@ -194,16 +194,25 @@ export async function discoverTmdbCatalog(
   if (intent.query.trim()) {
     const type = intent.filters.type;
     if (type === "series" || type === "movie") {
+      // A mixed page and a typed page cover different titles. Choose on page
+      // one and carry that choice across refills and Load more requests.
+      let mixed = policy?.mixed === true;
       const typedPage = async (page: number) => {
-        try {
-          return await readTextPage(intent.query, page, signal, type === "series" ? "tv" : "movie");
-        } catch (error) {
-          if (signal?.aborted) throw error;
-          // Older mirrors only implement mixed search. Keep the kind filter
-          // before pagination and leave the typed cache free to recover.
-          const mixed = await readTextPage(intent.query, page, signal);
-          return { ...mixed, results: mixed.results.filter((r) => r.type === type) };
-        }
+        if (!mixed)
+          try {
+            return await readTextPage(
+              intent.query,
+              page,
+              signal,
+              type === "series" ? "tv" : "movie",
+            );
+          } catch (error) {
+            if (signal?.aborted || page !== 1) throw error;
+            mixed = true;
+            policy?.onMixed?.();
+          }
+        const result = await readTextPage(intent.query, page, signal);
+        return { ...result, results: result.results.filter((r) => r.type === type) };
       };
       return collectSearchPages([typedPage], signal, policy);
     }

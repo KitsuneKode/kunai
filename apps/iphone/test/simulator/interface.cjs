@@ -26,6 +26,26 @@ async function exercise(page, width, height) {
   await input.fill("Sintel");
   await page.waitForSelector(".found .card");
   assert.equal(await page.evaluate(() => window.searchLog.at(-1).f), "type:series");
+  // A submitted query should retire the previous cards before the network
+  // replies. Edits during the typing debounce are covered separately below.
+  await page.evaluate(() => {
+    window.holdSearch = new Promise((resolve) => (window.resumeSearch = resolve));
+    const field = document.querySelector("input[type=search]");
+    field.value = "Spring";
+    field.form.requestSubmit();
+  });
+  await until(() => window.searchLog.at(-1)?.q === "spring");
+  assert.equal(
+    await page
+      .locator(".found button.card:not([inert])")
+      .evaluateAll((cards) => cards.filter((card) => !card.closest("[inert]")).length),
+    0,
+    "the previous search must no longer offer a title",
+  );
+  await page.evaluate(() => window.resumeSearch());
+  await page.waitForSelector("#view [role=alert]");
+  await input.fill("Sintel");
+  await page.waitForSelector(".found .card");
   await click('[data-scope="movie"]');
   await page.waitForSelector("#view [role=alert]");
   assert.equal(await input.inputValue(), "Sintel");

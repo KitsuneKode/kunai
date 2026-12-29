@@ -214,6 +214,7 @@ export async function playInPieces(
   if (!("MediaSource" in globalThis)) video.disableRemotePlayback = true;
   const hls = new Hls({
     ...BUFFER,
+    ...(preference && { audioPreference: { lang: preference === "dub" ? "en" : "ja" } }),
     loader: inside ? FetchLoader : Hls.DefaultConfig.loader,
     ...(inside && patient(Hls.DefaultConfig)),
     startPosition: start > 0 ? start : -1,

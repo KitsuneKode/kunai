@@ -111,6 +111,7 @@
         const q = (p.get("q") || "").toLowerCase();
         const f = p.get("f") || "";
         (window.searchLog ??= []).push({ lane, f, q });
+        if (window.holdSearch) await window.holdSearch;
         const payload = {
           cards: cards.filter(
             (c) =>
