@@ -122,10 +122,11 @@ button {
 .bar form {
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s2);
 }
 .bar input {
-  flex: 1;
+  flex: 1 1 9rem;
   min-width: 0;
   height: var(--action);
   padding: 0 var(--s4);
@@ -154,6 +155,10 @@ input::-webkit-search-cancel-button {
 }
 .calendar-tabs::-webkit-scrollbar {
   display: none;
+}
+.calendar-tabs .chip {
+  flex: none;
+  white-space: nowrap;
 }
 .calendar-summary,
 .calendar-empty {
@@ -320,8 +325,12 @@ input::-webkit-search-cancel-button {
 }
 .shelf-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
+}
+.shelf-tools .quiet {
+  white-space: nowrap;
 }
 .brand-tools {
   display: flex;
@@ -955,11 +964,17 @@ img.in {
 }
 .choice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s4);
+  gap: var(--s2) var(--s4);
   min-height: var(--setting);
   font-weight: 600;
+}
+.choice > span {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .choice > button {
   flex: none;
@@ -971,7 +986,9 @@ img.in {
   font-weight: 400;
 }
 .choice select {
-  max-width: 60%;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
   min-height: 2.75rem;
   padding: 0 2.25rem 0 var(--s4);
   border: 0;
@@ -1019,6 +1036,9 @@ img.in {
   overflow-x: auto;
   padding: var(--s5) var(--edge) var(--s2);
   scrollbar-width: none;
+}
+.seasons::-webkit-scrollbar {
+  display: none;
 }
 .seasons button {
   flex: none;
