@@ -172,6 +172,7 @@
 .tools {
   position: relative;
   align-self: start;
+  gap: min(var(--s2), 8px);
   padding-top: var(--s2);
 }
 .tools .step:first-child {
@@ -179,7 +180,7 @@
 }
 .transport-center {
   justify-content: center;
-  gap: var(--s4);
+  gap: min(var(--s4), 16px);
 }
 .transport-center .step:nth-child(2) {
   background: white;
@@ -188,8 +189,8 @@
   width: 3.25rem;
 }
 .transport-center .step:nth-child(2) .icon {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 28px;
+  height: 28px;
   stroke-width: 3;
 }
 .timeline {
@@ -325,23 +326,24 @@
 }
 .transport-center .advance,
 .transport-center .rewind {
-  width: 2rem;
-  height: 2rem;
+  width: 32px;
+  height: 32px;
   stroke-width: 1.5;
 }
 .transport-center button[data-icon="advance"]::after,
 .transport-center button[data-icon="rewind"]::after {
   content: "10";
   position: absolute;
-  top: calc(50% - 0.3rem);
-  font-size: 0.75rem;
+  top: calc(50% - 5px);
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1;
 }
 .transport-center button[data-icon="advance"]::after {
-  left: calc(50% - 0.65rem);
+  left: calc(50% - 10px);
 }
 .transport-center button[data-icon="rewind"]::after {
-  right: calc(50% - 0.65rem);
+  right: calc(50% - 10px);
 }
 #playing details .quiet {
   margin-top: var(--s2);

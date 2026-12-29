@@ -563,6 +563,48 @@ module.exports = async function pageState(browser, html) {
     await page.keyboard.press("Escape");
     await page.waitForSelector(".details", { state: "detached" });
 
+    // 9. 200% text size on a 393px phone keeps targets >= 44px with no clipping or horizontal overflow.
+    await page.setViewportSize({ width: 393, height: 852 });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+    try {
+      await page.locator('[data-tab="list"]').click();
+      await page.waitForSelector(".queue-open");
+      const list200 = await page.evaluate(() => {
+        const q = document.querySelector(".queue-open")?.getBoundingClientRect();
+        const tabsClipped = [...document.querySelectorAll("#tabs a")].some(
+          (a) => a.scrollWidth > a.clientWidth + 2,
+        );
+        return {
+          overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+          queueWidth: Math.round(q?.width ?? 0),
+          tabsClipped,
+        };
+      });
+      assert.equal(list200.overflow, false, "My list must not overflow horizontally at 200% text");
+      assert.ok(
+        list200.queueWidth >= 44,
+        `Up Next button too narrow at 200%: ${list200.queueWidth}`,
+      );
+      assert.equal(list200.tabsClipped, false, "bottom tab labels must not clip at 200% text");
+
+      await page.locator('[data-tab="home"]').click();
+      await page.waitForSelector(".lead .go");
+      await page.locator('.card:not(.wide):has-text("Sintel")').first().click();
+      await page.waitForSelector(".details .episode-play");
+      const epClipped = await page.evaluate(() =>
+        [...document.querySelectorAll(".details .episode-play")].some(
+          (b) => b.scrollWidth > b.clientWidth + 2,
+        ),
+      );
+      assert.equal(epClipped, false, "episode rows must not clip at 200% text");
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".details", { state: "detached" });
+    } finally {
+      await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16, fixed: 13 } });
+      await cdp.detach();
+    }
+
     assert.deepEqual(errors, []);
     console.log(
       "Page state (focus retention, newest async wins, failed switch revert, listener cleanup) passed",

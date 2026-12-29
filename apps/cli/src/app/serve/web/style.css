@@ -459,11 +459,11 @@ input::-webkit-search-cancel-button {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: var(--s1);
-  height: var(--tabs);
-  padding-inline: 4px;
+  gap: min(var(--s1), 4px);
+  min-height: var(--tabs);
+  padding: 4px 2px;
   color: var(--dim);
-  font-size: var(--caption);
+  font-size: clamp(12px, var(--caption), 18px);
   white-space: nowrap;
   font-weight: 600;
   text-decoration: none;
@@ -473,6 +473,12 @@ input::-webkit-search-cancel-button {
   transition:
     transform var(--quick) var(--out),
     color var(--quick) var(--out);
+}
+#tabs .icon,
+.step .icon,
+.brand .brand-btn .icon {
+  width: 22px;
+  height: 22px;
 }
 #tabs a:active {
   transform: scale(0.95);
@@ -494,8 +500,8 @@ input::-webkit-search-cancel-button {
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--target);
+  height: var(--target);
   border-radius: 50%;
 }
 .heading .step {
@@ -1067,9 +1073,12 @@ img.in {
 .episode-play,
 .bones .episode {
   display: grid;
-  grid-template-columns: 7.5rem 1fr;
-  gap: var(--s4);
+  grid-template-columns: min(7.5rem, 32vw) minmax(0, 1fr);
+  gap: min(var(--s4), 16px);
   align-items: center;
+}
+.episode-play > span:last-child {
+  min-width: 0;
 }
 .episode-play {
   flex: 1;
@@ -2282,6 +2291,7 @@ body.pairing {
 }
 .queue-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--s2);
@@ -2293,13 +2303,16 @@ body.pairing {
 }
 .queue-open {
   all: unset;
-  flex: 1;
+  flex: 1 1 10rem;
   min-width: 0;
   min-height: var(--target);
   display: grid;
   align-content: center;
   gap: var(--s1);
   cursor: pointer;
+}
+.queue-row .source-controls {
+  margin-left: auto;
 }
 .queue-open:focus-visible {
   outline: 2px solid var(--sakura);
