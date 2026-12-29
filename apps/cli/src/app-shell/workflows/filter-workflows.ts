@@ -1,5 +1,5 @@
 import { saveBrowseFilter, saveFilterSubtitle } from "@/app/search/save-browse-filter";
-import { setSessionLane } from "@/app/session/mode-switch";
+import { rememberFirstLane, setSessionLane } from "@/app/session/mode-switch";
 import type { Container } from "@/container";
 import {
   canSaveFilterQuery,
@@ -11,9 +11,12 @@ import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-ev
 import { savedFilters } from "@/services/persistence/saved-filters";
 
 import type { BrowseQueryDraft } from "../browse-shell-props";
+import { resolveCommands } from "../commands";
 import { adaptFiltersForLane } from "../filter-panel";
+import type { BrowseLaneSwitchResult } from "../hooks/use-browse-lane-switch";
 import { openCategoriesShell } from "../ink-shell";
 import { chooseTextInputShell } from "../pickers";
+import { SEARCH_BROWSE_COMMAND_IDS } from "../search-browse-command-ids";
 import type { BrowseLaneCarry, BrowseNotice } from "../types";
 
 export async function runCategoriesPhaseAction(
@@ -51,7 +54,9 @@ export async function runSaveFilterPhaseAction(
   const name = await chooseTextInputShell({
     title: "Save filter",
     subtitle: saveFilterSubtitle(activeQuery),
-    initialValue: defaultName,
+    initialValue: "",
+    defaultValue: defaultName,
+    placeholder: "Optional name",
     label: "Name",
   });
   if (!name) return null;
@@ -64,15 +69,17 @@ export async function runSaveFilterPhaseAction(
   return { text: note, tone: saved ? "ok" : "warn" };
 }
 
+export type LaneSwitchCarryResult = {
+  readonly searchOnOpen: boolean;
+  readonly notice: BrowseNotice | null;
+};
+
 export function applyLaneSwitchCarry(input: {
   readonly container: Container;
   readonly carry: BrowseLaneCarry;
   readonly targetMode: ShellMode;
   readonly browseQueryDraft: BrowseQueryDraft;
-}): {
-  readonly searchOnOpen: boolean;
-  readonly notice: BrowseNotice | null;
-} {
+}): LaneSwitchCarryResult {
   const { container, carry, targetMode, browseQueryDraft } = input;
   const adapted = adaptFiltersForLane(carry.query, targetMode, {
     downloads: container.config.downloadsEnabled,
@@ -87,6 +94,41 @@ export function applyLaneSwitchCarry(input: {
   return {
     searchOnOpen,
     notice: adapted.notice ? { text: adapted.notice, tone: "warn" } : null,
+  };
+}
+
+export function switchBrowseLaneInPlace(input: {
+  readonly container: Container;
+  readonly targetMode: ShellMode;
+  readonly carry?: BrowseLaneCarry;
+  readonly browseQueryDraft: BrowseQueryDraft;
+  readonly cancelRequests: () => void;
+}): BrowseLaneSwitchResult {
+  const { container, targetMode, carry, browseQueryDraft, cancelRequests } = input;
+  const { stateManager, providerRegistry } = container;
+  cancelRequests();
+  setSessionLane(stateManager, targetMode, providerRegistry);
+  void rememberFirstLane(container).catch(() => {});
+  let searchOnOpen = false;
+  let notice: BrowseNotice | undefined;
+  if (carry) {
+    const applied = applyLaneSwitchCarry({ container, carry, targetMode, browseQueryDraft });
+    searchOnOpen = applied.searchOnOpen;
+    notice = applied.notice ?? undefined;
+  } else {
+    browseQueryDraft.value = "";
+    browseQueryDraft.mode = targetMode;
+    stateManager.dispatch({ type: "RESET_SEARCH" });
+  }
+  const nextState = stateManager.getState();
+  return {
+    mode: nextState.mode,
+    provider: nextState.provider,
+    placeholder: nextState.mode === "youtube" ? "Type a video or channel" : "Type a title",
+    commands: resolveCommands(nextState, SEARCH_BROWSE_COMMAND_IDS, { shortList: true }),
+    query: browseQueryDraft.value,
+    searchOnOpen,
+    notice,
   };
 }
 

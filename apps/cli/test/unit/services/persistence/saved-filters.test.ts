@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { saveBrowseFilter } from "@/app/search/save-browse-filter";
 import { createSavedFiltersStore } from "@/services/persistence/saved-filters";
+import type { JsonValue } from "@kunai/types";
 
 const tempDirs: string[] = [];
 
@@ -49,8 +50,8 @@ describe("saved filters store", () => {
     expect(store.list().map((entry) => entry.id)).toEqual(["b", "a"]);
     expect(changes).toBe(2);
 
-    const disk = JSON.parse(readFileSync(file, "utf8")) as unknown[];
-    expect(disk).toHaveLength(2);
+    const disk: JsonValue = JSON.parse(readFileSync(file, "utf8"));
+    expect(Array.isArray(disk) ? disk : []).toHaveLength(2);
 
     const removed = store.remove(first.id);
     expect(removed).toEqual({ removed: first, index: 1 });

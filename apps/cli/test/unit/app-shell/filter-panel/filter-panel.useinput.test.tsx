@@ -5,6 +5,7 @@ import {
   type FilterPanelContext,
   type FilterPanelOutcome,
 } from "@/app-shell/filter-panel";
+import { TextInputShell } from "@/app-shell/text-input-shell";
 import { normalizeFilterState, type FilterState } from "@/domain/search/SearchIntent";
 import React, { act } from "react";
 
@@ -329,6 +330,70 @@ describe("FilterPanel interaction", () => {
     } finally {
       if (prev === undefined) delete process.env.KUNAI_PLAIN;
       else process.env.KUNAI_PLAIN = prev;
+      handle.unmount();
+    }
+  });
+
+  test("footer keeps Ctrl+S save at 120 cols with genres picked and keeps Enter show results at 40 cols", async () => {
+    const wide = mountPanel({
+      initial: normalizeFilterState({ genres: ["action", "comedy"] }),
+      canSave: true,
+      columns: 120,
+      rows: 30,
+    });
+    try {
+      await wide.press(DOWN, RIGHT);
+      const wideOut = wide.frame();
+      expect(wideOut).toContain("Enter show results");
+      expect(wideOut).toContain("Ctrl+S save");
+      expect(wideOut).toContain("Esc close");
+    } finally {
+      wide.handle.unmount();
+    }
+
+    const narrow = mountPanel({
+      initial: normalizeFilterState({ genres: ["action"] }),
+      canSave: true,
+      columns: 40,
+      rows: 16,
+    });
+    try {
+      await narrow.press(DOWN, ENTER);
+      const narrowOut = narrow.frame();
+      expect(narrowOut).toContain("Enter show results");
+      expect(narrowOut).toContain("Esc close");
+    } finally {
+      narrow.handle.unmount();
+    }
+  });
+
+  test("Save filter dialog shows summary once, labels the field Name, and Enter saves default name", async () => {
+    const submitted: string[] = [];
+    const handle = renderWithPointer(
+      <TextInputShell
+        title="Save filter"
+        subtitle="Horror, 1990s"
+        initialValue=""
+        defaultValue="Horror, 1990s"
+        placeholder="Optional name"
+        label="Name"
+        onSubmit={(value) => submitted.push(value)}
+        onCancel={() => {}}
+      />,
+      { columns: 100, rows: 24 },
+    );
+    try {
+      const out = stripAnsi(handle.lastFrame() ?? "");
+      expect(out.split("Horror, 1990s").length - 1).toBe(1);
+      expect(out).toContain("Name");
+      await act(async () => {
+        handle.stdin.enqueue([ENTER]);
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
+      });
+      expect(submitted).toEqual(["Horror, 1990s"]);
+    } finally {
       handle.unmount();
     }
   });

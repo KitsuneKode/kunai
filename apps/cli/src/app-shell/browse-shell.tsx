@@ -6,6 +6,7 @@ import { useDwellPrefetch } from "@/app-shell/hooks/use-dwell-prefetch";
 import { useSettledValue } from "@/app-shell/hooks/use-settled-value";
 import { useRootContentSuspended } from "@/app-shell/RootContentSuspension";
 import { requestAppShutdown } from "@/app/session/shutdown-request";
+import { findTypeGenreConflict } from "@/domain/search/filter-catalog";
 import type { ScoredSuggestion } from "@/domain/search/suggestion-engine";
 import type { SearchResult } from "@/domain/types";
 import { addSearchQuery } from "@/services/persistence/search-history";
@@ -54,6 +55,8 @@ import { CompanionHost } from "./CompanionHost";
 import { ActiveFiltersStrip, FilterPanel, filterLaneForMode } from "./filter-panel";
 import { useBrowseCommandPalette, type BrowsePaletteRow } from "./hooks/use-browse-command-palette";
 import { useBrowseFilterState } from "./hooks/use-browse-filter-state";
+import { useBrowseLaneSwitch, type BrowseLaneSwitchResult } from "./hooks/use-browse-lane-switch";
+import { createBrowseRowActionHandlers } from "./hooks/use-browse-row-actions";
 import { useFlashMessage } from "./hooks/use-flash-message";
 import { useHiddenTitles } from "./hooks/use-hidden-titles";
 import { useHomeRequest } from "./hooks/use-home-request";
@@ -79,15 +82,10 @@ import {
   failedSteps,
   filteredEmptySteps,
   noResultsSteps,
+  typeGenreConflictSteps,
   type BrowseNextStep,
 } from "./stage/browse-next-steps";
-import {
-  ACTION_COMMANDS,
-  isRowCommand,
-  rowCommandForChord,
-  withRowCommands,
-  type RowCommand,
-} from "./stage/browse-row-command";
+import { isRowCommand, rowCommandForChord, withRowCommands } from "./stage/browse-row-command";
 import {
   buildHomeShelves,
   clampHomePosition,
@@ -96,7 +94,6 @@ import {
 } from "./stage/home-shelves";
 import { StageBackdrop, supportsStageBackdrop } from "./stage/stage-backdrop";
 import { browseStageKeys, LANES, type BrowseStage } from "./stage/stage-browse-keys";
-import type { DetailsActionId } from "./stage/stage-details";
 import { StageEmpty } from "./stage/stage-empty";
 import { homeCardOption, homeUsesPosters, StageHome } from "./stage/stage-home";
 import { OPEN_EXAMPLES, StageOpen, useOpenArtwork } from "./stage/stage-open";
@@ -104,7 +101,7 @@ import { StageKeyRow, stageMargin, StageTabs } from "./stage/stage-parts";
 import { resultRowHeight, StageResults } from "./stage/stage-results";
 import { useStageMounted } from "./stage/stage-store";
 import { useStageArtwork } from "./stage/use-stage-artwork";
-import { useTitlePage, useTitlePageView, type TitlePageTarget } from "./stage/use-title-page";
+import { useTitlePage, useTitlePageView } from "./stage/use-title-page";
 import { getSuggestionBandRowCount, SearchSuggestionBand } from "./suggestion-band-ui";
 import {
   toShellAction,
@@ -125,8 +122,8 @@ const OUTAGE = /not answer/u;
 const cardOption = <T,>(card: HomeCard) => homeCardOption(card) as BrowseShellOption<T> | undefined;
 
 export function BrowseShell<T>({
-  mode,
-  provider,
+  mode: initialMode,
+  provider: initialProvider,
   initialQuery,
   queryDraft,
   initialResults,
@@ -141,8 +138,8 @@ export function BrowseShell<T>({
   initialFiltersOpen,
   initialNotice,
   onFiltersEvent,
-  placeholder,
-  commands: baseCommands,
+  placeholder: initialPlaceholder,
+  commands: initialCommands,
   onSearch,
   onLoadDiscovery,
   onLoadRecommendations,
@@ -159,6 +156,7 @@ export function BrowseShell<T>({
   openInlineTrailer,
   onOpenLink,
   onResolve,
+  onSwitchLane,
   onTitlePick,
   onQueuedPick,
   onSubmit,
@@ -176,23 +174,41 @@ export function BrowseShell<T>({
   localTitles,
 }: BrowseShellProps<T>) {
   recordRender("browse");
+  const runSearchRef = useRef<
+    (queryOverride?: string, warnings?: readonly string[]) => Promise<void>
+  >(async () => {});
+  const clearResultsRef = useRef<() => void>(() => {});
+  const laneCarryRef = useRef<() => BrowseLaneCarry | undefined>(() => undefined);
+  const applyLaneRef = useRef<(next: BrowseLaneSwitchResult) => void>(() => {});
+  const beginPendingLaneRef = useRef<(query: string) => void>(() => {});
+  const {
+    mode,
+    provider,
+    placeholder,
+    commands: baseCommands,
+    switchToLane,
+    cancelPendingLaneSearch,
+  } = useBrowseLaneSwitch({
+    initialMode,
+    initialProvider,
+    initialPlaceholder,
+    initialCommands,
+    onSwitchLane,
+    onResolve: (action, _value, carry) => onResolve(action, undefined, carry),
+    getCarry: () => laneCarryRef.current(),
+    onApplyLane: (next) => applyLaneRef.current(next),
+    onBeginPendingSearch: (query) => beginPendingLaneRef.current(query),
+    onRunSearch: (query) => runSearchRef.current(query),
+  });
   const {
     commands: offlineCommands,
     catalogSearchOptions,
     offlineMode,
   } = useOfflineBrowseCommands(baseCommands);
-  const viewport = useDebouncedViewportPolicy("browse", {
-    zen: settings?.zenMode,
-  });
-  const runSearchRef = useRef<
-    (queryOverride?: string, warnings?: readonly string[]) => Promise<void>
-  >(async () => {});
-  const clearResultsRef = useRef<() => void>(() => {});
+  const viewport = useDebouncedViewportPolicy("browse", { zen: settings?.zenMode });
   const onNarrowAppliedRef = useRef<(text: string, focus: "list" | "query") => void>(() => {});
   const commandsRef = useRef(offlineCommands);
   const activatePaletteRowRef = useRef<(row: BrowsePaletteRow) => void>(() => {});
-  // A favourite toggle changes a row Browse only reads through `isFavorite`, so
-  // it has to ask for the frame itself.
   const [, setFavoriteTick] = useState(0);
   const [actionFeedback, flashActionFeedback] = useFlashMessage();
   const {
@@ -337,6 +353,8 @@ export function BrowseShell<T>({
     [openOptions, resultFilter],
   );
   const clearResults = useCallback(() => {
+    cancelPendingLaneSearch();
+    searchRequests.invalidate();
     setOptions([]);
     setSelectedIndex(0);
     setSearchState("idle");
@@ -348,7 +366,7 @@ export function BrowseShell<T>({
     setResultFilter("");
     setFilterModeOpen(false);
     setFocusZone("query");
-  }, []);
+  }, [cancelPendingLaneSearch, searchRequests]);
   const {
     textDraft,
     textDraftRef,
@@ -474,6 +492,7 @@ export function BrowseShell<T>({
 
   const runSearch = useCallback(
     async (queryOverride?: string, warnings: readonly string[] = []) => {
+      cancelPendingLaneSearch();
       const activeQuery = queryOverride ?? fullQuery;
       const parsedQuery = parseBrowseFilterQuery(activeQuery);
       const trimmed = parsedQuery.searchQuery.trim();
@@ -481,9 +500,7 @@ export function BrowseShell<T>({
       const hasFilters = hasBrowseResultFilters(parsedQuery.filters);
       if (rawQuery.length === 0 || (trimmed.length === 0 && !hasFilters)) return;
 
-      const { isCurrent, signal } = beginList(
-        trimmed ? `Searching for “${trimmed}”…` : "Finding matching titles…",
-      );
+      const { isCurrent, signal } = beginList(firstRun.formatSearchLoadingLabel(rawQuery));
       lastListRef.current = { query: rawQuery };
       setLastSearchedQuery(rawQuery);
       try {
@@ -522,10 +539,38 @@ export function BrowseShell<T>({
         if (isCurrent()) failList(error instanceof Error ? error : new Error(String(error)));
       }
     },
-    [activeFiltersRef, mode, fullQuery, onSearch, beginList, showList, failList, setTextDraft],
+    [
+      activeFiltersRef,
+      cancelPendingLaneSearch,
+      mode,
+      fullQuery,
+      onSearch,
+      beginList,
+      showList,
+      failList,
+      setTextDraft,
+    ],
   );
   runSearchRef.current = runSearch;
   clearResultsRef.current = clearResults;
+  applyLaneRef.current = (next) => {
+    searchRequests.invalidate();
+    setOptions([]);
+    setSelectedIndex(0);
+    setSearchState("idle");
+    setLastSearchedQuery("");
+    setErrorMessage(null);
+    setResultSubtitle("");
+    setSearchWarnings([]);
+    setResultFilter("");
+    setFilterModeOpen(false);
+    setFocusZone("query");
+    setSplitQuery(next.query);
+    setBrowseNotice(next.notice ?? null);
+  };
+  beginPendingLaneRef.current = (query) => {
+    beginList(firstRun.formatSearchLoadingLabel(query));
+  };
   onNarrowAppliedRef.current = (text, focus) => {
     setResultFilter(text);
     setFilterModeOpen(true);
@@ -535,12 +580,12 @@ export function BrowseShell<T>({
 
   const loadDiscovery = async () => {
     if (!onLoadDiscovery) return;
-    const { isCurrent } = beginList("Finding what is popular…");
+    const { isCurrent, signal } = beginList("Finding what is popular…");
     lastListRef.current = "trending";
     setSplitQuery("");
     setLastSearchedQuery("");
     try {
-      const response = await onLoadDiscovery();
+      const response = await onLoadDiscovery(signal);
       if (isCurrent())
         showList(response, response.emptyMessage ?? "Could not load what is popular.");
     } catch (error) {
@@ -769,81 +814,32 @@ export function BrowseShell<T>({
     if (!handleLocalAction(action)) onResolve(action);
   };
 
-  const runRowCommand = (command: RowCommand, target: BrowseShellOption<T>): boolean => {
-    const { value } = target;
-    const name = target.previewTitle ?? target.label;
-    switch (command) {
-      case "details":
-        openDetails(target, onHome ? homeCard : undefined);
-        return true;
-      case "menu": {
-        // The lead card is the session's own resume target, which the search
-        // phase already holds with its position and provider.
-        onResolve("menu", focusCard?.id === "continue" ? undefined : value);
-        return true;
-      }
-      case "download":
-        onResolve("download", value);
-        return true;
-      case "playlist-add":
-        if (!onQueueSelected) return false;
-        if (onHome) setHomePosition(homeAt);
-        const queued = focusCard?.run;
-        runMutationWithFeedback(
-          () => onQueueSelected(value, queued?.kind === "queued" ? queued.entryId : undefined),
-          queuedHere ? `Removed ${name} from Queue` : `Queued ${name}`,
-          "Could not update Queue",
-        );
-        return true;
-      case "bookmark":
-        if (!onWatchlistSelected) return false;
-        runMutationWithFeedback(
-          () => onWatchlistSelected(value),
-          `Saved ${name}`,
-          "Could not save",
-        );
-        onTipMoment?.("title-saved");
-        return true;
-      case "favorite":
-        if (!onFavoriteSelected) return false;
-        runMutationWithFeedback(
-          async () => {
-            // The handler reports which way the toggle went and whether a
-            // tracker can carry it; a fixed string here could only guess.
-            const note = await onFavoriteSelected(value);
-            setFavoriteTick((tick) => tick + 1);
-            return note;
-          },
-          `Updated favorites for ${name}`,
-          "Could not update favorites",
-        );
-        return true;
-      case "not-interested":
-        if (!hiddenTitles) return false;
-        if (details) closeDetails();
-        flashActionFeedback(hiddenTitles.toggle(value));
-        return true;
-      case "follow":
-        if (!onFollowSelected) return false;
-        runMutationWithFeedback(
-          () => onFollowSelected(value),
-          `Following ${name}`,
-          "Could not follow",
-        );
-        return true;
-    }
-  };
-
-  const runDetailsAction = (id: DetailsActionId, { option, card, sheet }: TitlePageTarget<T>) => {
-    if (id === "play") {
-      if (card) runHomeCard(card);
-      else onSubmit(option.value);
-    } else if (id === "page") {
-      sheet.links.items.slice(0, 1).forEach((link) => onOpenLink?.(link.url));
-    } else if (id !== "trailer") {
-      runRowCommand(ACTION_COMMANDS[id], option);
-    }
-  };
+  const queuedHere =
+    focusCard?.run.kind === "queued" || Boolean(focusOption && isQueued?.(focusOption.value));
+  const { runRowCommand, runDetailsAction } = createBrowseRowActionHandlers<T>({
+    onHome,
+    homeAt,
+    homeCard,
+    focusCard,
+    queuedHere,
+    detailsOpen: details !== null,
+    setHomePosition,
+    openDetails,
+    closeDetails,
+    onResolve,
+    onSubmit,
+    onOpenLink,
+    onQueueSelected,
+    onWatchlistSelected,
+    onFavoriteSelected,
+    onFollowSelected,
+    hiddenTitles,
+    onTipMoment,
+    runMutationWithFeedback,
+    flashActionFeedback,
+    bumpFavoriteTick: () => setFavoriteTick((tick) => tick + 1),
+    runHomeCard,
+  });
 
   // Shown when narrowed from the filter panel's "Only titles with …" row.
   const showResultFilterBar =
@@ -930,8 +926,6 @@ export function BrowseShell<T>({
   );
   // Beside the words only where it cannot go behind them.
   const art = backdrop ? undefined : stageArtwork;
-  const queuedHere =
-    focusCard?.run.kind === "queued" || Boolean(focusOption && isQueued?.(focusOption.value));
   const titlePage = useTitlePageView<T>(page, {
     can: {
       play: true,
@@ -1076,7 +1070,6 @@ export function BrowseShell<T>({
   };
 
   useHomeRequest(() => {
-    searchRequests.invalidate();
     setFilterPanelOpen(false);
     page.close();
     closePalette();
@@ -1097,18 +1090,21 @@ export function BrowseShell<T>({
     setFocusZone("query");
     updateQuery(typedBeforePaint.current);
   };
-  /** Tab takes the words along: a miss in one lane is often a hit in the next. */
   const laneCarry = (): BrowseLaneCarry | undefined => {
     const words = fullQuery.trim();
     return words ? { query: words, run: !queryDirty && searchState !== "idle" } : undefined;
   };
+  laneCarryRef.current = laneCarry;
   const noMatch =
     searchState === "ready" && displayOptions.length === 0 && lastSearchedQuery.length > 0;
+  const typeGenreConflict = findTypeGenreConflict(effectiveFilterState, filterLaneForMode(mode));
   const nextSteps = queryDirty
     ? NO_STEPS
     : noMatch && options.length === 0
       ? structuredFilterChips.length > 0 && !OUTAGE.test(emptyMessage)
-        ? filteredEmptySteps(structuredFilterChips.at(-1)?.label)
+        ? typeGenreConflict
+          ? typeGenreConflictSteps(typeGenreConflict)
+          : filteredEmptySteps(structuredFilterChips.at(-1)?.label)
         : noResultsSteps(mode, OUTAGE.test(emptyMessage))
       : searchState === "error"
         ? failedSteps(!offlineMode.active)
@@ -1125,8 +1121,8 @@ export function BrowseShell<T>({
     if (step?.id === "lane")
       onResolve(`${step.lane}-mode`, undefined, { query: lastSearchedQuery, run: true });
     if (step?.id === "remove-filter") {
-      const lastChip = structuredFilterChips.at(-1);
-      if (lastChip) removeFilterChip(lastChip);
+      const targetChip = step.chip ?? structuredFilterChips.at(-1);
+      if (targetChip) removeFilterChip(targetChip);
     }
     if (step?.id === "change-filters") openFilterPanel();
     if (step?.id === "clear-filters") clearAllActiveFilters();
@@ -1171,6 +1167,11 @@ export function BrowseShell<T>({
         return;
       }
       startTyping(input);
+      return;
+    }
+    if (listFocused && ((input === "u" && key.ctrl) || input === "\x15")) {
+      setFocusZone("query");
+      updateQuery("");
       return;
     }
     if (listFocused && (key.backspace || key.delete)) {
@@ -1284,9 +1285,7 @@ export function BrowseShell<T>({
     }
 
     if (key.tab) {
-      // Tab forward, Shift+Tab back, so a three-mode cycle never has to be
-      // walked the long way round.
-      onResolve(key.shift ? "toggle-mode-reverse" : "toggle-mode", undefined, laneCarry());
+      switchToLane(key.shift ? -1 : 1);
       return;
     }
 
@@ -1300,9 +1299,6 @@ export function BrowseShell<T>({
       });
 
       if (escLayer === "loading") {
-        // Invalidate the request gate so the late resolve lands stale and is
-        // dropped, then return to the idle surface rather than closing out.
-        searchRequests.invalidate();
         clearResults();
         return;
       }
@@ -1458,9 +1454,7 @@ export function BrowseShell<T>({
       selected={mode}
       active={pointerActive}
       width={onHome ? Math.max(16, stageWidth - 36) : undefined}
-      onSelect={(lane) => {
-        if (lane !== mode) onResolve(`${lane}-mode`, undefined, laneCarry());
-      }}
+      onSelect={(lane) => switchToLane(lane)}
     />
   );
   const lanes = (
@@ -1548,11 +1542,13 @@ export function BrowseShell<T>({
     <StageEmpty
       // The message names the cause when we know one: an outage is not a typo.
       {...(noMatch
-        ? firstRun.noMatchCopy(
-            sanitizeTerminalText(splitBrowseQuery(lastSearchedQuery).text),
-            mode,
-            emptyMessage,
-          )
+        ? typeGenreConflict && options.length === 0 && !OUTAGE.test(emptyMessage)
+          ? { title: typeGenreConflict.message }
+          : firstRun.noMatchCopy(
+              sanitizeTerminalText(splitBrowseQuery(lastSearchedQuery).text),
+              mode,
+              emptyMessage,
+            )
         : { title: emptyMessage, detail: firstRun.browseEmptyDetail(emptyMessage) })}
       steps={nextSteps}
       selected={safeNextStep}
@@ -1604,7 +1600,7 @@ export function BrowseShell<T>({
               placeholder={plainPlaceholder(
                 offlineMode.active
                   ? "Search downloads"
-                  : `${opening ? OPEN_EXAMPLES[mode] : placeholder}${band.hasRecent && !band.visible && structuredFilterChips.length === 0 ? "   ↑ recent" : ""}`,
+                  : `${opening ? OPEN_EXAMPLES[mode] : placeholder}${band.hasRecent && !band.visible && structuredFilterChips.length === 0 ? (plain ? "   Up recent" : "   ↑ recent") : ""}`,
               )}
               focus={!commandMode && !details && !resultFilterFocused && !listFocused}
               ghostSuffix={band.ghost?.suffix}

@@ -1,3 +1,5 @@
+import { isJsonNumber } from "@kunai/types";
+
 import { clearFilterStateKey, normalizeFilterState } from "./SearchIntent";
 import type { FilterState, FilterStateKey, SearchIntentTypeFilter } from "./SearchIntent";
 
@@ -84,9 +86,56 @@ export function canonicalGenre(word: string): string {
   return GENRE_BY_WORD.get(slug)?.id ?? slug;
 }
 
+/** Whether a typed word names a known genre (canonical id, label, or alias). */
+export function isKnownGenre(word: string): boolean {
+  const slug = word.trim().toLowerCase().replace(/\s+/g, "-");
+  return GENRE_BY_WORD.has(slug);
+}
+
+/** Display label for a known genre id or alias. */
+export function genreLabel(word: string): string {
+  const slug = word.trim().toLowerCase().replace(/\s+/g, "-");
+  return GENRE_BY_WORD.get(slug)?.label ?? word;
+}
+
 /** Whether the catalog files anything of this type under the genre. */
 export function genreExistsFor(genre: string, on: "movie" | "series" | "anime"): boolean {
   return GENRE_BY_WORD.get(canonicalGenre(genre))?.on.includes(on) ?? false;
+}
+
+export type TypeGenreConflict = {
+  readonly typeLabel: "Films" | "Series";
+  readonly genreLabel: string;
+  readonly onlyFor: "films" | "series";
+  readonly message: string;
+};
+
+/** When a film/series type and included genre cannot match anything together on TMDB. */
+export function findTypeGenreConflict(
+  state: FilterState,
+  lane: FilterLane = "screen",
+): TypeGenreConflict | null {
+  if (lane !== "screen") return null;
+  if (state.type !== "series" && state.type !== "movie") return null;
+  const target: "movie" | "series" = state.type;
+  const opposite: "movie" | "series" = target === "series" ? "movie" : "series";
+  const mismatched = state.genres.filter(
+    (genre) => !genreExistsFor(genre, target) && genreExistsFor(genre, opposite),
+  );
+  if (mismatched.length === 0) return null;
+  const labels = mismatched.map((genre) => genreLabel(genre));
+  const onlyFor = opposite === "movie" ? "films" : "series";
+  const joined =
+    labels.length === 1
+      ? (labels[0] ?? "")
+      : `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+  const verb = labels.length === 1 ? "is" : "are";
+  return {
+    typeLabel: target === "series" ? "Series" : "Films",
+    genreLabel: labels[0] ?? "",
+    onlyFor,
+    message: `${joined} ${verb} for ${onlyFor} only`,
+  };
 }
 
 const LANGUAGES: readonly FilterChoice[] = [
@@ -142,7 +191,6 @@ const SCREEN_TYPES: readonly FilterChoice[] = [
 
 const YOUTUBE_TYPES: readonly FilterChoice[] = [
   { id: "video", label: "Videos" },
-  { id: "short", label: "Shorts" },
   { id: "playlist", label: "Playlists" },
   { id: "channel", label: "Channels" },
 ];
@@ -281,7 +329,7 @@ export function parseYearToken(value: string): FilterState["year"] | null {
 
 export function yearToken(year: FilterState["year"]): string | null {
   if (year === undefined) return null;
-  return typeof year === "number" ? String(year) : `${year.from ?? ""}..${year.to ?? ""}`;
+  return isJsonNumber(year) ? String(year) : `${year.from ?? ""}..${year.to ?? ""}`;
 }
 
 /** The filters in force, in the words the panel uses. */
@@ -335,12 +383,9 @@ const RELEASE_WORDS = {
   upcoming: "Not out yet",
 } as const;
 
-function genreLabel(genre: string): string {
-  return GENRE_BY_WORD.get(canonicalGenre(genre))?.label ?? genre;
-}
-
 function yearWords(year: FilterState["year"]): string | undefined {
-  if (year === undefined || typeof year === "number") return year?.toString();
+  if (year === undefined) return undefined;
+  if (isJsonNumber(year)) return year.toString();
   const { from, to } = year;
   if (from !== undefined && to !== undefined) {
     return from % 10 === 0 && to === from + 9 ? `${from}s` : `${from} to ${to}`;

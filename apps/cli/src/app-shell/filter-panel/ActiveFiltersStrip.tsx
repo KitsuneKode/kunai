@@ -6,16 +6,18 @@ import { MouseTarget } from "../mouse/MouseRegions";
 import { measureColumns, sanitizeTerminalText, truncateLine } from "../shell-text";
 import { palette } from "../shell-theme";
 
+export type FittedFilterWords = {
+  readonly shown: readonly { readonly word: FilterWord; readonly gap: string }[];
+  readonly hidden: number;
+  readonly used: number;
+};
+
 /** Fit as many whole filter words as fit in `width`, reserving `+N more` when overflowing. */
 export function fitFilterWords(
   words: readonly FilterWord[],
   width: number,
   gap: string,
-): {
-  readonly shown: readonly { readonly word: FilterWord; readonly gap: string }[];
-  readonly hidden: number;
-  readonly used: number;
-} {
+): FittedFilterWords {
   const shown: { readonly word: FilterWord; readonly gap: string }[] = [];
   let used = 0;
   let hidden = 0;

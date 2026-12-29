@@ -204,18 +204,13 @@ function getShutdownCoordinator(): ShutdownCoordinator {
   return shutdownCoordinator;
 }
 
-/**
- * `--offline` opens the library and then plays on: offline is a starting
- * surface, not a mode that owns the process. This deliberately does not end the
- * run, which is why it reports nothing — it used to return `false`
- * unconditionally while its caller branched on the result, so the exit path
- * behind that branch had never run.
- */
+/** `--offline` opens Downloads unless startup already targets a search or title. */
 function openOfflineLibrary(
   args: { offline: boolean },
   container: Awaited<ReturnType<typeof createContainer>>,
+  hasStartupSearch: boolean,
 ): void {
-  if (!args.offline) return;
+  if (!args.offline || hasStartupSearch) return;
 
   container.stateManager.dispatch({
     type: "OPEN_OVERLAY",
@@ -1276,7 +1271,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       await joinRoomFromFlag(args, { ...container.watchTogether, config });
     }
   }
-  openOfflineLibrary(args, container);
+  openOfflineLibrary(args, container, Boolean(bootstrapQuery || bootstrapTitle));
   if (await maybeRunDownloadMode(args, container, bootstrapTitle)) {
     await shutdownShell();
     await disposeContainer(container);

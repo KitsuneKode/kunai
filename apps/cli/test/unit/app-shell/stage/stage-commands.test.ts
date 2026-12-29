@@ -12,6 +12,7 @@ describe("the browse key line", () => {
     expect(labels(browseStageKeys({ kind: "home", details: false }, "series"))).toEqual([
       "/ commands",
       "Tab Anime",
+      "Ctrl+F filters",
     ]);
   });
 

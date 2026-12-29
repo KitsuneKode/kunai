@@ -8,6 +8,7 @@ import type {
 import { filterStateToSearchIntent } from "@/domain/search/SearchIntent";
 import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 import type { SearchFilterEvidence } from "@/services/search/SearchRoutingService";
+import { isJsonNumber } from "@kunai/types";
 
 export type FilterCase = {
   readonly id: string;
@@ -237,11 +238,13 @@ export const FILTER_CASES: readonly FilterCase[] = [
   },
 ];
 
-export function buildIntentForCase(filterCase: FilterCase): {
+export type FilterCaseIntent = {
   readonly state: FilterState;
   readonly intent: SearchIntent;
   readonly parseErrors: readonly string[];
-} {
+};
+
+export function buildIntentForCase(filterCase: FilterCase): FilterCaseIntent {
   const parsed = parseSearchIntentText(filterCase.queryText);
   return {
     state: parsed.filterState,
@@ -254,9 +257,7 @@ export function buildIntentForCase(filterCase: FilterCase): {
  * Accept either the current label format ("genre action", "genre not horror",
  * "rating >= 8") or future key format ("genres", "withoutGenres", "minRating").
  */
-const EVIDENCE_MATCHERS: Readonly<
-  Record<FilterStateKey | "withoutGenres", (entry: string) => boolean>
-> = {
+const EVIDENCE_MATCHERS = {
   mode: (entry) => entry === "mode" || entry.startsWith("mode "),
   type: (entry) => entry === "type" || entry.startsWith("type "),
   genres: (entry) =>
@@ -278,7 +279,7 @@ const EVIDENCE_MATCHERS: Readonly<
   subtitles: (entry) => entry === "subtitles" || entry.startsWith("subtitles "),
   provider: (entry) => entry === "provider" || entry.startsWith("provider "),
   sort: (entry) => entry === "sort" || entry.startsWith("sort "),
-};
+} satisfies Readonly<Record<FilterStateKey | "withoutGenres", (entry: string) => boolean>>;
 
 export function findDroppedEvidence(
   intent: SearchIntent,
@@ -391,7 +392,7 @@ export function validateDetailAgainstIntent(
   if (filters.year !== undefined) {
     if (detail.year === null) {
       reasons.push("missing year");
-    } else if (typeof filters.year === "number") {
+    } else if (isJsonNumber(filters.year)) {
       if (detail.year !== filters.year) {
         reasons.push(`year=${detail.year} (want ${filters.year})`);
       }
@@ -439,14 +440,16 @@ export function validateDetailAgainstIntent(
   return reasons;
 }
 
+export type OrderAndUnreleasedCheck = {
+  readonly orderViolations: readonly { readonly title: string; readonly reason: string }[];
+  readonly unreleasedTitles: readonly string[];
+};
+
 export function checkOrderAndUnreleased(
   details: readonly CatalogDetailRecord[],
   sort: SearchIntent["sort"],
   todayIso: string,
-): {
-  readonly orderViolations: readonly { readonly title: string; readonly reason: string }[];
-  readonly unreleasedTitles: readonly string[];
-} {
+): OrderAndUnreleasedCheck {
   const orderViolations: { title: string; reason: string }[] = [];
   const unreleasedTitles: string[] = [];
 

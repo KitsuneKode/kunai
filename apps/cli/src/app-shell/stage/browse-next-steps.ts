@@ -3,13 +3,15 @@
 // An empty answer is never the end: the first step is the likeliest fix, and
 // Enter takes it.
 
+import type { StructuredFilterChip } from "@/app-shell/browse-filter-chips";
+import type { TypeGenreConflict } from "@/domain/search/filter-catalog";
 import type { ShellMode } from "@/domain/types";
 
 export type BrowseNextStep =
   | { readonly id: "retry"; readonly label: string }
   | { readonly id: "lane"; readonly lane: ShellMode; readonly label: string }
   | { readonly id: "popular"; readonly label: string }
-  | { readonly id: "remove-filter"; readonly label: string }
+  | { readonly id: "remove-filter"; readonly label: string; readonly chip?: StructuredFilterChip }
   | { readonly id: "change-filters"; readonly label: string }
   | { readonly id: "clear-filters"; readonly label: string };
 
@@ -55,5 +57,21 @@ export function filteredEmptySteps(lastFilterLabel?: string): readonly BrowseNex
     },
     { id: "change-filters", label: "Change filters" },
     { id: "clear-filters", label: "Clear all" },
+  ];
+}
+
+export function typeGenreConflictSteps(conflict: TypeGenreConflict): readonly BrowseNextStep[] {
+  return [
+    {
+      id: "remove-filter",
+      label: `Remove ${conflict.typeLabel}`,
+      chip: { key: "type", label: conflict.typeLabel },
+    },
+    {
+      id: "remove-filter",
+      label: `Remove ${conflict.genreLabel}`,
+      chip: { key: "genres", label: conflict.genreLabel },
+    },
+    { id: "change-filters", label: "Change filters" },
   ];
 }

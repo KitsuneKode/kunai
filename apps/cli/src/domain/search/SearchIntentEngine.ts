@@ -45,6 +45,8 @@ export function createSearchIntentEngine(): SearchIntentEngine {
 export function searchIntentWarnings(parsed: ParsedSearchIntentText): readonly string[] {
   return [
     ...parsed.corrections.map((correction) => correction.message),
-    ...parsed.errors.map((error) => `Ignored unsupported filter ${error.key}:${error.value}`),
+    ...parsed.errors.map(
+      (error) => error.message ?? `Ignored unsupported filter ${error.key}:${error.value}`,
+    ),
   ];
 }

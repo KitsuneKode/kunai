@@ -51,7 +51,6 @@ describe("categories domain", () => {
     expect(sections.map((section) => section.id)).toEqual(["type"]);
     expect(sections[0]?.items.map((item) => item.query)).toEqual([
       "type:video",
-      "type:short",
       "type:playlist",
       "type:channel",
     ]);

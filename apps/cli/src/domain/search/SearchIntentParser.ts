@@ -1,4 +1,4 @@
-import { canonicalGenre, parseYearToken } from "./filter-catalog";
+import { canonicalGenre, genreLabel, isKnownGenre, parseYearToken } from "./filter-catalog";
 import type {
   AiringStatus,
   FilterState,
@@ -15,6 +15,7 @@ export type SearchIntentParseError = {
   readonly key: string;
   readonly value: string;
   readonly reason: "unsupported-filter" | "unsupported-value";
+  readonly message?: string;
 };
 
 export type SearchIntentParseCorrection = {
@@ -39,7 +40,6 @@ const TYPE_FILTERS = new Set<SearchIntentTypeFilter>([
   "series",
   "all",
   "video",
-  "short",
   "playlist",
   "channel",
 ]);
@@ -93,6 +93,15 @@ export function parseSearchIntentText(text: string): ParsedSearchIntentText {
         });
         continue;
       }
+      if (value === "short") {
+        errors.push({
+          key,
+          value,
+          reason: "unsupported-value",
+          message: "YouTube search cannot filter Shorts",
+        });
+        continue;
+      }
       if (isTypeFilter(value)) filters.type = value;
       else errors.push({ key, value, reason: "unsupported-value" });
       continue;
@@ -104,11 +113,31 @@ export function parseSearchIntentText(text: string): ParsedSearchIntentText {
         const without = [...(filters.withoutGenres ?? [])];
         for (const raw of genres) {
           const excluded = raw.startsWith("-");
-          const id = canonicalGenre(excluded ? raw.slice(1) : raw);
+          const rawName = excluded ? raw.slice(1) : raw;
+          if (!isKnownGenre(rawName)) {
+            errors.push({
+              key: "genre",
+              value: raw,
+              reason: "unsupported-value",
+              message: `Genre "${rawName}" is not recognised`,
+            });
+            continue;
+          }
+          const id = canonicalGenre(rawName);
           const removeFrom = excluded ? wanted : without;
           const addTo = excluded ? without : wanted;
           const existingOpposite = removeFrom.indexOf(id);
-          if (existingOpposite >= 0) removeFrom.splice(existingOpposite, 1);
+          if (existingOpposite >= 0) {
+            removeFrom.splice(existingOpposite, 1);
+            const label = genreLabel(id);
+            corrections.push({
+              from: excluded ? `genre:${id}` : `genre:-${id}`,
+              to: excluded ? `genre:-${id}` : `genre:${id}`,
+              message: excluded
+                ? `Using not ${label} (replaces ${label})`
+                : `Using ${label} (replaces not ${label})`,
+            });
+          }
           if (!addTo.includes(id)) addTo.push(id);
         }
         filters.genres = wanted.length > 0 ? wanted : undefined;
@@ -259,9 +288,10 @@ function parseGenreFilter(value: string): readonly string[] {
 }
 
 function parseRatingFilter(value: string): number | null {
+  if (!/^\d+(?:\.\d+)?$/.test(value)) return null;
   const rating = Number.parseFloat(value);
-  if (!Number.isFinite(rating) || rating < 0) return null;
-  return Math.min(10, Math.max(0, rating));
+  if (!Number.isFinite(rating) || rating < 0 || rating > 10) return null;
+  return rating;
 }
 
 function formatYear(year: SearchIntentFilters["year"]): string {

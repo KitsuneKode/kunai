@@ -5,6 +5,7 @@
 
 import type { ShellMode } from "@/domain/types";
 
+import { plainModeEnabled } from "../plain-mode";
 import { PRESS, type StageKey, type StageTab } from "./stage-parts";
 
 export type BrowseStage =
@@ -39,6 +40,7 @@ function nextLane(mode: ShellMode): string {
 const enter = (label: string): StageKey => ({ key: "Enter", label, press: PRESS.enter });
 const esc = (label: string): StageKey => ({ key: "Esc", label, press: PRESS.escape });
 const space: StageKey = { key: "Space", label: "details", press: PRESS.space };
+const filters: StageKey = { key: "Ctrl+F", label: "filters", press: "\x06" };
 const add: StageKey = { key: "Ctrl+N", label: "queue", press: "\x0e" };
 const COMMANDS: StageKey = { key: "/", label: "commands", press: PRESS.slash };
 
@@ -47,32 +49,39 @@ export function browseStageKeys(
   mode: ShellMode,
   queued = false,
 ): readonly StageKey[] {
+  const plain = plainModeEnabled();
+  const down = plain ? "Down" : "↓";
+  const arrows = plain ? "Arrows" : "↑↓←→";
+  const right = plain ? "Right" : "→";
+  const leftRight = plain ? "Left/Right" : "←→";
   const queue = queued ? { ...add, label: "remove from queue" } : add;
   const lane: StageKey = { key: "Tab", label: nextLane(mode), press: PRESS.tab };
   switch (stage.kind) {
     case "open":
       return [
-        { key: "↓", label: "popular now", press: PRESS.down },
+        { key: down, label: "popular now", press: PRESS.down },
         { key: "/browse", label: "categories", press: "/browse" },
         lane,
         COMMANDS,
+        filters,
       ];
     case "home":
       return [
         ...(stage.verb ? [enter(stage.verb.toLowerCase())] : []),
         ...(stage.details ? [space] : []),
-        ...(stage.verb ? [{ key: "↑↓←→", label: "move" }] : []),
+        ...(stage.verb ? [{ key: arrows, label: "move" }] : []),
         COMMANDS,
         lane,
+        filters,
         ...(stage.details ? [queue] : []),
       ];
     case "typing":
       return [
         enter("search"),
         ...(stage.suggesting
-          ? [{ key: "↓", label: "suggestions" }]
+          ? [{ key: down, label: "suggestions" }]
           : stage.results
-            ? [{ key: "↓", label: "results" }]
+            ? [{ key: down, label: "results" }]
             : []),
         esc(stage.suggesting ? "close" : "clear"),
         COMMANDS,
@@ -86,10 +95,10 @@ export function browseStageKeys(
             COMMANDS,
             { key: "Ctrl+X", label: "not interested", press: "\x18" },
             esc("home"),
-            { key: "→", label: "details" },
+            { key: right, label: "details" },
             queue,
           ]
-        : [enter("play"), { key: "→", label: "details" }, esc("home"), COMMANDS, lane, queue];
+        : [enter("play"), { key: right, label: "details" }, esc("home"), COMMANDS, lane, queue];
     case "no-results":
       return [esc("home"), lane, COMMANDS];
     case "loading":
@@ -108,11 +117,13 @@ export function browseStageKeys(
             ]
           : []),
         ...(stage.episodes === "in"
-          ? [{ key: "↑↓←→", label: "move" }]
+          ? [{ key: arrows, label: "move" }]
           : stage.choices > 1
-            ? [{ key: "←→", label: "choose" }]
+            ? [{ key: leftRight, label: "choose" }]
             : []),
-        ...(stage.episodes === "below" ? [{ key: "↓", label: "episodes", press: PRESS.down }] : []),
+        ...(stage.episodes === "below"
+          ? [{ key: down, label: "episodes", press: PRESS.down }]
+          : []),
         esc(stage.trailer ? "stop" : "back"),
         COMMANDS,
         { key: "Ctrl+G", label: "home", press: PRESS.home },

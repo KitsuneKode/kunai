@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-28T16:20:46Z"
+lastReviewed: "2026-12-29T00:00:00Z"
 ---
 
 # Kunai — Provider Guide
@@ -625,16 +625,10 @@ Third lane provider for standalone videos, Shorts, playlists, and channels.
   Kind comes from the provider — `is_short` or a `/shorts/` URL — never from
   duration: YouTube raised the Shorts ceiling to three minutes in October 2024,
   so a length test both mislabels brief videos and misses long Shorts.
-- `type:short` is YouTube-only and runs its own search rather than filtering one.
-  `ytsearch:` excludes Shorts outright — a probe of `ytsearch12:cooking` returned
-  twelve entries and not one carried a Shorts signal — so filtering that lane could
-  only ever empty it and then fall through to a backend that was never asked for
-  Shorts either. The Shorts lane instead asks yt-dlp for YouTube's own results page
-  with `sp=EgIYAQ%3D%3D`, the filter YouTube itself uses, and reads the `/shorts/`
-  URLs it returns. An empty answer from that lane is authoritative ("no Shorts"),
-  not a dead lane to fall through. It never relabels an unclassified video as a
-  Short, and is intentionally unsupported in TMDB and AniList modes, just like the
-  other YouTube content shapes.
+- `type:short` is not offered in filters or categories and warns `"YouTube search
+  cannot filter Shorts"` if typed: YouTube's search filter returns ordinary
+  videos with no reliable Shorts mark, and Kunai never relabels an ordinary
+  video as a Short. Pasted `youtube.com/shorts/…` links still resolve directly.
 - **Detail/quality:** `yt-dlp -J` on cache miss (SQLite `youtube_metadata_cache`, 15-minute TTL). Resolve fails with `yt-dlp-missing` when yt-dlp is absent. Default height preference is **1080p** (`youtubeLanguageProfile.quality`); change under `/settings` → General → YouTube quality. Discovered formats use exact selectors. Without a discovered format, non-live playback uses `bv*[height<=?H]+ba/bv*[height<=?H]/bv*+ba/b/ba`: `bv*` permits premerged renditions and `<=?H` permits unknown heights. The final default fallback may exceed the preference; this is not a strict cap.
 - **Playback:** single-lookup direct media when available — the first `yt-dlp -J` probe extracts direct video/audio URLs, sanitized headers, and `expire` timestamps (`packages/providers/src/youtube/direct-media.ts`), which `PlayerServiceImpl` and `VlcPlayerService` open directly (`--audio-files-append` / `:input-slave`) while excluding `googlevideo.com` from `ytdl_hook` (`--script-opts=ytdlautoformat-domains=,ytdl_hook-exclude=%19%%.googlevideo%.com/`). If a direct address is expired, missing, or fails to open (e.g. HTTP 403 after an IP change), the player silently falls back within the same start to the canonical `https://www.youtube.com/watch?v=ID` with mpv `--ytdl-format` and `--ytdl-raw-options` (`retry-sleep=http:exp=1:20`, live edge via `no-live-from-start=`, PO tokens). Live broadcasts apply a short-buffer demuxer profile (`demuxer-readahead-secs=10`, `demuxer-max-bytes=32MiB`, `cache-pause-wait=1`) at spawn **and** on every persistent loadfile replacement, and suppress `--start`, loadfile `start`, the resume prompt, and reconnect seeks. **No full video file is written for play** — only normalized metadata (bounded by URL `expire`) is cached in SQLite.
 - **Subtitles:** Automatically attaches all human-authored tracks, the original language track (`-orig`), and user-configured language translations while filtering out machine-translation spam and `live_chat` JSON metadata.

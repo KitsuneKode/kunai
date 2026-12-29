@@ -288,10 +288,9 @@ for a collection. Playlists and channels are catalog collections
 and upcoming entries carry their own status badge (`● LIVE` for an active
 broadcast, `Upcoming` for a premiere that has not started, `Was Live` for an
 archived stream). Backends that omit a shape or status signal are labeled
-conservatively. Use `type:short` in YouTube search to narrow to Shorts; that query
-runs YouTube's own Shorts search through yt-dlp rather than filtering ordinary
-results, which never include Shorts. If it finds none, it says so instead of
-falling back to regular videos.
+conservatively. YouTube search does not expose a reliable Shorts-only filter, so
+`type:short` is not offered in filters or categories and warns if typed; paste a
+`youtube.com/shorts/…` link directly to play a Short.
 
 Live URLs (`youtube.com/live/…`) resolve as videos. Kunai passes
 `--no-live-from-start` to yt-dlp so a live handoff joins at the live edge, and it

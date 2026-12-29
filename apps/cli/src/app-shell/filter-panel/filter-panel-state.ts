@@ -153,12 +153,14 @@ export function choiceDisplayLabel(choice: FilterChoice, state: FilterChoiceStat
   return state === "not" ? `not ${choice.label}` : choice.label;
 }
 
+export type FilterDraftUpdate = { readonly draft: FilterState; readonly notice: string | null };
+
 /** Drop filters that the new Type does not support and name them in one line. */
 function pruneIncompatibleForType(
   previous: FilterState,
   updated: FilterState,
   context: FilterPanelContext,
-): { readonly draft: FilterState; readonly notice: string | null } {
+): FilterDraftUpdate {
   const newGroups = filterGroupsFor({
     lane: context.lane,
     type: updated.type,
@@ -218,7 +220,7 @@ export function toggleFilterPanelChoice(
   group: FilterGroup,
   choiceId: string,
   context: FilterPanelContext,
-): { readonly draft: FilterState; readonly notice: string | null } {
+): FilterDraftUpdate {
   const current = filterChoiceState(draft, group.key, choiceId);
   const nextState = nextChoiceState(current, group.canExclude);
   const updated = setFilterChoice(draft, group.key, choiceId, nextState);
@@ -232,7 +234,7 @@ export function removeActiveWord(
   draft: FilterState,
   word: FilterWord,
   context: FilterPanelContext,
-): { readonly draft: FilterState; readonly notice: string | null } {
+): FilterDraftUpdate {
   if (word.key === "genres") {
     const raw = word.label.startsWith("not ") ? word.label.slice(4) : word.label;
     return {
@@ -520,12 +522,14 @@ export function choiceGridColumns(
   return Math.min(3, Math.max(1, Math.floor((rightWidth + 2) / (minCell + 2))));
 }
 
+export type ChoiceMoveResult = { readonly index: number; readonly exitLeft: boolean };
+
 export function moveChoiceIndex(
   current: number,
   count: number,
   cols: number,
   direction: "up" | "down" | "left" | "right",
-): { readonly index: number; readonly exitLeft: boolean } {
+): ChoiceMoveResult {
   if (count <= 0) return { index: 0, exitLeft: direction === "left" };
   const safe = Math.max(0, Math.min(current, count - 1));
   const col = safe % cols;
@@ -631,12 +635,12 @@ export function filterPanelKeys(input: {
     }
     const current = filterChoiceState(state.draft, focused.group.key, focused.choice.id);
     return [
+      { key: "Enter", label: "show results", press: PRESS.enter },
       {
         key: "Space",
         label: spaceActionLabel(current, focused.group.canExclude),
         press: PRESS.space,
       },
-      { key: "Enter", label: "show results", press: PRESS.enter },
       { key: "Esc", label: "clear", press: PRESS.escape },
     ];
   }
@@ -648,10 +652,10 @@ export function filterPanelKeys(input: {
     const onShowResults = state.groupIndex >= groups.length;
     return [
       { key: "Enter", label: onShowResults ? "show results" : "open", press: PRESS.enter },
+      { key: "Esc", label: "close", press: PRESS.escape },
+      ...saveHint,
       ...(!onShowResults && groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
       ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
-      ...saveHint,
-      { key: "Esc", label: "close", press: PRESS.escape },
     ];
   }
 
@@ -659,6 +663,7 @@ export function filterPanelKeys(input: {
     const choice = group.choices[state.choiceIndex];
     const current = choice ? filterChoiceState(state.draft, group.key, choice.id) : "off";
     return [
+      { key: "Enter", label: "show results", press: PRESS.enter },
       ...(choice
         ? [
             {
@@ -668,21 +673,20 @@ export function filterPanelKeys(input: {
             },
           ]
         : []),
-      { key: "Enter", label: "show results", press: PRESS.enter },
+      { key: "Esc", label: "close", press: PRESS.escape },
+      ...saveHint,
       ...(groups.length > 1 ? [{ key: leftKey, label: wide ? "groups" : "back" }] : []),
       ...(groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
       ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
-      ...saveHint,
-      { key: "Esc", label: "close", press: PRESS.escape },
     ];
   }
 
   return [
     { key: "Enter", label: "show results", press: PRESS.enter },
+    { key: "Esc", label: "close", press: PRESS.escape },
+    ...saveHint,
     ...(group ? [{ key: rightKey, label: "choices" }] : []),
     ...(groupHasValue ? [{ key: "Backspace", label: "clear group" }] : []),
     ...(hasAnyFilter ? [{ key: "Ctrl+U", label: "clear all", press: "\x15" }] : []),
-    ...saveHint,
-    { key: "Esc", label: "close", press: PRESS.escape },
   ];
 }

@@ -188,11 +188,11 @@ export async function searchTitles(
         resolvedLane,
         sourceId: compatibleSearch.metadata.id,
         sourceName: compatibleSearch.metadata.name,
-        ...(warnings.length ? { warnings } : {}),
         strategy: "registry",
         evidence,
       };
-      return nextPage !== undefined ? { ...base, nextPage } : base;
+      const paged = nextPage === undefined ? base : { ...base, nextPage };
+      return warnings.length ? { ...paged, warnings } : paged;
     }
 
     // No declared compatible catalog. A provider-native search keeps the

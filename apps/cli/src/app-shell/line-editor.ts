@@ -172,11 +172,11 @@ export function applyLineEditorInput(
     return { state: current, handled: true, submitted: true };
   }
 
-  if (key.home || (key.ctrl && lowerInput === "a")) {
+  if (key.home || (key.ctrl && lowerInput === "a") || input === "\x01") {
     return { state: { ...current, cursor: 0 }, handled: true, submitted: false };
   }
 
-  if (key.end || (key.ctrl && lowerInput === "e")) {
+  if (key.end || (key.ctrl && lowerInput === "e") || input === "\x05") {
     return {
       state: { ...current, cursor: current.value.length },
       handled: true,
@@ -200,7 +200,7 @@ export function applyLineEditorInput(
     };
   }
 
-  if (key.leftArrow || (key.ctrl && lowerInput === "b")) {
+  if (key.leftArrow || (key.ctrl && lowerInput === "b") || input === "\x02") {
     return {
       state: { ...current, cursor: previousGrapheme(current.value, cursor) },
       handled: true,
@@ -208,7 +208,7 @@ export function applyLineEditorInput(
     };
   }
 
-  if (key.rightArrow || (key.ctrl && lowerInput === "f")) {
+  if (key.rightArrow || (key.ctrl && lowerInput === "f") || input === "\x06") {
     return {
       state: { ...current, cursor: nextGrapheme(current.value, cursor) },
       handled: true,
@@ -216,7 +216,7 @@ export function applyLineEditorInput(
     };
   }
 
-  if (key.ctrl && lowerInput === "u") {
+  if ((key.ctrl && lowerInput === "u") || input === "\x15") {
     return {
       state: {
         value: current.value.slice(cursor),
@@ -228,7 +228,7 @@ export function applyLineEditorInput(
     };
   }
 
-  if (key.ctrl && lowerInput === "k") {
+  if ((key.ctrl && lowerInput === "k") || input === "\x0b") {
     return {
       state: {
         value: current.value.slice(0, cursor),
@@ -240,7 +240,7 @@ export function applyLineEditorInput(
     };
   }
 
-  if (key.ctrl && lowerInput === "w") {
+  if ((key.ctrl && lowerInput === "w") || input === "\x17") {
     const start = previousWordBoundary(current.value, cursor);
     return {
       state: {
@@ -253,7 +253,7 @@ export function applyLineEditorInput(
     };
   }
 
-  if (key.ctrl && lowerInput === "y") {
+  if ((key.ctrl && lowerInput === "y") || input === "\x19") {
     if (!current.killRing) {
       return { state: current, handled: true, submitted: false };
     }
@@ -379,7 +379,10 @@ export function useLineEditor({
   const wasFocused = useRef(focus);
 
   useEffect(() => {
-    const nextCursor = clampCursor(value, stateRef.current.cursor);
+    // An external value change (not from handleInput) puts the caret at the
+    // end so Ctrl+U clears the whole field instead of nothing at cursor 0.
+    const nextCursor =
+      value !== stateRef.current.value ? value.length : clampCursor(value, stateRef.current.cursor);
     stateRef.current = {
       value,
       cursor: nextCursor,

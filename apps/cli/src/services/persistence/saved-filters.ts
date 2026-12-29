@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { parseSavedFilters, type SavedFilter } from "@/domain/search/categories";
 import type { FilterLane } from "@/domain/search/filter-catalog";
 import { serializeFilterStateQuery } from "@/domain/search/filter-query";
+import type { FilterState } from "@/domain/search/SearchIntent";
 import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 import { writeAtomicJson } from "@/infra/fs/atomic-write";
 import { errorCode } from "@/infra/fs/errno";
@@ -17,6 +18,8 @@ import { kunaiConfigDir } from "@/infra/storage/kunai-paths";
 import { dbgErr } from "@/logger";
 
 const MAX_SAVED_FILTERS = 100;
+
+type MutableFilterState = { -readonly [K in keyof FilterState]: FilterState[K] };
 
 function readSavedFiltersText(raw: string): readonly SavedFilter[] {
   try {
@@ -30,11 +33,14 @@ function canonicalSavedQuery(query: string): string {
   const parsed = parseSearchIntentText(query);
   if (parsed.errors.length > 0) return query.trim();
   const state = parsed.filterState;
-  return JSON.stringify({
+  const canonical: MutableFilterState = {
     ...state,
     genres: [...state.genres].sort(),
-    ...(state.withoutGenres ? { withoutGenres: [...state.withoutGenres].sort() } : {}),
-  });
+  };
+  if (state.withoutGenres) {
+    canonical.withoutGenres = [...state.withoutGenres].sort();
+  }
+  return JSON.stringify(canonical);
 }
 
 function sameSavedFilter(left: SavedFilter, right: SavedFilter): boolean {

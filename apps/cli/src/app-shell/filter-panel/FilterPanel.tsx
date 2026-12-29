@@ -57,14 +57,11 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
     createFilterPanelState(initial, context, wide),
   );
   const stateRef = useRef(state);
-  const setState = useCallback(
-    (updater: FilterPanelState | ((prev: FilterPanelState) => FilterPanelState)) => {
-      const next = typeof updater === "function" ? updater(stateRef.current) : updater;
-      stateRef.current = next;
-      setStateRaw(next);
-    },
-    [],
-  );
+  const setState = useCallback((updater: (prev: FilterPanelState) => FilterPanelState) => {
+    const next = updater(stateRef.current);
+    stateRef.current = next;
+    setStateRaw(next);
+  }, []);
 
   // Clamp synchronously when terminal width flips between wide and narrow.
   const clamped = useMemo(
@@ -208,7 +205,7 @@ export function FilterPanel({ initial, context, canSave = false, onClose }: Filt
         if (key.return) {
           const decision = submitTypedMatch({ ...liveState, typed: liveTyped }, context);
           if (decision.kind === "outcome") onClose(decision.outcome);
-          else setState(decision.state);
+          else setState(() => decision.state);
           return;
         }
         if (input === " " && !key.ctrl && !key.meta && liveState.matchIndex >= 0) {

@@ -9,10 +9,11 @@ import { palette } from "./shell-theme";
 import { PRESS } from "./stage/stage-parts";
 import { noteLines, StageScreen } from "./stage/stage-screen";
 
-function TextInputShell({
+export function TextInputShell({
   title,
   subtitle,
   initialValue,
+  defaultValue,
   placeholder,
   label,
   onSubmit,
@@ -21,6 +22,7 @@ function TextInputShell({
   readonly title: string;
   readonly subtitle: string;
   readonly initialValue: string;
+  readonly defaultValue?: string;
   readonly placeholder?: string;
   readonly label: string;
   readonly onSubmit: (value: string) => void;
@@ -29,10 +31,11 @@ function TextInputShell({
   const [value, setValue] = useState(initialValue);
   const editor = useLineEditor({ value, onChange: setValue });
   const plain = plainModeEnabled();
+  const canSubmit = Boolean(value.trim() || defaultValue?.trim());
   useInput((input, key) => {
     if (key.escape) return onCancel();
     if (key.return) {
-      const typed = value.trim();
+      const typed = value.trim() || defaultValue?.trim() || "";
       if (typed) onSubmit(typed);
       return;
     }
@@ -43,7 +46,7 @@ function TextInputShell({
       title={title}
       lines={(width) => noteLines(subtitle, Math.min(width, 72)).length + 3}
       keys={[
-        ...(value.trim() ? [{ key: "Enter", label: "save", press: PRESS.enter }] : []),
+        ...(canSubmit ? [{ key: "Enter", label: "save", press: PRESS.enter }] : []),
         { key: "Esc", label: "cancel", press: PRESS.escape },
       ]}
     >
@@ -55,13 +58,20 @@ function TextInputShell({
             </Text>
           ))}
           <Box marginTop={1} flexShrink={0}>
-            {plain ? <Text>{`${label} (focused): `}</Text> : null}
+            {plain ? (
+              <Text>{`${label} (focused): `}</Text>
+            ) : (
+              <Text color={palette.muted}>{`${label}  `}</Text>
+            )}
             <LineEditorText
               value={value}
               cursor={editor.cursor}
               focused
               placeholder={placeholder ?? label}
-              maxWidth={Math.max(8, Math.min(72, width - (plain ? label.length + 12 : 0)))}
+              maxWidth={Math.max(
+                8,
+                Math.min(72, width - (plain ? label.length + 12 : label.length + 2)),
+              )}
             />
           </Box>
         </>
@@ -74,12 +84,14 @@ export function openTextInputShell({
   title,
   subtitle,
   initialValue = "",
+  defaultValue,
   placeholder,
   label = "Name",
 }: {
   title: string;
   subtitle: string;
   initialValue?: string;
+  defaultValue?: string;
   placeholder?: string;
   label?: string;
 }): Promise<string | null> {
@@ -90,6 +102,7 @@ export function openTextInputShell({
         title={title}
         subtitle={subtitle}
         initialValue={initialValue}
+        defaultValue={defaultValue}
         placeholder={placeholder}
         label={label}
         onSubmit={(value) => finish(value)}

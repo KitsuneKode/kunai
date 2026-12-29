@@ -106,10 +106,12 @@ export function CategoriesShell({
   const [findQuery, setFindQuery] = useState("");
   const [selectedIndex, setSelectedIndexRaw] = useState(0);
   const selectedIndexRef = useRef(0);
-  const setSelectedIndex = (updater: number | ((current: number) => number)) => {
-    const next = typeof updater === "function" ? updater(selectedIndexRef.current) : updater;
+  const setSelectedIndex = (next: number) => {
     selectedIndexRef.current = next;
     setSelectedIndexRaw(next);
+  };
+  const updateSelectedIndex = (updater: (current: number) => number) => {
+    setSelectedIndex(updater(selectedIndexRef.current));
   };
   const [notice, flashNotice] = useFlashMessage();
   const lastRemovedRef = useRef<{ readonly entry: SavedFilter; readonly index: number } | null>(
@@ -181,7 +183,7 @@ export function CategoriesShell({
     const removed = onRemoveSavedFilter(cell.category.savedId);
     if (!removed) return;
     lastRemovedRef.current = { entry: removed.removed, index: removed.index };
-    setSelectedIndex((current) => Math.max(0, Math.min(current, count - 2)));
+    updateSelectedIndex((current) => Math.max(0, Math.min(current, count - 2)));
     // When `onUndo` is wired, SessionUndoService owns the root transient notice.
     if (!onUndo) {
       flashNotice(`Removed "${sanitizeTerminalText(removed.removed.name)}". Ctrl+Z undoes it.`);
@@ -238,19 +240,19 @@ export function CategoriesShell({
       }
 
       if (key.upArrow) {
-        setSelectedIndex((current) => moveCategorySelection(grid, current, "up"));
+        updateSelectedIndex((current) => moveCategorySelection(grid, current, "up"));
         return;
       }
       if (key.downArrow) {
-        setSelectedIndex((current) => moveCategorySelection(grid, current, "down"));
+        updateSelectedIndex((current) => moveCategorySelection(grid, current, "down"));
         return;
       }
       if (key.leftArrow && liveFind.length === 0) {
-        setSelectedIndex((current) => moveCategorySelection(grid, current, "left"));
+        updateSelectedIndex((current) => moveCategorySelection(grid, current, "left"));
         return;
       }
       if (key.rightArrow && liveFind.length === 0) {
-        setSelectedIndex((current) => moveCategorySelection(grid, current, "right"));
+        updateSelectedIndex((current) => moveCategorySelection(grid, current, "right"));
         return;
       }
 
@@ -267,12 +269,11 @@ export function CategoriesShell({
   );
 
   const selectedLine = grid.itemLineIndex[at] ?? 0;
-  const reservedTop = isYoutube ? 2 : 0;
   const lineHeights = grid.lines.map((line, index) =>
     line.kind === "header" && index > 0 ? 2 : 1,
   );
-  const totalHeight = lineHeights.reduce((sum, h) => sum + h, 0) + reservedTop;
-  const bodyBudget = Math.max(1, space.rows - reservedTop - (totalHeight > space.rows ? 1 : 0));
+  const totalHeight = lineHeights.reduce((sum, h) => sum + h, 0);
+  const bodyBudget = Math.max(1, space.rows - (totalHeight > space.rows ? 1 : 0));
   const { start, end: rawEnd } = stageWindow(lineHeights, selectedLine, bodyBudget);
   // Never leave a section header stranded at the bottom with none of its rows visible.
   let end = rawEnd;
@@ -312,7 +313,7 @@ export function CategoriesShell({
 
   const handleWheel = (direction: "up" | "down") => {
     if (count === 0) return;
-    setSelectedIndex((current) =>
+    updateSelectedIndex((current) =>
       Math.max(0, Math.min(count - 1, current + (direction === "up" ? -1 : 1))),
     );
   };
@@ -328,18 +329,16 @@ export function CategoriesShell({
       }}
       tabs={LANES}
       tab={mode}
-      onTab={(id) => switchMode(id as ShellMode)}
+      onTab={(id) => {
+        const nextMode = LANE_MODES.find((candidate) => candidate === id);
+        if (nextMode) switchMode(nextMode);
+      }}
       space={space}
       notice={notice ?? defaultNotice}
       noticeColor={notice ? palette.accent : undefined}
       keys={keys}
       active={active}
     >
-      {isYoutube ? (
-        <Box flexShrink={0} marginBottom={1}>
-          <Text color={palette.muted}>Categories are for films, series and anime.</Text>
-        </Box>
-      ) : null}
       {grid.lines.length === 0 ? (
         <Text color={palette.muted}>
           {findQuery.trim()

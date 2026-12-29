@@ -4,14 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { openBrowseShell } from "@/app-shell/open-browse-shell";
+import { clearDiscoveryListCache } from "@/app/discover/discovery-lists";
 import { SearchPhase } from "@/app/search/SearchPhase";
 import type { Container } from "@/container";
 import { SessionStateManagerImpl } from "@/domain/session/SessionStateManager";
 import type { SearchResult } from "@/domain/types";
 import type { Logger } from "@/infra/logger/Logger";
+import { clearTmdbSessionCache } from "@/services/catalog/tmdb-proxy";
 import { Connectivity } from "@/services/network/Connectivity";
 import { flushSearchHistory, getSearchHistory } from "@/services/persistence/search-history";
 import type { searchTitles } from "@/services/search/SearchRoutingService";
+import { isJsonString } from "@kunai/types";
 
 import { applyStorageRootEnv } from "../../../helpers/storage-env";
 
@@ -63,7 +66,11 @@ function session(offline = false) {
       getRaw: () => ({}),
     },
     searchRegistry: { getDefault: () => ({ metadata: { id: "tmdb" } }) },
-    providerRegistry: { get: () => provider, getDefaultForMode: () => provider },
+    providerRegistry: {
+      get: () => provider,
+      getAll: () => [provider],
+      getDefaultForMode: () => provider,
+    },
     queueService: { getUnplayed: () => [], getAll: () => [] },
     releaseProgressCache: {
       summarizeActive: () => ({ episodeCount: 0, titleCount: 0 }),
@@ -86,7 +93,7 @@ function session(offline = false) {
   } as unknown as Container;
   const queries: string[] = [];
   const answer: typeof searchTitles = async (input) => {
-    if (typeof input === "string") throw new Error("expected a parsed search");
+    if (isJsonString(input)) throw new Error("expected a parsed search");
     queries.push(input.query);
     return {
       results:
@@ -137,7 +144,7 @@ test("late answers cannot replace the next filtered search or its history", asyn
       return { type: "cancelled" };
     },
     async (q, ctx) => {
-      if (typeof q !== "string" && q.query === "old") {
+      if (!isJsonString(q) && q.query === "old") {
         first = ctx.signal;
         await old.promise;
       }
@@ -262,4 +269,65 @@ test("a numbered offline pick uses filtered downloads without an identity reques
   expect(result).toMatchObject({ status: "success", value: { id: "series" } });
   expect(s.lookups).toEqual([]);
   expect(s.queries).toEqual([]);
+});
+
+test("offline startup with a filter-only -S query searches titles on this device", async () => {
+  const s = session(true);
+  let seenResults: readonly string[] = [];
+  let seenSubtitle: string | undefined;
+  await s.run("genre:action", async (input) => {
+    seenResults = (input.initialResults ?? []).map((opt) => opt.label);
+    seenSubtitle = input.initialResultSubtitle;
+    return { type: "cancelled" };
+  });
+  expect(seenResults).toEqual(["Dune", "Dune"]);
+  expect(seenSubtitle).toContain("on this device");
+  expect(s.queries).toEqual([]);
+});
+
+test("closing Downloads in offline mode leaves instead of reopening the same list", async () => {
+  const s = session(true);
+  const phase = new SearchPhase({
+    searchTitles: s.answer,
+    openBrowseShell: async () => ({ type: "cancelled" }),
+  });
+  const pending = phase.execute(
+    {},
+    { container: s.container, signal: new AbortController().signal },
+  );
+  await Bun.sleep(0);
+  expect(s.state().activeModals.some((modal) => modal.type === "library")).toBe(true);
+  s.container.stateManager.dispatch({ type: "CLOSE_TOP_OVERLAY" });
+  expect(await pending).toEqual({ status: "quit" });
+});
+
+test("Popular completing after a filtered search cannot overwrite its session rows", async () => {
+  const s = session();
+  const request = new AbortController();
+  const hold = Promise.withResolvers<void>();
+  const original = globalThis.fetch;
+  clearDiscoveryListCache();
+  clearTmdbSessionCache();
+  globalThis.fetch = Object.assign(
+    async () => {
+      await hold.promise;
+      return Response.json({ results: [{ id: 123, title: "Popular film", media_type: "movie" }] });
+    },
+    { preconnect: original.preconnect },
+  );
+  try {
+    await s.run("", async (input) => {
+      const popular = input.onLoadDiscovery?.(request.signal).catch(() => undefined);
+      await input.onSearch("new type:series");
+      hold.resolve();
+      await popular;
+      return { type: "cancelled" };
+    });
+    expect(s.state().searchResults.map((r) => r.title)).toEqual(["new"]);
+  } finally {
+    hold.resolve();
+    globalThis.fetch = original;
+    clearDiscoveryListCache();
+    clearTmdbSessionCache();
+  }
 });

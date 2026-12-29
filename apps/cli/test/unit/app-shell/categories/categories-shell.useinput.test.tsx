@@ -118,8 +118,11 @@ describe("CategoriesShell", () => {
 
       view.stdin.enqueue("\t");
       await flush();
-      expect(view.lastFrame()).toContain("Categories are for films, series and anime.");
+      expect(view.lastFrame()).not.toContain("Categories are for films, series and anime.");
       expect(view.lastFrame()).toContain("Videos");
+      expect(view.lastFrame()).toContain("Playlists");
+      expect(view.lastFrame()).toContain("Channels");
+      expect(view.lastFrame()).not.toContain("Shorts");
 
       view.stdin.enqueue(ESC);
       await flush();

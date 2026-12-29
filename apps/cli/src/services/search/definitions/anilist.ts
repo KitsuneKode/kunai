@@ -93,6 +93,7 @@ export class AniListSearchService implements SearchService {
         throw new Error(`AniList search failed: ${detail}`, { cause: error });
       }
 
+      // SAFETY: AniList's Page/media envelope for this query; fields are read optionally.
       const data = payload as {
         data?: {
           Page?: {

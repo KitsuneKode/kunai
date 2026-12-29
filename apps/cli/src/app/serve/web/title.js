@@ -212,18 +212,20 @@ function draw(view, key, title, top, signal) {
       )
     : null;
 
-  const downloadBtn = downloadsSupported()
-    ? h(
-        "button",
-        {
-          class: "title-act",
-          type: "button",
-          click: () => void queueDownload(key, series ? next : undefined, statusNote),
-        },
-        icon("download"),
-        h("span", {}, "Download"),
-      )
-    : null;
+  // Every episode row has its own button.
+  const downloadBtn =
+    downloadsSupported() && !isEpisodic
+      ? h(
+          "button",
+          {
+            class: "title-act",
+            type: "button",
+            click: () => void queueDownload(key, undefined, statusNote),
+          },
+          icon("download"),
+          h("span", {}, "Download"),
+        )
+      : null;
 
   const openMore = () => {
     const resuming = next.resumeSeconds > 0;

@@ -146,24 +146,60 @@ describe("runHeadlessSearchJson", () => {
 test("headless search sends just the title and applies parsed filters", async () => {
   let asked = "",
     out = "";
-  const container = {
-    config: { provider: "tmdb", offlineMode: false },
+  const tmdbProvider: Provider = {
+    metadata: {
+      id: "tmdb",
+      name: "TMDB",
+      description: "",
+      isAnimeProvider: false,
+      isYoutubeProvider: false,
+      providerLane: "series",
+      domain: "tmdb.org",
+    },
+    canHandle: () => true,
+  };
+  const container: HeadlessSearchContainer = {
+    config: {
+      offlineMode: false,
+      provider: "tmdb",
+      animeProvider: "hianime",
+      youtubeProvider: "youtube",
+      animeLanguageProfile: { audio: "original", subtitle: "en" },
+    },
     providerRegistry: {
-      get: () => ({ metadata: { id: "tmdb", isAnimeProvider: false, isYoutubeProvider: false } }),
+      get: () => tmdbProvider,
+      getManifest: () => undefined,
+      getAll: () => [tmdbProvider],
+      getAllRegistered: () => [tmdbProvider],
+      getAllIds: () => ["tmdb"],
+      getCompatible: () => [tmdbProvider],
+      getDefault: () => tmdbProvider,
+      getDefaultForMode: () => tmdbProvider,
+      getMetadata: () => tmdbProvider.metadata,
+      setPriority: () => {},
+      syncModules: () => {},
     },
     searchRegistry: {
+      getDefault: () => ({
+        metadata: { id: "tmdb", name: "TMDB", description: "" },
+        compatibleProviders: [],
+        getTitleDetails: async () => null,
+        search: async () => [],
+      }),
       getForProvider: () => ({
-        metadata: { id: "tmdb", name: "TMDB" },
+        metadata: { id: "tmdb", name: "TMDB", description: "" },
+        compatibleProviders: [],
+        getTitleDetails: async () => null,
         search: async (q: string) => {
           asked = q;
           return [
-            { id: "film", type: "movie", title: "Dune" },
-            { id: "show", type: "series", title: "Dune" },
+            { id: "film", type: "movie", title: "Dune", year: "", overview: "", posterPath: null },
+            { id: "show", type: "series", title: "Dune", year: "", overview: "", posterPath: null },
           ];
         },
       }),
     },
-  } as unknown as HeadlessSearchContainer;
+  };
   await runHeadlessSearchJson({
     container,
     query: "Dune type:movie downloaded:true",

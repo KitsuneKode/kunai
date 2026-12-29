@@ -35,7 +35,7 @@ import {
 } from "@/app/search/browse-search-abort";
 import { browseSearchResponse } from "@/app/search/browse-search-response";
 import { detailsSheetContextFor } from "@/app/search/details-sheet-context";
-import { playTrailer } from "@/app/search/details-trailer";
+import { createBrowseExternalHandlers } from "@/app/search/details-trailer";
 import { loadSearchRoute } from "@/app/search/load-search-route";
 import { resolvePlaybackTitleFromSearchSelection } from "@/app/search/optimistic-playback-start";
 import { prefetchRestedRow } from "@/app/search/prefetch-browse-entry";
@@ -59,7 +59,6 @@ import {
 } from "@/app/search/search-startup-policy";
 import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/search-suggestions";
 import { syncSelectedResultIndex } from "@/app/search/sync-selected-result";
-import { spawnTrailerMpv } from "@/app/search/trailer-mpv";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
 import { titleInfoFromQueueEntry } from "@/domain/media/media-item-adapters";
@@ -68,9 +67,6 @@ import { ensureSessionProviderMatchesLane } from "@/domain/session/session-displ
 import { countLabel } from "@/domain/text-display";
 import type { SearchResult, TitleInfo } from "@/domain/types";
 import { startInlineTrailer } from "@/infra/player/inline-trailer";
-import { discoverMpvInvocation } from "@/infra/player/mpv-discovery";
-import { isAllowedMpvUrl } from "@/infra/player/mpv-playback-url";
-import { openExternalUrl } from "@/infra/shell/open-external-url";
 import { type ResultEnrichment } from "@/services/catalog/ResultEnrichmentService";
 import { readLatestHistoryByTitle } from "@/services/continuation/history-progress";
 import { recordCliStartupMilestone } from "@/services/diagnostics/cli-startup-milestone";
@@ -91,6 +87,7 @@ import {
   recordFilterPanelEvent,
   runCategoriesPhaseAction,
   runSaveFilterPhaseAction,
+  switchBrowseLaneInPlace,
 } from "../../app-shell/workflows";
 
 export type SearchPhaseInput = {
@@ -333,7 +330,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               value: adoptHistoryEntry(container, { ...picked }),
             };
           }
-          return { status: "cancelled" };
+          return { status: container.config.offlineMode ? "quit" : "cancelled" };
         }
         if (
           pendingInitialRoute &&
@@ -600,6 +597,14 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             }
             recordFilterPanelEvent(container, event);
           },
+          onSwitchLane: (targetMode, carry) =>
+            switchBrowseLaneInPlace({
+              container,
+              targetMode,
+              carry,
+              browseQueryDraft,
+              cancelRequests: requests.cancel,
+            }),
           initialErrorMessage: initialSearchError,
           initialQuery: browseState.searchQuery,
           queryDraft: browseQueryDraft,
@@ -610,7 +615,8 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               ? browseState.searchQuery.trim().length === 0
                 ? (routeSubtitle ?? `${browseState.searchResults.length} picks for you`)
                 : [
-                    countLabel(initialBrowse.options.length, "result"),
+                    completed?.offline?.subtitle ??
+                      countLabel(initialBrowse.options.length, "result"),
                     ...initialBrowse.activeBadges.filter((badge) => badge.endsWith(" ignored")),
                   ].join(", ")
               : undefined,
@@ -677,42 +683,13 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             requestBrowseIdleContextRefresh();
           },
           ...browseRowMutations(container, requestBrowseIdleContextRefresh),
-          onPlayTrailer: (url) => {
-            void playTrailer(
-              {
-                playUrl: async (target) => {
-                  const mpvInvocation = discoverMpvInvocation();
-                  if (!mpvInvocation) return false;
-                  // Same scheme gate as every other mpv playback path; a
-                  // non-URL target falls back to the browser opener below.
-                  if (!isAllowedMpvUrl(target, "remote")) return false;
-                  return spawnTrailerMpv(mpvInvocation.argv, target);
-                },
-                openInBrowser: async (target) => {
-                  const opened = await openExternalUrl(target);
-                  if (!opened.ok) {
-                    stateManager.dispatch({
-                      type: "SET_PLAYBACK_FEEDBACK",
-                      note: noteForExternalOpenFailure(opened),
-                    });
-                  }
-                },
-              },
-              url,
-            );
-          },
-          ...(container.config.inlineTrailers && { openInlineTrailer: startInlineTrailer }),
-          onOpenLink: (url) => {
-            void openExternalUrl(url).then((opened) => {
-              if (!opened.ok) {
-                stateManager.dispatch({
-                  type: "SET_PLAYBACK_FEEDBACK",
-                  note: noteForExternalOpenFailure(opened),
-                });
-              }
-              return undefined;
+          ...createBrowseExternalHandlers((opened) => {
+            stateManager.dispatch({
+              type: "SET_PLAYBACK_FEEDBACK",
+              note: noteForExternalOpenFailure(opened),
             });
-          },
+          }),
+          ...(container.config.inlineTrailers && { openInlineTrailer: startInlineTrailer }),
           onSearch: async (query, requestSignal) => {
             const searchAbort = requests.begin(requestSignal);
             ensureSessionProviderMatchesLane(stateManager, providerRegistry);
@@ -793,7 +770,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           },
           ...browseLists({
             container,
-            signal: context.signal,
+            requests,
             toOption: (result, display) => mapBrowseResultOption(container, display, result),
           }),
         });

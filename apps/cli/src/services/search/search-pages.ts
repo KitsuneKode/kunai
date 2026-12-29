@@ -125,11 +125,17 @@ export async function collectShortFilms(
     let answered = 0;
     let failure: unknown;
     let index = 0;
+    const checkWithinLimit = async (row: SearchResult): Promise<SearchResult | null> => {
+      try {
+        return (await withinLimit(row)) ? row : null;
+      } catch {
+        signal?.throwIfAborted();
+        return (await withinLimit(row)) ? row : null;
+      }
+    };
     while (index < rows.length && verified.length < PAGE_TARGET) {
-      const size = Math.min(4, PAGE_TARGET - verified.length);
-      const batch = await Promise.allSettled(
-        rows.slice(index, index + size).map(async (row) => ((await withinLimit(row)) ? row : null)),
-      );
+      const size = PAGE_TARGET - verified.length;
+      const batch = await Promise.allSettled(rows.slice(index, index + size).map(checkWithinLimit));
       index += size;
       signal?.throwIfAborted();
       for (const item of batch) {

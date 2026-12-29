@@ -2,7 +2,30 @@ import type { Container } from "@/container";
 import { createSearchIntentEngine } from "@/domain/search/SearchIntentEngine";
 import type { ShellMode } from "@/domain/types";
 import type { SearchRegistry } from "@/services/search/SearchRegistry";
-import { searchTitles } from "@/services/search/SearchRoutingService";
+import {
+  searchTitles,
+  type ProviderSearchFailure,
+  type SearchFilterEvidence,
+} from "@/services/search/SearchRoutingService";
+
+type HeadlessSearchPayload = {
+  filters?: SearchFilterEvidence;
+  warnings?: readonly string[];
+  readonly ok: boolean;
+  readonly schemaVersion: 1;
+  readonly mode: ShellMode;
+  readonly query: string;
+  readonly count: number;
+  readonly results: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly type: string;
+    readonly year: string | null;
+    readonly rating: number | null;
+    readonly posterPath: string | null;
+  }[];
+  readonly failures: readonly ProviderSearchFailure[];
+};
 
 export interface HeadlessSearchContainer {
   readonly config: Pick<
@@ -64,11 +87,9 @@ export async function runHeadlessSearchJson(options: HeadlessSearchOptions): Pro
     });
 
     const warnings = [...parsed.warnings, ...(outcome.warnings ?? [])];
-    const payload = {
-      ...(parsed.chips.length ? { filters: outcome.evidence } : {}),
-      ...(warnings.length ? { warnings } : {}),
+    const payload: HeadlessSearchPayload = {
       ok: outcome.results.length > 0 || (outcome.providerSearchFailures?.length ?? 0) === 0,
-      schemaVersion: 1 as const,
+      schemaVersion: 1,
       mode: options.mode,
       query: options.query,
       count: outcome.results.length,
@@ -82,6 +103,8 @@ export async function runHeadlessSearchJson(options: HeadlessSearchOptions): Pro
       })),
       failures: outcome.providerSearchFailures ?? [],
     };
+    if (parsed.chips.length) payload.filters = outcome.evidence;
+    if (warnings.length) payload.warnings = warnings;
 
     write(`${JSON.stringify(payload, null, 2)}\n`);
     return payload.ok ? 0 : 1;

@@ -7,6 +7,7 @@ import { peekTitleDetail } from "@/services/catalog/TitleDetailService";
 import { Box, Text, useInput } from "ink";
 import React from "react";
 
+import { formatSearchLoadingLabel } from "./browse-first-run-ui";
 import { plainModeEnabled } from "./plain-mode";
 import {
   FAILURE_ACTION_LABELS,
@@ -38,11 +39,10 @@ export function RootIdleShell({
   // work in flight -- the loader lives in the browse shell, which is not
   // mounted yet. Reuses the shared loader rather than inventing a second one.
   if (state.searchState === "loading") {
-    const query = state.searchQuery.trim();
     return (
       <Box flexDirection="column" flexGrow={1}>
         <SakuraLoader
-          label={query.length > 0 ? `Searching ${truncateLine(query, 60)}…` : "Searching…"}
+          label={formatSearchLoadingLabel(state.searchQuery)}
           sublabel="esc to cancel"
         />
       </Box>
