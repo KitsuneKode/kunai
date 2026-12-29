@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import type { LooseJsonValue } from "@kunai/types";
 import type {
@@ -14,6 +17,7 @@ import {
   movyProviderModule,
 } from "../src/movy/direct";
 import { decryptMovyPayload, MovyDecryptError } from "../src/movy/streamcrypto";
+import { movyApiFetch } from "../src/movy/transport";
 
 /**
  * Captured live from `api.wecollege.net/denver/sources` (TMDB 1423191,
@@ -684,3 +688,41 @@ test("Movy keeps the verified lower quality when the preferred quality times out
     "https://fast.example/720.mp4",
   );
 });
+
+test.skipIf(process.platform === "win32")(
+  "Movy uses local curl on the first request and fetch when the wrapper is absent",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "movy-transport-"));
+    const savedPath = process.env.PATH;
+    let calls = 0;
+    const context: ProviderRuntimeContext = {
+      ...TEST_CONTEXT,
+      fetch: {
+        runtime: "direct-http",
+        resolvesLocally: () => true,
+        fetch: async () => {
+          calls++;
+          return new Response("fetch");
+        },
+      },
+    };
+    const request = () => movyApiFetch(context, "https://movy.invalid/seed", {});
+    try {
+      process.env.PATH = dir;
+      expect(await (await request()).text()).toBe("fetch");
+      const bin = join(dir, "bin");
+      mkdirSync(bin);
+      writeFileSync(
+        join(bin, "curl_chrome151"),
+        "#!/bin/sh\nprintf 'curl\\n__MOVY_HTTP_STATUS__:200'\n",
+        { mode: 0o755 },
+      );
+      process.env.PATH = bin;
+      expect(await (await request()).text()).toBe("curl");
+      expect(calls).toBe(1);
+    } finally {
+      process.env.PATH = savedPath;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
