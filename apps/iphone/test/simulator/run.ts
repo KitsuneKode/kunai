@@ -3,8 +3,8 @@
  * Prints what the page, the script and the network did, and keeps pictures in `dist/simulator`.
  * It asks real sources, so a title that does not play says little by itself. The log says why.
  */
-import { cp, mkdir, readFile, rm, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import { cp, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { basename, join } from "node:path";
 
 import { $ } from "bun";
 
@@ -55,16 +55,17 @@ if (phone.state !== "Booted") await $`xcrun simctl boot ${phone.udid}`;
 await $`xcrun simctl bootstatus ${phone.udid}`.quiet();
 await $`xcrun simctl install ${phone.udid} ${app}`;
 
-// The simulator and its Mac share the app's data container. The console can
-// deliver many screens' worth of log entries in one chunk, too late to capture.
+// Collect only this launch's completed web-view snapshots. The console can
+// deliver several screens' worth of log entries in one chunk.
 const data = (await $`xcrun simctl get_app_container ${phone.udid} ${ID} data`.text()).trim();
-const captureFile = `capture-${crypto.randomUUID()}`;
-const request = join(data, "Documents", captureFile);
+const documents = join(data, "Documents");
+await mkdir(documents, { recursive: true });
+const captures = await mkdtemp(join(documents, "capture-"));
 const running = Bun.spawn(
   [
     "env",
     `SIMCTL_CHILD_INLINE=${inline}`,
-    `SIMCTL_CHILD_CAPTURE_FILE=${captureFile}`,
+    `SIMCTL_CHILD_CAPTURE_DIR=${basename(captures)}`,
     "xcrun",
     "simctl",
     "launch",
@@ -81,29 +82,6 @@ const limit = setTimeout(() => running.kill(), LIMIT_MS);
 const start = performance.now();
 let rest = "";
 let finished = "";
-const captures = new AbortController();
-async function takePictures(udid: string, signal: AbortSignal) {
-  while (!signal.aborted) {
-    // Wait for the Swift host to publish the next request by atomic rename.
-    await Bun.sleep(80);
-    if (signal.aborted) return;
-    if (!(await Bun.file(request).exists())) continue;
-    const name = await readFile(request, "utf8");
-    if (!/^[a-z]+[0-9]*$/.test(name)) throw new Error("Invalid screenshot name");
-    const path = join(pictures, name + ".png");
-    const camera = Bun.spawn(["xcrun", "simctl", "io", udid, "screenshot", path], {
-      timeout: 20_000,
-      stderr: "inherit",
-    });
-    if ((await camera.exited) !== 0 || !Bun.file(path).size)
-      throw new Error(`Could not capture ${name}`);
-    await unlink(request);
-  }
-}
-const capturing = takePictures(phone.udid, captures.signal).catch((error) => {
-  console.error(error);
-  running.kill();
-});
 try {
   for await (const chunk of running.stdout.pipeThrough(new TextDecoderStream())) {
     const lines = (rest + chunk).split(/\r?\n/);
@@ -119,11 +97,17 @@ try {
   }
 } finally {
   clearTimeout(limit);
-  captures.abort();
   running.kill();
-  await capturing;
   await $`xcrun simctl terminate ${phone.udid} ${ID}`.quiet().nothrow();
-  await rm(request, { force: true });
+  try {
+    for (const entry of await readdir(captures, { withFileTypes: true })) {
+      if (entry.isFile() && /^[a-z]+[0-9]*\.png$/.test(entry.name)) {
+        await cp(join(captures, entry.name), join(pictures, entry.name));
+      }
+    }
+  } finally {
+    await rm(captures, { recursive: true, force: true });
+  }
 }
 console.log(finished ? `Played ${finished}.` : "It did not get to the end.");
 process.exitCode = finished && !finished.startsWith("0") ? 0 : 1;

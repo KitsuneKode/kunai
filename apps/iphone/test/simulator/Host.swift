@@ -207,34 +207,32 @@ final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKSc
 
   func webViewWebContentProcessDidTerminate(_ web: WKWebView) { say("the page's process ended") }
 
-  // The runner removes the request only after simctl has captured the screen.
-  // Neither side needs the launch console to flush before taking a picture.
+  // Save the current web view before the driver moves on. A separate simctl
+  // command can take longer than the entire screen is on display.
   func userContentController(
     _ all: WKUserContentController, didReceive message: WKScriptMessage,
     replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void
   ) {
-    guard let file = settings["CAPTURE_FILE"], let name = message.body as? String else {
-      replyHandler(nil, "Missing screenshot request")
+    guard let directory = settings["CAPTURE_DIR"], let name = message.body as? String,
+          name.range(of: "^[a-z]+[0-9]*$", options: .regularExpression) != nil else {
+      replyHandler(nil, "Invalid screenshot request")
       return
     }
-    let request = documents.appendingPathComponent(file)
-    do {
-      try name.write(to: request, atomically: true, encoding: .utf8)
-    } catch {
-      replyHandler(nil, error.localizedDescription)
-      return
-    }
-    let deadline = Date().addingTimeInterval(30)
-    @MainActor func check() {
-      if !FileManager.default.fileExists(atPath: request.path) {
+    let target = documents.appendingPathComponent(directory).appendingPathComponent(name + ".png")
+    let config = WKSnapshotConfiguration()
+    config.afterScreenUpdates = true
+    web.takeSnapshot(with: config) { image, error in
+      guard let png = image?.pngData() else {
+        replyHandler(nil, error?.localizedDescription ?? "No image for \(name)")
+        return
+      }
+      do {
+        try png.write(to: target, options: .atomic)
         replyHandler(true, nil)
-      } else if Date() >= deadline {
-        replyHandler(nil, "Screenshot timed out: \(name)")
-      } else {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { check() }
+      } catch {
+        replyHandler(nil, error.localizedDescription)
       }
     }
-    check()
   }
 
   func userContentController(_ all: WKUserContentController, didReceive message: WKScriptMessage) {

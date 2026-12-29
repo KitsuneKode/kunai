@@ -8,8 +8,13 @@
   const PLAY_LIMIT = 90;
   const wait = (time) => new Promise((done) => setTimeout(done, time));
   const tell = (...words) => console.log("DRIVE", ...words);
-  // Wait for simctl to finish before navigating, even if console output is buffered.
+  // WebKit snapshots capture the page. The system player covers it in native
+  // fullscreen, where the playback and seek checks below still run.
   const shot = async (name, index = "") => {
+    if (video.webkitDisplayingFullscreen) {
+      tell("native fullscreen", name, index);
+      return;
+    }
     tell("SHOT", name, index);
     // oxlint-disable-next-line unicorn/require-post-message-target-origin -- WebKit bridge, not a window
     await window.webkit.messageHandlers.capture.postMessage(name + index);
