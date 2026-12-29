@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFile } from "node:fs/promises";
 
 import { orderFallbackProviders } from "@/app/playback/playback-provider-fallback";
 import type { EpisodeInfo, StreamInfo, TitleInfo } from "@/domain/types";
@@ -14,7 +15,7 @@ import {
 import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
 import { createProviderEngine, defineProviderManifest, type CoreProviderModule } from "@kunai/core";
 import { inspectPlaybackPlaylist, resolveDirectStreamSource } from "@kunai/providers";
-import type { ProviderHealth, ProviderId } from "@kunai/types";
+import { ProviderHttpError, type ProviderHealth, type ProviderId } from "@kunai/types";
 
 const TITLE: TitleInfo = { id: "438631", name: "Dune", type: "movie", year: "2021" };
 const EPISODE: EpisodeInfo = { season: 1, episode: 1 };
@@ -519,3 +520,190 @@ test("recovery keeps the person's configured backups ahead of a faster one", () 
     ),
   ).toEqual(backups);
 });
+
+test("materialization reuses both master and variant playlists from the resolve probe with zero extra fetches", async () => {
+  const apiUrl = "https://api-a.example/resolve";
+  const masterUrl = "https://cdn.example/ep1/master.m3u8";
+  const variantUrl = "https://cdn.example/ep1/1080/index.m3u8";
+  const segmentUrl = "https://cdn.example/ep1/1080/seg0.ts";
+  const hits: string[] = [];
+  const fetchImpl = async (input: string | URL | Request) => {
+    const url = input instanceof Request ? input.url : String(input);
+    hits.push(url);
+    if (url === apiUrl) {
+      return new Response(JSON.stringify({ url: masterUrl }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (url === masterUrl) {
+      return new Response(
+        [
+          "#EXTM3U",
+          "#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360",
+          "360/index.m3u8",
+          "#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080",
+          "1080/index.m3u8",
+        ].join("\n"),
+      );
+    }
+    if (url === variantUrl) {
+      return new Response(["#EXTM3U", "#EXTINF:4.0,", "seg0.ts", "#EXT-X-ENDLIST"].join("\n"));
+    }
+    return new Response(fakeTsSegmentBytes(), { status: 206 });
+  };
+  const route = { apiUrl, streamUrl: masterUrl };
+  const engine = createProviderEngine({
+    modules: [createFakeSiteModule("a", route), createFakeSiteModule("b", route)],
+    fetch: { runtime: "direct-http", fetch: fetchImpl, probeFetch: fetchImpl },
+    hedgeDelayMs: 500,
+    maxAttempts: 1,
+  });
+  const service = new PlaybackResolveService({ engine, cacheStore: createMemoryCache() });
+  const original = globalThis.fetch;
+  const materializerFetches: string[] = [];
+  globalThis.fetch = Object.assign(
+    async (input: string | URL | Request) => {
+      materializerFetches.push(String(input));
+      return new Response("refused", { status: 403 });
+    },
+    { preconnect: original.preconnect },
+  );
+  try {
+    const { stream } = await service.resolve({
+      title: TITLE,
+      episode: EPISODE,
+      mode: "series",
+      providerId: "a",
+      audioPreference: "original",
+      subtitlePreference: "none",
+      signal: new AbortController().signal,
+    });
+    if (!stream) throw new Error("expected resolved stream");
+    expect(hits).toEqual([apiUrl, masterUrl, variantUrl, segmentUrl]);
+    const materialized = await materializeHlsManifestForPlayback(stream);
+    expect(materialized).not.toBeNull();
+    const written = await readFile(materialized!.stream.url, "utf8");
+    await materialized!.cleanup();
+    expect(materializerFetches).toEqual([]);
+    expect(written).toContain(segmentUrl);
+    expect(written).not.toContain("#EXT-X-STREAM-INF");
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test.each(["anime", "series"] as const)(
+  "a thrown HTTP 429 is recorded and moves that source behind healthy ones on the next %s play",
+  async (mode) => {
+    const providerHealth = createHealthStore();
+    const calls: string[] = [];
+    const baseThrottled = createFakeSiteModule("throttled", {
+      apiUrl: "https://throttled.example/api",
+      streamUrl: "https://throttled.example/a.m3u8",
+    });
+    const throttled: CoreProviderModule = {
+      ...baseThrottled,
+      manifest: {
+        ...baseThrottled.manifest,
+        mediaKinds: ["movie", "series", "anime"],
+      },
+      async resolve() {
+        calls.push("throttled");
+        throw new ProviderHttpError({
+          providerId: "throttled",
+          status: 429,
+          code: "rate-limited",
+          retryable: true,
+          message: "HTTP 429 Too Many Requests",
+        });
+      },
+    };
+    const backupApi = "https://backup.example/api";
+    const backupStream = "https://backup.example/b.m3u8";
+    const backupBase = createFakeSiteModule("backup", {
+      apiUrl: backupApi,
+      streamUrl: backupStream,
+    });
+    const backup: CoreProviderModule = {
+      ...backupBase,
+      manifest: { ...backupBase.manifest, mediaKinds: ["movie", "series", "anime"] },
+      async resolve(input, context) {
+        calls.push("backup");
+        if (mode === "series") return backupBase.resolve(input, context);
+        return {
+          status: "resolved",
+          providerId: "backup",
+          selectedStreamId: "stream:backup:1",
+          streamReachabilityVerified: true,
+          streams: [
+            {
+              id: "stream:backup:1",
+              providerId: "backup",
+              url: backupStream,
+              protocol: "hls",
+              confidence: 0.9,
+              cachePolicy: { ttlClass: "stream-manifest", scope: "local", keyParts: ["backup"] },
+            },
+          ],
+          subtitles: [],
+          trace: {
+            id: "trace:backup",
+            startedAt: context.now(),
+            title: input.title,
+            cacheHit: false,
+            steps: [],
+            failures: [],
+          },
+          failures: [],
+          healthDelta: { providerId: "backup", outcome: "success", at: context.now() },
+        };
+      },
+    };
+    const fetchImpl = async (input: string | URL | Request) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url === backupApi) {
+        return new Response(JSON.stringify({ url: backupStream }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.endsWith(".m3u8")) {
+        return new Response("#EXTM3U\n#EXTINF:4.0,\nseg0.ts\n#EXT-X-ENDLIST");
+      }
+      return new Response(fakeTsSegmentBytes(), { status: 206 });
+    };
+    const engine = createProviderEngine({
+      modules: [throttled, backup],
+      fetch: { runtime: "direct-http", fetch: fetchImpl, probeFetch: fetchImpl },
+      hedgeDelayMs: 0,
+      maxAttempts: 2,
+    });
+    const service = new PlaybackResolveService({
+      engine,
+      cacheStore: createMemoryCache(),
+      providerHealth,
+    });
+    const play = (id: string) =>
+      service.resolve({
+        title: { ...TITLE, id },
+        episode: EPISODE,
+        mode,
+        providerId: "throttled",
+        audioPreference: "original",
+        subtitlePreference: "none",
+        signal: new AbortController().signal,
+      });
+
+    const first = await play("101");
+    expect(first.providerId).toBe("backup");
+    expect(providerHealth.get("throttled")?.consecutiveFailures).toBe(1);
+    expect(calls).toEqual(["throttled", "backup"]);
+
+    calls.length = 0;
+    const second = await play("102");
+    expect(second.providerId).toBe("backup");
+    // The 429'd source went behind the healthy backup, so it was never asked on the next play.
+    expect(calls).toEqual(["backup"]);
+  },
+);

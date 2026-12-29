@@ -32,7 +32,6 @@ import {
   type ProviderEngineResolveAttempt,
   type ProviderPriorityInput,
   type ResolveAttempt,
-  isOfflineNetworkFailure,
   orderProviderModulesByPriority,
 } from "@kunai/core";
 import { isStremioAddonProviderId } from "@kunai/providers";
@@ -54,7 +53,7 @@ import { resolveProviderTotalDeadlineMs } from "./provider-resolve-budget-policy
 import { justFailed, planProviderCandidates } from "./ProviderCandidatePlanner";
 import type { ProviderEndpointHealthService } from "./ProviderEndpointHealthService";
 import { peekPublishedCheck } from "./published-check";
-import { recordSourceOutcome } from "./record-source-outcome";
+import { providerHealthDeltaFromAttempt, recordSourceOutcome } from "./record-source-outcome";
 import {
   cancellationReasonFromSignal,
   decideResolveResultCommit,
@@ -724,12 +723,8 @@ export class PlaybackResolveService {
     // evidence, which must survive the combined deadline signal's abort.
     if (!input.signal.aborted) {
       for (const attempt of engineResult.attempts) {
-        if (
-          attempt.result?.healthDelta &&
-          !attempt.result.failures.some((failure) => isOfflineNetworkFailure(failure))
-        ) {
-          this.persistProviderHealthDelta(attempt.result.healthDelta);
-        }
+        const delta = providerHealthDeltaFromAttempt(attempt);
+        if (delta) this.persistProviderHealthDelta(delta);
       }
     }
 

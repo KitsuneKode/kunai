@@ -1,6 +1,6 @@
 import { isYoutubeWatchUrl } from "../youtube/ids";
 import { isHlsPlaylistUrl } from "./hls-manifest";
-import type { ReadPlaylist } from "./playlists-just-read";
+import type { ReadPlaylist, VerifiedPlaylists } from "./playlists-just-read";
 import {
   isStreamReachableForPlaybackPreflight,
   isStreamReachableForResolve,
@@ -74,6 +74,8 @@ export type StreamHealthCheckInput = {
   readonly requireVerifiedMedia?: boolean;
   /** This address's playlist, when it was read a moment ago. */
   readonly playlist?: ReadPlaylist;
+  /** Called with the playlists actually verified when an HLS probe succeeds. */
+  readonly onPlaylistsRead?: (read: VerifiedPlaylists) => void;
   readonly expectHls?: boolean;
   readonly sampleClock?: () => number;
 };
@@ -161,6 +163,7 @@ export async function runStreamHealthCheck(
     resolveAddresses: input.resolveAddresses,
     requireVerifiedMedia: input.requireVerifiedMedia,
     playlist: input.playlist,
+    onPlaylistsRead: input.onPlaylistsRead,
     sampleClock: input.sampleClock,
     expectHls: input.expectHls,
     timeoutMs: plan.timeoutMs,
@@ -180,6 +183,7 @@ export async function runStreamHealthCheck(
       resolvesLocally: input.resolvesLocally,
       resolveAddresses: input.resolveAddresses,
       requireVerifiedMedia: input.requireVerifiedMedia,
+      onPlaylistsRead: input.onPlaylistsRead,
       expectHls: input.expectHls,
       timeoutMs: plan.timeoutMs,
       signal: input.signal,

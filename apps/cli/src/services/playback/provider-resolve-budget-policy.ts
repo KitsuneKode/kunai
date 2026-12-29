@@ -43,7 +43,7 @@ export function resolveProviderHedgeDelayMs(startupPriority: StartupPriority): n
     case "fast":
       return 400;
     case "balanced":
-      return 650;
+      return 500;
     case "quality-first":
       return 0;
   }

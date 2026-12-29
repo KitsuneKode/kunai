@@ -308,11 +308,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3579 → 3586 for faster source switching and repairs, measured
-    // with Bun 1.5.0 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_586);
-    expect(() => assertNpmBundleBudget(3_672_064)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_672_065)).toThrow("budget 3586 KiB");
+    // Last raised 3586 → 3590 for tail-retry hedging, verified HLS variant reuse,
+    // and 429/failure memory, measured with Bun 1.5.0 (see build-shared.ts).
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_590);
+    expect(() => assertNpmBundleBudget(3_676_160)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_676_161)).toThrow("budget 3590 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {

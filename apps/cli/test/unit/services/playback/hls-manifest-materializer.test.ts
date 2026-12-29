@@ -359,6 +359,69 @@ describe("hls manifest materializer", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  test("inlines a verified VOD media playlist when the master has no separate audio/subtitle renditions", async () => {
+    const master = [
+      "#EXTM3U",
+      "#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=1280x720",
+      "720/index.m3u8",
+      "#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080",
+      "1080/index.m3u8",
+    ].join("\n");
+    const media1080 = ["#EXTM3U", "#EXTINF:4.0,", "seg-0.ts", "#EXT-X-ENDLIST"].join("\n");
+    const originalFetch = globalThis.fetch;
+    // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- fetch's branded preconnect member forces the unknown hop
+    globalThis.fetch = (async (input: string | URL | Request) =>
+      String(input).endsWith("/1080/index.m3u8")
+        ? new Response(media1080)
+        : new Response(master)) as unknown as typeof fetch;
+    try {
+      const result = await materializeHlsManifestForPlayback({
+        ...createHlsStream(),
+        url: "https://cdn.example/ep1/master.m3u8",
+      });
+      expect(result).not.toBeNull();
+      cleanup.push(result!.cleanup);
+      const written = await readFile(result!.stream.url, "utf8");
+      expect(written).toContain("https://cdn.example/ep1/1080/seg-0.ts");
+      expect(written).not.toContain("#EXT-X-STREAM-INF");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("keeps the trimmed master playlist when separate audio renditions carry URIs", async () => {
+    const master = [
+      "#EXTM3U",
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Japanese",LANGUAGE="ja",DEFAULT=YES,URI="ja.m3u8"',
+      '#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=1280x720,AUDIO="aud"',
+      "720/index.m3u8",
+      '#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080,AUDIO="aud"',
+      "1080/index.m3u8",
+    ].join("\n");
+    const media1080 = ["#EXTM3U", "#EXTINF:4.0,", "seg-0.ts", "#EXT-X-ENDLIST"].join("\n");
+    const originalFetch = globalThis.fetch;
+    // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- fetch's branded preconnect member forces the unknown hop
+    globalThis.fetch = (async (input: string | URL | Request) =>
+      String(input).endsWith("/1080/index.m3u8")
+        ? new Response(media1080)
+        : new Response(master)) as unknown as typeof fetch;
+    try {
+      const result = await materializeHlsManifestForPlayback({
+        ...createHlsStream(),
+        url: "https://cdn.example/ep1/master.m3u8",
+      });
+      expect(result).not.toBeNull();
+      cleanup.push(result!.cleanup);
+      const written = await readFile(result!.stream.url, "utf8");
+      expect(written).toContain("https://cdn.example/ep1/ja.m3u8");
+      expect(written).toContain("https://cdn.example/ep1/1080/index.m3u8");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 function createHlsStream(): StreamInfo {

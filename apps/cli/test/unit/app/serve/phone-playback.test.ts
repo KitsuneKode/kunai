@@ -725,6 +725,46 @@ describe("on the phone itself", () => {
     expect(asked.map(({ providerId }) => providerId)).toEqual(["quick", "slow", "new", "cut-off"]);
   });
 
+  test("a source that just failed once or failed to open goes behind healthy ones on the phone, and heals when it plays", async () => {
+    const { play, phone, asked, providerHealth } = harness({
+      sources: ["flaky", "steady"],
+      streams: [
+        { ...stream(B), from: "flaky" },
+        { ...stream(C), from: "steady" },
+      ],
+      files: { [B]: MP4, [C]: MP4 },
+      direct: { first: ["flaky", "steady"], get: site({ [B]: MP4, [C]: MP4 }) },
+      race: { nextAfterMs: 25, patienceMs: 40, atOnce: 1 },
+    });
+    const checkedAt = new Date().toISOString();
+    providerHealth.set({
+      providerId: "flaky",
+      status: "healthy",
+      consecutiveFailures: 1,
+      checkedAt,
+    });
+    const first = await play({ providerId: "flaky" });
+    expect(first?.sourceId).toBe("steady");
+    expect(asked.map(({ providerId }) => providerId)).toEqual(["steady"]);
+
+    // A stream-level failure on steady also yields to flaky once flaky heals via a real play.
+    const manual = await play({ source: "flaky" });
+    expect(manual?.sourceId).toBe("flaky");
+    phone.progress("phone", {
+      session: manual!.session,
+      state: "playing",
+      position: 5,
+      duration: 600,
+      order: 1,
+    });
+    expect(providerHealth.get("flaky")?.consecutiveFailures).toBe(0);
+    expect(providerHealth.get("flaky")?.lastStreamFailed).toBe(false);
+    asked.length = 0;
+    const healed = await play({ providerId: "flaky" });
+    expect(healed?.sourceId).toBe("flaky");
+    expect(asked.map(({ providerId }) => providerId)).toEqual(["flaky"]);
+  });
+
   test("opening a title finds a stream ahead, from two sources at the most", async () => {
     const { ready, phone, asked } = harness({
       sources: ["empty", "without", "third"],

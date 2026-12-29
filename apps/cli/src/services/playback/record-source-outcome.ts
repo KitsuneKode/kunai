@@ -1,7 +1,46 @@
 import { getBoundNetworkObserver } from "@/services/network/network-observation";
+import { isOfflineNetworkFailure, type ProviderEngineResolveAttempt } from "@kunai/core";
 import type { ProviderHealth, ProviderHealthDelta, ProviderId } from "@kunai/types";
 
 import { computeProviderHealthUpdate, nextStreamSurvivalRate } from "./provider-health-observation";
+
+const HEALTH_NEUTRAL_FAILURE_CODES = new Set([
+  "cancelled",
+  "unsupported-title",
+  "not-found",
+  "expired",
+]);
+
+/**
+ * Derive provider health evidence from a settled engine attempt, including
+ * thrown HTTP errors (such as 429 rate limits or 5xx responses) that never
+ * built a full `ProviderResolveResult`. Aborted, offline and title-shaped
+ * outcomes return null so they never blame a healthy source.
+ */
+export function providerHealthDeltaFromAttempt(
+  attempt: ProviderEngineResolveAttempt,
+): ProviderHealthDelta | null {
+  if (attempt.aborted) return null;
+  if (attempt.result?.healthDelta) {
+    return attempt.result.failures.some((failure) => isOfflineNetworkFailure(failure))
+      ? null
+      : attempt.result.healthDelta;
+  }
+  const failure = attempt.failure ?? attempt.result?.failures[0];
+  if (
+    !failure ||
+    isOfflineNetworkFailure(failure) ||
+    HEALTH_NEUTRAL_FAILURE_CODES.has(failure.code)
+  ) {
+    return null;
+  }
+  return {
+    providerId: attempt.providerId,
+    outcome:
+      failure.code === "timeout" ? "timeout" : failure.code === "blocked" ? "blocked" : "failure",
+    at: failure.at ?? new Date().toISOString(),
+  };
+}
 
 type HealthStore = {
   readonly get: (providerId: ProviderId) => ProviderHealth | undefined;

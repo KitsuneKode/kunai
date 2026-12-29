@@ -143,18 +143,22 @@ Among fallbacks, healthy and unknown providers precede degraded ones.
 Configured entries keep their relative order within a health group.
 `medianResolveMs` sorts only providers outside the configured list.
 
-On desktop, the first backup starts after 650 ms on Balanced or 400 ms on Fast
+On desktop, the first backup starts after 500 ms on Balanced or 400 ms on Fast
 if the first provider is still resolving. A failed attempt frees its slot
-immediately. Two attempts normally run at most. Three more delay intervals
-without an answer permit one additional attempt.
+immediately — retryable failures move to the tail behind untried providers, and
+429 rate limits stop retrying and yield to healthy alternatives for five minutes.
+Two attempts normally run at most. Two more delay intervals without an answer
+permit one additional attempt, without resetting the countdown on fast non-matches.
 
 During a race, `verifyCandidateStream` uses a single probe of up to 2.5 seconds
-per stream. It reads up to 512 KiB of a direct file or first HLS segment.
+per stream. It reads up to 256 KiB of a direct file or first HLS segment.
 The phone and desktop share `videoKeepsUp` in `packages/core/src/video-pace.ts`.
 The engine keeps a slow stream or a known language mismatch in reserve for
 up to 1.2 seconds. A matching stream takes priority among reserves. The
-winner cancels outstanding work. A verified HLS candidate can reuse a guarded
-playlist read once during preparation if its URL and headers still match.
+winner cancels outstanding work. A verified HLS candidate reuses both its
+guarded master and variant playlist reads once during preparation if its URL
+and headers still match, and inlines single-variant VOD media playlists when no
+separate `#EXT-X-MEDIA` URI renditions exist so mpv opens segment 0 directly.
 
 ### Provider Geo Relay
 

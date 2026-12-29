@@ -19,8 +19,8 @@ import {
   ProviderAttemptTimeoutError,
 } from "./provider-attempt-cancellation";
 import type { ProviderEngineObserver } from "./provider-engine-events";
+import { resolveHedgedCandidates, type SingleAttemptOutcome } from "./provider-engine-hedged";
 import {
-  conflictsWithLanguage,
   createAttemptTimeoutError,
   elapsedMs,
   failureFromResolveError,
@@ -118,8 +118,6 @@ const DEFAULT_RETRY_DELAY_MS = 250;
 const OFFLINE_EVIDENCE_MAX_ATTEMPTS = 2;
 const DEFAULT_HEDGE_DELAY_MS = 0;
 const DEFAULT_MAX_CONCURRENT_CANDIDATES = 3;
-/** Quiet hedge delays before a provider may start beyond the usual limit. */
-const STALLED_AFTER_HEDGES = 3;
 
 export class ProviderEngine {
   private readonly modulesById = new Map<ProviderId, CoreProviderModule>();
@@ -212,6 +210,100 @@ export class ProviderEngine {
     });
   }
 
+  private async resolveSingleAttempt(
+    module: CoreProviderModule,
+    input: ProviderResolveInput,
+    providerId: ProviderId,
+    attempt: number,
+    signal?: AbortSignal,
+    observer?: ProviderEngineObserver,
+    acceptResult?: (result: ProviderResolveResult) => boolean,
+    onStreamPace?: ProviderRuntimeContext["onStreamPace"],
+  ): Promise<SingleAttemptOutcome> {
+    if (signal?.aborted) throw this.abortError();
+
+    const startedAt = this.now();
+    observer?.({ type: "provider-attempt-started", providerId, attempt, at: startedAt });
+
+    let failure: ProviderFailure | null = null;
+    let failureError: ProviderResolveFailureError | null = null;
+    try {
+      const result = await this.resolveWithTimeout(module, input, startedAt, signal, onStreamPace);
+      const finishedAt = this.now();
+
+      if (result && isProviderResolveResultResolved(result)) {
+        if (acceptResult && !acceptResult(result)) {
+          failure = {
+            providerId,
+            code: "expired",
+            message: `Provider ${providerId} returned only blocked streams`,
+            retryable: false,
+            at: finishedAt,
+          };
+          failureError = new ProviderResolveFailureError(failure);
+          observer?.({
+            type: "provider-attempt-failed",
+            providerId,
+            attempt,
+            at: finishedAt,
+            elapsedMs: elapsedMs(startedAt, finishedAt),
+            failure,
+          });
+        } else {
+          const durationMs = elapsedMs(startedAt, finishedAt);
+          observer?.({
+            type: "provider-attempt-succeeded",
+            providerId,
+            attempt,
+            at: finishedAt,
+            elapsedMs: durationMs,
+          });
+          return { ok: true, result: withAttemptResolveMs(result, durationMs) };
+        }
+      } else {
+        failureError = result ? createProviderResolveFailureError(result) : null;
+        failure = failureError
+          ? failureError.failure
+          : {
+              providerId,
+              code: "not-found",
+              message: `Provider ${providerId} did not return a stream`,
+              retryable: true,
+              at: finishedAt,
+            };
+        observer?.({
+          type: "provider-attempt-failed",
+          providerId,
+          attempt,
+          at: finishedAt,
+          elapsedMs: elapsedMs(startedAt, finishedAt),
+          failure,
+        });
+      }
+    } catch (error) {
+      if (error instanceof ProviderResolveAbortError) throw error;
+      const finishedAt = this.now();
+      failure = failureFromResolveError(error, providerId, finishedAt);
+      failureError = error instanceof ProviderResolveFailureError ? error : null;
+      observer?.({
+        type: "provider-attempt-failed",
+        providerId,
+        attempt,
+        at: finishedAt,
+        elapsedMs: elapsedMs(startedAt, finishedAt),
+        failure,
+      });
+    }
+
+    if (signal?.aborted) throw this.abortError();
+    return {
+      ok: false,
+      failure,
+      failureError,
+      attemptTimedOut: isAttemptTimeoutError(failureError),
+    };
+  }
+
   async resolve(
     input: ProviderResolveInput,
     providerId: ProviderId,
@@ -237,101 +329,30 @@ export class ProviderEngine {
     }
 
     for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
-      if (signal?.aborted) throw this.abortError();
-
-      const startedAt = this.now();
-      observer?.({ type: "provider-attempt-started", providerId, attempt, at: startedAt });
-
-      let failure: ProviderFailure | null = null;
-      let failureError: ProviderResolveFailureError | null = null;
-      try {
-        const result = await this.resolveWithTimeout(
-          module,
-          input,
-          startedAt,
-          signal,
-          onStreamPace,
-        );
-        const finishedAt = this.now();
-
-        if (result && isProviderResolveResultResolved(result)) {
-          if (acceptResult && !acceptResult(result)) {
-            failure = {
-              providerId,
-              code: "expired",
-              message: `Provider ${providerId} returned only blocked streams`,
-              retryable: false,
-              at: finishedAt,
-            };
-            failureError = new ProviderResolveFailureError(failure);
-            observer?.({
-              type: "provider-attempt-failed",
-              providerId,
-              attempt,
-              at: finishedAt,
-              elapsedMs: elapsedMs(startedAt, finishedAt),
-              failure,
-            });
-          } else {
-            const durationMs = elapsedMs(startedAt, finishedAt);
-            observer?.({
-              type: "provider-attempt-succeeded",
-              providerId,
-              attempt,
-              at: finishedAt,
-              elapsedMs: durationMs,
-            });
-            return withAttemptResolveMs(result, durationMs);
-          }
-        } else {
-          failureError = result ? createProviderResolveFailureError(result) : null;
-          failure = failureError
-            ? failureError.failure
-            : {
-                providerId,
-                code: "not-found",
-                message: `Provider ${providerId} did not return a stream`,
-                retryable: true,
-                at: finishedAt,
-              };
-          observer?.({
-            type: "provider-attempt-failed",
-            providerId,
-            attempt,
-            at: finishedAt,
-            elapsedMs: elapsedMs(startedAt, finishedAt),
-            failure,
-          });
-        }
-      } catch (error) {
-        if (error instanceof ProviderResolveAbortError) throw error;
-        const finishedAt = this.now();
-        failure = failureFromResolveError(error, providerId, finishedAt);
-        failureError = error instanceof ProviderResolveFailureError ? error : null;
-        observer?.({
-          type: "provider-attempt-failed",
-          providerId,
-          attempt,
-          at: finishedAt,
-          elapsedMs: elapsedMs(startedAt, finishedAt),
-          failure,
-        });
-      }
-
-      if (signal?.aborted) throw this.abortError();
+      const outcome = await this.resolveSingleAttempt(
+        module,
+        input,
+        providerId,
+        attempt,
+        signal,
+        observer,
+        acceptResult,
+        onStreamPace,
+      );
+      if (outcome.ok) return outcome.result;
+      const { failure, failureError, attemptTimedOut } = outcome;
 
       // Offline evidence caps this provider's budget early (a lone resolver blip
-      // still earns one more attempt). Our own attempt timeout already spent a
-      // whole window, so a waiting fallback candidate gets the next one instead.
+      // still earns one more attempt). A 429 rate limit must slow down rather
+      // than retry immediately. Our own attempt timeout already spent a whole
+      // window, so a waiting fallback candidate gets the next one instead.
       const budgetSpent =
+        failure.code === "rate-limited" ||
         (isOfflineNetworkFailure(failure) &&
           attempt >= Math.min(this.maxAttempts, OFFLINE_EVIDENCE_MAX_ATTEMPTS)) ||
-        // A challenge or throttle will not clear in the short retry delay.
+        // A challenge or timeout will not clear in the short retry delay.
         // Give the next provider a turn while one remains.
-        ((isAttemptTimeoutError(failureError) ||
-          failure.code === "blocked" ||
-          failure.code === "rate-limited") &&
-          hasFallback?.() === true);
+        ((attemptTimedOut || failure.code === "blocked") && hasFallback?.() === true);
       if (attempt >= this.maxAttempts || !failure.retryable || budgetSpent) {
         if (failureError) throw failureError;
         throw new ProviderResolveFailureError({
@@ -378,7 +399,23 @@ export class ProviderEngine {
     ) {
       return this.resolveSequentially(input, usable, signal, observer, acceptResult);
     }
-    return this.resolveHedged(input, usable, signal, observer, acceptResult);
+    return resolveHedgedCandidates({
+      input,
+      candidateIds: usable,
+      signal,
+      observer,
+      acceptResult,
+      getModule: (providerId) => this.modulesById.get(resolveProviderId(providerId)),
+      resolveSingleAttempt: this.resolveSingleAttempt.bind(this),
+      now: this.now,
+      maxAttempts: this.maxAttempts,
+      offlineEvidenceMaxAttempts: OFFLINE_EVIDENCE_MAX_ATTEMPTS,
+      retryDelayMs: this.retryDelayMs,
+      consecutiveOfflineThreshold: this.consecutiveOfflineThreshold,
+      hedgeDelayMs: this.hedgeDelayMs,
+      maxConcurrentCandidates: this.maxConcurrentCandidates,
+      extraCandidatesWhenStalled: this.extraCandidatesWhenStalled,
+    });
   }
 
   private async resolveSequentially(
@@ -461,247 +498,6 @@ export class ProviderEngine {
       providerId: null,
       attempts,
     };
-  }
-
-  /**
-   * Overlapping fallback. Sequential fallback gives a slow provider the whole
-   * resolve budget before the next one is even contacted, so a 12s timeout with
-   * 2 attempts burns 24s of a 45s budget on one candidate. Hedging starts the
-   * next candidate after `hedgeDelayMs`. A slow stream or language mismatch
-   * stays available for a bounded wait while a better match can still win.
-   */
-  private async resolveHedged(
-    input: ProviderResolveInput,
-    candidateIds: readonly ProviderId[],
-    signal?: AbortSignal,
-    observer?: ProviderEngineObserver,
-    acceptResult?: (result: ProviderResolveResult) => boolean,
-  ): Promise<ProviderEngineResolveOutput> {
-    type SettlementBase = { readonly index: number; readonly providerId: ProviderId };
-    type Settlement =
-      | (SettlementBase & {
-          readonly kind: "success";
-          readonly result: ProviderResolveResult;
-          readonly mismatch: boolean;
-          readonly slow: boolean;
-        })
-      | (SettlementBase & {
-          readonly kind: "failure";
-          readonly failure: ProviderFailure;
-          readonly result?: ProviderResolveResult;
-        })
-      | (SettlementBase & { readonly kind: "aborted" });
-
-    type InFlight = {
-      readonly index: number;
-      readonly providerId: ProviderId;
-      readonly controller: AbortController;
-      readonly settled: Promise<Settlement>;
-    };
-
-    const attempts: ProviderEngineResolveAttempt[] = [];
-    const record = (outcome: Settlement) => {
-      const { providerId, index } = outcome;
-      if (outcome.kind === "aborted") attempts[index] = { providerId, aborted: true };
-      else
-        attempts[index] = {
-          providerId,
-          result: outcome.result,
-          failure: outcome.kind === "failure" ? outcome.failure : undefined,
-        };
-    };
-    const offlineEvidence = new OfflineEvidenceTracker(this.consecutiveOfflineThreshold);
-    const inFlight = new Map<number, InFlight>();
-    let nextIndex = 0;
-    let spare: Extract<Settlement, { kind: "success" }> | undefined;
-    let patience: ReturnType<typeof setTimeout> | undefined;
-    let takeSpare: Promise<"spare"> | undefined;
-
-    // Drain every launched slot, including cancellations, in candidate order.
-    const abortAll = (reason?: unknown): Promise<Settlement>[] => {
-      const pending = [...inFlight.values()].map((entry) => entry.settled);
-      for (const entry of inFlight.values()) entry.controller.abort(reason);
-      inFlight.clear();
-      return pending;
-    };
-
-    const recordSettledAttempts = async (
-      pending: readonly Promise<Settlement>[],
-    ): Promise<void> => {
-      for (const settled of await Promise.allSettled(pending)) {
-        if (settled.status === "fulfilled") record(settled.value);
-      }
-    };
-
-    /** Starts the next untried candidate, or returns null when none remain. */
-    const launchNext = (): ProviderId | null => {
-      const providerId = candidateIds[nextIndex];
-      if (!providerId) return null;
-      const index = nextIndex++;
-      const controller = new AbortController();
-      if (signal?.aborted) controller.abort(signal.reason);
-
-      const slowUrls = new Set<string>();
-      const settled: Promise<Settlement> = this.resolve(
-        input,
-        providerId,
-        controller.signal,
-        observer,
-        () => offlineEvidence.verdict !== "offline" && nextIndex < candidateIds.length,
-        acceptResult,
-        (url, quick) => (quick ? slowUrls.delete(url) : slowUrls.add(url)),
-      ).then(
-        (result): Settlement => {
-          const chosen =
-            result.streams.find((s) => s.id === result.selectedStreamId) ?? result.streams[0];
-          return {
-            kind: "success",
-            index,
-            providerId,
-            result,
-            mismatch: !!chosen && conflictsWithLanguage(input, chosen),
-            slow: !!chosen?.url && slowUrls.has(chosen.url),
-          };
-        },
-        (error): Settlement => {
-          if (controller.signal.aborted || signal?.aborted) {
-            return { kind: "aborted", index, providerId };
-          }
-          const failure = failureFromResolveError(error, providerId, this.now());
-          return {
-            kind: "failure",
-            index,
-            providerId,
-            failure,
-            ...(error instanceof ProviderResolveFailureError && error.result
-              ? { result: error.result }
-              : {}),
-          };
-        },
-      );
-
-      inFlight.set(index, { index, providerId, controller, settled });
-      return providerId;
-    };
-
-    let pendingFromAbort: Promise<Settlement>[] = [];
-    const onParentAbort = () => {
-      pendingFromAbort = abortAll(signal?.reason);
-    };
-    signal?.addEventListener("abort", onParentAbort, { once: true });
-
-    try {
-      if (signal?.aborted) return { result: null, providerId: null, attempts: [] };
-      launchNext();
-
-      while (inFlight.size > 0) {
-        if (signal?.aborted) break;
-
-        const full = inFlight.size >= this.maxConcurrentCandidates;
-        const canHedge =
-          offlineEvidence.verdict !== "offline" &&
-          nextIndex < candidateIds.length &&
-          inFlight.size < this.maxConcurrentCandidates + this.extraCandidatesWhenStalled;
-        const hedgeDelayMs = full ? this.hedgeDelayMs * STALLED_AFTER_HEDGES : this.hedgeDelayMs;
-
-        let hedgeTimer: ReturnType<typeof setTimeout> | null = null;
-        const racers: Array<Promise<Settlement | "hedge" | "spare">> = [...inFlight.values()].map(
-          (entry) => entry.settled,
-        );
-        if (takeSpare) racers.push(takeSpare);
-        if (canHedge) {
-          racers.push(
-            new Promise<"hedge">((resolve) => {
-              hedgeTimer = setTimeout(() => resolve("hedge"), hedgeDelayMs);
-            }),
-          );
-        }
-
-        const outcome = await Promise.race(racers);
-        if (hedgeTimer) clearTimeout(hedgeTimer);
-
-        if (outcome === "spare" || signal?.aborted) break;
-        if (outcome === "hedge") {
-          const slowest = [...inFlight.values()][0];
-          const hedgedProviderId = launchNext();
-          if (slowest && hedgedProviderId) {
-            observer?.({
-              type: "provider-hedge-started",
-              fromProviderId: slowest.providerId,
-              toProviderId: hedgedProviderId,
-              at: this.now(),
-              hedgeDelayMs,
-            });
-          }
-          continue;
-        }
-
-        inFlight.delete(outcome.index);
-        const providerId = outcome.providerId;
-
-        record(outcome);
-        if (outcome.kind === "aborted") continue;
-        if (outcome.kind === "success") {
-          if (outcome.slow || outcome.mismatch) {
-            // Prefer the requested version, without restarting the wait.
-            if (!spare || (spare.mismatch && !outcome.mismatch)) spare = outcome;
-            takeSpare ??= new Promise<"spare">((resolve) => {
-              patience = setTimeout(() => resolve("spare"), 1_200);
-            });
-            if (
-              inFlight.size < this.maxConcurrentCandidates &&
-              offlineEvidence.verdict !== "offline"
-            )
-              launchNext();
-            continue;
-          }
-          await recordSettledAttempts(abortAll(new ProviderResolveAbortError()));
-          return { result: outcome.result, providerId, attempts };
-        }
-
-        if (offlineEvidence.record(providerId, outcome.failure) === "offline") {
-          // An outstanding response may still prove connectivity. Only report
-          // skipped providers once no pending attempt can change the verdict.
-          if (inFlight.size) continue;
-          const skipped = candidateIds.slice(nextIndex);
-          if (skipped.length > 0) {
-            observer?.({
-              type: "provider-fallback-halted",
-              fromProviderId: providerId,
-              skippedProviderIds: skipped,
-              reason: "offline",
-              at: this.now(),
-              failure: outcome.failure,
-            });
-          }
-          continue;
-        }
-
-        const nextProviderId = candidateIds[nextIndex];
-        if (nextProviderId && inFlight.size < this.maxConcurrentCandidates) {
-          observer?.({
-            type: "provider-fallback-started",
-            fromProviderId: providerId,
-            toProviderId: nextProviderId,
-            at: this.now(),
-            failure: outcome.failure,
-          });
-          launchNext();
-        }
-      }
-
-      await recordSettledAttempts([
-        ...pendingFromAbort,
-        ...abortAll(new ProviderResolveAbortError()),
-      ]);
-      if (spare && !signal?.aborted)
-        return { result: spare.result, providerId: spare.providerId, attempts };
-      return { result: null, providerId: null, attempts };
-    } finally {
-      clearTimeout(patience);
-      signal?.removeEventListener("abort", onParentAbort);
-      abortAll(new ProviderResolveAbortError());
-    }
   }
 
   private async resolveWithTimeout(

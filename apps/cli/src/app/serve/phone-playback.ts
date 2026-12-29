@@ -159,7 +159,7 @@ export type PhonePlaybackOptions = {
 };
 
 /** Sources asked at once, and how far apart they start, when the phone opens streams itself. */
-const RACE = { nextAfterMs: 650, patienceMs: 1_200, atOnce: 3 } as const;
+const RACE = { nextAfterMs: 500, patienceMs: 1_200, atOnce: 2 } as const;
 const READY_SOURCES = 2;
 
 /** A stream that was opened and answers with something this phone can play. */
@@ -768,6 +768,11 @@ export class PhonePlayback {
     );
     session.tracking = true;
     session.paused = false;
+    const health = this.container.providerHealth;
+    if (health) {
+      const at = new Date().toISOString();
+      recordPlaybackStreamOutcome(health, { providerId: session.providerId, survived: true, at });
+    }
   }
 
   private finish(session: Session, ended: boolean): boolean {

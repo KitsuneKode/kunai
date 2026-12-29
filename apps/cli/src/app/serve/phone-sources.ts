@@ -7,6 +7,7 @@ import {
   orderAfterFailedStart,
   orderProviderCandidates,
 } from "@/services/playback/provider-ordering";
+import { justFailed } from "@/services/playback/ProviderCandidatePlanner";
 
 import type { PhoneAsked, PhoneAudio } from "./phone-types";
 
@@ -32,9 +33,15 @@ export function bestFirst(
   ids: readonly string[],
   opensAlone: readonly string[],
   health: Pick<Container["providerHealth"], "get"> | undefined,
+  now: Date = new Date(),
 ): readonly string[] {
   const known = ids.map((id) => {
-    const found = resolveEffectiveProviderHealth(health?.get(id));
+    const stored = health?.get(id);
+    const effective = resolveEffectiveProviderHealth(stored, now);
+    const found =
+      effective?.effectiveStatus === "healthy" && justFailed(stored, now)
+        ? { ...effective, effectiveStatus: "degraded" as const }
+        : effective;
     // A quick source that plays only through Kunai must not get ahead of these.
     return [
       id,

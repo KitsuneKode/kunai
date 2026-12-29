@@ -16,11 +16,11 @@ import {
   isHlsMasterPlaylist,
   isHlsPlaylistUrl,
   parseFirstHlsMediaSegmentPath,
-  parseFirstHlsVariantPath,
+  parseHighestBandwidthHlsVariantPath,
   resolveHlsPlaylistUrl,
   resolveHlsSegmentUrl,
 } from "./hls-manifest";
-import type { ReadPlaylist } from "./playlists-just-read";
+import type { ReadPlaylist, VerifiedPlaylists } from "./playlists-just-read";
 import { hostUnreachable, probeHttpStatus } from "./probe-http-status";
 import { isDefinitiveHttpStatus, isDefinitiveNetworkError } from "./refusal-classification";
 import {
@@ -96,6 +96,8 @@ export type ProbeStreamReachabilityInput = {
   readonly resolveAddresses?: (host: string) => Promise<readonly string[]>;
   /** This address's playlist, when it was read a moment ago. The video is still fetched. */
   readonly playlist?: ReadPlaylist;
+  /** Called with the playlists actually verified when an HLS probe succeeds. */
+  readonly onPlaylistsRead?: (read: VerifiedPlaylists) => void;
   /** A declared HLS source can be extensionless and served as generic bytes. */
   readonly expectHls?: boolean;
   readonly sampleClock?: () => number;
@@ -129,20 +131,15 @@ export async function probeStreamReachability(
     return probeVerifiedMedia(input, fetchImpl, remaining, resolveNamesFor);
   }
 
+  const probeHls = (options: HlsProbeOptions) =>
+    probeHlsManifest(fetchImpl, input.url, headers, remaining, input.signal, resolveNamesFor, {
+      resolveAddresses: input.resolveAddresses,
+      onPlaylistsRead: input.onPlaylistsRead,
+      ...options,
+    });
+
   if (input.expectHls || input.playlist || isHlsPlaylistUrl(input.url)) {
-    return probeHlsManifest(
-      fetchImpl,
-      input.url,
-      headers,
-      remaining,
-      input.signal,
-      resolveNamesFor,
-      {
-        resolveAddresses: input.resolveAddresses,
-        playlist: input.playlist,
-        sampleClock: input.sampleClock,
-      },
-    );
+    return probeHls({ playlist: input.playlist, sampleClock: input.sampleClock });
   }
 
   if (!input.sampleClock) {
@@ -156,18 +153,7 @@ export async function probeStreamReachability(
         resolveAddresses: input.resolveAddresses,
       });
       if (head.status === "reachable") {
-        if (isHlsContentType(head.contentType)) {
-          return probeHlsManifest(
-            fetchImpl,
-            input.url,
-            headers,
-            remaining,
-            input.signal,
-            resolveNamesFor,
-            { resolveAddresses: input.resolveAddresses },
-          );
-        }
-        return head;
+        return isHlsContentType(head.contentType) ? probeHls({}) : head;
       }
       if (head.status === "timeout") return head;
       if (head.status === "unreachable" && head.definitive) return head;
@@ -190,18 +176,9 @@ export async function probeStreamReachability(
     resolveNamesFor,
     resolveAddresses: input.resolveAddresses,
   });
-  if (get.status === "reachable" && isHlsContentType(get.contentType)) {
-    return probeHlsManifest(
-      fetchImpl,
-      input.url,
-      headers,
-      remaining,
-      input.signal,
-      resolveNamesFor,
-      { resolveAddresses: input.resolveAddresses, sampleClock: input.sampleClock },
-    );
-  }
-  return get;
+  return get.status === "reachable" && isHlsContentType(get.contentType)
+    ? probeHls({ sampleClock: input.sampleClock })
+    : get;
 }
 
 export * from "./stream-reachability-policy";
@@ -212,6 +189,7 @@ type HlsProbeOptions = {
   readonly strictSegmentEvidence?: boolean;
   readonly credentialOrigin?: string | null;
   readonly playlist?: ReadPlaylist;
+  readonly onPlaylistsRead?: (read: VerifiedPlaylists) => void;
 };
 
 async function probeHlsManifest(
@@ -276,9 +254,10 @@ async function probeLoadedHlsManifest(
 
   let mediaPlaylistUrl = initialFinalUrl;
   let mediaPlaylistText = initialText;
+  let variantRead: VerifiedPlaylists["variant"];
 
   if (isHlsMasterPlaylist(initialText)) {
-    const variantPath = parseFirstHlsVariantPath(initialText);
+    const variantPath = parseHighestBandwidthHlsVariantPath(initialText);
     if (!variantPath) {
       return {
         status: "unreachable",
@@ -290,7 +269,8 @@ async function probeLoadedHlsManifest(
     // fetchPlaylistText is what keeps it pointing somewhere public.
     // Relative variant URIs resolve against the redirected master URL, not the
     // initial URL before redirects.
-    mediaPlaylistUrl = resolveHlsPlaylistUrl(initialFinalUrl, variantPath);
+    const requestedVariantUrl = resolveHlsPlaylistUrl(initialFinalUrl, variantPath);
+    mediaPlaylistUrl = requestedVariantUrl;
     if (parentSignal?.aborted || remaining() <= 0) {
       return { status: "timeout" };
     }
@@ -308,6 +288,10 @@ async function probeLoadedHlsManifest(
     }
     mediaPlaylistUrl = variant.finalUrl;
     mediaPlaylistText = variant.text;
+    variantRead = {
+      url: requestedVariantUrl,
+      playlist: { text: variant.text, finalUrl: variant.finalUrl },
+    };
     if (!looksLikeHlsPlaylistText(mediaPlaylistText)) {
       return {
         status: "unreachable",
@@ -331,7 +315,7 @@ async function probeLoadedHlsManifest(
   }
 
   const segmentUrl = resolveHlsSegmentUrl(mediaPlaylistUrl, segmentPath);
-  return probeHlsMediaSegment(
+  const probe = await probeHlsMediaSegment(
     fetchImpl,
     segmentUrl,
     headersForTargetOrigin(segmentUrl, credentialOrigin, headers),
@@ -346,6 +330,13 @@ async function probeLoadedHlsManifest(
       encrypted: firstSegmentEncrypted(mediaPlaylistText, segmentPath),
     },
   );
+  if (probe.status === "reachable") {
+    options.onPlaylistsRead?.({
+      playlist: { text: initialText, finalUrl: initialFinalUrl },
+      ...(variantRead ? { variant: variantRead } : null),
+    });
+  }
+  return probe;
 }
 
 async function fetchPlaylistText(

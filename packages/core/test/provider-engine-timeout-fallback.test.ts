@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 
+import { ProviderHttpError } from "@kunai/types";
+
 import {
   createProviderEngine,
   defineProviderManifest,
+  videoKeepsUp,
+  VIDEO_SAMPLE_BYTES,
   type CoreProviderModule,
   type ProviderEngineEvent,
   type ProviderEngineOptions,
 } from "../src/index";
+import { sleepWithAbort } from "../src/provider-engine-helpers";
 import { ProviderResolveAbortError } from "../src/resolver";
 
 // A timed-out attempt already spent the whole attempt window. Retrying it buys
@@ -117,7 +122,7 @@ async function runWithFakeTime<T>(pending: Promise<T>): Promise<{ value: T; elap
     () => (state.settled = true),
   );
   let elapsedMs = 0;
-  for (let step = 0; step < 200 && !state.settled; step += 1) {
+  for (let step = 0; step < 400 && !state.settled; step += 1) {
     for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
     if (state.settled) break;
     jest.advanceTimersByTime(stepMs);
@@ -456,4 +461,169 @@ test.each([
     ),
   );
   expect(value.providerId).toBe("wanted");
+});
+
+function delayedModule(
+  id: string,
+  delayMs: number,
+  outcome: () => "ok" | "not-found" | "probe-timeout",
+): CoreProviderModule {
+  const base = instantModule(id);
+  return {
+    ...base,
+    async resolve(input, context) {
+      await sleepWithAbort(delayMs, context.signal);
+      const kind = outcome();
+      const result = await base.resolve(input, context);
+      if (kind === "ok") return result;
+      return {
+        ...result,
+        status: "exhausted",
+        streams: [],
+        selectedStreamId: undefined,
+        failures: [
+          {
+            providerId: id,
+            code: "not-found",
+            retryable: kind === "probe-timeout",
+            at: context.now(),
+            message:
+              kind === "probe-timeout"
+                ? `${id} selected stream is unreachable (stream probe timeout)`
+                : `${id} has no match`,
+          },
+        ],
+      };
+    },
+  };
+}
+
+test("slow silent start (A Silent Voice trace): fast non-match does not delay backup and lone retry still wins", async () => {
+  // Reproduces the 19.7 s A Silent Voice trace:
+  // kaizoku hangs 12 s, anizone has no match at 0.7 s, kickassanime hits a
+  // retryable probe timeout at 7.2 s and succeeds on attempt 2 in 5.4 s.
+  let kaaAttempts = 0;
+  let running = 0;
+  let peak = 0;
+  const track = (mod: CoreProviderModule): CoreProviderModule => ({
+    ...mod,
+    resolve(input, context) {
+      peak = Math.max(++running, peak);
+      return mod.resolve(input, context).finally(() => {
+        running--;
+      });
+    },
+  });
+  const kaa = () =>
+    delayedModule("kickassanime", kaaAttempts === 0 ? 7_200 : 5_400, () =>
+      ++kaaAttempts === 1 ? "probe-timeout" : "ok",
+    );
+
+  // Full roster with a working 4th source: stalled timer must not reset when
+  // anizone returns not-found, so hianime starts at 1.5 s and wins well under 4 s
+  // while peak concurrency stays capped at 3.
+  const fullEngine = createProviderEngine({
+    modules: [
+      track(hungModule("kaizoku")),
+      track(delayedModule("anizone", 700, () => "not-found")),
+      track(kaa()),
+      track(delayedModule("hianime", 1_800, () => "ok")),
+    ],
+    maxAttempts: 2,
+    attemptTimeoutMs: 12_000,
+    retryDelayMs: 250,
+    hedgeDelayMs: 500,
+    maxConcurrentCandidates: 2,
+    extraCandidatesWhenStalled: 1,
+  });
+  const fastRun = await runWithFakeTime(
+    fullEngine.resolveWithFallback(INPUT, ["kaizoku", "anizone", "kickassanime", "hianime"]),
+  );
+  expect(fastRun.value.providerId).toBe("hianime");
+  expect(fastRun.elapsedMs).toBeLessThan(4_000);
+  expect(peak).toBeLessThanOrEqual(3);
+  expect(running).toBe(0);
+
+  // 3-source roster (no 4th source): do not cut off sources at 10 s — kickassanime
+  // still gets its tail retry and wins instead of losing a good start.
+  kaaAttempts = 0;
+  const smallEngine = createProviderEngine({
+    modules: [hungModule("kaizoku"), delayedModule("anizone", 700, () => "not-found"), kaa()],
+    maxAttempts: 2,
+    attemptTimeoutMs: 12_000,
+    retryDelayMs: 250,
+    hedgeDelayMs: 500,
+    maxConcurrentCandidates: 2,
+    extraCandidatesWhenStalled: 1,
+  });
+  const retryRun = await runWithFakeTime(
+    smallEngine.resolveWithFallback(INPUT, ["kaizoku", "anizone", "kickassanime"]),
+  );
+  expect(retryRun.value.providerId).toBe("kickassanime");
+  expect(kaaAttempts).toBe(2);
+});
+
+test("a slow retryable failure yields its slot to untried providers before retrying", async () => {
+  const events: ProviderEngineEvent[] = [];
+  let kaaAttempts = 0;
+  const engine = createProviderEngine({
+    modules: [
+      hungModule("kaizoku"),
+      delayedModule("kickassanime", 400, () => (++kaaAttempts === 1 ? "probe-timeout" : "ok")),
+      hungModule("stalled"),
+      delayedModule("untried", 200, () => "ok"),
+    ],
+    maxAttempts: 2,
+    attemptTimeoutMs: 12_000,
+    retryDelayMs: 50,
+    hedgeDelayMs: 100,
+    maxConcurrentCandidates: 2,
+    extraCandidatesWhenStalled: 1,
+  });
+  const { value } = await runWithFakeTime(
+    engine.resolveWithFallback(
+      INPUT,
+      ["kaizoku", "kickassanime", "stalled", "untried"],
+      undefined,
+      (event) => events.push(event),
+    ),
+  );
+  expect(value.providerId).toBe("untried");
+  expect(attemptsStarted(events, "kickassanime")).toBe(1);
+});
+
+test("a thrown ProviderHttpError(429) keeps its rate-limited code and never retries", async () => {
+  const rateLimited = failingModule(
+    "throttled",
+    new ProviderHttpError({
+      providerId: "throttled",
+      status: 429,
+      code: "rate-limited",
+      retryable: true,
+      message: "AniLight returned HTTP 429",
+    }),
+  );
+  for (const hedgeDelayMs of [0, 100]) {
+    const events: ProviderEngineEvent[] = [];
+    const engine = engineWith([rateLimited, instantModule("backup")], { hedgeDelayMs });
+    const { value } = await runWithFakeTime(
+      engine.resolveWithFallback(INPUT, ["throttled", "backup"], undefined, (event) =>
+        events.push(event),
+      ),
+    );
+    expect(value.providerId).toBe("backup");
+    expect(attemptsStarted(events, "throttled")).toBe(1);
+    expect(value.attempts[0]?.failure?.code).toBe("rate-limited");
+  }
+  const soloEvents: ProviderEngineEvent[] = [];
+  const solo = engineWith([rateLimited]);
+  await expect(
+    runWithFakeTime(solo.resolve(INPUT, "throttled", undefined, (event) => soloEvents.push(event))),
+  ).rejects.toMatchObject({ failure: { code: "rate-limited" } });
+  expect(attemptsStarted(soloEvents, "throttled")).toBe(1);
+});
+
+test("videoKeepsUp treats chunked segments with unknown length honestly instead of assuming one sample is whole", () => {
+  expect(videoKeepsUp(new Headers(), VIDEO_SAMPLE_BYTES, 2_500, 6)).toBe(false);
+  expect(videoKeepsUp(new Headers(), VIDEO_SAMPLE_BYTES, 800, 6)).toBe(true);
 });

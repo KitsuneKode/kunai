@@ -51,17 +51,44 @@ function requestKey(url: string, headers: Readonly<Record<string, string>> | und
 
 type CheckedStream = Pick<StreamCandidate, "url">;
 
+export type VerifiedVariantPlaylist = {
+  readonly url: string;
+  readonly playlist: ReadPlaylist;
+};
+
+export type VerifiedPlaylists = {
+  readonly playlist: ReadPlaylist;
+  readonly variant?: VerifiedVariantPlaylist;
+};
+
 // Hand only a verified candidate its own guarded read. Object identity keeps
 // it out of saved inventories, other sessions and reselected sibling streams.
-const verified = new WeakMap<CheckedStream, { key: string; playlist: ReadPlaylist; at: number }>();
+const verified = new WeakMap<CheckedStream, { key: string; read: VerifiedPlaylists; at: number }>();
 
 export function keepVerifiedPlaylist(
   candidate: CheckedStream,
   url: string,
   headers: Record<string, string> | undefined,
   playlist: ReadPlaylist,
+  variant?: VerifiedVariantPlaylist,
 ) {
-  verified.set(candidate, { key: requestKey(url, headers), playlist, at: Date.now() });
+  verified.set(candidate, {
+    key: requestKey(url, headers),
+    read: variant ? { playlist, variant } : { playlist },
+    at: Date.now(),
+  });
+}
+
+export function takeVerifiedPlaylists(
+  candidate: CheckedStream | undefined,
+  url: string,
+  headers: Record<string, string>,
+): VerifiedPlaylists | undefined {
+  if (!candidate) return;
+  const entry = verified.get(candidate);
+  verified.delete(candidate);
+  if (entry && Date.now() - entry.at <= STILL_FRESH_MS && entry.key === requestKey(url, headers))
+    return entry.read;
 }
 
 export function takeVerifiedPlaylist(
@@ -69,9 +96,5 @@ export function takeVerifiedPlaylist(
   url: string,
   headers: Record<string, string>,
 ): ReadPlaylist | undefined {
-  if (!candidate) return;
-  const read = verified.get(candidate);
-  verified.delete(candidate);
-  if (read && Date.now() - read.at <= STILL_FRESH_MS && read.key === requestKey(url, headers))
-    return read.playlist;
+  return takeVerifiedPlaylists(candidate, url, headers)?.playlist;
 }

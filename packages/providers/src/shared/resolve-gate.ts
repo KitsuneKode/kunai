@@ -4,7 +4,7 @@ import {
   type StreamCandidate,
 } from "@kunai/types";
 
-import { keepVerifiedPlaylist, takePlaylist } from "./playlists-just-read";
+import { keepVerifiedPlaylist, takePlaylist, type VerifiedPlaylists } from "./playlists-just-read";
 import { streamUrlHost } from "./refusal-classification";
 import { runStreamHealthCheck, STREAM_HEALTH_DEFAULTS } from "./stream-health";
 import {
@@ -101,6 +101,7 @@ export async function verifyCandidateStream({
   // provider and strict addon checks on their original budgets.
   const measure = context.onStreamPace && !requireVerifiedMedia;
   const playlist = takePlaylist(context, url, stream.headers);
+  let verifiedPlaylists: VerifiedPlaylists | undefined;
   const health = await runStreamHealthCheck({
     phase: "resolve-gate",
     url,
@@ -112,6 +113,9 @@ export async function verifyCandidateStream({
     resolvesLocally: context.fetch?.resolvesLocally,
     requireVerifiedMedia,
     playlist,
+    onPlaylistsRead: (read) => {
+      verifiedPlaylists = read;
+    },
     expectHls: stream.protocol === "hls",
     timeoutMs: measure ? Math.min(timeoutMs, 2_500) : timeoutMs,
     sampleClock: measure ? () => Date.parse(context.now()) : undefined,
@@ -120,7 +124,8 @@ export async function verifyCandidateStream({
 
   const probe = health.probe;
   if (probe?.status === "reachable") {
-    if (measure && playlist) keepVerifiedPlaylist(stream, url, stream.headers, playlist);
+    const kept = verifiedPlaylists ?? (playlist ? { playlist } : undefined);
+    if (kept) keepVerifiedPlaylist(stream, url, stream.headers, kept.playlist, kept.variant);
     if (probe.quick !== undefined) context.onStreamPace?.(url, probe.quick);
     return { accepted: true, verified: true };
   }

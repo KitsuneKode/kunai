@@ -1,11 +1,13 @@
-import type {
-  ProviderFailure,
-  ProviderFetchPort,
-  ProviderId,
-  ProviderResolveInput,
-  ProviderResolveResult,
-  ProviderTraceEvent,
-  StreamCandidate,
+import {
+  ProviderHttpError,
+  type ProviderFailure,
+  type ProviderFetchPort,
+  type ProviderId,
+  type ProviderResolveInput,
+  type ProviderResolveResult,
+  type ProviderTraceEvent,
+  type ResolveErrorCode,
+  type StreamCandidate,
 } from "@kunai/types";
 
 import { ProviderResolveAbortError, ProviderResolveFailureError } from "./resolver";
@@ -119,12 +121,47 @@ export function withAttemptResolveMs(
   return { ...result, healthDelta: { ...result.healthDelta, resolveMs: durationMs } };
 }
 
+function readProviderHttpError(error: unknown): {
+  readonly code: ResolveErrorCode;
+  readonly retryable: boolean;
+  readonly message: string;
+} | null {
+  if (error instanceof ProviderHttpError) return error;
+  // A source pack carries its own copy of @kunai/types, so recognize the class
+  // shape structurally across bundle boundaries.
+  if (
+    error instanceof Error &&
+    error.name === "ProviderHttpError" &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    "retryable" in error &&
+    typeof error.retryable === "boolean"
+  ) {
+    return {
+      code: error.code as ResolveErrorCode,
+      retryable: error.retryable,
+      message: error.message,
+    };
+  }
+  return null;
+}
+
 export function failureFromResolveError(
   error: unknown,
   providerId: ProviderId,
   at: string,
 ): ProviderFailure {
   if (error instanceof ProviderResolveFailureError) return error.failure;
+  const httpError = readProviderHttpError(error);
+  if (httpError) {
+    return {
+      providerId,
+      code: httpError.code,
+      message: httpError.message,
+      retryable: httpError.retryable,
+      at,
+    };
+  }
   return {
     providerId,
     code: "unknown",

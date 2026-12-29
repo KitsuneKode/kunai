@@ -11,10 +11,12 @@ import {
   isHlsMasterPlaylist,
   isHlsPlaylistUrl,
   limitHlsMasterQuality,
+  parseFirstHlsMediaSegmentPath,
+  parseHighestBandwidthHlsVariantPath,
   quickStartHlsMaster,
   resolveHlsPlaylistUrl,
   shouldMaterializeHlsManifest,
-  takeVerifiedPlaylist,
+  takeVerifiedPlaylists,
   type PlaylistPreference,
 } from "@kunai/providers";
 
@@ -77,9 +79,9 @@ export async function materializeHlsManifestForPlayback(
   const headers = stream.headers ?? {};
   const result = stream.providerResolveResult;
   const selected = result?.streams.find((s) => s.id === result.selectedStreamId);
+  const verified = takeVerifiedPlaylists(selected, manifestUrl, headers);
   const manifest =
-    takeVerifiedPlaylist(selected, manifestUrl, headers) ??
-    (await fetchManifest(manifestUrl, headers, callerSignal, onSkipped));
+    verified?.playlist ?? (await fetchManifest(manifestUrl, headers, callerSignal, onSkipped));
   if (!manifest || callerSignal?.aborted) return null;
   const manifestBaseUrl = manifest.finalUrl;
   const manifestText = limitHlsMasterQuality(manifest.text, preference?.quality);
@@ -90,9 +92,25 @@ export async function materializeHlsManifestForPlayback(
     headers,
     preference,
     callerSignal,
+    verified?.variant,
   );
+  // Single-variant VOD masters with no separate #EXT-X-MEDIA renditions can
+  // also hand mpv the already-verified media playlist directly, saving mpv a
+  // second playlist roundtrip before segment 0.
+  const inlinedSingleVariant =
+    !quickStart &&
+    isHlsMasterPlaylist(manifestText) &&
+    verified?.variant &&
+    !hasAddressedMediaRendition(manifestText) &&
+    verified.variant.playlist.text.includes("#EXT-X-ENDLIST") &&
+    parseFirstHlsMediaSegmentPath(verified.variant.playlist.text) !== null &&
+    matchesExpectedVariant(manifestText, manifestBaseUrl, verified.variant.url)
+      ? verified.variant.playlist
+      : null;
+
   if (
     !quickStart &&
+    !inlinedSingleVariant &&
     !isCompletePlaylist(manifestText) &&
     !shouldMaterializeHlsManifest(manifestUrl, manifestText)
   ) {
@@ -102,7 +120,9 @@ export async function materializeHlsManifestForPlayback(
 
   const dir = await createPrivateTempDir("hls");
   const playlistPath = join(dir, "playlist.m3u8");
-  const absolutized = absolutizeHlsManifest(quickStart ?? manifestText, manifestBaseUrl);
+  const target = inlinedSingleVariant ??
+    quickStart ?? { text: manifestText, finalUrl: manifestBaseUrl };
+  const absolutized = absolutizeHlsManifest(target.text, target.finalUrl);
   // Signed CDN URLs land in this file — keep it owner-only like the mpv IPC
   // socket dir, not world-readable in a shared tmp.
   await writeFile(playlistPath, absolutized, { encoding: "utf8", mode: 0o600 });
@@ -196,25 +216,51 @@ function isHlsStream(stream: StreamInfo): boolean {
   );
 }
 
-/**
- * The shorter master, once its one quality is known to answer. With the full
- * list ffmpeg skips a dead quality and plays another, so a dead or live one
- * keeps the full list.
- */
+function hasAddressedMediaRendition(manifestText: string): boolean {
+  return manifestText
+    .split(/\r?\n/)
+    .some((line) => line.trimStart().startsWith("#EXT-X-MEDIA:") && /\bURI="[^"]+"/i.test(line));
+}
+
+function matchesExpectedVariant(
+  manifestText: string,
+  manifestBaseUrl: string,
+  verifiedVariantUrl: string,
+): boolean {
+  const variantPath = parseHighestBandwidthHlsVariantPath(manifestText);
+  return (
+    variantPath !== null &&
+    resolveHlsPlaylistUrl(manifestBaseUrl, variantPath) === verifiedVariantUrl
+  );
+}
+
 async function checkedQuickStart(
   manifestText: string,
   manifestBaseUrl: string,
   headers: Record<string, string>,
   preference: PlaylistPreference | undefined,
   callerSignal: AbortSignal | undefined,
-): Promise<string | null> {
+  verifiedVariant?: {
+    readonly url: string;
+    readonly playlist: { readonly text: string; readonly finalUrl: string };
+  },
+): Promise<{ readonly text: string; readonly finalUrl: string } | null> {
   const master = quickStartHlsMaster(manifestText, preference);
   if (!master) return null;
+  const variantUrl = resolveHlsPlaylistUrl(manifestBaseUrl, master.variantUri);
+  const pick = (variant: { readonly text: string; readonly finalUrl: string }) => {
+    if (!variant.text.includes("#EXT-X-ENDLIST")) return null;
+    if (!hasAddressedMediaRendition(master.text) && parseFirstHlsMediaSegmentPath(variant.text)) {
+      return variant;
+    }
+    return { text: master.text, finalUrl: manifestBaseUrl };
+  };
+  if (verifiedVariant?.url === variantUrl) return pick(verifiedVariant.playlist);
   const deadline = createDeadlineSignal(callerSignal, QUICK_START_CHECK_TIMEOUT_MS);
   try {
     const outcome = await fetchGuardedStreamTarget({
       fetchImpl: fetch,
-      url: resolveHlsPlaylistUrl(manifestBaseUrl, master.variantUri),
+      url: variantUrl,
       init: { headers: { accept: "*/*", ...headers } },
       signal: deadline.signal,
     });
@@ -223,8 +269,8 @@ async function checkedQuickStart(
       await outcome.response.body?.cancel().catch(() => undefined);
       return null;
     }
-    const variant = await readBodyCapped(outcome.response);
-    return variant?.includes("#EXT-X-ENDLIST") ? master.text : null;
+    const text = await readBodyCapped(outcome.response);
+    return text === null ? null : pick({ text, finalUrl: outcome.finalUrl });
   } catch {
     return null;
   } finally {

@@ -80,41 +80,55 @@ export function isHlsMasterPlaylist(manifestText: string): boolean {
   return false;
 }
 
-/** First nested playlist URI from a master playlist; prefers video/index-v variants. */
-export function parseFirstHlsVariantPath(manifestText: string): string | null {
+function parseHlsStreamInfEntries(manifestText: string) {
   const lines = manifestText.split(/\r?\n/);
-  // RFC 8216 puts the variant URI on the first non-tag line after
-  // `#EXT-X-STREAM-INF`. The extension is not part of the contract: Rivestream
-  // backends obfuscate playlists as `.m3u8.png`, so extension-based parsing
-  // misreads a valid master as having no variant at all.
-  const variants: { readonly uri: string; readonly hasResolution: boolean }[] = [];
+  const variants: {
+    readonly uri: string;
+    readonly hasResolution: boolean;
+    readonly bandwidth: number;
+  }[] = [];
   for (let index = 0; index < lines.length; index += 1) {
     const tag = lines[index]?.trim() ?? "";
     if (!tag.startsWith("#EXT-X-STREAM-INF")) continue;
+    const bw = /(?:^|[:,])BANDWIDTH=(\d+)/i.exec(tag)?.[1];
     for (let follow = index + 1; follow < lines.length; follow += 1) {
       const candidate = lines[follow]?.trim() ?? "";
       if (!candidate) continue;
       if (candidate.startsWith("#") && !candidate.startsWith("#EXT")) continue;
       if (candidate.startsWith("#EXT")) break;
-      variants.push({ uri: candidate, hasResolution: /RESOLUTION=/i.test(tag) });
+      variants.push({
+        uri: candidate,
+        hasResolution: /RESOLUTION=/i.test(tag),
+        bandwidth: bw ? Number.parseInt(bw, 10) : 0,
+      });
       break;
     }
   }
-  // A STREAM-INF entry can be audio-only, so the first one is not always
-  // video: prefer a declared resolution, then the filename heuristic.
+  return variants;
+}
+
+/** First nested playlist URI from a master playlist; prefers video/index-v variants. */
+export function parseFirstHlsVariantPath(manifestText: string): string | null {
+  const variants = parseHlsStreamInfEntries(manifestText);
   if (variants.length > 0) {
     return (
       variants.find((variant) => variant.hasResolution)?.uri ??
       preferVideoUri(variants.map((variant) => variant.uri))
     );
   }
-
-  // Some packagers emit a bare list of nested playlists without STREAM-INF.
   return preferVideoUri(
-    lines
+    manifestText
+      .split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => line && !line.startsWith("#") && isHlsPlaylistUrl(line)),
   );
+}
+
+/** Highest-bandwidth variant URI from a master playlist, matching quick-start playback selection. */
+export function parseHighestBandwidthHlsVariantPath(manifestText: string): string | null {
+  const variants = parseHlsStreamInfEntries(manifestText);
+  if (variants.length === 0) return parseFirstHlsVariantPath(manifestText);
+  return variants.reduce((best, next) => (next.bandwidth > best.bandwidth ? next : best)).uri;
 }
 
 function preferVideoUri(uris: readonly string[]): string | null {
