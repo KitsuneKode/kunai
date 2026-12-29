@@ -16,6 +16,7 @@ import { steady } from "./steady.js";
 import {
   canHelp,
   loadTrack,
+  measureVideo,
   playInPieces,
   preferSoundtrack,
   releaseTracks,
@@ -147,6 +148,8 @@ const NEEDS_ANOTHER_BROWSER =
  */
 export async function start(key, ref, from, offlineJobId) {
   if (app?.beginPlayback?.() === false) return;
+  performance.clearMarks("play-tap");
+  performance.mark("play-tap");
   void report("stopped");
   // The next episode goes on in the language picked for this one.
   const audio = now?.key === key ? now.audio : undefined;
@@ -369,6 +372,7 @@ async function playOutside() {
 function open(play) {
   letGo();
   void findSkips(play);
+  if (now) measureVideo(video, now.work.signal, took);
   video.replaceChildren(
     ...play.subtitles.map(({ src, label, language }) => {
       const track = h("track", { kind: "subtitles", label, srclang: language });
@@ -413,7 +417,6 @@ function roll(play) {
     if (now?.play !== play) return;
     took(`play: ${error instanceof Error ? error.name : error}`);
     if (!(error instanceof DOMException && error.name === "NotAllowedError")) {
-      if (video.readyState > 0) uncover();
       return;
     }
     endWait();

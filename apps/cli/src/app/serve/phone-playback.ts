@@ -132,13 +132,14 @@ export type PhonePlaybackOptions = {
    */
   readonly direct?: { readonly first: readonly string[]; readonly get?: typeof fetch };
   readonly race?: Pace;
+  readonly onTiming?: (findMs: number, checkMs: number, prepared: boolean) => void;
   /** Told after the history has it, so a watch on the phone reaches AniList and Trakt too. */
   readonly onSaved?: (titleId: string, saved: HistoryProgress) => void;
 };
 
 /** Sources asked at once, and how far apart they start, when the phone opens streams itself. */
-const RACE = { nextAfterMs: 650, patienceMs: 1_200, atOnce: 3 } as const;
-const READY_SOURCES = 2;
+const RACE = { immediate: 2, nextAfterMs: 450, patienceMs: 800, atOnce: 3 } as const;
+const READY_MS = 15_000;
 
 type Found = {
   readonly stream: StreamInfo;
@@ -418,23 +419,63 @@ export class PhonePlayback {
     );
   }
 
-  /**
-   * Finds a stream before Play is tapped, so the tap has less to wait for. One source at a
-   * time, and two at the most: most titles that are opened are only looked at.
-   */
+  // The single phone page can reuse both an in-flight check and its result.
+  // Never hold a gateway, open a session or write history for a title preview.
+  private prepared?:
+    | {
+        key: string;
+        expires: number;
+        signal: AbortSignal;
+        work: ReturnType<PhonePlayback["prepare"]>;
+      }
+    | undefined;
+
+  private preparationKey(request: PhoneRequest, id: string) {
+    const { device, known, title, episode, audio } = request;
+    const profile = { mode: modeOf(known.lane), title, config: this.container.config } as const;
+    return JSON.stringify([
+      device,
+      id,
+      known.lane,
+      title.id,
+      title.type,
+      episode.season,
+      episode.episode,
+      audio ?? playbackAudioPreference(profile),
+      playbackSubtitlePreference(profile),
+      playbackQualityPreference(profile),
+      profile.config.startupPriority,
+      profile.config.favoriteSources,
+    ]);
+  }
+
+  private async prepare(request: PhoneRequest) {
+    const answer = await this.resolve(request, [], { alone: true, early: true });
+    const { stream } = answer;
+    if (!stream || request.signal.aborted || stream.deferredLocator?.trim()) return null;
+    const alone = await opensAlone(stream, request.signal, this.options.direct?.get).catch(
+      () => null,
+    );
+    return { answer, alone };
+  }
+
   async ready(request: PhoneRequest): Promise<void> {
+    if (request.signal.aborted) return;
     const { direct } = this.options;
-    const sources = direct
-      ? this.raceOrder(request, direct.first).slice(0, READY_SOURCES)
-      : [request.providerId];
-    for (const providerId of sources) {
-      if (request.signal.aborted) return;
-      const { stream } = await this.resolve({ ...request, providerId }, [], {
-        alone: direct !== undefined,
-        early: true,
-      });
-      if (stream) return;
+    if (!direct) {
+      await this.resolve(request, [], { alone: true, early: true });
+      return;
     }
+    const [providerId] = this.raceOrder(request, direct.first);
+    if (!providerId) return;
+    const key = this.preparationKey(request, providerId);
+    const previous = this.prepared;
+    if (previous?.key === key && !previous.signal.aborted && previous.expires > Date.now()) return;
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(READY_MS)]);
+    const work = this.prepare({ ...request, providerId, signal }).catch(() => null);
+    const item = { key, signal, work, expires: Date.now() + READY_MS };
+    this.prepared = item;
+    if (!(await work) && this.prepared === item) this.prepared = undefined;
   }
 
   /** Asks several sources at once, for the first stream the phone's own player opens. */
@@ -446,6 +487,18 @@ export class PhonePlayback {
     const { device } = request;
     const { providerHealth } = this.container;
     const order = this.raceOrder(request, first);
+    const prepared = this.prepared;
+    this.prepared = undefined;
+    const warm =
+      prepared &&
+      !request.failed &&
+      !request.avoid &&
+      !prepared.signal.aborted &&
+      prepared.expires > Date.now() &&
+      order[0] &&
+      prepared.key === this.preparationKey(request, order[0])
+        ? prepared
+        : null;
     // What was asked before may still have another version, after the ones that were not.
     const places = [
       ...order.filter((id) => !asked.has(id)),
@@ -468,21 +521,29 @@ export class PhonePlayback {
       signal.addEventListener("abort", timedOut, { once: true });
       let had: PhoneAsked["state"] = "nothing";
       try {
-        const answer = await this.resolve({ ...request, providerId: id, signal }, blocked, {
-          alone: true,
-          failed,
-        });
+        const start = performance.now();
+        const ready = id === order[0] && warm ? await warm.work : null;
+        if (signal.aborted) return null;
+        const answer =
+          ready?.answer ??
+          (await this.resolve({ ...request, providerId: id, signal }, blocked, {
+            alone: true,
+            failed,
+          }));
         if (signal.aborted) return null;
         asked.add(id);
         const { stream: bare } = answer;
         if (!bare) had = answer.miss;
         if (!bare || blocked.includes(bare.url)) return null;
+        const foundAt = performance.now();
         const limit = AbortSignal.any([
           signal,
           AbortSignal.timeout(this.options.openingLimitMs ?? OPENING_LIMIT_MS),
         ]);
         const opens = (at: Place, probes: AbortSignal) =>
-          opensAlone(at, AbortSignal.any([limit, probes]), get).catch(() => null);
+          ready && at === bare
+            ? Promise.resolve(ready.alone)
+            : opensAlone(at, AbortSignal.any([limit, probes]), get).catch(() => null);
         const [subtitled, { place, alone }] = await Promise.all([
           attachLateSubtitles(
             this.container,
@@ -510,6 +571,7 @@ export class PhonePlayback {
           return null;
         }
         const direct = alone ? stream.url : undefined;
+        this.options.onTiming?.(foundAt - start, performance.now() - foundAt, !!ready);
         return {
           found: { stream, providerId: answer.providerId, opened, direct },
           best: alone?.quick === true,
@@ -530,7 +592,7 @@ export class PhonePlayback {
       },
       ({ opened }) => opened.gateway.stop(),
       request.signal,
-      this.options.race ?? RACE,
+      this.options.race ?? (warm ? { ...RACE, immediate: 1 } : RACE),
     );
   }
 
@@ -622,6 +684,7 @@ export class PhonePlayback {
   }
 
   close(): void {
+    this.prepared = undefined;
     for (const device of this.devices.keys()) this.stop(device);
   }
 

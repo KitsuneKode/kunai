@@ -289,3 +289,39 @@ export async function playInPieces(
     over = true;
   };
 }
+
+/** Time to metadata is an upper bound for first bytes. Native video doesn't
+ * expose the network's first byte. Measure the first decoded picture separately.
+ * @param {HTMLVideoElement} video
+ * @param {AbortSignal} signal
+ * @param {(message:string)=>void} took
+ */
+export function measureVideo(video, signal, took) {
+  const mark = (/** @type {string} */ stage) => {
+    performance.clearMarks(stage);
+    performance.mark(stage);
+    took(stage);
+  };
+  const once = { once: true, signal };
+  video.addEventListener("loadedmetadata", () => mark("media-metadata"), once);
+  if (typeof video.requestVideoFrameCallback !== "function") return;
+  const frame = video.requestVideoFrameCallback(() => mark("first-picture"));
+  let seekFrame = -1;
+  video.addEventListener(
+    "seeking",
+    () => {
+      mark("seek-start");
+      if (seekFrame >= 0) video.cancelVideoFrameCallback(seekFrame);
+      seekFrame = video.requestVideoFrameCallback(() => mark("seek-picture"));
+    },
+    { signal },
+  );
+  signal.addEventListener(
+    "abort",
+    () => {
+      video.cancelVideoFrameCallback(frame);
+      if (seekFrame >= 0) video.cancelVideoFrameCallback(seekFrame);
+    },
+    { once: true },
+  );
+}

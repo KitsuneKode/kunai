@@ -105,6 +105,10 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
   };
   const playback = new PhonePlayback(container, {
     direct: { first: OPENS_ALONE },
+    onTiming: (findMs, checkMs, prepared) => {
+      performance.clearMarks("source-ready");
+      performance.mark("source-ready", { detail: { findMs, checkMs, prepared } });
+    },
     onSaved: mirror,
   });
   const library = new PhoneLibrary(container);

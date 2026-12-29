@@ -858,7 +858,43 @@ describe("on the phone itself", () => {
     expect(asked.map(({ providerId }) => providerId)).toEqual(["quick", "slow", "new", "cut-off"]);
   });
 
-  test("opening a title finds a stream ahead, from two sources at the most", async () => {
+  test("Play uses the prepared stream and probe once, without borrowing another episode", async () => {
+    let hits = 0;
+    const get = site({ [B]: MP4 });
+    const { ready, play, asked } = harness({
+      streams: [stream(B)],
+      files: {},
+      direct: {
+        first: ["demo"],
+        get: Object.assign((...args: Parameters<typeof fetch>) => {
+          hits++;
+          return get(...args);
+        }, get),
+      },
+    });
+    await ready();
+    expect(hits).toBe(2);
+    expect(await play({ start: 73 })).toMatchObject({ start: 73, direct: B });
+    expect(asked).toHaveLength(1);
+    expect(hits).toBe(2);
+    await ready();
+    await play({ episode: { season: 1, episode: 4 } });
+    expect(asked).toHaveLength(3);
+  });
+
+  test("two direct sources get a head start before a timer fires", async () => {
+    const { play, asked } = harness({
+      sources: ["demo", "next", "third"],
+      streams: [],
+      files: {},
+      direct: { first: ["demo", "next"], get: site({}) },
+    });
+    const result = play();
+    expect(asked.map((q) => q.providerId)).toEqual(["demo", "next"]);
+    await result;
+  });
+
+  test("opening a title asks just one source, even on a miss", async () => {
     const { ready, phone, asked } = harness({
       sources: ["empty", "without", "third"],
       streams: [{ ...stream(C), from: "third" }],
@@ -866,7 +902,7 @@ describe("on the phone itself", () => {
       direct: { first: ["empty", "without", "third"], get: site({}) },
     });
     await ready();
-    expect(asked.map(({ providerId }) => providerId)).toEqual(["empty", "without"]);
+    expect(asked.map(({ providerId }) => providerId)).toEqual(["empty"]);
     // Nothing is being played, so there is nothing to show either.
     expect(phone.asked("phone")).toEqual([]);
   });
