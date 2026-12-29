@@ -194,6 +194,7 @@ export async function serve(
     queueService: container.queueService,
     savedFilters,
     settings,
+    runTransaction: (work) => container.dataDb.transaction(work)(),
   });
   const sync = createPhoneSync({
     syncService: container.syncService,

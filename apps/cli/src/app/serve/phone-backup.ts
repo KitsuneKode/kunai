@@ -3,18 +3,23 @@ import { mergeHistoryWatchState } from "@/domain/continuation/merge-history-prog
 import type { SavedFilter } from "@/domain/search/categories";
 import type { createSavedFiltersStore } from "@/services/persistence/saved-filters";
 import type { HistoryProgress, HistoryRepository, ListItem } from "@kunai/storage";
-import {
-  isJsonNumber,
-  isJsonObject,
-  isJsonString,
-  type JsonObject,
-  type JsonValue,
-  type LooseJsonValue,
-  type ProviderExternalIds,
-} from "@kunai/types";
+import { isJsonNumber, type JsonObject, type JsonValue, type LooseJsonValue } from "@kunai/types";
 
+import {
+  asMediaKind,
+  BACKUP_VERSION,
+  listEntryFromItem,
+  parseBackup,
+  SAFE_SETTINGS_KEYS,
+  sanitizeExternalIds,
+  type BackupHistoryEntry,
+  type BackupListEntry,
+  type ParsedBackup,
+} from "./phone-backup-parse";
 import { changeSettings, readSettings } from "./phone-settings";
 import type { PhoneBackupResult, PhoneBackupSummary, PhoneSettings } from "./phone-types";
+
+export { BACKUP_VERSION, parseBackup };
 
 type BackupListEntryDraft = { -readonly [K in keyof BackupListEntry]: BackupListEntry[K] };
 type BackupHistoryEntryDraft = {
@@ -23,329 +28,35 @@ type BackupHistoryEntryDraft = {
 type HistoryProgressDraft = { -readonly [K in keyof HistoryProgress]: HistoryProgress[K] };
 type BackupSummaryDraft = { -readonly [K in keyof PhoneBackupSummary]: PhoneBackupSummary[K] };
 
-export const BACKUP_VERSION = 1;
-const MAX_BACKUP_ITEMS = 10_000;
-
-/** Fields that must never appear in an export or take effect on import. */
-const FORBIDDEN_SETTING_KEYS = new Set([
-  "analytics",
-  "usageAnalytics",
-  "analyticsEnabled",
-  "installId",
-  "tmdbApiKey",
-  "wyzieApiKey",
-  "relayUrl",
-  "relayToken",
-  "token",
-  "apiKey",
-  "password",
-  "cookies",
-  "secret",
-]);
-
-const SAFE_SETTINGS_KEYS = [
-  "movieSubtitles",
-  "seriesSubtitles",
-  "animeSubtitles",
-  "movieAudio",
-  "seriesAudio",
-  "animeAudio",
-  "movieQuality",
-  "seriesQuality",
-  "animeQuality",
-  "animeTitlePreference",
-  "autoNext",
-  "skipIntro",
-  "skipRecap",
-  "skipCredits",
-  "skipFillerEpisodes",
-  "skipRecapEpisodes",
-] as const satisfies readonly (keyof PhoneSettings)[];
-
-type SafeSettingKey = (typeof SAFE_SETTINGS_KEYS)[number];
-type SafeSettingsPatch = Partial<Record<SafeSettingKey, JsonValue>>;
-
-const EXTERNAL_ID_KEYS = ["tmdbId", "imdbId", "anilistId", "malId"] as const;
-
-type MutableExternalIds = {
-  tmdbId?: string;
-  imdbId?: string;
-  anilistId?: string;
-  malId?: string;
-};
-
-type ParsedListEntries = {
-  readonly entries: BackupListEntry[];
-  readonly skippedYoutube: number;
-};
-
-type ParsedHistoryEntries = {
-  readonly entries: BackupHistoryEntry[];
-  readonly skippedYoutube: number;
-};
-
-type BackupListEntry = {
-  readonly titleId: string;
-  readonly mediaKind: "movie" | "series" | "anime";
-  readonly contentType?: "movie" | "series";
-  readonly title: string;
-  readonly season?: number;
-  readonly episode?: number;
-  readonly absoluteEpisode?: number;
-  readonly externalIds?: ProviderExternalIds;
-};
-
-type BackupHistoryEntry = {
-  readonly titleId: string;
-  readonly mediaKind: "movie" | "series" | "anime";
-  readonly title: string;
-  readonly season?: number;
-  readonly episode?: number;
-  readonly absoluteEpisode?: number;
-  readonly positionSeconds: number;
-  readonly durationSeconds?: number;
-  readonly watchedSeconds?: number;
-  readonly completed: boolean;
-  readonly completedAt?: string | null;
-  readonly lastWatchedAt?: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly externalIds?: ProviderExternalIds;
-  readonly posterUrl?: string;
-};
-
-type ParsedBackup = {
-  readonly watchlist: readonly BackupListEntry[];
-  readonly favorites: readonly BackupListEntry[];
-  readonly history: readonly BackupHistoryEntry[];
-  readonly upNext: readonly BackupListEntry[];
-  readonly savedFilters: readonly SavedFilter[];
-  readonly settings: SafeSettingsPatch;
-  readonly ignoredFields: readonly string[];
-  readonly skippedYoutube: number;
-};
-
 export type PhoneBackupDeps = {
   readonly listService: {
     readonly getWatchlist: () => readonly ListItem[];
     readonly getFavorites: () => readonly ListItem[];
     readonly addToWatchlist: (item: BackupListEntry) => void;
     readonly addToFavorites: (item: BackupListEntry) => void;
+    readonly removeFromWatchlist?: (titleId: string) => void;
+    readonly removeFromFavorites?: (titleId: string) => void;
   };
   readonly historyRepository: Pick<
     HistoryRepository,
     "listAllProgress" | "getProgress" | "upsertProgress"
-  >;
-  readonly queueService: Pick<Container["queueService"], "getUnplayed" | "enqueueMediaItem">;
-  readonly savedFilters: Pick<ReturnType<typeof createSavedFiltersStore>, "list" | "add" | "flush">;
+  > &
+    Partial<Pick<HistoryRepository, "deleteProgressByKey" | "restoreProgressRow">>;
+  readonly queueService: Pick<Container["queueService"], "getUnplayed" | "enqueueMediaItem"> &
+    Partial<Pick<Container["queueService"], "remove">>;
+  readonly savedFilters: Pick<
+    ReturnType<typeof createSavedFiltersStore>,
+    "list" | "add" | "flush"
+  > &
+    Partial<Pick<ReturnType<typeof createSavedFiltersStore>, "remove" | "restore">>;
   readonly settings: {
     readonly read: () => PhoneSettings;
     readonly change: (body: JsonObject) => Promise<PhoneSettings | null>;
   };
+  /** Wraps all SQLite mutations in one transaction when a real database is wired. */
+  readonly runTransaction?: <T>(work: () => T) => T;
   readonly now?: () => string;
 };
-
-function sanitizeExternalIds(
-  value: LooseJsonValue | ProviderExternalIds,
-): ProviderExternalIds | undefined {
-  if (!isJsonObject(value)) return undefined;
-  const clean: MutableExternalIds = {};
-  let count = 0;
-  for (const key of EXTERNAL_ID_KEYS) {
-    const entry = value[key];
-    if (isJsonString(entry) && entry.length > 0 && entry.length <= 64) {
-      clean[key] = entry;
-      count += 1;
-    }
-  }
-  return count > 0 ? clean : undefined;
-}
-
-function asMediaKind(value: LooseJsonValue): "movie" | "series" | "anime" {
-  if (value === "movie" || value === "anime") return value;
-  return "series";
-}
-
-function listEntryFromItem(item: ListItem): BackupListEntry | null {
-  if (item.mediaKind === "video" || item.externalIds?.youtubeId) return null;
-  const entry: BackupListEntryDraft = {
-    titleId: item.titleId,
-    mediaKind: asMediaKind(item.mediaKind),
-    title: item.title,
-  };
-  if (item.contentType === "movie" || item.contentType === "series") {
-    entry.contentType = item.contentType;
-  }
-  if (isJsonNumber(item.season)) entry.season = item.season;
-  if (isJsonNumber(item.episode)) entry.episode = item.episode;
-  if (item.externalIds) {
-    const externalIds = sanitizeExternalIds(item.externalIds);
-    if (externalIds) entry.externalIds = externalIds;
-  }
-  return entry;
-}
-
-function isYoutubeBackupItem(item: JsonObject): boolean {
-  if (item.mediaKind === "video") return true;
-  if (isJsonString(item.titleId) && item.titleId.startsWith("youtube:")) return true;
-  return isJsonObject(item.externalIds) && isJsonString(item.externalIds.youtubeId);
-}
-
-function parseListEntries(raw: LooseJsonValue): ParsedListEntries {
-  if (!Array.isArray(raw)) return { entries: [], skippedYoutube: 0 };
-  const out: BackupListEntry[] = [];
-  let skippedYoutube = 0;
-  for (const item of raw.slice(0, MAX_BACKUP_ITEMS)) {
-    if (!isJsonObject(item)) continue;
-    if (isYoutubeBackupItem(item)) {
-      skippedYoutube += 1;
-      continue;
-    }
-    if (!isJsonString(item.titleId) || !isJsonString(item.title)) continue;
-    const titleId = item.titleId.trim();
-    const title = item.title.trim();
-    if (!titleId || !title) continue;
-    const externalIds = sanitizeExternalIds(item.externalIds);
-    const entry: BackupListEntryDraft = {
-      titleId,
-      title,
-      mediaKind: asMediaKind(item.mediaKind),
-    };
-    if (item.contentType === "movie" || item.contentType === "series") {
-      entry.contentType = item.contentType;
-    }
-    if (isJsonNumber(item.season) && item.season >= 0) entry.season = Math.trunc(item.season);
-    if (isJsonNumber(item.episode) && item.episode >= 0) entry.episode = Math.trunc(item.episode);
-    if (isJsonNumber(item.absoluteEpisode) && item.absoluteEpisode >= 0) {
-      entry.absoluteEpisode = Math.trunc(item.absoluteEpisode);
-    }
-    if (externalIds) entry.externalIds = externalIds;
-    out.push(entry);
-  }
-  return { entries: out, skippedYoutube };
-}
-
-function parseHistoryEntries(raw: LooseJsonValue): ParsedHistoryEntries {
-  if (!Array.isArray(raw)) return { entries: [], skippedYoutube: 0 };
-  const out: BackupHistoryEntry[] = [];
-  let skippedYoutube = 0;
-  for (const item of raw.slice(0, MAX_BACKUP_ITEMS)) {
-    if (!isJsonObject(item)) continue;
-    if (isYoutubeBackupItem(item)) {
-      skippedYoutube += 1;
-      continue;
-    }
-    if (!isJsonString(item.titleId) || !isJsonString(item.title)) continue;
-    const titleId = item.titleId.trim();
-    const title = item.title.trim();
-    if (!titleId || !title) continue;
-    const nowIso = new Date().toISOString();
-    const externalIds = sanitizeExternalIds(item.externalIds);
-    const entry: BackupHistoryEntryDraft = {
-      titleId,
-      title,
-      mediaKind: asMediaKind(item.mediaKind),
-      positionSeconds:
-        isJsonNumber(item.positionSeconds) && item.positionSeconds >= 0 ? item.positionSeconds : 0,
-      completed: item.completed === true,
-      createdAt: isJsonString(item.createdAt) ? item.createdAt : nowIso,
-      updatedAt: isJsonString(item.updatedAt) ? item.updatedAt : nowIso,
-    };
-    if (isJsonNumber(item.season) && item.season >= 0) entry.season = Math.trunc(item.season);
-    if (isJsonNumber(item.episode) && item.episode >= 0) entry.episode = Math.trunc(item.episode);
-    if (isJsonNumber(item.absoluteEpisode) && item.absoluteEpisode >= 0) {
-      entry.absoluteEpisode = Math.trunc(item.absoluteEpisode);
-    }
-    if (isJsonNumber(item.durationSeconds) && item.durationSeconds > 0) {
-      entry.durationSeconds = item.durationSeconds;
-    }
-    if (isJsonNumber(item.watchedSeconds) && item.watchedSeconds >= 0) {
-      entry.watchedSeconds = item.watchedSeconds;
-    }
-    if (isJsonString(item.completedAt)) entry.completedAt = item.completedAt;
-    if (isJsonString(item.lastWatchedAt)) entry.lastWatchedAt = item.lastWatchedAt;
-    if (externalIds) entry.externalIds = externalIds;
-    if (isJsonString(item.posterUrl) && item.posterUrl.startsWith("https://")) {
-      entry.posterUrl = item.posterUrl;
-    }
-    out.push(entry);
-  }
-  return { entries: out, skippedYoutube };
-}
-
-function parseSavedFilterEntries(raw: LooseJsonValue): SavedFilter[] {
-  if (!Array.isArray(raw)) return [];
-  const out: SavedFilter[] = [];
-  for (const item of raw.slice(0, 100)) {
-    if (!isJsonObject(item)) continue;
-    if (
-      !isJsonString(item.id) ||
-      !isJsonString(item.name) ||
-      !isJsonString(item.query) ||
-      (item.lane !== "screen" && item.lane !== "anime")
-    )
-      continue;
-    out.push({
-      id: item.id,
-      name: item.name.trim(),
-      query: item.query.trim(),
-      lane: item.lane,
-      createdAt: isJsonString(item.createdAt) ? item.createdAt : new Date().toISOString(),
-    });
-  }
-  return out;
-}
-
-function scanIgnoredKeys(raw: JsonObject, ignored: Set<string>): void {
-  for (const key of Object.keys(raw)) {
-    if (
-      FORBIDDEN_SETTING_KEYS.has(key) ||
-      /token|secret|apikey|api_key|password|installid|install_id|analytics/i.test(key)
-    ) {
-      ignored.add(key);
-    }
-  }
-}
-
-export function parseBackup(payload: LooseJsonValue): ParsedBackup | { readonly error: string } {
-  if (!isJsonObject(payload)) return { error: "That file is not a Kunai library backup." };
-  if (payload.version !== undefined && payload.version !== BACKUP_VERSION) {
-    return { error: "This backup format version is not supported." };
-  }
-  const ignored = new Set<string>();
-  scanIgnoredKeys(payload, ignored);
-  const settings: SafeSettingsPatch = {};
-  if (isJsonObject(payload.settings)) {
-    scanIgnoredKeys(payload.settings, ignored);
-    for (const key of Object.keys(payload.settings)) {
-      const safeKey = SAFE_SETTINGS_KEYS.find((candidate) => candidate === key);
-      if (safeKey) {
-        settings[safeKey] = payload.settings[key];
-      } else if (key !== "analytics" && !ignored.has(key)) {
-        ignored.add(key);
-      }
-    }
-  }
-  const watchlist = parseListEntries(payload.watchlist);
-  const favorites = parseListEntries(payload.favorites);
-  const history = parseHistoryEntries(payload.history);
-  const upNext = parseListEntries(payload.upNext);
-  const savedFilters = parseSavedFilterEntries(payload.savedFilters);
-  return {
-    watchlist: watchlist.entries,
-    favorites: favorites.entries,
-    history: history.entries,
-    upNext: upNext.entries,
-    savedFilters,
-    settings,
-    ignoredFields: [...ignored],
-    skippedYoutube:
-      watchlist.skippedYoutube +
-      favorites.skippedYoutube +
-      history.skippedYoutube +
-      upNext.skippedYoutube,
-  };
-}
 
 function listKey(entry: { readonly titleId: string; readonly mediaKind: string }): string {
   return `${entry.mediaKind}:${entry.titleId}`;
@@ -398,6 +109,13 @@ function shouldUpdateHistory(existing: HistoryProgress, incoming: BackupHistoryE
 
 export function createPhoneBackup(deps: PhoneBackupDeps) {
   const now = deps.now ?? (() => new Date().toISOString());
+  const runTransaction = deps.runTransaction ?? (<T>(work: () => T) => work());
+  const currentYear = () => {
+    const parsedYear = Number(now().slice(0, 4));
+    return Number.isInteger(parsedYear) && parsedYear >= 1970
+      ? parsedYear
+      : new Date().getUTCFullYear();
+  };
 
   function exportLibrary() {
     const watchlist = deps.listService
@@ -521,12 +239,14 @@ export function createPhoneBackup(deps: PhoneBackupDeps) {
       settings,
     };
     if (parsed.ignoredFields.length > 0) summary.ignoredFields = parsed.ignoredFields;
+    if (parsed.skippedSettings.length > 0) summary.skippedSettings = parsed.skippedSettings;
+    if (parsed.skippedFilters > 0) summary.skippedFilters = parsed.skippedFilters;
     if (parsed.skippedYoutube > 0) summary.skippedYoutube = parsed.skippedYoutube;
     return summary;
   }
 
   function preview(payload: LooseJsonValue): PhoneBackupSummary | { readonly error: string } {
-    const parsed = parseBackup(payload);
+    const parsed = parseBackup(payload, currentYear());
     if ("error" in parsed) return parsed;
     return diff(parsed);
   }
@@ -534,103 +254,41 @@ export function createPhoneBackup(deps: PhoneBackupDeps) {
   async function importLibrary(
     payload: LooseJsonValue,
   ): Promise<PhoneBackupResult | { readonly error: string }> {
-    const parsed = parseBackup(payload);
+    const parsed = parseBackup(payload, currentYear());
     if ("error" in parsed) return parsed;
-    const added: BackupSummaryDraft = {
-      watchlist: 0,
-      favorites: 0,
-      history: 0,
-      upNext: 0,
-      savedFilters: 0,
-      settings: 0,
-    };
 
+    // Plan every change before mutating any store.
     const existingWatchlist = new Set(deps.listService.getWatchlist().map(listKey));
+    const watchlistToAdd: BackupListEntry[] = [];
     for (const entry of parsed.watchlist) {
       if (existingWatchlist.has(listKey(entry))) continue;
-      deps.listService.addToWatchlist(entry);
       existingWatchlist.add(listKey(entry));
-      added.watchlist += 1;
+      watchlistToAdd.push(entry);
     }
 
     const existingFavorites = new Set(deps.listService.getFavorites().map(listKey));
+    const favoritesToAdd: BackupListEntry[] = [];
     for (const entry of parsed.favorites) {
       if (existingFavorites.has(listKey(entry))) continue;
-      deps.listService.addToFavorites(entry);
       existingFavorites.add(listKey(entry));
-      added.favorites += 1;
-    }
-
-    for (const entry of parsed.history) {
-      const title = {
-        id: entry.titleId,
-        kind: entry.mediaKind,
-        title: entry.title,
-        externalIds: entry.externalIds,
-      };
-      const episode =
-        entry.mediaKind === "movie"
-          ? undefined
-          : {
-              season: entry.season,
-              episode: entry.episode,
-              absoluteEpisode: entry.absoluteEpisode,
-            };
-      const existing = deps.historyRepository.getProgress(title, episode);
-      if (!existing) {
-        deps.historyRepository.upsertProgress({
-          title,
-          episode,
-          positionSeconds: entry.positionSeconds,
-          durationSeconds: entry.durationSeconds,
-          watchedSeconds: entry.watchedSeconds,
-          completed: entry.completed,
-          completedAt: entry.completedAt ?? undefined,
-          lastWatchedAt: entry.lastWatchedAt ?? undefined,
-          posterUrl: entry.posterUrl,
-          updatedAt: entry.updatedAt,
-        });
-        added.history += 1;
-        continue;
-      }
-      if (!shouldUpdateHistory(existing, entry)) continue;
-      const merged = mergeHistoryWatchState(existing, toHistoryProgress(entry));
-      deps.historyRepository.upsertProgress({
-        title,
-        episode,
-        positionSeconds: merged.positionSeconds,
-        durationSeconds: merged.durationSeconds,
-        watchedSeconds: merged.watchedSeconds,
-        completed: merged.completed,
-        completedAt: merged.completedAt ?? undefined,
-        lastWatchedAt: merged.lastWatchedAt ?? undefined,
-        updatedAt: now(),
-      });
-      added.history += 1;
+      favoritesToAdd.push(entry);
     }
 
     const existingQueue = new Set(deps.queueService.getUnplayed().map(queueKey));
+    const upNextToAdd: BackupListEntry[] = [];
     for (const entry of parsed.upNext) {
       if (existingQueue.has(queueKey(entry))) continue;
-      deps.queueService.enqueueMediaItem(entry, { placement: "end", source: "phone-import" });
       existingQueue.add(queueKey(entry));
-      added.upNext += 1;
+      upNextToAdd.push(entry);
     }
 
     const existingFilters = new Set(deps.savedFilters.list().map((f) => f.id));
+    const filtersToAdd: SavedFilter[] = [];
     for (const entry of parsed.savedFilters) {
       if (existingFilters.has(entry.id)) continue;
-      deps.savedFilters.add({
-        id: entry.id,
-        name: entry.name,
-        query: entry.query,
-        lane: entry.lane,
-        createdAt: entry.createdAt,
-      });
       existingFilters.add(entry.id);
-      added.savedFilters += 1;
+      filtersToAdd.push(entry);
     }
-    if (added.savedFilters > 0) await deps.savedFilters.flush();
 
     const currentSettings = deps.settings.read();
     const settingPatch: { [key: string]: JsonValue } = {};
@@ -642,12 +300,180 @@ export function createPhoneBackup(deps: PhoneBackupDeps) {
         settingPatchCount += 1;
       }
     }
-    if (settingPatchCount > 0) {
-      const updated = await deps.settings.change(settingPatch);
-      if (updated) added.settings = settingPatchCount;
+
+    const added: BackupSummaryDraft = {
+      watchlist: 0,
+      favorites: 0,
+      history: 0,
+      upNext: 0,
+      savedFilters: 0,
+      settings: 0,
+    };
+
+    const insertedWatchlistIds: string[] = [];
+    const insertedFavoriteIds: string[] = [];
+    const insertedHistoryKeys: string[] = [];
+    const previousHistoryRows = new Map<string, HistoryProgress>();
+    const insertedQueueIds: string[] = [];
+
+    // 1. All SQLite writes run atomically in one transaction.
+    runTransaction(() => {
+      for (const entry of watchlistToAdd) {
+        deps.listService.addToWatchlist(entry);
+        insertedWatchlistIds.push(entry.titleId);
+        added.watchlist += 1;
+      }
+      for (const entry of favoritesToAdd) {
+        deps.listService.addToFavorites(entry);
+        insertedFavoriteIds.push(entry.titleId);
+        added.favorites += 1;
+      }
+      for (const entry of parsed.history) {
+        const title = {
+          id: entry.titleId,
+          kind: entry.mediaKind,
+          title: entry.title,
+          externalIds: entry.externalIds,
+        };
+        const episode =
+          entry.mediaKind === "movie"
+            ? undefined
+            : {
+                season: entry.season,
+                episode: entry.episode,
+                absoluteEpisode: entry.absoluteEpisode,
+              };
+        const existing = deps.historyRepository.getProgress(title, episode);
+        if (!existing) {
+          deps.historyRepository.upsertProgress({
+            title,
+            episode,
+            positionSeconds: entry.positionSeconds,
+            durationSeconds: entry.durationSeconds,
+            watchedSeconds: entry.watchedSeconds,
+            completed: entry.completed,
+            completedAt: entry.completedAt ?? undefined,
+            lastWatchedAt: entry.lastWatchedAt ?? undefined,
+            posterUrl: entry.posterUrl,
+            updatedAt: entry.updatedAt,
+          });
+          const inserted = deps.historyRepository.getProgress(title, episode);
+          if (inserted && !previousHistoryRows.has(inserted.key)) {
+            insertedHistoryKeys.push(inserted.key);
+          }
+          added.history += 1;
+          continue;
+        }
+        if (!shouldUpdateHistory(existing, entry)) continue;
+        if (!previousHistoryRows.has(existing.key) && !insertedHistoryKeys.includes(existing.key)) {
+          previousHistoryRows.set(existing.key, existing);
+        }
+        const merged = mergeHistoryWatchState(existing, toHistoryProgress(entry));
+        deps.historyRepository.upsertProgress({
+          title,
+          episode,
+          positionSeconds: merged.positionSeconds,
+          durationSeconds: merged.durationSeconds,
+          watchedSeconds: merged.watchedSeconds,
+          completed: merged.completed,
+          completedAt: merged.completedAt ?? undefined,
+          lastWatchedAt: merged.lastWatchedAt ?? undefined,
+          updatedAt: now(),
+        });
+        added.history += 1;
+      }
+      for (const entry of upNextToAdd) {
+        const created = deps.queueService.enqueueMediaItem(entry, {
+          placement: "end",
+          source: "phone-import",
+        });
+        insertedQueueIds.push(created.id);
+        added.upNext += 1;
+      }
+    });
+
+    const rollbackSqlite = () => {
+      try {
+        runTransaction(() => {
+          for (const titleId of insertedWatchlistIds) {
+            deps.listService.removeFromWatchlist?.(titleId);
+          }
+          for (const titleId of insertedFavoriteIds) {
+            deps.listService.removeFromFavorites?.(titleId);
+          }
+          for (const key of insertedHistoryKeys) {
+            deps.historyRepository.deleteProgressByKey?.(key);
+          }
+          for (const previous of previousHistoryRows.values()) {
+            deps.historyRepository.restoreProgressRow?.(previous);
+          }
+          for (const id of insertedQueueIds) {
+            deps.queueService.remove?.(id);
+          }
+        });
+      } catch {
+        // Best-effort undo so the original failure is surfaced.
+      }
+    };
+
+    // 2. Saved filters and settings run after the SQLite transaction; undo on failure.
+    const previousFilters = [...deps.savedFilters.list()];
+    const addedFilterIds: string[] = [];
+    const rollbackFilters = async () => {
+      if (addedFilterIds.length === 0 || !deps.savedFilters.remove) return;
+      const present = new Set(deps.savedFilters.list().map((entry) => entry.id));
+      let changed = false;
+      for (const id of addedFilterIds) {
+        if (present.has(id) && deps.savedFilters.remove(id)) {
+          changed = true;
+        }
+      }
+      if (deps.savedFilters.restore) {
+        const remaining = new Set(deps.savedFilters.list().map((entry) => entry.id));
+        for (const [index, entry] of previousFilters.entries()) {
+          if (!remaining.has(entry.id)) {
+            deps.savedFilters.restore(entry, index);
+            changed = true;
+          }
+        }
+      }
+      if (changed) {
+        await deps.savedFilters.flush().catch(() => {});
+      }
+    };
+
+    try {
+      for (const entry of filtersToAdd) {
+        deps.savedFilters.add({
+          id: entry.id,
+          name: entry.name,
+          query: entry.query,
+          lane: entry.lane,
+          createdAt: entry.createdAt,
+        });
+        addedFilterIds.push(entry.id);
+        added.savedFilters += 1;
+      }
+      if (added.savedFilters > 0) await deps.savedFilters.flush();
+
+      if (settingPatchCount > 0) {
+        const updated = await deps.settings.change(settingPatch);
+        if (!updated) {
+          await rollbackFilters();
+          rollbackSqlite();
+          return { error: "Could not save settings. Nothing was changed." };
+        }
+        added.settings = settingPatchCount;
+      }
+    } catch (error) {
+      await rollbackFilters();
+      rollbackSqlite();
+      throw error;
     }
 
     if (parsed.ignoredFields.length > 0) added.ignoredFields = parsed.ignoredFields;
+    if (parsed.skippedSettings.length > 0) added.skippedSettings = parsed.skippedSettings;
+    if (parsed.skippedFilters > 0) added.skippedFilters = parsed.skippedFilters;
     if (parsed.skippedYoutube > 0) added.skippedYoutube = parsed.skippedYoutube;
     return { added };
   }

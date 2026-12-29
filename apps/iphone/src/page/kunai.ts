@@ -147,6 +147,7 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     queueService: persistence.queueService,
     savedFilters,
     settings,
+    runTransaction: (work) => persistence.dataDb.transaction(work)(),
   });
   const sync = createPhoneSync({
     syncService: persistence.syncService,

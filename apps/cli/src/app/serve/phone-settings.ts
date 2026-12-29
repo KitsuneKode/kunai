@@ -1,5 +1,5 @@
 import type { Container } from "@/container";
-import { isJsonString, type JsonObject } from "@kunai/types";
+import { isJsonString, type JsonObject, type LooseJsonValue } from "@kunai/types";
 
 import type { PhoneAnimeTitle, PhoneQuality, PhoneSettings } from "./phone-types";
 
@@ -26,6 +26,37 @@ function parseQuality(value: string | undefined): PhoneQuality | undefined {
 
 function parseAnimeTitle(value: string | undefined): PhoneAnimeTitle | undefined {
   return ANIME_TITLES.find((title) => title === value);
+}
+
+/** Whether `value` is a valid setting for `key` — shared between `/api/settings` and backup import. */
+export function isValidPhoneSettingValue(
+  key: keyof PhoneSettings,
+  value: LooseJsonValue | undefined,
+): boolean {
+  switch (key) {
+    case "movieSubtitles":
+    case "seriesSubtitles":
+    case "animeSubtitles":
+      return isJsonString(value) && /^(?:none|[a-z]{2})$/.test(value);
+    case "movieAudio":
+    case "seriesAudio":
+      return isJsonString(value) && /^(?:original|dub|[a-z]{2})$/.test(value);
+    case "animeAudio":
+      return value === "original" || value === "dub";
+    case "movieQuality":
+    case "seriesQuality":
+    case "animeQuality":
+      return isJsonString(value) && parseQuality(value) !== undefined;
+    case "animeTitlePreference":
+      return isJsonString(value) && parseAnimeTitle(value) !== undefined;
+    case "autoNext":
+    case "skipIntro":
+    case "skipRecap":
+    case "skipCredits":
+    case "skipFillerEpisodes":
+    case "skipRecapEpisodes":
+      return value === true || value === false;
+  }
 }
 
 function readQuality(value: string | undefined): PhoneQuality {
@@ -93,20 +124,26 @@ export async function changeSettings(
   if ("subtitles" in rest) return null;
   const raw = config.getRaw();
   const change: Parameters<Config["update"]>[0] = {};
+  const previous: Parameters<Config["update"]>[0] = {};
   for (const [field, profile] of SUBTITLE_PROFILES) {
     const value = rest[field];
     if (value === undefined) continue;
     if (!isJsonString(value) || !/^(?:none|[a-z]{2})$/.test(value)) return null;
+    if (previous[profile] === undefined) previous[profile] = raw[profile];
     change[profile] = { ...(change[profile] ?? raw[profile]), subtitle: value };
   }
   for (const [field, profile] of AUDIO_PROFILES) {
     const value = rest[field];
     if (value === undefined) continue;
     if (!isJsonString(value) || !/^(?:original|dub|[a-z]{2})$/.test(value)) return null;
+    if (previous[profile] === undefined) previous[profile] = raw[profile];
     change[profile] = { ...(change[profile] ?? raw[profile]), audio: value };
   }
   if (animeAudio !== undefined) {
     if (animeAudio !== "original" && animeAudio !== "dub") return null;
+    if (previous.animeLanguageProfile === undefined) {
+      previous.animeLanguageProfile = raw.animeLanguageProfile;
+    }
     change.animeLanguageProfile = {
       ...(change.animeLanguageProfile ?? raw.animeLanguageProfile),
       audio: animeAudio,
@@ -118,6 +155,7 @@ export async function changeSettings(
     if (!isJsonString(value)) return null;
     const quality = parseQuality(value);
     if (!quality) return null;
+    if (previous[profile] === undefined) previous[profile] = raw[profile];
     change[profile] = {
       ...(change[profile] ?? raw[profile]),
       quality,
@@ -127,15 +165,22 @@ export async function changeSettings(
     if (!isJsonString(animeTitlePreference)) return null;
     const preference = parseAnimeTitle(animeTitlePreference);
     if (!preference) return null;
+    previous.animeTitlePreference = raw.animeTitlePreference;
     change.animeTitlePreference = preference;
   }
   for (const name of SWITCHES) {
     const value = rest[name];
     if (value === undefined) continue;
     if (value !== true && value !== false) return null;
+    Object.assign(previous, { [name]: raw[name] });
     Object.assign(change, { [name]: value });
   }
   await config.update(change);
-  await config.save();
+  try {
+    await config.save();
+  } catch (error) {
+    await config.update(previous).catch(() => {});
+    throw error;
+  }
   return readSettings(config);
 }

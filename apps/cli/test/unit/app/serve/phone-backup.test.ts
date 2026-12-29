@@ -1,10 +1,27 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { createPhoneBackup } from "@/app/serve/phone-backup";
 import { createPhoneHandler } from "@/app/serve/phone-server";
+import { changeSettings, readSettings } from "@/app/serve/phone-settings";
 import type { PhoneSettings } from "@/app/serve/phone-types";
+import { ListService } from "@/domain/lists/ListService";
+import { QueueService } from "@/domain/queue/QueueService";
 import type { SavedFilter } from "@/domain/search/categories";
-import type { HistoryProgress, ListItem, QueueEntry } from "@kunai/storage";
+import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
+import { createSavedFiltersStore } from "@/services/persistence/saved-filters";
+import {
+  HistoryRepository,
+  ListRepository,
+  openKunaiDatabase,
+  QueueRepository,
+  runMigrations,
+  type HistoryProgress,
+  type ListItem,
+  type QueueEntry,
+} from "@kunai/storage";
 
 import {
   createStubPhoneLibrary,
@@ -330,5 +347,251 @@ describe("phone-backup", () => {
     expect(res.status).toBe(200);
     const json = await readJsonObject(res);
     expect(json.watchlist).toBe(200);
+  });
+
+  test("refuses unrelated or unversioned files plainly and skips invalid savedFilters", async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "kunai-backup-real-"));
+    const db = openKunaiDatabase(":memory:");
+    try {
+      runMigrations(db, "data");
+      const listService = new ListService(new ListRepository(db));
+      const historyRepository = new HistoryRepository(db);
+      const queueService = new QueueService(new QueueRepository(db), "s-real");
+      const savedFilters = createSavedFiltersStore(() => join(tempDir, "saved-filters.json"));
+      let raw = structuredClone(DEFAULT_CONFIG);
+      const config = {
+        getRaw: () => raw,
+        update: async (partial: Partial<typeof raw>) => {
+          raw = { ...raw, ...partial };
+        },
+        save: async () => {},
+      };
+      const backup = createPhoneBackup({
+        now: () => "2026-12-29T12:00:00Z",
+        listService,
+        historyRepository,
+        queueService,
+        savedFilters,
+        settings: {
+          read: () => readSettings(config),
+          change: (body) => changeSettings(config, body),
+        },
+        runTransaction: (work) => db.transaction(work)(),
+      });
+
+      // Unversioned package.json / unrelated objects are refused.
+      expect(backup.preview({ name: "my-package" })).toEqual({
+        error: "That file is not a Kunai library backup.",
+      });
+      expect(await backup.importLibrary({ name: "my-package", version: "1.0.0" })).toEqual({
+        error: "That file is not a Kunai library backup.",
+      });
+      expect(backup.preview({ version: 1, name: "not-a-backup" })).toEqual({
+        error: "That file is not a Kunai library backup.",
+      });
+      expect(backup.preview({ version: 99, watchlist: [] })).toEqual({
+        error: "This backup format version is not supported.",
+      });
+
+      // Invalid savedFilters are rejected before persisting while valid ones succeed.
+      const mixedFilters = {
+        version: 1,
+        savedFilters: [
+          { id: "bad-sf", name: "   ", query: "not a valid filter!!!", lane: "screen" },
+          { id: "bad-query", name: "Okay Name", query: "not a valid filter!!!", lane: "screen" },
+          { id: "good-sf", name: "Sci-Fi", query: "genre:sci-fi", lane: "screen" },
+        ],
+      };
+      const preview = backup.preview(mixedFilters);
+      expect("error" in preview).toBe(false);
+      if ("error" in preview) return;
+      expect(preview.savedFilters).toBe(1);
+      expect(preview.skippedFilters).toBe(2);
+
+      const imported = await backup.importLibrary(mixedFilters);
+      expect("error" in imported).toBe(false);
+      if ("error" in imported) return;
+      expect(imported.added.savedFilters).toBe(1);
+      expect(imported.added.skippedFilters).toBe(2);
+      expect(savedFilters.list().map((entry) => entry.id)).toEqual(["good-sf"]);
+    } finally {
+      db.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  test("one invalid setting does not drop valid settings and reports skippedSettings with real changeSettings", async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "kunai-backup-settings-"));
+    const db = openKunaiDatabase(":memory:");
+    try {
+      runMigrations(db, "data");
+      const listService = new ListService(new ListRepository(db));
+      const historyRepository = new HistoryRepository(db);
+      const queueService = new QueueService(new QueueRepository(db), "s-settings");
+      const savedFilters = createSavedFiltersStore(() => join(tempDir, "saved-filters.json"));
+      let raw = structuredClone(DEFAULT_CONFIG);
+      const config = {
+        getRaw: () => raw,
+        update: async (partial: Partial<typeof raw>) => {
+          raw = { ...raw, ...partial };
+        },
+        save: async () => {},
+      };
+      const backup = createPhoneBackup({
+        now: () => "2026-12-29T12:00:00Z",
+        listService,
+        historyRepository,
+        queueService,
+        savedFilters,
+        settings: {
+          read: () => readSettings(config),
+          change: (body) => changeSettings(config, body),
+        },
+        runTransaction: (work) => db.transaction(work)(),
+      });
+
+      const payload = {
+        version: 1,
+        watchlist: [{ titleId: "101", mediaKind: "movie", title: "Dune" }],
+        settings: { movieQuality: "1080p", movieSubtitles: "english" },
+      };
+      const preview = backup.preview(payload);
+      expect("error" in preview).toBe(false);
+      if ("error" in preview) return;
+      expect(preview.settings).toBe(1);
+      expect(preview.skippedSettings).toEqual(["movieSubtitles"]);
+
+      const imported = await backup.importLibrary(payload);
+      expect("error" in imported).toBe(false);
+      if ("error" in imported) return;
+      expect(imported.added.settings).toBe(1);
+      expect(imported.added.skippedSettings).toEqual(["movieSubtitles"]);
+      expect(readSettings(config).movieQuality).toBe("1080p");
+      expect(readSettings(config).movieSubtitles).toBe(
+        DEFAULT_CONFIG.movieLanguageProfile.subtitle,
+      );
+    } finally {
+      db.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  test("undoes SQLite and savedFilters writes when flush or settings write fails on real SQLite", async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), "kunai-backup-atomic-"));
+    const db = openKunaiDatabase(":memory:");
+    try {
+      runMigrations(db, "data");
+      const listService = new ListService(new ListRepository(db));
+      const historyRepository = new HistoryRepository(db);
+      const queueService = new QueueService(new QueueRepository(db), "s-atomic");
+      listService.addToWatchlist({ titleId: "existing", mediaKind: "movie", title: "Existing" });
+      historyRepository.upsertProgress({
+        title: { id: "500", kind: "movie", title: "Arrival" },
+        positionSeconds: 120,
+        durationSeconds: 6000,
+        watchedSeconds: 120,
+        completed: false,
+      });
+
+      const realFilters = createSavedFiltersStore(() => join(tempDir, "saved-filters.json"));
+      let failFlush = true;
+      let failSettings = false;
+      let raw = structuredClone(DEFAULT_CONFIG);
+      const config = {
+        getRaw: () => raw,
+        update: async (partial: Partial<typeof raw>) => {
+          raw = { ...raw, ...partial };
+        },
+        save: async () => {
+          if (failSettings) throw new Error("ENOSPC: config save failed");
+        },
+      };
+
+      const backup = createPhoneBackup({
+        now: () => "2026-12-29T12:00:00Z",
+        listService,
+        historyRepository,
+        queueService,
+        savedFilters: {
+          list: () => realFilters.list(),
+          add: (entry) => realFilters.add(entry),
+          remove: (id) => realFilters.remove(id),
+          restore: (entry, index) => realFilters.restore(entry, index),
+          flush: async () => {
+            if (failFlush) throw new Error("ENOSPC: no space left");
+            await realFilters.flush();
+          },
+        },
+        settings: {
+          read: () => readSettings(config),
+          change: (body) => changeSettings(config, body),
+        },
+        runTransaction: (work) => db.transaction(work)(),
+      });
+
+      const payload = {
+        version: 1,
+        watchlist: [{ titleId: "new-1", mediaKind: "movie", title: "New Film" }],
+        favorites: [{ titleId: "new-1", mediaKind: "movie", title: "New Film" }],
+        history: [
+          {
+            titleId: "500",
+            mediaKind: "movie",
+            title: "Arrival",
+            positionSeconds: 900,
+            durationSeconds: 6000,
+            watchedSeconds: 900,
+            completed: false,
+          },
+          {
+            titleId: "600",
+            mediaKind: "movie",
+            title: "Brand New",
+            positionSeconds: 200,
+            durationSeconds: 5000,
+            watchedSeconds: 200,
+            completed: false,
+          },
+        ],
+        upNext: [{ titleId: "700", mediaKind: "series", title: "Queued", season: 1, episode: 1 }],
+        savedFilters: [{ id: "sf-atomic", name: "Sci-Fi", query: "genre:sci-fi", lane: "screen" }],
+        settings: { movieQuality: "1080p" },
+      };
+
+      // Case 1: savedFilters.flush() throws -> SQLite and savedFilters are rolled back.
+      await expect(backup.importLibrary(payload)).rejects.toThrow("ENOSPC");
+      expect(listService.getWatchlist().map((item) => item.titleId)).toEqual(["existing"]);
+      expect(listService.getFavorites()).toHaveLength(0);
+      expect(
+        historyRepository.getProgress({ id: "500", kind: "movie", title: "Arrival" })
+          ?.positionSeconds,
+      ).toBe(120);
+      expect(
+        historyRepository.getProgress({ id: "600", kind: "movie", title: "Brand New" }),
+      ).toBeUndefined();
+      expect(queueService.getUnplayed()).toHaveLength(0);
+      expect(realFilters.list()).toHaveLength(0);
+      expect(readSettings(config).movieQuality).toBe("best");
+
+      // Case 2: savedFilters succeeds, then settings.save() throws -> both savedFilters and SQLite roll back.
+      failFlush = false;
+      failSettings = true;
+      await expect(backup.importLibrary(payload)).rejects.toThrow("ENOSPC");
+      expect(listService.getWatchlist().map((item) => item.titleId)).toEqual(["existing"]);
+      expect(listService.getFavorites()).toHaveLength(0);
+      expect(
+        historyRepository.getProgress({ id: "500", kind: "movie", title: "Arrival" })
+          ?.positionSeconds,
+      ).toBe(120);
+      expect(
+        historyRepository.getProgress({ id: "600", kind: "movie", title: "Brand New" }),
+      ).toBeUndefined();
+      expect(queueService.getUnplayed()).toHaveLength(0);
+      expect(realFilters.list()).toHaveLength(0);
+      expect(readSettings(config).movieQuality).toBe("best");
+    } finally {
+      db.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

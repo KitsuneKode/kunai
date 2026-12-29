@@ -415,6 +415,8 @@ export type PhoneBackupSummary = {
   readonly savedFilters: number;
   readonly settings: number;
   readonly ignoredFields?: readonly string[];
+  readonly skippedSettings?: readonly string[];
+  readonly skippedFilters?: number;
   readonly skippedYoutube?: number;
 };
 

@@ -101,6 +101,22 @@ async function previewAndConfirmImport(payload, status) {
       summary.ignoredFields && summary.ignoredFields.length > 0
         ? h("p", { class: "small dim" }, `Ignored for safety: ${summary.ignoredFields.join(", ")}.`)
         : null;
+    const skippedSettings =
+      summary.skippedSettings && summary.skippedSettings.length > 0
+        ? h(
+            "p",
+            { class: "small dim" },
+            `Skipped invalid settings: ${summary.skippedSettings.join(", ")}.`,
+          )
+        : null;
+    const skippedFilters =
+      summary.skippedFilters && summary.skippedFilters > 0
+        ? h(
+            "p",
+            { class: "small dim" },
+            `Skipped ${summary.skippedFilters} invalid saved filter${summary.skippedFilters === 1 ? "" : "s"}.`,
+          )
+        : null;
     const errorLine = h("p", { class: "bad small", role: "alert", hidden: true });
     const confirm = h(
       "button",
@@ -116,7 +132,17 @@ async function previewAndConfirmImport(payload, status) {
             const result = await ask("/api/library/import", payload);
             dismiss();
             status.className = "ok small";
-            status.textContent = `Imported. ${summaryLines(result.added)}`;
+            const skippedParts = [];
+            if (result.added.skippedSettings && result.added.skippedSettings.length > 0) {
+              skippedParts.push(`Skipped settings: ${result.added.skippedSettings.join(", ")}.`);
+            }
+            if (result.added.skippedFilters && result.added.skippedFilters > 0) {
+              skippedParts.push(
+                `Skipped ${result.added.skippedFilters} invalid saved filter${result.added.skippedFilters === 1 ? "" : "s"}.`,
+              );
+            }
+            const skippedNote = skippedParts.length > 0 ? ` ${skippedParts.join(" ")}` : "";
+            status.textContent = `Imported. ${summaryLines(result.added)}${skippedNote}`;
             dispatchEvent(new Event("librarychange"));
           } catch (error) {
             errorLine.textContent = message(error);
@@ -137,6 +163,8 @@ async function previewAndConfirmImport(payload, status) {
         note,
         youtubeNote,
         ignored,
+        skippedSettings,
+        skippedFilters,
         errorLine,
         confirm,
         h("button", { class: "quiet", type: "button", click: dismiss }, "Cancel"),
