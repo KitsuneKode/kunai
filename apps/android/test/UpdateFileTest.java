@@ -43,6 +43,8 @@ public final class UpdateFileTest {
         || !UpdateFile.isAllowedRedirect("https://release-assets.githubusercontent.com/a?b=c", false))
       throw new AssertionError("redirect policy");
     refuses(() -> file(URL.replace("1.2.3", "1.2.4"), 3), "address");
+    if (UpdateFile.reason(new IOException("unexpected end of stream on internal address"))
+        .contains("internal address")) throw new AssertionError("network details shown");
     copy("abc");
     refuses(() -> copy("abd"), "checksum");
     refuses(() -> copy("ab"), "size");

@@ -218,8 +218,7 @@ final class Updater {
         if (id == generation) check(id, tapped, ready);
       } catch (IOException | RuntimeException error) {
         source.clear();
-        String reason = error.getClass() == IOException.class ? error.getMessage() : null;
-        report(id, "failed", reason != null ? reason : "Could not update Kunai. Check your connection.", "retry");
+        report(id, "failed", UpdateFile.reason(error), "retry");
       } finally {
         if (done != null) main.post(done);
       }

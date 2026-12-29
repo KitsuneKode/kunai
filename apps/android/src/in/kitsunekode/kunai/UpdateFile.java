@@ -16,6 +16,19 @@ import java.util.regex.Pattern;
  * Kept free of Android imports so {@code UpdateFileTest} can run on a plain JDK.
  */
 final class UpdateFile {
+  /** Other I/O errors can include addresses and platform details. Never put those on the page. */
+  static final class Problem extends IOException {
+    private static final long serialVersionUID = 1L;
+
+    Problem(String reason) {
+      super(reason);
+    }
+  }
+
+  static String reason(Exception error) {
+    return error instanceof Problem ? error.getMessage() : "Could not update Kunai. Check your connection.";
+  }
+
   static final String PRIMARY_URL =
       "https://raw.githubusercontent.com/KitsuneKode/kunai/published/android.json";
   static final String BACKUP_URL =
@@ -58,11 +71,11 @@ final class UpdateFile {
         || size <= 0
         || size > MAX_BYTES
         || !SHA256.matcher(cleanHash).matches()) {
-      throw new IOException("The update details are not valid.");
+      throw new Problem("The update details are not valid.");
     }
     String release = RELEASE_PREFIX + cleanVersion + "/Kunai.apk";
     if (allowLocal ? !isAllowedRedirect(url, true) : !release.equals(url)) {
-      throw new IOException("The update address is not allowed.");
+      throw new Problem("The update address is not allowed.");
     }
     this.version = cleanVersion;
     this.versionCode = versionCode;
@@ -101,17 +114,17 @@ final class UpdateFile {
     byte[] buffer = new byte[BUFFER_BYTES];
     long total = 0;
     while (true) {
-      if (!keepGoing.getAsBoolean()) throw new IOException("Update download cancelled.");
+      if (!keepGoing.getAsBoolean()) throw new Problem("Update download cancelled.");
       int count = from.read(buffer);
       if (count < 0) break;
       total += count;
-      if (total > size) throw new IOException("The update size does not match.");
+      if (total > size) throw new Problem("The update size does not match.");
       digest.update(buffer, 0, count);
       to.write(buffer, 0, count);
     }
-    if (total != size) throw new IOException("The update size does not match.");
+    if (total != size) throw new Problem("The update size does not match.");
     if (!hex(digest.digest()).equals(sha256)) {
-      throw new IOException("The update checksum does not match.");
+      throw new Problem("The update checksum does not match.");
     }
   }
 
@@ -125,16 +138,16 @@ final class UpdateFile {
       String fileKey)
       throws IOException {
     if (ownPackage == null || ownPackage.isEmpty() || !ownPackage.equals(filePackage)) {
-      throw new IOException("This update is for another app.");
+      throw new Problem("This update is for another app.");
     }
     if (ownKey == null || ownKey.isEmpty() || fileKey == null || !ownKey.equalsIgnoreCase(fileKey)) {
-      throw new IOException("This update was signed with a different key.");
+      throw new Problem("This update was signed with a different key.");
     }
     if (fileVersion <= ownVersion) {
-      throw new IOException("This update is not newer than the installed version.");
+      throw new Problem("This update is not newer than the installed version.");
     }
     if (fileVersion != versionCode) {
-      throw new IOException("This update does not match the version it promised.");
+      throw new Problem("This update does not match the version it promised.");
     }
   }
 
