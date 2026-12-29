@@ -186,6 +186,71 @@ describe("phone bug regressions", () => {
     );
   });
 
+  test("savedCards caps live poster fetches for a 500-title library and reuses history posters", async () => {
+    const { PhoneLibrary } = await import("@/app/serve/phone-library");
+    let pageCalls = 0;
+    const watchlist = Array.from({ length: 500 }, (_, i) => ({
+      listId: "watchlist" as const,
+      titleId: String(10_000 + i),
+      mediaKind: "movie" as const,
+      contentType: "movie" as const,
+      title: `Film ${i + 1}`,
+      externalIds: { tmdbId: String(10_000 + i) },
+      addedAt: "2026-12-29T00:00:00Z",
+    }));
+    const phone = new PhoneLibrary(
+      {
+        config: { provider: "vidrock", animeProvider: "hianime", defaultMode: "series" },
+        historyRepository: {
+          listLatestByTitle: () => [
+            {
+              key: "movie:tmdb:10499",
+              titleId: "tmdb:10499",
+              mediaKind: "movie",
+              title: "Film 500",
+              positionSeconds: 100,
+              durationSeconds: 3000,
+              completed: false,
+              posterUrl: "https://image.tmdb.org/t/p/w342/reused.jpg",
+              externalIds: { tmdbId: "10499" },
+              createdAt: "2026-12-29T00:00:00Z",
+              updatedAt: "2026-12-29T00:00:00Z",
+            },
+          ],
+          getLatestForTitle: () => null,
+          listByTitleIdentity: () => [],
+        },
+        continueWatchingService: {
+          recentRow: () => [],
+          episodeProgress: () => [],
+          projectTitle: () => ({ state: "new" }),
+        },
+        queueService: { getUnplayed: () => [] },
+        listService: { getWatchlist: () => watchlist, getFavorites: () => [] },
+        providerRegistry: {},
+        searchRegistry: {},
+        catalogIdentityService: {},
+        recommendationService: { getForTitle: async () => ({ items: [] }) },
+        episodeMarks: { list: async () => [] },
+      } as never,
+      {
+        search: async () => ({ results: [] }) as never,
+        trending: async () => ({ results: [] }) as never,
+        page: async () => {
+          pageCalls += 1;
+          return { artwork: { poster: "https://image.tmdb.org/t/p/w500/p.jpg" } } as never;
+        },
+        seasons: async () => [],
+        episodes: async () => [],
+      },
+    );
+    const cards = await phone.savedCards(new AbortController().signal);
+    expect(cards.length).toBe(500);
+    // Most recent saved item ("10499") reuses history poster stored under "tmdb:10499".
+    expect(cards[0]?.poster).toBe("https://image.tmdb.org/t/p/w342/reused.jpg");
+    expect(pageCalls).toBeLessThanOrEqual(12);
+  });
+
   test("Android MediaSession handles skip to next and previous", async () => {
     const java = await Bun.file(
       new URL(

@@ -45,6 +45,7 @@ import {
   modeOf,
   newTitleNote,
   poster,
+  posterLookupFromHistory,
   queueItems,
   rankSearchCandidates,
   ROW_LIMIT,
@@ -84,6 +85,8 @@ const MAX_TITLES = 2_000;
 const CAST_LIMIT = 12;
 const HOME_ROW_TTL_MS = 15 * 60_000;
 const CONTINUE_ART_LIMIT = 6;
+const LIST_POSTER_FETCH_LIMIT = 12;
+const LIST_POSTER_BUDGET_MS = 1_500;
 
 /** Catalog calls, so tests can answer them without the network. */
 export type PhoneCatalog = {
@@ -689,28 +692,22 @@ export class PhoneLibrary {
     return after ?? at;
   }
 
-  localSaved(limit = MAX_TITLES - WATCHED_LIMIT): readonly PhoneCard[] {
+  localSaved(limit = MAX_TITLES - WATCHED_LIMIT) {
     return this.localListCards(this.container.listService.getWatchlist(), limit);
   }
-  localFavorites(limit = MAX_TITLES - WATCHED_LIMIT): readonly PhoneCard[] {
+  localFavorites(limit = MAX_TITLES - WATCHED_LIMIT) {
     return this.localListCards(this.container.listService.getFavorites(), limit);
   }
-  continueCards(): readonly PhoneCard[] {
+  continueCards() {
     return continueCards(this.container.continueWatchingService, this.keepKnown, this.now());
   }
-  watchedCards(): readonly PhoneCard[] {
+  watchedCards() {
     return watchedCards(this.container.historyRepository, this.keepKnown, this.now());
   }
-  savedCards(
-    signal: AbortSignal,
-    limit = MAX_TITLES - WATCHED_LIMIT,
-  ): Promise<readonly PhoneCard[]> {
+  savedCards(signal: AbortSignal, limit = MAX_TITLES - WATCHED_LIMIT) {
     return this.resolveListCards(this.container.listService.getWatchlist(), signal, limit);
   }
-  favoriteCards(
-    signal: AbortSignal,
-    limit = MAX_TITLES - WATCHED_LIMIT,
-  ): Promise<readonly PhoneCard[]> {
+  favoriteCards(signal: AbortSignal, limit = MAX_TITLES - WATCHED_LIMIT) {
     return this.resolveListCards(this.container.listService.getFavorites(), signal, limit);
   }
   queueItems(): readonly PhoneQueueItem[] {
@@ -718,11 +715,12 @@ export class PhoneLibrary {
   }
 
   private localListCards(rawItems: readonly ListItem[], limit: number): readonly PhoneCard[] {
+    const posters = posterLookupFromHistory(this.container.historyRepository);
     return rawItems
       .toReversed()
       .slice(0, limit)
       .flatMap((item) => {
-        const found = fromList(this.container.historyRepository, item, this.keepKnown);
+        const found = fromList(this.container.historyRepository, item, this.keepKnown, posters);
         return found ? [cardOf(found.key, found.known, this.now())] : [];
       });
   }
@@ -732,30 +730,34 @@ export class PhoneLibrary {
     signal: AbortSignal,
     limit: number,
   ): Promise<readonly PhoneCard[]> {
-    const items = rawItems.toReversed().slice(0, limit);
+    const posters = posterLookupFromHistory(this.container.historyRepository);
+    const budget = AbortSignal.any([signal, AbortSignal.timeout(LIST_POSTER_BUDGET_MS)]);
+    let fetched = 0;
     const cards = await Promise.all(
-      items.map(async (item) => {
-        const found = fromList(this.container.historyRepository, item, this.keepKnown);
-        if (!found) return null;
-        const { key, known } = found;
-        if (known.title.posterUrl) return cardOf(key, known, this.now());
-        const { title, lane } = known;
-        const detail = await this.catalog
-          .page(title.id, title.type, signal, {
-            externalIds: title.externalIds,
-            isAnime: lane === "anime",
-          })
-          .catch(() => null);
-        const withPoster = this.keepKnown({
-          lane,
-          title: {
-            ...title,
-            year: title.year ?? detail?.year,
-            posterUrl: detail?.artwork?.poster,
-          },
-        });
-        return withPoster && cardOf(key, withPoster.known, this.now());
-      }),
+      rawItems
+        .toReversed()
+        .slice(0, limit)
+        .map(async (item) => {
+          const found = fromList(this.container.historyRepository, item, this.keepKnown, posters);
+          if (!found) return null;
+          const { key, known } = found;
+          if (known.title.posterUrl || fetched >= LIST_POSTER_FETCH_LIMIT)
+            return cardOf(key, known, this.now());
+          fetched += 1;
+          const { title, lane } = known;
+          const detail = await this.catalog
+            .page(title.id, title.type, budget, {
+              externalIds: title.externalIds,
+              isAnime: lane === "anime",
+            })
+            .catch(() => null);
+          if (!detail) return cardOf(key, known, this.now());
+          const next = this.keepKnown({
+            lane,
+            title: { ...title, year: title.year ?? detail.year, posterUrl: detail.artwork?.poster },
+          });
+          return next && cardOf(key, next.known, this.now());
+        }),
     );
     return cards.filter((card) => card !== null);
   }

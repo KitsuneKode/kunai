@@ -139,22 +139,46 @@ export function fromHistory(row: HistoryProgress, keep: KeepKnownTitle) {
   });
 }
 
+export function posterLookupFromHistory(
+  repo: Pick<Container["historyRepository"], "listLatestByTitle">,
+) {
+  const map = new Map<string, string>();
+  for (const { posterUrl: url, titleId, externalIds: ext } of repo.listLatestByTitle(500)) {
+    if (!url) continue;
+    for (const id of [
+      titleId,
+      titleId.replace(/^(?:tmdb|anilist):/, ""),
+      ext?.tmdbId,
+      ext?.anilistId,
+    ])
+      if (id && !map.has(id)) map.set(id, url);
+  }
+  return map;
+}
+
 export function fromList(
-  historyRepository: Pick<Container["historyRepository"], "getLatestForTitle">,
+  repo: Pick<Container["historyRepository"], "getLatestForTitle">,
   entry: ListItem | QueueEntry,
   keep: KeepKnownTitle,
+  posters?: ReadonlyMap<string, string>,
 ) {
   if (entry.mediaKind === "video" || entry.externalIds?.youtubeId) return null;
   const anime = entry.mediaKind === "anime";
+  const ext = entry.externalIds;
+  const posterUrl =
+    posters?.get(entry.titleId) ??
+    posters?.get(ext?.tmdbId ?? "") ??
+    posters?.get(ext?.anilistId ?? "") ??
+    repo.getLatestForTitle(entry.titleId)?.posterUrl;
   return keep({
     lane: anime ? "anime" : "screen",
     title: {
       id: entry.titleId,
       type: entry.contentType ?? (entry.mediaKind === "movie" ? "movie" : "series"),
       name: entry.title,
-      externalIds: entry.externalIds,
+      externalIds: ext,
       isAnime: anime || undefined,
-      posterUrl: historyRepository.getLatestForTitle(entry.titleId)?.posterUrl,
+      posterUrl,
     },
   });
 }
