@@ -111,6 +111,7 @@ jobs:
               - 'apps/cli/src/domain/session/command-registry.ts'
               - 'apps/cli/src/domain/session/command-list.ts'
               - 'apps/cli/src/cli-args.ts'
+              - 'apps/cli/src/cli-help.txt'
               - 'packages/providers/**/manifest.ts'
               - 'packages/design/**'
               - 'turbo.json'
