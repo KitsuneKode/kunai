@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, statSync } from "node:fs";
-import { mkdir, open, rename, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
@@ -10,7 +10,7 @@ import {
   DEFAULT_UNKNOWN_EPISODE_ESTIMATE_BYTES,
   evaluateStorageAdmission,
 } from "@/services/download/StorageBudgetPolicy";
-import { fetchGuardedStreamTarget, type StreamReachabilityFetch } from "@kunai/core";
+import type { StreamReachabilityFetch } from "@kunai/core";
 import {
   getKunaiPaths,
   type DownloadJobRecord,
@@ -23,35 +23,42 @@ import {
   availableDiskBytes,
   detectStreamFormat,
   directoryBytes as dirBytes,
-  isInvalidProgressiveHead,
   isLowSpaceError,
   loadDownloadPrefs,
   readDownloadMeta,
-  sanitizeDownloadHeaders as sanitizeHeaders,
+  readNetworkMeteredFile,
+  sanitizeDownloadHeaders,
   saveDownloadPrefs,
   serveDownloadedFile,
   writeDownloadMeta,
   type DownloadMeta,
 } from "./phone-download-files";
+import { UNSAVABLE_STREAM_ERROR } from "./phone-download-hls";
 import {
-  buildLocalHlsPlaylist,
-  parseHlsPlaylist,
-  parseQualityMaxHeight,
-  selectHlsVariant,
-} from "./phone-download-hls";
-import { toWebVtt } from "./phone-subtitles";
+  canKeepFinishedHlsPieces,
+  clearOldDownloadMedia,
+  downloadHlsStream,
+  downloadProgressiveStream,
+  isExpiredLinkError,
+  MeteredPauseError,
+  planToMetaFields,
+  resolveHlsPlan,
+  saveDownloadSubtitle,
+  type TransferContext,
+} from "./phone-download-transfer";
+import { phoneSubtitles } from "./phone-subtitles";
 import type {
   PhoneDownloadItem,
-  PhoneDownloadState,
   PhoneDownloads,
+  PhoneDownloadState,
   PhonePlay,
   PhoneSubtitle,
 } from "./phone-types";
 
 /** Leave at least 256 MB free on mobile storage so phones/emulators stay usable. */
 export const MOBILE_FREE_SPACE_RESERVE_BYTES = 256 * 1024 * 1024;
-const MAX_PLAYLIST_BYTES = 2 * 1024 * 1024;
-const MAX_SUBTITLE_BYTES = 4 * 1024 * 1024;
+export const WAITING_FOR_WIFI_MESSAGE = "Waiting for Wi-Fi.";
+const NETWORK_POLL_MS = 1000;
 
 export type PhoneDownloadsDeps = {
   readonly supported: boolean;
@@ -68,6 +75,7 @@ export type PhoneDownloadsDeps = {
     | "markRunning"
     | "updateProgress"
     | "updateFileSize"
+    | "updateResolvedStream"
     | "complete"
     | "fail"
     | "pause"
@@ -89,6 +97,9 @@ export type PhoneDownloadsDeps = {
   readonly resolvesLocally?: (url: string) => boolean;
   readonly now?: () => string;
   readonly qualityPreference?: () => string | undefined;
+  readonly audioPreference?: () => string | undefined;
+  /** Reads authoritative metered state (Android writes KUNAI_NETWORK_STATE_FILE). */
+  readonly isMetered?: () => boolean;
 };
 
 function mapState(job: DownloadJobRecord): PhoneDownloadState {
@@ -100,18 +111,65 @@ function mapState(job: DownloadJobRecord): PhoneDownloadState {
   return "paused";
 }
 
+type ResolveTarget = {
+  readonly known: KnownTitle;
+  readonly title: TitleInfo;
+  readonly episode: EpisodeInfo;
+};
+
+type MutableDownloadItem = {
+  id: string;
+  titleId: string;
+  title: string;
+  kind: PhoneDownloadItem["kind"];
+  detail?: string;
+  state: PhoneDownloadState;
+  progress: number;
+  bytes: number;
+  error?: string;
+  hasSubtitles?: boolean;
+};
+
+type ResumeDownloadResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
+
+function reconstructResolveTarget(job: DownloadJobRecord): ResolveTarget {
+  const title: TitleInfo = {
+    id: job.titleId,
+    type: job.contentType === "series" ? "series" : "movie",
+    name: job.titleName,
+    posterUrl: job.posterUrl,
+    externalIds: job.externalIds,
+  };
+  const episode: EpisodeInfo = {
+    season: job.contentType === "series" ? (job.season ?? 1) : 1,
+    episode: job.contentType === "series" ? (job.episode ?? 1) : 1,
+  };
+  const lane = job.mode === "anime" || job.mediaKind === "anime" ? "anime" : "screen";
+  return { known: { lane, title }, title, episode };
+}
+
+function sortFifo(jobs: readonly DownloadJobRecord[]): DownloadJobRecord[] {
+  return [...jobs].sort(
+    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  );
+}
+
 export class PhoneDownloadManager {
   private readonly dir: string;
   private readonly prefsPath: string;
   private readonly reserveBytes: number;
   private readonly fetchImpl: StreamReachabilityFetch;
   private readonly now: () => string;
-  private readonly controllers = new Map<string, AbortController>();
+  private readonly checkMetered: () => boolean;
   private readonly pausedIds = new Set<string>();
-  private readonly resumeAgain = new Set<string>();
-  private readonly working = new Set<string>();
-  private readonly tasks = new Set<Promise<void>>();
+  private readonly deletingIds = new Set<string>();
+  private activeId: string | null = null;
+  private activeController: AbortController | null = null;
+  private activeTask: Promise<void> | null = null;
+  private meteredPaused = false;
+  private closing = false;
   private wifiOnly = true;
+  private networkTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor(private readonly deps: PhoneDownloadsDeps) {
     const paths = getKunaiPaths();
@@ -120,53 +178,79 @@ export class PhoneDownloadManager {
     this.reserveBytes = deps.reserveBytes ?? MOBILE_FREE_SPACE_RESERVE_BYTES;
     this.fetchImpl = deps.fetchImpl ?? fetch;
     this.now = deps.now ?? (() => new Date().toISOString());
-    this.loadPrefs();
-    // Re-hydrate any job left mid-flight when the app closed so it resumes cleanly.
+    this.checkMetered =
+      deps.isMetered ?? (() => readNetworkMeteredFile(process.env.KUNAI_NETWORK_STATE_FILE));
+    this.wifiOnly = loadDownloadPrefs(this.prefsPath);
     if (deps.supported) {
       const ts = this.now();
-      for (const job of deps.downloadJobs.listRunning()) {
+      for (const job of sortFifo(deps.downloadJobs.listRunning())) {
         this.deps.downloadJobs.pause(job.id, "Paused when Kunai closed.", ts, ts);
+        this.deps.downloadJobs.requeue(job.id, ts);
       }
+      this.startNetworkMonitor();
+      this.checkNetworkPolicy();
     }
   }
 
-  private loadPrefs(): void {
-    this.wifiOnly = loadDownloadPrefs(this.prefsPath);
+  private startNetworkMonitor(): void {
+    if (this.networkTimer) return;
+    this.networkTimer = setInterval(() => this.checkNetworkPolicy(), NETWORK_POLL_MS);
+    this.networkTimer.unref?.();
   }
 
-  private async savePrefs(): Promise<void> {
-    await saveDownloadPrefs(this.prefsPath, this.wifiOnly);
+  private isBlockedByWifi(): boolean {
+    return this.wifiOnly && this.checkMetered();
+  }
+
+  /** Enforces Wi-Fi only on active and queued downloads, resuming automatically when Wi-Fi returns. */
+  checkNetworkPolicy(): void {
+    if (!this.deps.supported || this.closing) return;
+    const blocked = this.isBlockedByWifi();
+    const ts = this.now();
+    if (blocked) {
+      this.meteredPaused = true;
+      if (this.activeId && this.activeController) {
+        this.activeController.abort();
+      }
+      for (const job of this.deps.downloadJobs.listQueued()) {
+        if (job.failureKind !== "interrupted" || job.errorMessage !== WAITING_FOR_WIFI_MESSAGE) {
+          this.deps.downloadJobs.pause(job.id, WAITING_FOR_WIFI_MESSAGE, ts, ts);
+        }
+      }
+      return;
+    }
+    this.meteredPaused = false;
+    for (const job of this.deps.downloadJobs.listQueued()) {
+      if (job.failureKind === "interrupted" && job.errorMessage === WAITING_FOR_WIFI_MESSAGE) {
+        this.deps.downloadJobs.requeue(job.id, ts);
+      }
+    }
+    this.pumpQueue();
   }
 
   private jobDir(id: string): string {
     return join(this.dir, id);
   }
 
-  private readMeta(id: string): DownloadMeta | null {
-    return readDownloadMeta(join(this.jobDir(id), "meta.json"));
+  private metaPath(id: string): string {
+    return join(this.jobDir(id), "meta.json");
   }
 
-  private async writeMeta(id: string, meta: DownloadMeta): Promise<void> {
-    await writeDownloadMeta(join(this.jobDir(id), "meta.json"), meta);
-  }
-
-  private async freeBytes(): Promise<number> {
-    return availableDiskBytes(this.dir);
-  }
-  private hasEnoughSpace(availableBytes: number, estimateBytes = 0): boolean {
+  private hasEnoughSpace(availableBytes: number): boolean {
     return evaluateStorageAdmission({
       availableBytes,
-      estimatedBytes: estimateBytes,
+      estimatedBytes: 0,
       reserveBytes: this.reserveBytes,
       unknownEpisodeEstimateBytes: DEFAULT_UNKNOWN_EPISODE_ESTIMATE_BYTES,
     }).allowed;
   }
 
   async list(): Promise<PhoneDownloads> {
+    this.checkNetworkPolicy();
     const jobs = this.deps.supported
       ? [
           ...this.deps.downloadJobs.listRunning(),
-          ...this.deps.downloadJobs.listQueued(),
+          ...sortFifo(this.deps.downloadJobs.listQueued()),
           ...this.deps.downloadJobs.listPaused(),
           ...this.deps.downloadJobs.listFailed(),
           ...this.deps.downloadJobs.listCompleted(200),
@@ -177,39 +261,38 @@ export class PhoneDownloadManager {
     for (const job of jobs) {
       if (seen.has(job.id)) continue;
       seen.add(job.id);
-      const meta = this.readMeta(job.id);
-      const bytes = job.fileSize ?? dirBytes(this.jobDir(job.id));
+      const meta = readDownloadMeta(this.metaPath(job.id));
       const detail =
-        job.contentType === "series" && typeof job.episode === "number"
+        job.contentType === "series" && job.episode !== undefined
           ? seasonEpisodeCode(job.season ?? 1, job.episode)
           : undefined;
-      items.push({
+      const item: MutableDownloadItem = {
         id: job.id,
         titleId: job.titleId,
         title: job.titleName,
         kind: job.mediaKind === "anime" ? "anime" : job.contentType === "movie" ? "film" : "series",
-        ...(detail ? { detail } : {}),
         state: mapState(job),
         progress: Math.max(0, Math.min(100, Math.round(job.progressPercent))),
-        bytes,
-        ...(job.errorMessage ? { error: job.errorMessage } : {}),
-        ...(meta?.subtitleFile ? { hasSubtitles: true } : {}),
-      });
+        bytes: job.fileSize ?? dirBytes(this.jobDir(job.id)),
+      };
+      if (detail) item.detail = detail;
+      if (job.errorMessage) item.error = job.errorMessage;
+      if (meta?.subtitleFile) item.hasSubtitles = true;
+      items.push(item);
     }
-    const usedBytes = this.deps.supported ? dirBytes(this.dir) : 0;
-    const freeBytes = this.deps.supported ? await this.freeBytes() : 0;
     return {
       supported: this.deps.supported,
       wifiOnly: this.wifiOnly,
-      usedBytes,
-      freeBytes,
+      usedBytes: this.deps.supported ? dirBytes(this.dir) : 0,
+      freeBytes: this.deps.supported ? await availableDiskBytes(this.dir) : 0,
       items,
     };
   }
 
   async setWifiOnly(on: boolean): Promise<PhoneDownloads> {
     this.wifiOnly = on;
-    await this.savePrefs();
+    await saveDownloadPrefs(this.prefsPath, this.wifiOnly);
+    this.checkNetworkPolicy();
     return this.list();
   }
 
@@ -225,14 +308,15 @@ export class PhoneDownloadManager {
     if (!this.deps.supported) {
       return { ok: false, error: "Downloads are available in the Android app only." };
     }
-    if (this.wifiOnly && input.metered) {
+    const meteredNow = input.metered || this.checkMetered();
+    if (this.wifiOnly && meteredNow) {
       return {
         ok: false,
         error: "Waiting for Wi-Fi. Turn off Wi-Fi only in Downloads to use mobile data.",
       };
     }
-    const available = await this.freeBytes();
-    if (!this.hasEnoughSpace(available, 0)) {
+    const available = await availableDiskBytes(this.dir);
+    if (!this.hasEnoughSpace(available)) {
       return { ok: false, error: "Not enough free storage space to save this title." };
     }
 
@@ -242,431 +326,295 @@ export class PhoneDownloadManager {
       input.episode,
       input.signal,
     );
-    if (!found) {
-      return { ok: false, error: "No downloadable stream was found for this title." };
-    }
+    if (!found) return { ok: false, error: "No downloadable stream was found for this title." };
 
-    const id = randomUUID();
-    const lookup = historyLookup({ ...input.known, title: input.title });
-    const nowIso = this.now();
-    const folder = this.jobDir(id);
-    const headers = sanitizeHeaders(found.stream.headers);
+    const headers = sanitizeDownloadHeaders(found.stream.headers);
     const format = await detectStreamFormat({
       fetchImpl: this.fetchImpl,
       url: found.stream.url,
       headers,
       signal: input.signal,
-      ...(this.deps.resolvesLocally ? { resolvesLocally: this.deps.resolvesLocally } : {}),
+      resolvesLocally: this.deps.resolvesLocally,
     });
     if (format === "invalid") {
       return { ok: false, error: "Stream host returned a page instead of video." };
     }
-    const isHls = format === "hls";
-    const outputPath = join(folder, isHls ? "index.m3u8" : "video.mp4");
-    const tempPath = join(folder, isHls ? "index.m3u8.part" : "video.part");
 
-    // Pre-check encrypted HLS honestly before enqueueing.
-    if (isHls) {
-      const playlistText = await this.fetchText(
-        found.stream.url,
-        sanitizeHeaders(found.stream.headers),
-        MAX_PLAYLIST_BYTES,
-        input.signal,
-      );
-      if (!playlistText) {
-        return { ok: false, error: "Could not read this stream playlist." };
-      }
-      const parsed = parseHlsPlaylist(playlistText.text, playlistText.url);
-      if (parsed.kind === "encrypted") {
-        return {
-          ok: false,
-          error: "This stream is encrypted and cannot be saved offline without DRM support.",
-        };
-      }
-      await this.writeMeta(id, {
-        format: "hls",
-        ...(found.stream.subtitle ? { subtitleUrl: found.stream.subtitle } : {}),
-      });
-    } else {
-      await this.writeMeta(id, {
-        format: "mp4",
-        ...(found.stream.subtitle ? { subtitleUrl: found.stream.subtitle } : {}),
-      });
+    const chosenSub = phoneSubtitles(found.stream)[0];
+    let meta: DownloadMeta = { format };
+    if (chosenSub) {
+      meta = {
+        ...meta,
+        subtitleUrl: chosenSub.url,
+        subtitleLabel: chosenSub.label,
+        subtitleLanguage: chosenSub.language,
+      };
     }
 
-    this.deps.downloadJobs.enqueue({
-      id,
-      titleId: input.title.id,
-      externalIds: input.title.externalIds,
-      titleName: input.title.name,
-      mediaKind: lookup.kind === "movie" ? "movie" : lookup.kind === "anime" ? "anime" : "series",
-      contentType: input.title.type,
-      season: input.title.type === "series" ? input.episode.season : undefined,
-      episode: input.title.type === "series" ? input.episode.episode : undefined,
-      providerId: found.providerId,
-      mode: input.known.lane === "anime" ? "anime" : "series",
-      streamUrl: found.stream.url,
-      streamProviderId: found.providerId,
-      headers: sanitizeHeaders(found.stream.headers),
-      outputPath,
-      tempPath,
-      posterUrl: input.title.posterUrl,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    });
+    if (format === "hls") {
+      try {
+        const plan = await resolveHlsPlan({
+          fetchImpl: this.fetchImpl,
+          url: found.stream.url,
+          headers,
+          signal: input.signal,
+          resolvesLocally: this.deps.resolvesLocally,
+          qualityPreference: this.deps.qualityPreference?.(),
+          audioPreference: this.deps.audioPreference?.(),
+        });
+        meta = planToMetaFields(meta, plan);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : UNSAVABLE_STREAM_ERROR;
+        return { ok: false, error: message };
+      }
+    }
 
-    void this.startJob(id, false);
+    const id = randomUUID();
+    const folder = this.jobDir(id);
+    const outputPath = join(folder, format === "hls" ? "index.m3u8" : "video.mp4");
+    const tempPath = join(folder, format === "hls" ? "index.m3u8.part" : "video.part");
+    const lookup = historyLookup({ ...input.known, title: input.title });
+    const nowIso = this.now();
+
+    try {
+      await writeDownloadMeta(this.metaPath(id), meta);
+      this.deps.downloadJobs.enqueue({
+        id,
+        titleId: input.title.id,
+        externalIds: input.title.externalIds,
+        titleName: input.title.name,
+        mediaKind: lookup.kind === "movie" ? "movie" : lookup.kind === "anime" ? "anime" : "series",
+        contentType: input.title.type,
+        season: input.title.type === "series" ? input.episode.season : undefined,
+        episode: input.title.type === "series" ? input.episode.episode : undefined,
+        providerId: found.providerId,
+        mode: input.known.lane === "anime" ? "anime" : "series",
+        streamUrl: found.stream.url,
+        streamProviderId: found.providerId,
+        headers,
+        outputPath,
+        tempPath,
+        posterUrl: input.title.posterUrl,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    } catch (error) {
+      await rm(folder, { recursive: true, force: true });
+      throw error;
+    }
+
+    this.pumpQueue();
     return { ok: true, id };
-  }
-
-  private async saveSubtitle(
-    id: string,
-    subUrl: string,
-    headers: Record<string, string>,
-    signal: AbortSignal,
-  ): Promise<void> {
-    const fetched = await this.fetchText(subUrl, headers, MAX_SUBTITLE_BYTES, signal);
-    if (!fetched) return;
-    const converted = fetched.text.trimStart().startsWith("WEBVTT")
-      ? fetched.text
-      : toWebVtt(fetched.text);
-    if (!converted) return;
-    const subtitleFile = "sub-0.vtt";
-    await mkdir(this.jobDir(id), { recursive: true });
-    await writeFile(join(this.jobDir(id), subtitleFile), converted, "utf8");
-    const existing = this.readMeta(id) ?? { format: "mp4" as const };
-    await this.writeMeta(id, {
-      ...existing,
-      subtitleFile,
-      subtitleLabel: "Subtitles",
-      subtitleLanguage: "en",
-    });
   }
 
   pause(id: string): boolean {
     const job = this.deps.downloadJobs.get(id);
     if (!job) return false;
-    this.resumeAgain.delete(id);
     this.pausedIds.add(id);
-    this.controllers.get(id)?.abort();
+    if (this.activeId === id) this.activeController?.abort();
     this.deps.downloadJobs.abort(id, this.now());
+    this.pumpQueue();
     return true;
   }
 
-  resume(id: string, metered: boolean): { readonly ok: boolean; readonly error?: string } {
+  resume(id: string, metered: boolean): ResumeDownloadResult {
     const job = this.deps.downloadJobs.get(id);
     if (!job) return { ok: false, error: "Download not found." };
-    if (this.wifiOnly && metered) {
+    if (this.wifiOnly && (metered || this.checkMetered())) {
       return {
         ok: false,
         error: "Waiting for Wi-Fi. Turn off Wi-Fi only in Downloads to use mobile data.",
       };
     }
     this.pausedIds.delete(id);
-    if (this.working.has(id)) {
-      this.resumeAgain.add(id);
-      return { ok: true };
-    }
     this.deps.downloadJobs.requeue(id, this.now());
-    void this.startJob(id, true);
+    this.pumpQueue();
     return { ok: true };
   }
 
   async remove(id: string): Promise<boolean> {
     const job = this.deps.downloadJobs.get(id);
     if (!job) return false;
-    this.resumeAgain.delete(id);
+    this.deletingIds.add(id);
     this.pausedIds.add(id);
-    this.controllers.get(id)?.abort();
-    this.controllers.delete(id);
+    if (this.activeId === id) {
+      this.activeController?.abort();
+      await this.activeTask;
+    }
     await rm(this.jobDir(id), { recursive: true, force: true });
     this.deps.downloadJobs.delete(id);
+    this.deletingIds.delete(id);
+    this.pausedIds.delete(id);
+    this.pumpQueue();
     return true;
   }
 
-  private async fetchText(
-    url: string,
-    headers: Record<string, string>,
-    maxBytes: number,
-    signal: AbortSignal,
-  ): Promise<{ readonly text: string; readonly url: string } | null> {
-    const outcome = await fetchGuardedStreamTarget({
-      fetchImpl: this.fetchImpl,
-      url,
-      init: { method: "GET", headers },
-      signal,
-      ...(this.deps.resolvesLocally ? { resolvesLocally: this.deps.resolvesLocally } : {}),
-    });
-    if (outcome.kind !== "response") return null;
-    const response = outcome.response;
-    if (!response.ok) return null;
-    const text = await response.text();
-    if (text.length > maxBytes) return null;
-    return { text, url: outcome.finalUrl };
-  }
-
   async waitForIdle(): Promise<void> {
-    await Promise.allSettled(this.tasks);
-  }
-
-  private async startJob(id: string, _isResume: boolean): Promise<void> {
-    if (this.working.has(id)) return;
-    const task = this.runJob(id, _isResume);
-    this.tasks.add(task);
-    try {
-      await task;
-    } finally {
-      this.tasks.delete(task);
+    while (this.activeTask) {
+      await this.activeTask.catch(() => {});
     }
   }
 
-  private async runJob(id: string, _isResume: boolean): Promise<void> {
-    if (this.working.has(id)) return;
-    const job = this.deps.downloadJobs.get(id);
-    if (!job) return;
-    this.working.add(id);
-    this.pausedIds.delete(id);
+  /** Starts at most one queued job in FIFO order when allowed by Wi-Fi policy. */
+  private pumpQueue(): void {
+    if (!this.deps.supported || this.closing || this.activeId !== null) return;
+    if (this.isBlockedByWifi()) return;
+    const next = sortFifo(this.deps.downloadJobs.listQueued()).find(
+      (job) =>
+        !this.pausedIds.has(job.id) &&
+        !this.deletingIds.has(job.id) &&
+        job.failureKind !== "interrupted",
+    );
+    if (!next) return;
+    this.activeId = next.id;
     const controller = new AbortController();
-    this.controllers.set(id, controller);
+    this.activeController = controller;
+    const task = this.runJob(next.id, controller).finally(() => {
+      if (this.activeId === next.id) {
+        this.activeId = null;
+        this.activeController = null;
+        this.activeTask = null;
+      }
+      if (!this.closing) this.pumpQueue();
+    });
+    this.activeTask = task;
+  }
+
+  private async tryRefreshExpiredLink(
+    job: DownloadJobRecord,
+    signal: AbortSignal,
+    claim: ReturnType<DownloadJobsRepository["markRunning"]>,
+  ): Promise<DownloadJobRecord | null> {
+    const meta = readDownloadMeta(this.metaPath(job.id));
+    if (!meta || (meta.expiredRetries ?? 0) >= 1) return null;
+    await writeDownloadMeta(this.metaPath(job.id), {
+      ...meta,
+      expiredRetries: (meta.expiredRetries ?? 0) + 1,
+    });
+    const target = reconstructResolveTarget(job);
+    const refreshed = await this.deps.resolveStream(
+      target.known,
+      target.title,
+      target.episode,
+      signal,
+    );
+    if (!refreshed) return null;
+    const headers = sanitizeDownloadHeaders(refreshed.stream.headers);
+    const ts = this.now();
+    this.deps.downloadJobs.updateResolvedStream(
+      job.id,
+      { streamUrl: refreshed.stream.url, headers, providerId: refreshed.providerId },
+      ts,
+      claim,
+    );
+    if (meta.format === "hls") {
+      const plan = await resolveHlsPlan({
+        fetchImpl: this.fetchImpl,
+        url: refreshed.stream.url,
+        headers,
+        signal,
+        resolvesLocally: this.deps.resolvesLocally,
+        qualityPreference: this.deps.qualityPreference?.(),
+        audioPreference: this.deps.audioPreference?.(),
+      });
+      if (!canKeepFinishedHlsPieces(meta, plan)) {
+        await clearOldDownloadMedia(this.jobDir(job.id));
+      }
+      await writeDownloadMeta(this.metaPath(job.id), {
+        ...planToMetaFields(meta, plan),
+        expiredRetries: (meta.expiredRetries ?? 0) + 1,
+      });
+    } else {
+      await rm(join(this.jobDir(job.id), "video.part"), { force: true });
+    }
+    return this.deps.downloadJobs.get(job.id) ?? null;
+  }
+
+  private async runJob(id: string, controller: AbortController): Promise<void> {
+    let job = this.deps.downloadJobs.get(id);
+    if (!job || this.deletingIds.has(id) || this.pausedIds.has(id)) return;
     const claim = this.deps.downloadJobs.markRunning(id, this.now());
+    const makeCtx = (): TransferContext => ({
+      fetchImpl: this.fetchImpl,
+      resolvesLocally: this.deps.resolvesLocally,
+      reserveBytes: this.reserveBytes,
+      folder: this.jobDir(id),
+      signal: controller.signal,
+      shouldPauseForMetered: () => this.isBlockedByWifi(),
+      onProgress: (pct) => this.deps.downloadJobs.updateProgress(id, pct, this.now(), claim),
+      qualityPreference: this.deps.qualityPreference,
+      audioPreference: this.deps.audioPreference,
+    });
 
     try {
-      const meta = this.readMeta(id);
-      if (meta?.format === "hls" || /\.m3u8(?:$|\?)/i.test(job.streamUrl)) {
-        await this.downloadHls(job, controller.signal, claim);
-      } else {
-        await this.downloadProgressive(job, controller.signal, claim);
+      const execute = async (current: DownloadJobRecord) => {
+        const meta = readDownloadMeta(this.metaPath(id));
+        if (meta?.format === "hls" || /\.m3u8(?:$|\?)/i.test(current.streamUrl)) {
+          await downloadHlsStream(current, makeCtx());
+        } else {
+          await downloadProgressiveStream(current, makeCtx());
+        }
+      };
+      try {
+        await execute(job);
+      } catch (error) {
+        if (
+          !(error instanceof Error && isExpiredLinkError(error)) ||
+          controller.signal.aborted ||
+          this.deletingIds.has(id)
+        ) {
+          throw error;
+        }
+        const refreshed = await this.tryRefreshExpiredLink(job, controller.signal, claim);
+        if (!refreshed) throw error;
+        job = refreshed;
+        await execute(job);
       }
-      const latestMeta = this.readMeta(id);
+
+      const latestMeta = readDownloadMeta(this.metaPath(id));
       if (
         latestMeta?.subtitleUrl &&
         !latestMeta.subtitleFile &&
         !controller.signal.aborted &&
-        !this.pausedIds.has(id)
+        !this.pausedIds.has(id) &&
+        !this.deletingIds.has(id)
       ) {
-        await this.saveSubtitle(id, latestMeta.subtitleUrl, job.headers, controller.signal).catch(
-          () => {},
-        );
+        await saveDownloadSubtitle({
+          fetchImpl: this.fetchImpl,
+          sourceUrl: job.streamUrl,
+          folder: this.jobDir(id),
+          metaPath: this.metaPath(id),
+          subUrl: latestMeta.subtitleUrl,
+          subLabel: latestMeta.subtitleLabel ?? "Subtitles",
+          subLanguage: latestMeta.subtitleLanguage ?? "und",
+          headers: job.headers,
+          signal: controller.signal,
+          resolvesLocally: this.deps.resolvesLocally,
+        }).catch(() => {});
       }
-      if (!controller.signal.aborted && !this.pausedIds.has(id)) {
+
+      if (!controller.signal.aborted && !this.pausedIds.has(id) && !this.deletingIds.has(id)) {
         const size = dirBytes(this.jobDir(id));
         this.deps.downloadJobs.updateFileSize(id, size, this.now(), claim);
         this.deps.downloadJobs.updateProgress(id, 100, this.now(), claim);
         this.deps.downloadJobs.complete(id, this.now(), claim);
       }
     } catch (error) {
+      if (this.deletingIds.has(id)) return;
       const ts = this.now();
       if (this.pausedIds.has(id)) {
         this.deps.downloadJobs.abort(id, ts, claim);
+      } else if (error instanceof MeteredPauseError || this.meteredPaused) {
+        this.deps.downloadJobs.pause(id, WAITING_FOR_WIFI_MESSAGE, ts, ts, claim);
       } else if (controller.signal.aborted) {
         this.deps.downloadJobs.pause(id, "Paused when Kunai closed.", ts, ts, claim);
-      } else if (isLowSpaceError(error)) {
+      } else if (error instanceof Error && isLowSpaceError(error)) {
         this.deps.downloadJobs.pause(id, "Stopped: low storage space.", ts, ts, claim);
       } else {
         const msg = error instanceof Error ? error.message : "Download failed.";
         this.deps.downloadJobs.fail(id, msg, false, ts, "unknown", claim);
       }
-    } finally {
-      this.controllers.delete(id);
-      this.working.delete(id);
-      if (this.resumeAgain.delete(id) && !this.pausedIds.has(id)) {
-        this.deps.downloadJobs.requeue(id, this.now());
-        void this.startJob(id, true);
-      }
     }
-  }
-
-  private async downloadProgressive(
-    job: DownloadJobRecord,
-    signal: AbortSignal,
-    claim: ReturnType<DownloadJobsRepository["markRunning"]>,
-  ): Promise<void> {
-    const folder = this.jobDir(job.id);
-    await mkdir(folder, { recursive: true });
-    const partPath = join(folder, "video.part");
-    const finalPath = join(folder, "video.mp4");
-    const existingBytes = existsSync(partPath) ? statSync(partPath).size : 0;
-
-    const headers: Record<string, string> = { ...job.headers };
-    if (existingBytes > 0) headers.Range = `bytes=${existingBytes}-`;
-
-    const outcome = await fetchGuardedStreamTarget({
-      fetchImpl: this.fetchImpl,
-      url: job.streamUrl,
-      init: { method: "GET", headers },
-      signal,
-      ...(this.deps.resolvesLocally ? { resolvesLocally: this.deps.resolvesLocally } : {}),
-    });
-    if (outcome.kind !== "response") throw new Error("Could not reach the stream host.");
-    const response = outcome.response;
-    if (!response.ok || !response.body) throw new Error(`Stream returned HTTP ${response.status}.`);
-    const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
-    if (/^(text\/html|application\/json|text\/plain)\b/.test(contentType)) {
-      throw new Error("Stream host returned a page instead of video.");
-    }
-
-    const resumed = response.status === 206 && existingBytes > 0;
-    const startOffset = resumed ? existingBytes : 0;
-    const contentLength = Number(response.headers.get("content-length") ?? "0") || 0;
-    const totalBytes = contentLength > 0 ? startOffset + contentLength : 0;
-    let written = startOffset;
-
-    const handle = await open(partPath, resumed ? "r+" : "w");
-    try {
-      const reader = response.body.getReader();
-      let lastReport = startOffset;
-      let lastSpaceCheck = startOffset;
-      while (true) {
-        signal.throwIfAborted();
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value && value.byteLength > 0) {
-          if (written === startOffset && isInvalidProgressiveHead(contentType, value)) {
-            throw new Error("Stream host returned a page or playlist instead of video.");
-          }
-          if (written - lastSpaceCheck >= 256 * 1024 || written === startOffset) {
-            const free = await this.freeBytes();
-            if (free > 0 && free - value.byteLength < this.reserveBytes) {
-              throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
-            }
-            lastSpaceCheck = written;
-          }
-          await handle.write(value, 0, value.byteLength, written);
-          written += value.byteLength;
-          if (totalBytes > 0 && (written - lastReport >= 256 * 1024 || written === totalBytes)) {
-            lastReport = written;
-            const pct = Math.min(99, Math.round((written / totalBytes) * 100));
-            this.deps.downloadJobs.updateProgress(job.id, pct, this.now(), claim);
-          }
-        }
-      }
-    } finally {
-      await handle.close();
-    }
-    await rename(partPath, finalPath);
-  }
-
-  private async downloadHls(
-    job: DownloadJobRecord,
-    signal: AbortSignal,
-    claim: ReturnType<DownloadJobsRepository["markRunning"]>,
-  ): Promise<void> {
-    const folder = this.jobDir(job.id);
-    await mkdir(folder, { recursive: true });
-    let meta = this.readMeta(job.id) ?? { format: "hls" as const };
-    let segments = meta.hlsSegments;
-    let initUri = meta.hlsInitUri;
-    let targetDuration = meta.hlsTargetDuration ?? 10;
-
-    if (!segments) {
-      const first = await this.fetchText(job.streamUrl, job.headers, MAX_PLAYLIST_BYTES, signal);
-      if (!first) throw new Error("Could not read HLS playlist.");
-      let parsed = parseHlsPlaylist(first.text, first.url);
-      if (parsed.kind === "encrypted") {
-        throw new Error("This stream is encrypted and cannot be saved offline.");
-      }
-      if (parsed.kind === "master") {
-        const chosen = selectHlsVariant(
-          parsed.variants,
-          parseQualityMaxHeight(this.deps.qualityPreference?.()),
-        );
-        if (!chosen) throw new Error("Playlist had no usable video stream.");
-        const media = await this.fetchText(chosen.uri, job.headers, MAX_PLAYLIST_BYTES, signal);
-        if (!media) throw new Error("Could not read HLS media playlist.");
-        parsed = parseHlsPlaylist(media.text, media.url);
-        if (parsed.kind === "encrypted") {
-          throw new Error("This stream is encrypted and cannot be saved offline.");
-        }
-      }
-      if (parsed.kind !== "media" || parsed.segments.length === 0) {
-        throw new Error("Playlist had no downloadable segments.");
-      }
-      initUri = parsed.initUri;
-      targetDuration = parsed.targetDuration;
-      segments = parsed.segments.map((seg, i) => ({
-        uri: seg.uri,
-        duration: seg.duration,
-        file: `seg-${String(i + 1).padStart(5, "0")}.${initUri ? "m4s" : "ts"}`,
-      }));
-      meta = {
-        ...meta,
-        format: "hls",
-        hlsSegments: segments,
-        hlsInitUri: initUri,
-        hlsTargetDuration: targetDuration,
-      };
-      await this.writeMeta(job.id, meta);
-    }
-
-    if (initUri && !existsSync(join(folder, "init.mp4"))) {
-      await this.fetchToFile(initUri, job.headers, join(folder, "init.mp4"), signal);
-    }
-
-    for (let i = 0; i < segments.length; i += 1) {
-      signal.throwIfAborted();
-      const seg = segments[i];
-      if (!seg) continue;
-      const target = join(folder, seg.file);
-      if (!existsSync(target)) {
-        const free = await this.freeBytes();
-        if (free > 0 && free < this.reserveBytes) {
-          throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
-        }
-        await this.fetchToFile(seg.uri, job.headers, target, signal);
-      }
-      const pct = Math.min(99, Math.round(((i + 1) / segments.length) * 100));
-      this.deps.downloadJobs.updateProgress(job.id, pct, this.now(), claim);
-    }
-
-    const playlist = buildLocalHlsPlaylist({
-      targetDuration,
-      ...(initUri ? { initFile: "init.mp4" } : {}),
-      segments: segments.map(({ file, duration }) => ({ file, duration })),
-    });
-    await writeFile(join(folder, "index.m3u8"), playlist, "utf8");
-  }
-
-  private async fetchToFile(
-    url: string,
-    headers: Record<string, string>,
-    path: string,
-    signal: AbortSignal,
-  ): Promise<void> {
-    const backoffs = [0, 400, 1000];
-    let lastError: unknown;
-    for (let attempt = 0; attempt < backoffs.length; attempt += 1) {
-      signal.throwIfAborted();
-      const waitMs = backoffs[attempt] ?? 0;
-      if (waitMs > 0) await Bun.sleep(waitMs);
-      signal.throwIfAborted();
-      try {
-        const outcome = await fetchGuardedStreamTarget({
-          fetchImpl: this.fetchImpl,
-          url,
-          init: { method: "GET", headers },
-          signal,
-          ...(this.deps.resolvesLocally ? { resolvesLocally: this.deps.resolvesLocally } : {}),
-        });
-        if (outcome.kind !== "response" || !outcome.response.ok) {
-          throw new Error("Could not download a stream segment.");
-        }
-        const bytes = new Uint8Array(await outcome.response.arrayBuffer());
-        const free = await this.freeBytes();
-        if (free > 0 && free - bytes.byteLength < this.reserveBytes) {
-          throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
-        }
-        const temp = `${path}.part`;
-        await writeFile(temp, bytes);
-        await rename(temp, path);
-        return;
-      } catch (error) {
-        if (signal.aborted || isLowSpaceError(error)) throw error;
-        lastError = error;
-      }
-    }
-    throw lastError instanceof Error
-      ? lastError
-      : new Error("Could not download a stream segment.");
   }
 
   /** Serves a downloaded local file with Range support for offline playback. */
@@ -678,24 +626,15 @@ export class PhoneDownloadManager {
   play(jobId: string): PhonePlay | null {
     const job = this.deps.downloadJobs.get(jobId);
     if (!job || (job.status !== "completed" && job.status !== "completed-with-notes")) return null;
-    const meta = this.readMeta(jobId);
+    const meta = readDownloadMeta(this.metaPath(jobId));
     const isHls = meta?.format === "hls" && existsSync(join(this.jobDir(jobId), "index.m3u8"));
     const media = isHls ? `/d/${jobId}/index.m3u8` : `/d/${jobId}/video.mp4`;
     const localFile = isHls
       ? join(this.jobDir(jobId), "index.m3u8")
       : join(this.jobDir(jobId), "video.mp4");
     if (!existsSync(localFile)) return null;
-    const detail =
-      job.contentType === "series" && typeof job.episode === "number"
-        ? seasonEpisodeCode(job.season ?? 1, job.episode)
-        : undefined;
     const savedProgress = this.deps.historyRepository.getProgress(
-      {
-        id: job.titleId,
-        kind: job.mediaKind,
-        title: job.titleName,
-        externalIds: job.externalIds,
-      },
+      { id: job.titleId, kind: job.mediaKind, title: job.titleName, externalIds: job.externalIds },
       job.contentType === "movie"
         ? undefined
         : { season: job.season ?? 1, episode: job.episode ?? 1 },
@@ -706,17 +645,15 @@ export class PhoneDownloadManager {
             {
               src: `/d/${jobId}/${meta.subtitleFile}`,
               label: meta.subtitleLabel ?? "Subtitles",
-              language: meta.subtitleLanguage ?? "en",
+              language: meta.subtitleLanguage ?? "und",
             },
           ]
         : [];
-    return {
+    const playInfo: PhonePlay = {
       session: `offline:${jobId}`,
       media,
       kind: isHls ? "hls" : "file",
       title: job.titleName,
-      ...(detail ? { detail } : {}),
-      ...(job.posterUrl ? { poster: job.posterUrl } : {}),
       start: savedProgress && !savedProgress.completed ? savedProgress.positionSeconds : 0,
       source: "Saved on phone",
       sourceId: "offline",
@@ -725,6 +662,13 @@ export class PhoneDownloadManager {
       autoNext: false,
       subtitles,
     };
+    const detail =
+      job.contentType === "series" && job.episode !== undefined
+        ? seasonEpisodeCode(job.season ?? 1, job.episode)
+        : undefined;
+    if (detail) return { ...playInfo, detail, poster: job.posterUrl };
+    if (job.posterUrl) return { ...playInfo, poster: job.posterUrl };
+    return playInfo;
   }
 
   recordProgress(
@@ -761,7 +705,7 @@ export class PhoneDownloadManager {
       positionSeconds: keepCompleted ? 0 : Math.max(0, report.position),
       durationSeconds: report.duration > 0 ? report.duration : existing?.durationSeconds,
       completed: keepCompleted,
-      ...(keepCompleted ? { completedAt: existing?.completedAt ?? nowIso } : {}),
+      completedAt: keepCompleted ? (existing?.completedAt ?? nowIso) : undefined,
       lastWatchedAt: nowIso,
       updatedAt: nowIso,
       posterUrl: job.posterUrl,
@@ -770,12 +714,17 @@ export class PhoneDownloadManager {
   }
 
   close(): void {
-    const ts = this.now();
-    for (const [id, controller] of this.controllers) {
-      this.pausedIds.add(id);
-      controller.abort();
-      this.deps.downloadJobs.pause(id, "Paused when Kunai closed.", ts, ts);
+    this.closing = true;
+    if (this.networkTimer) {
+      clearInterval(this.networkTimer);
+      this.networkTimer = undefined;
     }
-    this.controllers.clear();
+    const ts = this.now();
+    if (this.activeId && this.activeController) {
+      this.activeController.abort();
+      this.deps.downloadJobs.pause(this.activeId, "Paused when Kunai closed.", ts, ts);
+    }
+    this.activeId = null;
+    this.activeController = null;
   }
 }

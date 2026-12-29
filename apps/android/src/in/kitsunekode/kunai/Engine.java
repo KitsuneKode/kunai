@@ -35,11 +35,13 @@ final class Engine {
   private final Context context;
   private final Listener listener;
   private final Handler main = new Handler(Looper.getMainLooper());
+  private final NetworkState networkState;
   private Process process;
 
   Engine(Context context, Listener listener) {
     this.context = context.getApplicationContext();
     this.listener = listener;
+    this.networkState = new NetworkState(this.context);
   }
 
   boolean isRunning() {
@@ -48,6 +50,7 @@ final class Engine {
 
   void start() {
     if (isRunning()) return;
+    networkState.start();
     File home = context.getFilesDir();
     ProcessBuilder command =
         new ProcessBuilder(
@@ -62,6 +65,7 @@ final class Engine {
     env.put("XDG_CACHE_HOME", context.getCacheDir().getPath());
     env.put("NO_COLOR", "1");
     env.put("KUNAI_ANDROID_APP", "1");
+    env.put("KUNAI_NETWORK_STATE_FILE", networkState.file().getPath());
     try {
       process = command.start();
     } catch (IOException error) {
@@ -77,6 +81,7 @@ final class Engine {
 
   /** Kunai saves the place in the film on this signal, then ends. */
   void stop() {
+    networkState.stop();
     Process running = process;
     process = null;
     if (running != null) running.destroy();

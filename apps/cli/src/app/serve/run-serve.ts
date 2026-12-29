@@ -208,6 +208,7 @@ export async function serve(
     resolveStream: (known, title, episode, signal) =>
       playback.resolveForDownload(known, title, episode, signal),
     qualityPreference: () => container.config.seriesLanguageProfile.quality,
+    audioPreference: () => container.config.animeLanguageProfile.audio,
   });
   const handler = createPhoneHandler({
     gate,

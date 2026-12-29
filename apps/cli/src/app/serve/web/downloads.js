@@ -61,11 +61,13 @@ export async function queueDownload(key, ref, noteEl) {
     noteEl.textContent = "Checking stream…";
   }
   try {
-    await ask("/api/downloads/add", {
-      key,
-      ...(ref ? { season: ref.season, episode: ref.episode } : {}),
-      metered: isMetered(),
-    });
+    /** @type {{ key: string, metered: boolean, season?: number, episode?: number }} */
+    const body = { key, metered: isMetered() };
+    if (ref) {
+      body.season = ref.season;
+      body.episode = ref.episode;
+    }
+    await ask("/api/downloads/add", body);
     if (noteEl) {
       noteEl.className = "ok small";
       noteEl.textContent = "Download started.";
@@ -226,7 +228,10 @@ export function openDownloads() {
       notifyAndroid(data);
       renderDownloads(data, content, load);
       const hasActive = data.items.some(
-        (item) => item.state === "running" || item.state === "queued",
+        (item) =>
+          item.state === "running" ||
+          item.state === "queued" ||
+          (item.state === "paused" && item.error === "Waiting for Wi-Fi."),
       );
       if (hasActive && timer === undefined) {
         timer = setInterval(() => void load(), 1500);

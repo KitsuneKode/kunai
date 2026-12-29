@@ -2,7 +2,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdir, statfs, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { fetchGuardedStreamTarget, type StreamReachabilityFetch } from "@kunai/core";
+import {
+  fetchGuardedStreamTarget,
+  filterCrossOriginStreamHeaders,
+  type StreamReachabilityFetch,
+} from "@kunai/core";
+import { isJsonObject } from "@kunai/types";
+
+import type { HlsByteRange, SavedHlsSegment } from "./phone-download-hls";
 
 export type DownloadMeta = {
   readonly format: "mp4" | "hls";
@@ -10,19 +17,47 @@ export type DownloadMeta = {
   readonly subtitleFile?: string;
   readonly subtitleLabel?: string;
   readonly subtitleLanguage?: string;
-  readonly hlsSegments?: readonly {
-    readonly uri: string;
-    readonly duration: number;
-    readonly file: string;
-  }[];
+  readonly hlsSegments?: readonly SavedHlsSegment[];
   readonly hlsInitUri?: string;
+  readonly hlsInitByteRange?: HlsByteRange;
   readonly hlsTargetDuration?: number;
+  readonly hlsAudioSegments?: readonly SavedHlsSegment[];
+  readonly hlsAudioInitUri?: string;
+  readonly hlsAudioInitByteRange?: HlsByteRange;
+  readonly hlsAudioTargetDuration?: number;
+  readonly hlsAudioName?: string;
+  readonly hlsAudioLanguage?: string;
+  readonly hlsBandwidth?: number;
+  readonly hlsResolution?: string;
+  readonly hlsCodecs?: string;
+  readonly expiredRetries?: number;
 };
+
+export type StreamHeaderMap = Record<string, string>;
+
+/** Sends full source headers only to the source origin; other origins get transport hints only. */
+export function headersForStreamUrl(
+  sourceUrl: string,
+  targetUrl: string,
+  headers: Readonly<StreamHeaderMap>,
+): Headers {
+  let sameOrigin = false;
+  try {
+    sameOrigin = new URL(sourceUrl).origin === new URL(targetUrl).origin;
+  } catch {
+    sameOrigin = false;
+  }
+  if (sameOrigin) return new Headers(headers);
+  return filterCrossOriginStreamHeaders(headers);
+}
 
 export function loadDownloadPrefs(path: string): boolean {
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as { wifiOnly?: unknown };
-    return typeof parsed.wifiOnly === "boolean" ? parsed.wifiOnly : true;
+    const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (isJsonObject(parsed) && (parsed.wifiOnly === true || parsed.wifiOnly === false)) {
+      return parsed.wifiOnly;
+    }
+    return true;
   } catch {
     return true;
   }
@@ -33,9 +68,22 @@ export async function saveDownloadPrefs(path: string, wifiOnly: boolean): Promis
   await writeFile(path, JSON.stringify({ wifiOnly }, null, 2));
 }
 
+export function readNetworkMeteredFile(path: string | undefined): boolean {
+  if (!path) return false;
+  try {
+    return readFileSync(path, "utf8").trim() === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function readDownloadMeta(path: string): DownloadMeta | null {
   try {
-    return JSON.parse(readFileSync(path, "utf8")) as DownloadMeta;
+    const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (!isJsonObject(parsed)) return null;
+    if (parsed.format !== "mp4" && parsed.format !== "hls") return null;
+    // SAFETY: validated envelope shape with known format discriminator; written only by writeDownloadMeta.
+    return parsed as DownloadMeta;
   } catch {
     return null;
   }
@@ -56,8 +104,13 @@ export async function availableDiskBytes(dir: string): Promise<number> {
   }
 }
 
-const SAFE_SEGMENT_NAME = /^[a-zA-Z0-9._-]{1,120}$/;
+/** Rejects `.` , `..`, leading dots, slashes, and any unexpected characters. */
+const SAFE_SEGMENT_NAME = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/;
 const SAFE_JOB_ID = /^[0-9a-f-]{36}$/i;
+
+export function isSafeSegmentName(name: string): boolean {
+  return SAFE_SEGMENT_NAME.test(name);
+}
 
 export function mimeForDownloadFile(name: string): string {
   if (name.endsWith(".m3u8")) return "application/vnd.apple.mpegurl";
@@ -82,21 +135,16 @@ export function directoryBytes(dir: string): number {
   return total;
 }
 
-export function isLowSpaceError(error: unknown): boolean {
-  if (error instanceof Error && "code" in error && error.code === "ENOSPC") return true;
-  const text = error instanceof Error ? error.message : String(error);
-  return /ENOSPC|no space left/i.test(text);
+export function isLowSpaceError(error: Error): boolean {
+  if ("code" in error && error.code === "ENOSPC") return true;
+  return /ENOSPC|no space left/i.test(error.message);
 }
 
-export function sanitizeDownloadHeaders(
-  headers: Readonly<Record<string, string>> | undefined,
-): Record<string, string> {
+export function sanitizeDownloadHeaders(headers: Readonly<StreamHeaderMap> | undefined) {
   if (!headers) return {};
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(headers)) {
-    if (typeof v === "string" && v.length > 0 && k.toLowerCase() !== "host") out[k] = v;
-  }
-  return out;
+  return Object.fromEntries(
+    Object.entries(headers).filter(([k, v]) => v.length > 0 && k.toLowerCase() !== "host"),
+  );
 }
 
 export function isInvalidProgressiveHead(contentType: string, head: Uint8Array): boolean {
@@ -120,7 +168,7 @@ export async function detectStreamFormat(input: {
     url: input.url,
     init: { method: "GET", headers: { ...input.headers, Range: "bytes=0-63" } },
     signal: input.signal,
-    ...(input.resolvesLocally ? { resolvesLocally: input.resolvesLocally } : {}),
+    resolvesLocally: input.resolvesLocally,
   });
   if (outcome.kind !== "response" || !outcome.response.ok) return "mp4";
   const ct = (outcome.response.headers.get("content-type") ?? "").toLowerCase();
@@ -147,7 +195,7 @@ export function serveDownloadedFile(
   fileName: string,
   request: Request,
 ): Response {
-  if (!SAFE_JOB_ID.test(jobId) || !SAFE_SEGMENT_NAME.test(fileName)) {
+  if (!SAFE_JOB_ID.test(jobId) || !isSafeSegmentName(fileName)) {
     return new Response("Not found", { status: 404 });
   }
   const fullPath = join(rootDir, jobId, fileName);
