@@ -26,6 +26,8 @@ import { buildDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-he
 export type SessionOutcome = "quit" | "mode_switch";
 
 export interface SessionBootstrap {
+  /** A machine check must leave the update notice for a regular launch. */
+  launchedWithSetup?: boolean;
   initialQuery?: string;
   initialTitle?: TitleInfo | null;
   initialEpisode?: EpisodeInfo | null;
@@ -153,6 +155,7 @@ export class SessionController {
             const requestedEpisode = pending.requestedEpisode;
             const searchResult = await this.executePhase(
               {
+                launchedWithSetup: bootstrap.launchedWithSetup,
                 initialQuery: pending.initialQuery,
                 initialRoute: pending.initialRoute,
                 preserveExistingSearch: pending.preserveExistingSearch,

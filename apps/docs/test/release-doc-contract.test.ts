@@ -90,7 +90,7 @@ describe("0.3.0 public truth contract", () => {
   });
 
   test("protocol registration is documented as Linux-only", () => {
-    const help = readSurface("apps/cli/src/cli-args.ts");
+    const help = readSurface("apps/cli/src/cli-help.txt");
     const shareLinks = readSurface("docs/users/share-links.mdx");
     const platforms = readSurface("docs/users/platforms.mdx");
 
@@ -154,7 +154,7 @@ describe("0.3.0 public truth contract", () => {
   });
 
   test("CLI help lists doctor and rollback lifecycle commands", () => {
-    const help = readSurface("apps/cli/src/cli-args.ts");
+    const help = readSurface("apps/cli/src/cli-help.txt");
     const cliReference = readSurface("docs/users/cli-reference.mdx");
 
     expect(help).toContain("kunai doctor");

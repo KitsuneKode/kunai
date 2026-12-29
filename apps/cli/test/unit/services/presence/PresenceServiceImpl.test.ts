@@ -28,6 +28,7 @@ function createConfig(partial: Partial<KitsuneConfig>): ConfigService {
     update: async () => undefined,
     applySessionOverrides: () => undefined,
     save: async () => undefined,
+    claimOpenedVersion: async () => "seen",
     recordAnalyticsPing: async () => false,
     readPersistedAnalyticsConsent: async () => ({ analytics: "unset", installId: "" }),
     rotateAnalyticsIdentity: async () => false,

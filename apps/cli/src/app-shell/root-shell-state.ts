@@ -15,6 +15,7 @@ export type RootOwnedOverlay = Extract<
       | "library"
       | "provider_picker"
       | "history"
+      | "youtube-list"
       | "queue"
       | "saved"
       | "notifications"
@@ -45,6 +46,7 @@ function isRootOwnedOverlay(overlay: OverlayState | null | undefined): overlay i
     overlay?.type === "library" ||
     overlay?.type === "provider_picker" ||
     overlay?.type === "history" ||
+    overlay?.type === "youtube-list" ||
     overlay?.type === "queue" ||
     overlay?.type === "saved" ||
     overlay?.type === "notifications" ||
@@ -170,6 +172,7 @@ function overlayUnderHelp(state: SessionState): OverlayState | null {
 export function resolveHelpScope(state: SessionState): KeyScope {
   const overlay = overlayUnderHelp(state);
   switch (overlay?.type) {
+    case "youtube-list":
     case "queue":
     case "history":
     case "saved":

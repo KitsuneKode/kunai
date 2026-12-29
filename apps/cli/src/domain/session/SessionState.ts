@@ -100,11 +100,11 @@ export type OverlayState =
       id: string;
       groups: readonly TrackCapabilityGroup[];
       initialSection?: TrackCapabilitySection;
-      /** Normalized favorite source names, for ♥ + favorites-first ordering in the panel. */
       favorites: readonly string[];
       providerLabel?: string;
     }
   | { type: "history"; initialFilterMode?: "all" | "watching" | "completed" }
+  | { type: "youtube-list"; id: string; title: string }
   | { type: "notifications" }
   | { type: "calendar"; view?: "all" | "yours" | "anime" | "series" | "films" }
   | { type: "queue"; view?: "up-next" | "playlists" }

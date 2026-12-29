@@ -98,3 +98,21 @@ test("only the newest version you do not have yet is worth a line", () => {
   });
   expect(archived).toEqual(["app-update:0.4.9", "app-update:0.5.0", "app-update:0.5.1"]);
 });
+
+test("the running version clears obsolete restart prompts and keeps a newer pending install", () => {
+  const archived: string[] = [];
+  settleNotices({
+    historyRepository: { listByTitleIds: () => [] },
+    updateService: { currentVersion: "0.7.1" },
+    notificationService: {
+      listAllActive: () =>
+        ["app-restart-required:0.7.1", "app-update:0.7.2", "app-restart-required:0.7.2"].map(
+          (dedupKey) => ({ ...episode("x", 1), dedupKey, kind: dedupKey.split(":")[0]! }),
+        ),
+      archive: (key) => {
+        archived.push(key);
+      },
+    },
+  });
+  expect(archived).toEqual(["app-restart-required:0.7.1", "app-update:0.7.2"]);
+});

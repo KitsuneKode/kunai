@@ -56,6 +56,7 @@ export function formatNotificationToast(
   item: Pick<NotificationQueueItem, "kind" | "title">,
   mode: CompanionMode = companionMode(),
 ): string {
+  if (item.kind === "app-restart-required") return item.title + " · Restart to use it";
   // A finished download is the companion's beat; everything else just says it.
   const done = item.kind === "download-complete" ? kannaDoneText("downloaded", mode) : null;
   return done === null ? item.title : `${done}: ${item.title}`;
@@ -206,7 +207,13 @@ export function syncNotificationQueueFromActive(
       const [first] = group;
       if (!first) return [];
       const { title, body } = describeNotices(group);
-      return [{ dedupKey: first.dedupKey, kind, title: body ? `${title}: ${body}` : title }];
+      return [
+        {
+          dedupKey: first.dedupKey,
+          kind,
+          title: kind === "app-restart-required" ? first.title : body ? `${title}: ${body}` : title,
+        },
+      ];
     },
   );
 

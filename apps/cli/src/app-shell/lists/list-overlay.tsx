@@ -23,6 +23,7 @@ import type { ListOverlayProps, ListOverlayState } from "./list-overlay-state";
 import { NotificationsList } from "./notifications-list";
 import { QueueScreen } from "./queue-screen";
 import { SavedList } from "./saved-list";
+import { YoutubeList } from "./youtube-list";
 
 const FOOTER: readonly FooterAction[] = [{ key: "/", label: "commands", action: "command-mode" }];
 
@@ -32,6 +33,8 @@ function ListFor({ overlay, state, container }: ListOverlayProps) {
       return (
         <HistoryList container={container} initialTab={historyTabFor(overlay.initialFilterMode)} />
       );
+    case "youtube-list":
+      return <YoutubeList key={overlay.id} container={container} collection={overlay} />;
     case "queue":
       return (
         <QueueScreen container={container} state={state} initialTab={overlay.view ?? "up-next"} />

@@ -57,6 +57,7 @@ const ROW_COMMAND_ACTIONS: Readonly<Partial<Record<RowCommand, string>>> = {
 export type StageListProps<T> = {
   readonly name: string;
   readonly queueSheet?: boolean;
+  readonly queueShortcut?: boolean;
   /** One fact about the whole list, top right. */
   readonly aside?: string;
   readonly tabs?: readonly StageTab[];
@@ -278,6 +279,10 @@ export function StageList<T>(props: StageListProps<T>) {
         patch({ expanded: !now.expanded });
         return;
       }
+      if (props.queueShortcut && key.ctrl && input === "n" && row) {
+        run(actionsFor(row).find((action) => action.id === "queue"));
+        return;
+      }
       if (props.queueSheet && key.ctrl && input === "n" && row) {
         run(actionsFor(row).find((action) => action.id === REMOVE_ACTION));
         return;
@@ -493,6 +498,11 @@ export function StageList<T>(props: StageListProps<T>) {
       : [
           ...(actions[0]
             ? [{ key: "Enter", label: lowerFirst(actions[0].label), press: PRESS.enter }]
+            : []),
+          ...(props.queueShortcut
+            ? actions
+                .filter((a) => a.id === "queue")
+                .map((a) => ({ key: "Ctrl+N", label: lowerFirst(a.label), press: "\x0e" }))
             : []),
           ...(props.queueSheet && actions.some((action) => action.id === REMOVE_ACTION)
             ? [{ key: "Del", label: "remove", press: "\x1b[3~" }]

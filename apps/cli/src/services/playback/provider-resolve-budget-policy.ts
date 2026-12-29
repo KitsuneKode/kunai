@@ -29,10 +29,8 @@ export function resolveProviderTotalDeadlineMs(startupPriority: StartupPriority)
 }
 
 /**
- * How long the current candidate gets alone before the next one starts in
- * parallel. Sequential fallback spends the whole deadline on one slow provider:
- * on `balanced` a single candidate can eat 24s of a 45s budget, so the third
- * provider is effectively never reached.
+ * Leave room for two backups even on a short automatic retry. The engine
+ * still caps simultaneous requests, and an early success cancels the timer.
  *
  * `quality-first` opts out. Hedging means the fastest responder wins rather
  * than the highest-ranked one, and a user on that profile has asked for their

@@ -128,6 +128,19 @@ function squeezedStreamPlayer(root: string): Promise<string> {
   return making;
 }
 
+/** The long option list is needed only for --help. */
+function cliHelpPlugin(): BunPlugin {
+  return {
+    name: "kunai-cli-help",
+    setup(build) {
+      build.onLoad({ filter: /[\\/]cli-help\.txt$/ }, ({ path }) => ({
+        contents: "br:" + brotliCompressSync(readFileSync(path)).toString("base64"),
+        loader: "text",
+      }));
+    },
+  };
+}
+
 /**
  * The phone page is kept as text in the program. Its source is written to be
  * read, so the build ships a small copy, with the other scripts already inside `app.js`.
@@ -291,6 +304,7 @@ export function releaseBuildBaseOptions(
     plugins: [
       reactDevtoolsStubPlugin(root),
       cliVersionManifestPlugin(root),
+      cliHelpPlugin(),
       sharedAnsiStylesPlugin(root),
       phonePagePlugin(root),
     ],
@@ -1136,7 +1150,10 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // the redesigned phone screens and player.
 // Bun 1.5.0 measured 3,894,721 bytes, no new dependency. 3804 KiB is the smallest
 // whole-KiB budget over that and leaves 575.
-export const NPM_BUNDLE_BUDGET_KB = 3_804;
+// After merging update receipts and YouTube collection browsing, Bun 1.5.0
+// measured 3,896,663 bytes. 3806 KiB is the smallest whole-KiB budget that
+// fits and leaves 681 bytes. The published launcher limits are unchanged.
+export const NPM_BUNDLE_BUDGET_KB = 3_806;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;

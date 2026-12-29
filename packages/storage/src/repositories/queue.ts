@@ -157,13 +157,18 @@ function parseFailureRecord(
 }
 
 function mapQueueRow(row: QueueEntryRow): QueueEntry {
+  const externalIds = parseExternalIds(row.external_ids_json);
+  // Older search results stored videos as movies. Normalize on every read so
+  // membership, removal and playback all see the same row without rewriting it.
+  const legacyVideo =
+    row.media_kind === "movie" && (row.title_id.startsWith("youtube:") || externalIds?.youtubeId);
   return {
     id: row.id,
     title: row.title,
-    mediaKind: row.media_kind,
+    mediaKind: legacyVideo ? "video" : row.media_kind,
     contentType:
       row.content_type === "movie" || row.content_type === "series" ? row.content_type : undefined,
-    externalIds: parseExternalIds(row.external_ids_json),
+    externalIds,
     titleId: row.title_id,
     season: row.season ?? undefined,
     episode: row.episode ?? undefined,

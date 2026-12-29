@@ -25,8 +25,8 @@ export function startupTasks(
     {
       id: "source-refresh",
       run: async () => {
-        const { refreshSourcesAfterStartup } = await import("@/app/providers/source-refresh");
-        await refreshSourcesAfterStartup(container);
+        const { startSourceRefresh } = await import("@/app/providers/source-refresh");
+        await startSourceRefresh(container, container.backgroundWorkScheduler.closing);
       },
     },
     {

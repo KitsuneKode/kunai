@@ -1,15 +1,24 @@
 import { GUIDE_SECTIONS, type GuideSection } from "./guide-model";
 
 /**
- * `/new`: what the newest version added, each one Enter away. Shown once by
- * itself after an update, so it holds only what someone would want to try.
+ * `/new` opens from a one-line update hint. Each entry leads to the feature.
  *
  * Rewrite it for every minor release. `whats-new.test.ts` fails when the version
  * here falls behind the one in package.json.
  */
 export const WHATS_NEW: { readonly version: string; readonly sections: readonly GuideSection[] } = {
-  version: "0.7.0",
+  version: "0.7.1",
   sections: [
+    {
+      title: "Queue and playback",
+      entries: [
+        {
+          command: "up-next",
+          says: "Use Ctrl+N to add or remove a title and Ctrl+E to expand Queue",
+        },
+        { command: "notifications", says: "See when Kunai installed source fixes" },
+      ],
+    },
     {
       title: "Watch together",
       entries: [
@@ -43,12 +52,12 @@ export function hasNewsFor(version: string): boolean {
 }
 
 /** `/guide` lists everything, `/new` only what is new. They are the same page. */
-export function guidePage(view: "new" | undefined) {
+export function guidePage(view: "new" | undefined, running = WHATS_NEW.version) {
   return view === "new"
     ? {
         directory: WHATS_NEW.sections,
-        name: `New in ${WHATS_NEW.version}`,
-        aside: "Enter tries it",
+        name: `Kunai ${running}`,
+        aside: "What’s new · Enter to try",
         unveil: true,
       }
     : {

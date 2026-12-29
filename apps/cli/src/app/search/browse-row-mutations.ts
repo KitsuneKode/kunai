@@ -4,6 +4,7 @@ import type { Container } from "@/container";
 import { titleKeys } from "@/domain/catalog/title-keys";
 import { mediaItemFromSearchResult } from "@/domain/media/media-item-adapters";
 import { getEpisodeIdentityKey } from "@/domain/media/media-item-identity";
+import { youtubeCollection } from "@/domain/media/youtube-collection";
 import type { SearchResult } from "@/domain/types";
 import { createContainerMediaActionRouter } from "@/services/media-actions/create-container-media-action-router";
 import { hiddenTitles } from "@/services/persistence/hidden-titles";
@@ -13,6 +14,7 @@ import { chooseSearchResultTitle } from "./browse-option-mappers";
 
 type RowMutations = Pick<
   BrowseShellProps<SearchResult>,
+  | "youtubeTarget"
   | "onQueueSelected"
   | "isQueued"
   | "onWatchlistSelected"
@@ -29,12 +31,30 @@ export function browseRowMutations(
   /** Home shows both lists, so it reads them again. */
   onListsChanged: () => void,
 ): RowMutations {
+  const youtubeTarget = (value: SearchResult) => {
+    const target = youtubeCollection(value);
+    if (!target) return;
+    return {
+      kind: target.kind,
+      open: () =>
+        container.stateManager.dispatch({
+          type: "OPEN_OVERLAY",
+          overlay: { type: "youtube-list", id: target.id, title: target.title },
+        }),
+    };
+  };
   return {
+    youtubeTarget,
     isQueued: (result) =>
       container.queueService
         .getQueuedEpisodeKeys()
         .has(getEpisodeIdentityKey(mediaItemFromSearchResult(result))),
     onQueueSelected: async (result, entryId) => {
+      const target = youtubeTarget(result);
+      if (!entryId && target && target.kind !== "author") {
+        target.open();
+        return "";
+      }
       const item = mediaItemFromSearchResult(result);
       const key = getEpisodeIdentityKey(item);
       const waiting = container.queueService

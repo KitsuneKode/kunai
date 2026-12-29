@@ -4,7 +4,7 @@ import { link, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { unpackPage } from "@/app/serve/phone-server";
+import { unpackText as unpackPage } from "@/infra/build/unpack-text";
 import { RELEASE_BINARY_TARGETS } from "@/services/update/platform-assets";
 import releaseKey from "@/services/update/release-key.json";
 
@@ -309,11 +309,11 @@ describe("release build shared options", () => {
     // Pinned on purpose: raising the ratchet has to be a deliberate edit with a
     // documented measurement in build-shared.ts, not a number that drifts up
     // whenever a bundle grows.
-    // Last raised 3749 → 3804 for sources, subtitles and phone screens, measured with
+    // Last raised 3804 → 3806 for update receipts and YouTube browsing, measured with
     // Bun 1.5.0 (see build-shared.ts).
-    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_804);
-    expect(() => assertNpmBundleBudget(3_895_296)).not.toThrow();
-    expect(() => assertNpmBundleBudget(3_895_297)).toThrow("budget 3804 KiB");
+    expect(NPM_BUNDLE_BUDGET_KB).toBe(3_806);
+    expect(() => assertNpmBundleBudget(3_897_344)).not.toThrow();
+    expect(() => assertNpmBundleBudget(3_897_345)).toThrow("budget 3806 KiB");
   });
 
   test("enforces per-target compiled binary size budget and supports bytecode opt-in", () => {

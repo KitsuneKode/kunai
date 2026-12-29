@@ -36,7 +36,14 @@ export function mediaItemFromHistoryEntry(
 
 export function mediaItemFromSearchResult(result: SearchResult): MediaItemIdentity {
   return {
-    mediaKind: result.isAnime ? "anime" : result.type,
+    mediaKind:
+      result.resolvedLane === "youtube" ||
+      result.externalIds?.youtubeId ||
+      result.id.startsWith("youtube:")
+        ? "video"
+        : result.isAnime
+          ? "anime"
+          : result.type,
     contentType: result.type,
     sourceId: result.metadataSource,
     titleId: result.id,

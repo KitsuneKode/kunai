@@ -1,5 +1,5 @@
 import { activateCachedProviderHotfixManifest } from "@/app/providers/provider-definitions-actions";
-import { refreshSourcesAfterStartup } from "@/app/providers/source-refresh";
+import { startSourceRefresh } from "@/app/providers/source-refresh";
 import { CliUsageError } from "@/cli-args";
 import { createContainer, disposeContainer, type Container } from "@/container";
 import { openExternalUrl } from "@/infra/shell/open-external-url";
@@ -9,7 +9,6 @@ import {
 } from "@/services/media-actions/create-container-media-action-router";
 import type { parseNotificationMediaItem } from "@/services/notifications/notification-item";
 import { savedFilters } from "@/services/persistence/saved-filters";
-import { BACKGROUND_REFRESH_INTERVAL_MS } from "@/services/providers/provider-hotfix-manifest";
 import { DownloadJobsRepository } from "@kunai/storage";
 
 import { homeAddresses, type HomeAddress } from "./home-network";
@@ -280,19 +279,8 @@ export async function serve(
   );
   if (!options.address && options.openBrowser && interactive) void openExternalUrl(link);
 
-  // A phone can leave this page open for days. Never overlap checks or hold up a request.
-  let next: ReturnType<typeof setTimeout> | undefined;
-  const refresh = async () => {
-    try {
-      await refreshSourcesAfterStartup(container, stopping.signal);
-    } catch {
-      if (!stopping.signal.aborted) container.logger.warn("Could not check for source updates");
-    }
-    if (!stopping.signal.aborted) next = setTimeout(refresh, BACKGROUND_REFRESH_INTERVAL_MS);
-  };
-  void refresh();
+  void startSourceRefresh(container, stopping.signal);
   await waitForStop();
-  clearTimeout(next);
   say("\nStopping.");
   stopping.abort();
   downloads?.close();

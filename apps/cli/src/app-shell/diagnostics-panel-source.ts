@@ -24,7 +24,12 @@ export function buildDiagnosticsPanelInput(
   } = {},
 ): DiagnosticsPanelLineInput {
   const memorySamples = getRuntimeMemorySamples();
-  const recentEvents = container.diagnosticsService.getRecent(container.debugTracePath ? 50 : 25);
+  // A normal search can exclude a dozen unrelated providers in one tick.
+  // Keep the earlier attempts in the panel and its export. Debug still shows every exclusion.
+  const recent = container.diagnosticsService.getRecent(50);
+  const recentEvents = container.debugTracePath
+    ? recent
+    : recent.filter((event) => event.operation !== "provider.kind.skipped").slice(0, 25);
   return {
     state: container.stateManager.getState(),
     recentEvents,

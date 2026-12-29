@@ -14,7 +14,7 @@ export const INSTALLER_REFERENCE_PREFIX = "docs/installer-reference/" as const;
 export const PUBLIC_TRUTH_SURFACES = [
   "README.md",
   "apps/cli/README.md",
-  "apps/cli/src/cli-args.ts",
+  "apps/cli/src/cli-help.txt",
   "apps/docs/components/docs/quick-start-steps.tsx",
   "apps/docs/lib/home-content.ts",
   "apps/docs/lib/install-commands.ts",
@@ -101,7 +101,7 @@ export function computeCliSourceFingerprint(root = DEFAULT_ROOT): string {
     "apps/cli/src/container/bootstrap-providers.ts",
     "apps/cli/src/domain/session/command-registry.ts",
     "apps/cli/src/domain/session/command-list.ts",
-    "apps/cli/src/cli-args.ts",
+    "apps/cli/src/cli-help.txt",
     "apps/cli/src/app-shell/keybindings.ts",
   ];
 

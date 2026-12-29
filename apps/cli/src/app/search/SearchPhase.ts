@@ -91,6 +91,7 @@ import {
 } from "../../app-shell/workflows";
 
 export type SearchPhaseInput = {
+  launchedWithSetup?: boolean;
   initialQuery?: string;
   initialRoute?: SearchStartupRoute;
   preserveExistingSearch?: boolean;
@@ -107,9 +108,7 @@ import {
 import { SEARCH_BROWSE_COMMAND_IDS } from "@/app-shell/search-browse-command-ids";
 import { warmTopAnimeEpisodeCache } from "@/services/providers/warm-episode-cache";
 
-export { SEARCH_BROWSE_COMMAND_IDS };
-
-export { describeSearchResultAvailability };
+export { SEARCH_BROWSE_COMMAND_IDS, describeSearchResultAvailability };
 
 type SearchPhaseDependencies = {
   readonly searchTitles: typeof searchTitles;
@@ -774,7 +773,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             toOption: (result, display) => mapBrowseResultOption(container, display, result),
           }),
         });
-        noteWhatsNew(container);
+        if (!input?.launchedWithSetup) void noteWhatsNew(container);
         recordCliStartupMilestone(diagnosticsService, "browse-mounted");
         const outcome = await outcomePromise.finally(requests.cancel);
         // A "loading" left behind by a closed screen belongs to no request.
