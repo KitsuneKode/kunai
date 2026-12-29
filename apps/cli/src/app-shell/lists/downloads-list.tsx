@@ -244,7 +244,11 @@ export function DownloadsList({
   }
 
   if (tab === "queue") {
-    const stopped = jobs.filter((job) => jobGroup(job) === "Did not finish");
+    const retryable = jobs.filter(
+      (job) =>
+        jobGroup(job) === "Did not finish" ||
+        (job.status === "queued" && Boolean(job.nextRetryAt || job.errorMessage)),
+    );
     return (
       <StageList
         name="Downloads"
@@ -259,8 +263,14 @@ export function DownloadsList({
         groupOf={jobGroup}
         actionsOf={(job) => jobActions(job)}
         tools={
-          stopped.length > 1
-            ? [{ id: "all", label: `Try all ${stopped.length} again`, run: () => again(stopped) }]
+          retryable.length > 1
+            ? [
+                {
+                  id: "all",
+                  label: `Try all ${retryable.length} again`,
+                  run: () => again(retryable),
+                },
+              ]
             : undefined
         }
         notice={notice}
@@ -297,8 +307,9 @@ export function DownloadsList({
       online,
       omit: ["download", "favorite", "playlist", "save", "follow"],
     });
+    const canRetryQueued = job.status === "queued" && Boolean(job.nextRetryAt || job.errorMessage);
     return [
-      jobGroup(job) === "Did not finish"
+      jobGroup(job) === "Did not finish" || canRetryQueued
         ? { id: "again", label: "Try again", run: () => again([job]) }
         : { id: "menu", label: "Choose what to do", opensMenu: true, run: () => undefined },
       ...rest,

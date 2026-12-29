@@ -213,6 +213,50 @@ describe("downloads", () => {
     await new Promise((resolve) => setImmediate(resolve));
     expect(reads).toBe(after);
   });
+
+  test("a disk-full paused download offers Try again and retries on Enter", async () => {
+    const retried: string[] = [];
+    let kicked = 0;
+    const pausedJob = {
+      id: "j-space",
+      titleId: "tmdb:1",
+      titleName: "Dark",
+      mediaKind: "series",
+      contentType: "series",
+      season: 1,
+      episode: 1,
+      status: "queued",
+      progressPercent: 0,
+      errorMessage:
+        "Download paused because the download volume ran out of space. Free space, then retry it from /downloads.",
+      nextRetryAt: "2099-01-01T00:00:00.000Z",
+    };
+    const container = {
+      ...EMPTY_PROFILE,
+      offlineLibraryService: { listCompletedEntries: async () => [] },
+      offlineTitlePolicies: { get: () => undefined },
+      downloadService: {
+        listActive: () => [pausedJob],
+        listFailed: () => [],
+        freeBytes: async () => 5_000_000_000,
+        retry: async (id: string) => {
+          retried.push(id);
+        },
+        kickQueue: () => {
+          kicked += 1;
+        },
+        onEvent: () => () => {},
+      },
+      // SAFETY: deliberately partial — one paused queued job.
+    } as unknown as Container;
+    const { press, see } = show(<DownloadsList container={container} initialTab="queue" />);
+    await see("Waiting for more space on this disk");
+    await see("Try again");
+    await press("\r");
+    await waitUntil(() => retried.length === 1, { label: "retry called" });
+    expect(retried).toEqual(["j-space"]);
+    expect(kicked).toBe(1);
+  });
 });
 
 describe("playlists", () => {
