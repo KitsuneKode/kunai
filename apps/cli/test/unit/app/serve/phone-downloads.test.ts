@@ -249,12 +249,19 @@ describe("phone-downloads", () => {
             { status: 200 },
           );
         }
+        if (url.endsWith("subs.vtt")) {
+          return new Response("WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nHello\n", {
+            status: 200,
+            headers: { "content-type": "text/vtt" },
+          });
+        }
         return new Response(segData, { status: 200, headers: { "content-type": "video/mp2t" } });
       },
       resolveStream: async () => ({
         providerId: "test",
         stream: {
           url: "https://cdn.example.com/playlist.m3u8",
+          subtitle: "https://cdn.example.com/subs.vtt",
           quality: "720p",
           isM3u8: true,
           headers: {},
@@ -267,19 +274,24 @@ describe("phone-downloads", () => {
       lane: "anime" as const,
       title: { id: "3", type: "series" as const, name: "Plain HLS" },
     };
+    const reqController = new AbortController();
     const added = await downloads.enqueue({
       known,
       title: known.title,
       episode: { season: 1, episode: 2 },
       metered: false,
-      signal: new AbortController().signal,
+      signal: reqController.signal,
     });
     expect(added.ok).toBe(true);
     if (!added.ok) return;
+    // Simulate HTTP request completion aborting the enqueue signal before background transfer ends.
+    reqController.abort();
     await downloads.waitForIdle();
     const playInfo = downloads.play(added.id);
     expect(playInfo?.kind).toBe("hls");
     expect(playInfo?.media).toBe(`/d/${added.id}/index.m3u8`);
+    expect(playInfo?.subtitles).toHaveLength(1);
+    expect(playInfo?.subtitles?.[0]?.src).toBe(`/d/${added.id}/sub-0.vtt`);
     const localPlaylist = await downloads
       .serveMedia(added.id, "index.m3u8", new Request(`http://127.0.0.1/d/${added.id}/index.m3u8`))
       .text();

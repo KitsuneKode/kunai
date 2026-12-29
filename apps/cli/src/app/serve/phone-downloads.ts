@@ -47,6 +47,7 @@ const MAX_SUBTITLE_BYTES = 4 * 1024 * 1024;
 
 type DownloadMeta = {
   readonly format: "mp4" | "hls";
+  readonly subtitleUrl?: string;
   readonly subtitleFile?: string;
   readonly subtitleLabel?: string;
   readonly subtitleLanguage?: string;
@@ -297,9 +298,15 @@ export class PhoneDownloadManager {
           error: "This stream is encrypted and cannot be saved offline without DRM support.",
         };
       }
-      await this.writeMeta(id, { format: "hls" });
+      await this.writeMeta(id, {
+        format: "hls",
+        ...(found.stream.subtitle ? { subtitleUrl: found.stream.subtitle } : {}),
+      });
     } else {
-      await this.writeMeta(id, { format: "mp4" });
+      await this.writeMeta(id, {
+        format: "mp4",
+        ...(found.stream.subtitle ? { subtitleUrl: found.stream.subtitle } : {}),
+      });
     }
 
     this.deps.downloadJobs.enqueue({
@@ -323,23 +330,17 @@ export class PhoneDownloadManager {
       updatedAt: nowIso,
     });
 
-    if (found.stream.subtitle) {
-      void this.saveSubtitle(id, found.stream, input.signal).catch(() => {});
-    }
-
     void this.startJob(id, false);
     return { ok: true, id };
   }
 
-  private async saveSubtitle(id: string, stream: StreamInfo, signal: AbortSignal): Promise<void> {
-    const subUrl = stream.subtitle;
-    if (!subUrl) return;
-    const fetched = await this.fetchText(
-      subUrl,
-      sanitizeHeaders(stream.headers),
-      MAX_SUBTITLE_BYTES,
-      signal,
-    );
+  private async saveSubtitle(
+    id: string,
+    subUrl: string,
+    headers: Record<string, string>,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const fetched = await this.fetchText(subUrl, headers, MAX_SUBTITLE_BYTES, signal);
     if (!fetched) return;
     const converted = fetched.text.trimStart().startsWith("WEBVTT")
       ? fetched.text
@@ -445,6 +446,17 @@ export class PhoneDownloadManager {
       } else {
         await this.downloadProgressive(job, controller.signal, claim);
       }
+      const latestMeta = this.readMeta(id);
+      if (
+        latestMeta?.subtitleUrl &&
+        !latestMeta.subtitleFile &&
+        !controller.signal.aborted &&
+        !this.pausedIds.has(id)
+      ) {
+        await this.saveSubtitle(id, latestMeta.subtitleUrl, job.headers, controller.signal).catch(
+          () => {},
+        );
+      }
       if (!controller.signal.aborted && !this.pausedIds.has(id)) {
         const size = dirBytes(this.jobDir(id));
         this.deps.downloadJobs.updateFileSize(id, size, this.now(), claim);
@@ -501,15 +513,19 @@ export class PhoneDownloadManager {
     const handle = await open(partPath, resumed ? "r+" : "w");
     try {
       const reader = response.body.getReader();
-      let lastReport = 0;
+      let lastReport = startOffset;
+      let lastSpaceCheck = startOffset;
       while (true) {
         signal.throwIfAborted();
         const { done, value } = await reader.read();
         if (done) break;
         if (value && value.byteLength > 0) {
-          const free = await this.freeBytes();
-          if (free > 0 && free - value.byteLength < this.reserveBytes) {
-            throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+          if (written - lastSpaceCheck >= 256 * 1024 || written === startOffset) {
+            const free = await this.freeBytes();
+            if (free > 0 && free - value.byteLength < this.reserveBytes) {
+              throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+            }
+            lastSpaceCheck = written;
           }
           await handle.write(value, 0, value.byteLength, written);
           written += value.byteLength;
@@ -524,7 +540,6 @@ export class PhoneDownloadManager {
       await handle.close();
     }
     await rename(partPath, finalPath);
-    this.deps.downloadJobs.updateFileSize(job.id, written, this.now());
   }
 
   private async downloadHls(
