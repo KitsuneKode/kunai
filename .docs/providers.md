@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-29T00:00:00Z"
+lastReviewed: "2026-12-29T12:10:00Z"
 ---
 
 # Kunai — Provider Guide
@@ -888,7 +888,8 @@ decode of the requested frame count. Record a skipped player check as unverified
 `kaizoku` is the **default** anime provider (`animeProvider: "kaizoku"`,
 `animeProviderPriority: ["hianime", "anizone", "kickassanime", "koianime", "anilight", "animelok", "piratexplay", "animesalt", "animegg", "anidap", "allanime", "miruro"]`,
 provider-defaults revision 28). HiAnime and AniZone lead anime fallback. The first film and TV alternatives are VidRock, Kaizoku Films and Cineruv. Cyneva uses its TMDB proxy and
-AnimeLok looks up a Ravok player by AniList episode. They share some upstream servers
+AnimeLok looks up a Ravok player by AniList episode. Aniclover (desktop only) hides its video origin and
+may share it with HiAnime. They share some upstream servers
 with other providers. Custom orders and disabled providers remain in effect.
 
 Automatic desktop starts share one deadline across retries. Balanced allows 36 seconds
@@ -957,8 +958,8 @@ from that alone, and ~1.1 s once `pewe` was quarantined.
 
 Miruro's own single point of failure is `miruro.bz`/`.ru` — every one of its
 backends is reached through it, so the providers behind it are the ones that
-share none of that. KickAssAnime leads the anime fallbacks after the 2026-11-26 live runs resolved
-and streamed on every run. AnimeGG follows: its independent catalog and stream
+share none of that. KickAssAnime led the anime fallbacks from the 2026-11-26 live runs until revision 28.
+AnimeGG is a late fallback: its independent catalog and stream
 path returned four streams in the November 23 hosted sweep, but that resolve
 took 21.9 seconds and missed the 12-second default attempt budget. Miruro
 returned access refusals on that runner, and AllAnime had stale stream
