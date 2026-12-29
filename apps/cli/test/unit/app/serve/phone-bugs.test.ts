@@ -198,6 +198,23 @@ describe("phone bug regressions", () => {
     expect(backupSource).not.toMatch(/\bfetch\(["']\/api\/library\/export["']\)/);
   });
 
+  test("WebKit 17.1 compatibility: no scrollTo behavior:'instant' and every scrollbar-width:none has ::-webkit-scrollbar fallback", async () => {
+    const placesSource = await Bun.file(
+      new URL("../../../../../cli/src/app/serve/web/places.js", import.meta.url),
+    ).text();
+    expect(placesSource).not.toMatch(/behavior\s*:.*["']instant["']/);
+
+    const styleCss = await Bun.file(
+      new URL("../../../../../cli/src/app/serve/web/style.css", import.meta.url),
+    ).text();
+    const scrollbarNoneCount = (styleCss.match(/scrollbar-width:\s*none/g) ?? []).length;
+    const webkitScrollbarCount = (styleCss.match(/::-webkit-scrollbar\b/g) ?? []).length;
+    expect(webkitScrollbarCount).toBeGreaterThanOrEqual(scrollbarNoneCount);
+    const maskImageCount = (styleCss.match(/(?<!-webkit-)mask-image:/g) ?? []).length;
+    const webkitMaskCount = (styleCss.match(/-webkit-mask-image:/g) ?? []).length;
+    expect(webkitMaskCount).toBeGreaterThanOrEqual(maskImageCount);
+  });
+
   test("Android MediaSession handles skip to next and previous", async () => {
     const java = await Bun.file(
       new URL(

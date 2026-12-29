@@ -58,10 +58,8 @@ export function switchTab(tab) {
   if (activeTab !== tab) return go(tabs.get(tab) ?? { view: tab });
   if (current.view === "calendar") return go({ view: "list" }, true);
   if (current.query || current.filter) return returnToSearch(current.lane);
-  scrollTo({
-    top: 0,
-    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-  });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) scrollTo(0, 0);
+  else scrollTo({ top: 0, behavior: "smooth" });
 }
 
 /** @returns {Place} */

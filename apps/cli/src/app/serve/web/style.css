@@ -1577,6 +1577,7 @@ input[type="url"] {
   object-position: 50% 28%;
 }
 .backdrop:not(.no-wide) img {
+  -webkit-mask-image: linear-gradient(black 76%, transparent);
   mask-image: linear-gradient(black 76%, transparent);
 }
 .title {
@@ -2150,6 +2151,7 @@ body.pairing {
   .chips-bar .chips-list {
     flex: 1;
     min-width: 0;
+    -webkit-mask-image: linear-gradient(90deg, black 92%, transparent);
     mask-image: linear-gradient(90deg, black 92%, transparent);
   }
   .chips-bar .chips-list,
@@ -2439,6 +2441,9 @@ body.pairing {
   grid-template-columns: repeat(4, minmax(max-content, 1fr));
   overflow-x: auto;
   scrollbar-width: none;
+}
+.bar .search-scopes::-webkit-scrollbar {
+  display: none;
 }
 .search-scopes .lane-option {
   padding-inline: var(--s2);
