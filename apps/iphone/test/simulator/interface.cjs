@@ -28,7 +28,6 @@ async function exercise(page, width, height) {
   await tab("search");
   assert.equal(await input.inputValue(), "Sintel");
   await click(".found .card");
-  await click(".episode-link button");
   await click('[data-season="2"]');
   await click(".panel .episode-play");
   await until(() => document.querySelector("video").currentTime > 12);
@@ -71,13 +70,12 @@ async function exercise(page, width, height) {
   await page.keyboard.press("Escape");
   await until(() => !document.querySelector("#player").inert);
   await page.setViewportSize({ width, height });
-  await back("Episodes");
+  await back("Title");
   assert.equal(await page.locator('[data-season="2"][aria-pressed=true]').count(), 1);
   await click(".panel .episode-play");
   await until(() => document.querySelector("#video").currentTime > 33);
   assert.ok(await page.evaluate(() => document.querySelector("#video").currentTime < 36));
   assert.equal(await page.evaluate(() => window.plays.at(-1).source), "Studio");
-  await back("Episodes");
   await back("Title");
   // The leading edge belongs to Back. A drag from the center must leave the sheet open.
   const swipe = (x) =>
@@ -332,12 +330,10 @@ async function transitions(page, width) {
   await page.waitForSelector(".title .go");
   assert.equal(await page.evaluate(() => history.length), depth);
   assert.equal(await page.locator("#view input[type=search]").inputValue(), "Sintel");
-  await click(".episode-link button");
   await click(".episodes .tick");
   await page.waitForFunction(() =>
     document.querySelector(".title .go").textContent.includes("S1 E2"),
   );
-  await page.goBack();
   await page.evaluate(() => {
     const set = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
     navigator.mediaSession.setActionHandler = (action, handler) => {
@@ -444,7 +440,7 @@ async function playerEdges(page, width, height) {
   await click('[data-tab="search"]');
   await page.fill("input[type=search]", "Sintel");
   await click(".found .card");
-  await click(".episode-link button");
+  await page.waitForSelector(".panel .episode-play");
   await page
     .locator(".panel .episode-play")
     .first()
@@ -465,9 +461,9 @@ async function playerEdges(page, width, height) {
         );
       }
     });
-  await page.waitForFunction(() => !document.querySelector(".sheet[aria-label=Episodes]"));
+  await page.waitForFunction(() => !document.querySelector(".details"));
   checks.episodeBack = await page.evaluate(
-    () => !document.querySelector(".details").inert && !window.plays.length,
+    () => !document.querySelector("#view").inert && !window.plays.length,
   );
   await home();
   await page.evaluate(() => {
@@ -557,8 +553,8 @@ async function withoutHistory(page) {
   await click('[data-tab="search"]');
   await page.fill('input[type="search"]', "Sintel");
   await click(".found .card");
-  await click(".episode-link button");
-  await click('[aria-label="Close Episodes"]');
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await click('[aria-label="Close More"]');
   await page.waitForSelector(".title .go");
   assert.equal(await page.evaluate(() => location.search), "?title=sintel");
   await click(".details .handle button");
@@ -708,17 +704,17 @@ async function recoveryChecks(page) {
       location.search === "?title=sintel" &&
       document.querySelector("input[type=search]").value === "Sintel",
   );
-  await click(".episode-link button");
   await click('[data-season="2"]');
   await click(".ranges button:nth-child(2)");
   await page.evaluate(() => {
     window.marked = "2-51";
     dispatchEvent(new CustomEvent("librarychange", { detail: "sintel" }));
   });
-  await page.goBack();
-  await page.waitForSelector(".episode-link button");
-  await click(".episode-link button");
-  await page.waitForSelector('.episodes [aria-label="Episode 51 watched"]');
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="Episode 51 watched"]')?.getAttribute("aria-pressed") ===
+      "true",
+  );
   checks.episode = await page.evaluate(
     () =>
       document.querySelector('[data-season="2"]').getAttribute("aria-pressed") === "true" &&
@@ -728,7 +724,7 @@ async function recoveryChecks(page) {
 
   await home();
   await page.evaluate(() => (window.movieResume = 0));
-  await click(".lead .quiet");
+  await click(".lead-picture");
   await page.waitForSelector(".title .go");
   const restart = page.getByRole("button", { name: "Play from the start" });
   const watched = page.getByRole("button", { name: "Watched", exact: true });
@@ -748,7 +744,7 @@ async function recoveryChecks(page) {
     dispatchEvent(new CustomEvent("librarychange", { detail: "spring" }));
   });
   await page.waitForFunction(() =>
-    document.querySelector(".title .go").textContent.includes("Continue"),
+    document.querySelector(".title .go").textContent.includes("Resume"),
   );
   checks.restart = await inMore(() => restart.isVisible());
   await page.evaluate(() => {
@@ -757,7 +753,7 @@ async function recoveryChecks(page) {
     dispatchEvent(new CustomEvent("librarychange", { detail: "spring" }));
   });
   await page.waitForFunction(
-    () => !document.querySelector(".title .go").textContent.includes("Continue"),
+    () => !document.querySelector(".title .go").textContent.includes("Resume"),
   );
   checks.finished = await inMore(
     async () =>

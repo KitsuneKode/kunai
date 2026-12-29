@@ -68,11 +68,12 @@ function calendarRow(item, isYoursGroup) {
 }
 
 /**
- * @param {HTMLElement} view
+ * Draws the release calendar tabs and schedule inside `host` (used inside My list).
+ *
+ * @param {HTMLElement} host
  * @param {AbortSignal} signal
  */
-export async function showCalendar(view, signal) {
-  document.title = "Calendar | Kunai";
+export async function renderCalendar(host, signal) {
   const body = h("div", { class: "calendar-body" }, searchBones());
   const tabBar = h(
     "div",
@@ -88,18 +89,14 @@ export async function showCalendar(view, signal) {
           click: () => {
             if (activeTab === id) return;
             activeTab = id;
-            void showCalendar(view, signal);
+            void renderCalendar(host, signal);
           },
         },
         label,
       ),
     ),
   );
-  view.replaceChildren(
-    h("header", { class: "heading" }, h("h1", { tabindex: "-1" }, "Calendar")),
-    tabBar,
-    body,
-  );
+  host.replaceChildren(tabBar, body);
   try {
     /** @type {PhoneCalendar} */
     const data = await ask(
@@ -140,4 +137,18 @@ export async function showCalendar(view, signal) {
   } catch (error) {
     if (!signal.aborted) body.replaceChildren(problem(message(error), drawing.show));
   }
+}
+
+/**
+ * @param {HTMLElement} view
+ * @param {AbortSignal} signal
+ */
+export async function showCalendar(view, signal) {
+  document.title = "Calendar | Kunai";
+  const host = h("div");
+  view.replaceChildren(
+    h("header", { class: "heading" }, h("h1", { tabindex: "-1" }, "Calendar")),
+    host,
+  );
+  await renderCalendar(host, signal);
 }

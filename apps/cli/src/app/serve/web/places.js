@@ -7,7 +7,7 @@
  */
 
 history.scrollRestoration = "manual";
-/** @type {Map<string,{y:number,rows:number[]}>} */
+/** @type {Map<string,{y:number,rows:number[],byLabel:Map<string,number>}>} */
 const scrolled = new Map();
 
 /** What draws a place. `app.js` fills it in. */
@@ -25,10 +25,18 @@ export function consumeKeepScroll() {
 
 export function remember() {
   if (current.view === "title") return;
-  tabs.set(current.view, current);
+  const tabKey = current.view === "calendar" ? "list" : current.view;
+  tabs.set(tabKey, current);
+  const strips = [...document.querySelectorAll("#view .strip")];
+  const byLabel = new Map();
+  for (const strip of strips) {
+    const label = strip.getAttribute("data-row-label");
+    if (label && strip.scrollLeft > 0) byLabel.set(label, strip.scrollLeft);
+  }
   scrolled.set(addressOf(current), {
     y: scrollY,
-    rows: [...document.querySelectorAll("#view .strip")].map((row) => row.scrollLeft),
+    rows: strips.map((row) => row.scrollLeft),
+    byLabel,
   });
   if (scrolled.size > 40) scrolled.delete(scrolled.keys().next().value ?? "");
 }
@@ -42,7 +50,9 @@ export function arrived(place = here()) {
 
 /** @param {Tab} tab */
 export function switchTab(tab) {
-  if (current.view !== tab) return go(tabs.get(tab) ?? { view: tab });
+  const activeTab = current.view === "calendar" ? "list" : current.view;
+  if (activeTab !== tab) return go(tabs.get(tab) ?? { view: tab });
+  if (current.view === "calendar") return go({ view: "list" }, true);
   if (current.query || current.filter) return returnToSearch(current.lane);
   scrollTo({
     top: 0,
@@ -109,7 +119,9 @@ export function settle() {
   const saved = scrolled.get(addressOf(current));
   scrollTo(0, saved?.y ?? 0);
   if (saved)
-    document
-      .querySelectorAll("#view .strip")
-      .forEach((row, i) => (row.scrollLeft = saved.rows[i] ?? 0));
+    document.querySelectorAll("#view .strip").forEach((row, i) => {
+      const label = row.getAttribute("data-row-label");
+      const byLabel = label ? saved.byLabel.get(label) : undefined;
+      row.scrollLeft = byLabel ?? saved.rows[i] ?? 0;
+    });
 }

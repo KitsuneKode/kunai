@@ -10,6 +10,10 @@ export type PhoneCard = {
   readonly kind: PhoneKind;
   readonly year?: string;
   readonly poster?: string;
+  /** Landscape art for Continue watching, the featured hero, and instant title open. */
+  readonly backdrop?: string;
+  /** Whether this title is already on My list (used on the featured hero). */
+  readonly saved?: boolean;
   /** Such as `S2 E3, 24 min left`. */
   readonly detail?: string;
   /** 0 to 1. */
@@ -23,8 +27,12 @@ export type PhoneCard = {
 export type PhoneEpisodeRef = { readonly season: number; readonly episode: number };
 
 export type PhoneRow = { readonly label: string; readonly cards: readonly PhoneCard[] };
+export type PhoneHomeMore = { readonly id: string; readonly label: string };
 export type PhoneHome = {
+  readonly featured?: PhoneCard;
   readonly rows: readonly PhoneRow[];
+  /** Rows fetched lazily as the user scrolls near them. */
+  readonly more?: readonly PhoneHomeMore[];
   /** A list of popular titles that did not load, so the page can offer to try again. */
   readonly failed?: true;
 };
@@ -207,6 +215,7 @@ export type PhoneEpisode = PhoneEpisodeRef & {
   readonly name: string;
   readonly overview?: string;
   readonly still?: string;
+  readonly airDate?: string;
   readonly minutes?: number;
   readonly progress?: number;
   readonly finished?: true;

@@ -4,6 +4,7 @@
  * @import { PhoneCard, PhoneQueueItem, PhoneShelf } from "../phone-types"
  */
 
+import { renderCalendar } from "./calendar.js";
 import { cardButton, grid } from "./cards.js";
 import { downloadsSupported, openDownloads } from "./downloads.js";
 import { openNotifications } from "./following.js";
@@ -236,9 +237,10 @@ function drawQueue(items, section, state, focusFallbacks = []) {
 /**
  * @param {HTMLElement} view
  * @param {AbortSignal} signal
+ * @param {"library" | "calendar"} [section]
  */
-export async function showShelf(view, signal) {
-  document.title = "My list | Kunai";
+export async function showShelf(view, signal, section = "library") {
+  document.title = section === "calendar" ? "Calendar | Kunai" : "My list | Kunai";
   const body = h("div", {}, searchBones());
   const alertsBtn = h(
     "button",
@@ -252,6 +254,38 @@ export async function showShelf(view, signal) {
     ? h("button", { class: "quiet", type: "button", click: openDownloads }, "Downloads")
     : null;
   const statsBtn = h("button", { class: "quiet", type: "button", click: openStats }, "Stats");
+  const switcher = h(
+    "div",
+    { class: "lane-switch shelf-switch", role: "tablist", "aria-label": "My list sections" },
+    h(
+      "button",
+      {
+        type: "button",
+        class: "lane-option",
+        role: "tab",
+        "aria-selected": String(section === "library"),
+        "aria-pressed": String(section === "library"),
+        click: () => {
+          if (section !== "library") go({ view: "list" }, true);
+        },
+      },
+      "Saved & history",
+    ),
+    h(
+      "button",
+      {
+        type: "button",
+        class: "lane-option",
+        role: "tab",
+        "aria-selected": String(section === "calendar"),
+        "aria-pressed": String(section === "calendar"),
+        click: () => {
+          if (section !== "calendar") go({ view: "calendar" }, true);
+        },
+      },
+      "Calendar",
+    ),
+  );
   view.replaceChildren(
     h(
       "header",
@@ -259,6 +293,7 @@ export async function showShelf(view, signal) {
       h("h1", { tabindex: "-1" }, "My list"),
       h("div", { class: "shelf-tools" }, downloadsBtn, statsBtn, alertsBtn),
     ),
+    switcher,
     body,
   );
   addEventListener(
@@ -274,6 +309,10 @@ export async function showShelf(view, signal) {
       return undefined;
     })
     .catch(() => {});
+  if (section === "calendar") {
+    await renderCalendar(body, signal);
+    return;
+  }
   try {
     /** @type {PhoneShelf} */
     const {

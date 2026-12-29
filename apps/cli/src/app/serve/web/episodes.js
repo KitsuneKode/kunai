@@ -6,7 +6,7 @@
 
 import { downloadsSupported, queueDownload } from "./downloads.js";
 import { dismiss, sheet } from "./layers.js";
-import { flips, h, icon, message, meter, picture } from "./parts.js";
+import { flips, guardTap, h, icon, message, meter, picture } from "./parts.js";
 import { episodeBones, problem } from "./states.js";
 import { ask } from "./talk.js";
 
@@ -74,16 +74,24 @@ function tick(key, episode, ticked) {
  */
 function episodeRow(key, episode, mark, playing, click, ticked) {
   const facts = [
-    mark && MARKS[mark],
     playing ? "Playing" : undefined,
+    mark && MARKS[mark],
     episode.minutes ? `${episode.minutes} min` : undefined,
+    episode.airDate,
   ].filter(Boolean);
   return h(
     "div",
     { class: `episode${playing ? " playing" : ""}` },
     h(
       "button",
-      { class: "episode-play", type: "button", click },
+      {
+        class: "episode-play",
+        type: "button",
+        click: () => {
+          if (!guardTap(`ep:${key}:${episode.season}:${episode.episode}`)) return;
+          click();
+        },
+      },
       h(
         "span",
         { class: "still" },
@@ -95,7 +103,7 @@ function episodeRow(key, episode, mark, playing, click, ticked) {
         "span",
         {},
         h("strong", {}, `${episode.episode}. ${episode.name}`),
-        facts.length > 0 && h("small", { class: "dim small" }, facts.join(", ")),
+        facts.length > 0 && h("small", { class: "dim small" }, facts.join(" · ")),
       ),
     ),
     !playing && downloadsSupported()

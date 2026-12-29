@@ -10,6 +10,7 @@ import {
 
 import type { createPhoneBackup } from "./phone-backup";
 import { parseCalendarTab, type createPhoneCalendar } from "./phone-calendar";
+import { attachNewEpisodeRow } from "./phone-cards";
 import type { PhoneDownloadManager } from "./phone-downloads";
 import {
   buildPhoneCategories,
@@ -46,6 +47,7 @@ import type {
   PhonePlay,
   PhoneProgress,
   PhoneQueueItem,
+  PhoneRow,
   PhoneSavedFilter,
   PhoneSearch,
   PhoneSettings,
@@ -69,6 +71,7 @@ export const SAFE_HEADERS = {
 /** Everything the server can answer with. */
 type Answer =
   | PhoneHome
+  | PhoneRow
   | PhoneSearch
   | PhoneFilters
   | PhoneCategories
@@ -173,6 +176,8 @@ export type PhoneAnswersDeps = {
     | "resumeAt"
   > & {
     readonly currentYear?: () => number;
+    readonly homeRow?: PhoneLibrary["homeRow"];
+    readonly searchAll?: PhoneLibrary["searchAll"];
     readonly surprise?: PhoneLibrary["surprise"];
     readonly setHidden?: PhoneLibrary["setHidden"];
   };
@@ -239,8 +244,25 @@ export function createPhoneAnswers(
   async function browse(url: URL, signal: AbortSignal, isLocal: boolean): Promise<Response> {
     const key = url.searchParams.get("key") ?? "";
     switch (url.pathname) {
-      case "/api/home":
-        return json(await library.home(signal));
+      case "/api/home": {
+        const home = await library.home(signal);
+        return json(
+          deps.following
+            ? attachNewEpisodeRow(
+                home,
+                deps.following.list().items,
+                (k) => library.known(k),
+                Date.now(),
+              )
+            : home,
+        );
+      }
+      case "/api/home/row": {
+        if (!library.homeRow) return refuse("Not found.", 404);
+        const id = (url.searchParams.get("id") ?? "").trim();
+        const row = id ? await library.homeRow(id, signal) : null;
+        return row ? json(row) : refuse("Not found.", 404);
+      }
       case "/api/surprise": {
         if (!library.surprise) return refuse("Not found.", 404);
         const rawLane = url.searchParams.get("lane");
@@ -250,11 +272,20 @@ export function createPhoneAnswers(
         return card ? json({ card }) : refuse("Nothing to surprise you with right now.", 404);
       }
       case "/api/search": {
-        const lane = parsePhoneLane(url.searchParams.get("lane"));
+        const rawLane = url.searchParams.get("lane");
         const page = parsePhonePage(url.searchParams.get("page"));
-        if (!lane || !page) return refuse(BAD_REQUEST, 400);
+        if (!page) return refuse(BAD_REQUEST, 400);
         const query = (url.searchParams.get("q") ?? "").trim().slice(0, MAX_QUERY);
         const f = (url.searchParams.get("f") ?? "").trim().slice(0, MAX_FILTER_QUERY);
+        if (rawLane === "all") {
+          if (f) return refuse(BAD_REQUEST, 400);
+          if (!query) return json({ cards: [], failed: false });
+          return library.searchAll
+            ? json(await library.searchAll(query, signal, { page }))
+            : json(await library.search(query, "screen", signal, { page }));
+        }
+        const lane = parsePhoneLane(rawLane);
+        if (!lane) return refuse(BAD_REQUEST, 400);
         if (!query && !f) return json({ cards: [], failed: false });
         const result = await library.search(query, lane, signal, { f, page });
         return json(
