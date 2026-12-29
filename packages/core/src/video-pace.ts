@@ -2,6 +2,12 @@
 export const VIDEO_SAMPLE_BYTES = 256 * 1024;
 
 /**
+ * A whole file has no segment length to compare with, so its sample must arrive at
+ * about 2.5 Mbps with headroom: 3 Mbps and slower gets a faster source tried beside it.
+ */
+const WHOLE_FILE_SAMPLE_MS = 850;
+
+/**
  * Leave 25% headroom over playback. Even a long first piece must arrive quickly
  * enough to keep startup under budget. When a server omits total length (chunked
  * proxies or ranged responses without Content-Range total), treat it like an
@@ -14,11 +20,12 @@ export function videoKeepsUp(
   seconds?: number,
 ): boolean {
   if (!bytes) return false;
-  if (!seconds) return elapsedMs * 1.25 <= 1_100;
+  if (!seconds) return elapsedMs * 1.25 <= WHOLE_FILE_SAMPLE_MS;
   const whole = Number(
     headers.get("content-range")?.split("/")[1] ?? headers.get("content-length"),
   );
-  if (!Number.isFinite(whole) || whole <= 0) return elapsedMs * 1.25 <= 1_100;
+  if (!Number.isFinite(whole) || whole <= 0)
+    return elapsedMs * 1.25 <= Math.min(1_100, seconds * 1_000);
   const fraction = Math.min(1, bytes / whole);
   return elapsedMs * 1.25 <= seconds * 1_000 * fraction && elapsedMs <= 4_500 * fraction;
 }

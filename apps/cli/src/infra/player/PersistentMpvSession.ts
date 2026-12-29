@@ -782,6 +782,8 @@ export class PersistentMpvSession {
       };
       const ready = await this.runtime.waitForIpcEndpoint(this.ipcEndpoint, 5_000);
       if (this.retired) return;
+      if (this.initialOptions.abortSignal?.aborted)
+        return this.terminateAfterIpcBootstrapFailure(proc);
       if (!ready)
         return failBootstrap(
           `IPC endpoint was not ready after ${Date.now() - ipcBootstrapStarted}ms at ${ipcServerCliArg(this.ipcEndpoint)}.${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
@@ -799,6 +801,10 @@ export class PersistentMpvSession {
       if (this.retired) {
         await openedIpcSession.close().catch(() => {});
         return;
+      }
+      if (this.initialOptions.abortSignal?.aborted) {
+        await openedIpcSession.close().catch(() => {});
+        return this.terminateAfterIpcBootstrapFailure(proc);
       }
       if (this.controlLink.isClosed(openedIpcSession))
         return failBootstrap(

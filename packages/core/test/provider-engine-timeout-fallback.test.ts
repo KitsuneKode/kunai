@@ -627,3 +627,35 @@ test("videoKeepsUp treats chunked segments with unknown length honestly instead 
   expect(videoKeepsUp(new Headers(), VIDEO_SAMPLE_BYTES, 2_500, 6)).toBe(false);
   expect(videoKeepsUp(new Headers(), VIDEO_SAMPLE_BYTES, 800, 6)).toBe(true);
 });
+
+test("a slow playable response after two DNS failures reopens the race for a fast backup", async () => {
+  const slow = trickle("slow");
+  const engine = engineWith(
+    [
+      {
+        ...slow,
+        async resolve(input, context) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          return slow.resolve(input, context);
+        },
+      },
+      failingModule("offline1", new Error("getaddrinfo ENOTFOUND a.example.test")),
+      failingModule("offline2", new Error("getaddrinfo ENOTFOUND b.example.test")),
+      instantModule("backup"),
+    ],
+    { hedgeDelayMs: 100, maxAttempts: 1, maxConcurrentCandidates: 2 },
+  );
+  const { value } = await runWithFakeTime(
+    engine.resolveWithFallback(INPUT, ["slow", "offline1", "offline2", "backup"]),
+  );
+  expect(value.providerId).toBe("backup");
+});
+
+test("an unknown-length segment cannot keep up if the sample alone outlasts the segment", () => {
+  expect(videoKeepsUp(new Headers(), VIDEO_SAMPLE_BYTES, 800, 0.5)).toBe(false);
+});
+
+test("an unmeasured file at 3 Mbps still loses to a faster backup after shrinking the sample", () => {
+  const elapsed = (VIDEO_SAMPLE_BYTES * 8) / 3000;
+  expect(videoKeepsUp(new Headers(), VIDEO_SAMPLE_BYTES, elapsed)).toBe(false);
+});

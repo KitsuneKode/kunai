@@ -337,6 +337,8 @@ export async function resolveHedgedCandidates(
       record(outcome);
       if (outcome.kind === "aborted") continue;
       if (outcome.kind === "success") {
+        // An answer proves the network works, whatever earlier name lookups said.
+        offlineEvidence.recordReachable();
         if (outcome.slow || outcome.mismatch) {
           // Prefer the requested version, without restarting the wait.
           if (!spare || (spare.mismatch && !outcome.mismatch)) spare = outcome;

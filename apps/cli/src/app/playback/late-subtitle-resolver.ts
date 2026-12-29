@@ -234,28 +234,39 @@ export function startLateSubtitleResolver({
         currentStream.timestamp === stream.timestamp &&
         currentStream.providerResolveResult === stream.providerResolveResult
       ) {
+        // A choice made while the file was attaching wins; only the list grows.
+        const chosenSince = currentState.playbackTrackPreferences.subtitle !== priorPreference;
         // The attach is silent otherwise: subtitles appear mid-playback with no
         // account of where they came from or how many alternates were found.
-        updatePlaybackFeedback(context, {
-          note:
-            mergedSubtitleList.length > 1
-              ? `Subtitles are on. ${mergedSubtitleList.length} tracks to choose from in the player`
-              : "Attached subtitles found by search",
-        });
+        if (!chosenSince)
+          updatePlaybackFeedback(context, {
+            note:
+              mergedSubtitleList.length > 1
+                ? `Subtitles are on. ${mergedSubtitleList.length} tracks to choose from in the player`
+                : "Attached subtitles found by search",
+          });
 
         stateManager.dispatch({
           type: "SET_STREAM",
           stream: {
             ...currentStream,
-            subtitle:
-              currentState.playbackTrackPreferences.subtitle === "none" ? undefined : selectedUrl,
             subtitleList: mergeSubtitleTracks(currentStream.subtitleList, result.list),
-            subtitleSource: isAddon ? "addon" : "wyzie",
-            subtitleEvidence: {
-              directSubtitleObserved: Boolean(stream.subtitleList?.length),
-              wyzieSearchObserved: Boolean(wyzieApiKey),
-              reason: isAddon ? "addon-selected" : "wyzie-selected",
-            },
+            ...(chosenSince
+              ? {
+                  subtitle:
+                    currentState.playbackTrackPreferences.subtitle === "none"
+                      ? undefined
+                      : currentStream.subtitle,
+                }
+              : {
+                  subtitle: selectedUrl,
+                  subtitleSource: isAddon ? "addon" : "wyzie",
+                  subtitleEvidence: {
+                    directSubtitleObserved: Boolean(stream.subtitleList?.length),
+                    wyzieSearchObserved: Boolean(wyzieApiKey),
+                    reason: isAddon ? "addon-selected" : "wyzie-selected",
+                  },
+                }),
           },
         });
       }

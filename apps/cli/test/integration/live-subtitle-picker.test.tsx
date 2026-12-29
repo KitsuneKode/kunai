@@ -536,7 +536,7 @@ test("native observations arriving before acknowledgement preserve the accepted 
   }
 });
 
-test.each(["native-state", "explicit-off", "replaced-file"] as const)(
+test.each(["native-state", "explicit-off", "replaced-file", "manual-language"] as const)(
   "late subtitle lookup preserves newer %s",
   async (change) => {
     const { startLateSubtitleResolver } = await import("@/app/playback/late-subtitle-resolver");
@@ -593,8 +593,18 @@ test.each(["native-state", "explicit-off", "replaced-file"] as const)(
         attachSubtitles: async () => {
           container.stateManager.dispatch({
             type: "SET_STREAM",
-            stream: change === "replaced-file" ? replacement : live,
+            stream:
+              change === "replaced-file"
+                ? replacement
+                : change === "manual-language"
+                  ? { ...live, subtitle: "https://subs.example/new.vtt" }
+                  : live,
           });
+          if (change === "manual-language")
+            container.stateManager.dispatch({
+              type: "SET_SESSION_TRACK_PREFERENCES",
+              preferences: { subtitle: "fr" },
+            });
           if (change === "explicit-off")
             container.stateManager.dispatch({
               type: "SET_SESSION_TRACK_PREFERENCES",
@@ -618,6 +628,8 @@ test.each(["native-state", "explicit-off", "replaced-file"] as const)(
       } else {
         expect(current?.playbackSubtitle).toEqual(live.playbackSubtitle);
         expect(current?.subtitleList?.some((track) => track.url === subtitleUrl)).toBe(true);
+        if (change === "manual-language")
+          expect(current?.subtitle).toBe("https://subs.example/new.vtt");
         if (change === "explicit-off") expect(current?.subtitle).toBeUndefined();
       }
     } finally {
