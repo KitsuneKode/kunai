@@ -7,18 +7,23 @@ module.exports = async function subtitles(page) {
     const original = window.fetch;
     window.searches = [];
     window.finish = [];
+    window.languages = [];
+    window.accepted = [];
     Object.defineProperty(window, "fetch", {
       configurable: true,
       value: async (url, options) => {
+        if (url === "/api/settings" && options?.body)
+          window.accepted.push(JSON.parse(options.body));
         if (url.startsWith("/api/subtitles?")) {
           const query = new URL(url, location.href).searchParams;
           const session = query.get("session");
           window.searches.push(query.get("more"));
+          window.languages.push(query.get("language"));
           const entry = { src: "/s/" + session + "/99", label: "Hindi", language: "hi" };
           // Deliberately ignore cancellation to test the session guard.
           return new Promise((resolve) =>
-            window.finish.push((found = true) =>
-              resolve(Response.json({ subtitles: found ? [entry] : [] })),
+            window.finish.push((found = true, extra = {}) =>
+              resolve(Response.json({ subtitles: found ? [entry] : [], ...extra })),
             ),
           );
         }
@@ -71,6 +76,27 @@ module.exports = async function subtitles(page) {
   await page.waitForFunction(
     () => document.querySelector("video").textTracks[0]?.mode === "showing",
   );
+  await page.click(".options-button");
+  await find.click();
+  await page.evaluate(() => window.finish[6](false, { needsLanguage: true }));
+  const language = page.getByRole("combobox", { name: "Subtitle language", exact: true });
+  await language.selectOption("hi");
+  await page.waitForFunction(() => window.languages[7] === "hi");
+  await page.evaluate(() => window.finish[7](false, { message: "Try this title again later." }));
+  await page.getByText("Try this title again later.", { exact: true }).waitFor();
+  await find.click();
+  await page.evaluate(() => window.finish[8](true, { offerAutomatic: true }));
+  const accept = page.getByRole("button", { name: "Always search", exact: true });
+  await accept.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.accepted), []);
+  await accept.click();
+  await page.getByText("Automatic subtitle search is on.").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.accepted), [{ subtitleAddon: true }]);
+  await find.click();
+  await page.evaluate(() => window.finish[9](true, { offerAutomatic: true }));
+  await page.waitForFunction(() => !document.querySelector(".find-subtitles").disabled);
+  assert.equal(await accept.count(), 0);
+  console.log("Language request, server message, one opt-in offer and consent-only save passed");
   console.log(
     "Automatic and manual subtitles, actual cues, no duplicates, Off wins, obsolete session ignored",
   );

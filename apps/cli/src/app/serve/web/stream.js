@@ -348,7 +348,8 @@ export function measureVideo(video, signal, took) {
   );
 }
 
-/** @type {WeakMap<HTMLVideoElement, {pick:(index:number)=>void, search:()=>Promise<string>, refresh:()=>void}>} */
+/** @typedef {{message:string, needsLanguage?:boolean, offerAutomatic?:boolean}} SubtitleResult */
+/** @type {WeakMap<HTMLVideoElement, {pick:(index:number)=>void, search:(language?:string)=>Promise<SubtitleResult|null>, refresh:()=>void}>} */
 export const subtitleMenus = new WeakMap();
 
 /** Bind subtitle discovery and selection to one playback attempt.
@@ -387,18 +388,22 @@ export function mountSubtitles(video, play, signal) {
     { once: true, signal },
   );
 
-  async function search(more = false) {
+  /** @param {string} [language] @returns {Promise<SubtitleResult|null>} */
+  async function search(more = false, language) {
     const initial = shown();
     const intent = revision;
     const query = new URLSearchParams({ session: play.session });
     if (more) query.set("more", "1");
+    if (more && language) query.set("language", language);
     const limit = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
     const answer = await ask("/api/subtitles?" + query, undefined, limit).catch(() => null);
-    if (signal.aborted) return "";
+    if (signal.aborted) return null;
+    const message = typeof answer?.message === "string" ? answer.message : "";
+    if (answer?.needsLanguage) return { message, needsLanguage: true };
     /** @type {PhonePlay["subtitles"][number] | undefined} */
     const sub = answer?.subtitles?.[0];
     if (!sub || limit.aborted || !sub.src.startsWith("/s/" + play.session + "/"))
-      return "No subtitles found in this language.";
+      return { message: message || "No subtitles found in this language." };
     const existing = tracks.get(sub.src);
     const track = existing ?? append(sub);
     if (!existing) {
@@ -408,26 +413,30 @@ export function mountSubtitles(video, play, signal) {
         track.remove();
         tracks.delete(sub.src);
         menu.refresh();
-        return "Couldn’t load these subtitles. Try again.";
+        return { message: "Couldn’t load these subtitles. Try again." };
       }
     }
-    if (signal.aborted || !track.isConnected) return "";
+    if (signal.aborted || !track.isConnected) return null;
     // A manual search takes precedence over a background lookup. A later
     // selection (including Off) wins over either, even while loading the VTT.
     const select =
       intent === revision && initial === shown() && (more || (!manual && !revision && !initial));
     if (select) choose(track.track);
     menu.refresh();
-    return select ? `${sub.label} subtitles on.` : `${sub.label} subtitles available.`;
+    return {
+      message:
+        message || (select ? `${sub.label} subtitles on.` : `${sub.label} subtitles available.`),
+      offerAutomatic: more && answer.offerAutomatic === true,
+    };
   }
   const menu = {
     pick(/** @type {number} */ index) {
       revision++;
       choose(video.textTracks[index]);
     },
-    search() {
+    search(language = "") {
       manual = true;
-      return search(true);
+      return search(true, language);
     },
     refresh() {},
   };

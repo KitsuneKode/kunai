@@ -550,3 +550,11 @@
 .subtitle-menu p:not(:empty) {
   padding: 0 var(--edge) var(--s3);
 }
+
+.subtitle-offer .actions {
+  padding: 0 var(--edge) var(--s4);
+}
+.subtitle-offer .actions > button {
+  flex: 1 1 auto;
+  width: auto;
+}

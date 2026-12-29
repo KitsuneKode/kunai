@@ -439,6 +439,8 @@ export function playbackChoices(play, video, played, pick, swap, sleep) {
   );
 }
 
+let offeredAutomatic = false;
+
 /** @param {HTMLVideoElement} video */
 function subtitleMenu(video) {
   const menu = subtitleMenus.get(video);
@@ -466,14 +468,70 @@ function subtitleMenu(video) {
   };
   if (menu) menu.refresh = refresh;
   refresh();
-  button.addEventListener("click", async () => {
+  let language = "";
+  const languageRow = choice(
+    "Subtitle language",
+    "",
+    [
+      ["", "Choose a language"],
+      ...LANGUAGES.map((code) => /** @type {const} */ ([code, languageName(code)])),
+    ],
+    async (code) => {
+      language = code;
+      if (code) await find();
+    },
+  );
+  languageRow.hidden = true;
+  const offer = h("div", { class: "subtitle-offer" });
+  async function find() {
+    if (button.disabled) return;
     button.disabled = true;
     status.textContent = "Looking for subtitles…";
     try {
-      status.textContent = (await menu?.search()) || "No subtitles found in this language.";
+      const result = await menu?.search(language);
+      if (!result || !button.isConnected) return;
+      status.textContent = result.message;
+      if (result.needsLanguage) {
+        languageRow.hidden = false;
+        languageRow.querySelector("select")?.focus();
+      }
+      if (result.offerAutomatic && !offeredAutomatic) {
+        offeredAutomatic = true;
+        offerAutomaticSearch(offer, status);
+      }
     } finally {
       button.disabled = false;
     }
+  }
+  button.addEventListener("click", () => void find());
+  return h("div", { class: "subtitle-menu" }, picker, languageRow, button, status, offer);
+}
+
+/** @param {HTMLElement} offer @param {HTMLElement} status */
+function offerAutomaticSearch(offer, status) {
+  const decline = h(
+    "button",
+    { class: "quiet", type: "button", click: () => offer.remove() },
+    "Not now",
+  );
+  const accept = h("button", { class: "go", type: "button" }, "Always search");
+  accept.addEventListener("click", async () => {
+    accept.disabled = decline.disabled = true;
+    const saved = await ask("/api/settings", { subtitleAddon: true }).catch(() => null);
+    if (saved?.subtitleAddon === true) {
+      status.textContent = "Automatic subtitle search is on.";
+      offer.remove();
+    } else {
+      status.textContent = "Couldn’t save this setting. Try again.";
+      accept.disabled = decline.disabled = false;
+    }
   });
-  return h("div", { class: "subtitle-menu" }, picker, button, status);
+  offer.append(
+    h(
+      "p",
+      { class: "small" },
+      "Always look for missing subtitles? Kunai will send the title’s IMDb ID, episode, language and release tags to TheSubtitleDB.",
+    ),
+    h("div", { class: "actions" }, decline, accept),
+  );
 }
