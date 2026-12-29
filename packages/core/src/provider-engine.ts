@@ -506,8 +506,8 @@ export class ProviderEngine {
       else
         attempts[index] = {
           providerId,
-          ...(outcome.result ? { result: outcome.result } : {}),
-          ...(outcome.kind === "failure" ? { failure: outcome.failure } : {}),
+          result: outcome.result,
+          failure: outcome.kind === "failure" ? outcome.failure : undefined,
         };
     };
     const offlineEvidence = new OfflineEvidenceTracker(this.consecutiveOfflineThreshold);

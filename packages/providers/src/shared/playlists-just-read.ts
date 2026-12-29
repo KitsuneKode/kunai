@@ -1,4 +1,4 @@
-import type { ProviderFetchPort, ProviderRuntimeContext } from "@kunai/types";
+import type { ProviderFetchPort, ProviderRuntimeContext, StreamCandidate } from "@kunai/types";
 
 /** A playlist as its server sent it, and the address it finally came from. */
 export type ReadPlaylist = { readonly text: string; readonly finalUrl: string };
@@ -49,12 +49,14 @@ function requestKey(url: string, headers: Readonly<Record<string, string>> | und
   return JSON.stringify([url, sent]);
 }
 
+type CheckedStream = Pick<StreamCandidate, "url">;
+
 // Hand only a verified candidate its own guarded read. Object identity keeps
 // it out of saved inventories, other sessions and reselected sibling streams.
-const verified = new WeakMap<object, { key: string; playlist: ReadPlaylist; at: number }>();
+const verified = new WeakMap<CheckedStream, { key: string; playlist: ReadPlaylist; at: number }>();
 
 export function keepVerifiedPlaylist(
-  candidate: object,
+  candidate: CheckedStream,
   url: string,
   headers: Record<string, string> | undefined,
   playlist: ReadPlaylist,
@@ -63,7 +65,7 @@ export function keepVerifiedPlaylist(
 }
 
 export function takeVerifiedPlaylist(
-  candidate: object | undefined,
+  candidate: CheckedStream | undefined,
   url: string,
   headers: Record<string, string>,
 ): ReadPlaylist | undefined {

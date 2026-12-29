@@ -39,6 +39,7 @@ import { createDirectProviderResponseFetch } from "../shared/provider-json-fetch
 import { matchProviderCatalogTitle } from "../shared/provider-title-match";
 import { verifyCandidateStream } from "../shared/resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
+import { retryOnceAfterReset } from "../shared/retry-after-reset";
 import {
   createSourceCandidateFromStream,
   createStreamId,
@@ -98,26 +99,16 @@ export function selectAnizoneAudio(
   };
 }
 
-function isConnectionReset(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  if ("code" in error && error.code === "ECONNRESET") return true;
-  return /ECONNRESET|socket hang up/i.test(error.message);
-}
-
 async function fetchHtml(
   context: ProviderRuntimeContext,
   url: string,
   stage: string,
 ): Promise<string> {
   const init = { headers: { Accept: "text/html" } };
-  try {
+  return retryOnceAfterReset(context, async () => {
     const response = await fetchPage(context, url, stage, init);
-    return await response.text();
-  } catch (error) {
-    if (context.signal?.aborted || !isConnectionReset(error)) throw error;
-    const response = await fetchPage(context, url, stage, init);
-    return await response.text();
-  }
+    return response.text();
+  });
 }
 
 async function searchRows(

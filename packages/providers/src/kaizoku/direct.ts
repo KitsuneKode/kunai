@@ -14,6 +14,7 @@ import {
   type MultiSourceSubtitleInput,
 } from "../shared/multi-source-resolver";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
+import { retryOnceAfterReset } from "../shared/retry-after-reset";
 import { normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { createKaizokuClient, KAIZOKU_API_ORIGIN } from "./client";
 import { KAIZOKU_PROVIDER_ID, kaizokuManifest } from "./manifest";
@@ -91,12 +92,6 @@ function collectSubtitles(
   });
 }
 
-function isConnectionReset(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  if ("code" in error && error.code === "ECONNRESET") return true;
-  return /ECONNRESET|socket hang up/i.test(error.message);
-}
-
 async function askForServer(
   context: ProviderRuntimeContext,
   anilistId: string,
@@ -108,15 +103,11 @@ async function askForServer(
     body: JSON.stringify(request),
     headers: { "Content-Type": "application/json" },
   } as const;
-  let body: unknown;
-  try {
-    body = await kaizoku.json<unknown>(context, url, "sources", init);
-  } catch (error) {
-    // `POST` is not retried automatically after TLS handshake; Kaizoku's
-    // `/resolve` is a read-only lookup and frequently hits ECONNRESET.
-    if (context.signal?.aborted || !isConnectionReset(error)) throw error;
-    body = await kaizoku.json<unknown>(context, url, "sources", init);
-  }
+  // `POST` is not retried automatically after TLS handshake; Kaizoku's
+  // `/resolve` is a read-only lookup and frequently hits ECONNRESET.
+  const body = await retryOnceAfterReset(context, () =>
+    kaizoku.json<unknown>(context, url, "sources", init),
+  );
   const parsed = sourceAnswerSchema.safeParse(body);
   return parsed.success && parsed.data.success ? parsed.data : null;
 }
