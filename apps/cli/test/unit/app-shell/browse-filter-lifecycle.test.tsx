@@ -179,3 +179,16 @@ test("removing the last pending filter prevents a late answer from reopening the
     await flushSearchHistory();
   }
 });
+
+test("startup recovery uses the same token order as the filter line", () => {
+  const handle = browse({
+    initialQuery: "smoke downloaded:true type:movie",
+    initialResults: [],
+    initialSearchComplete: true,
+  });
+  try {
+    expect(handle.lastFrame()).toContain("Remove Downloaded");
+  } finally {
+    handle.unmount();
+  }
+});
