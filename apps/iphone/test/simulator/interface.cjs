@@ -167,8 +167,8 @@ async function regressions(page, clip, width, height) {
     window.youtubeTargets = [];
     window.KunaiInside.openOutside = (address) => window.youtubeTargets.push(address);
   });
-  await click(".brand button");
-  await click(".source button:first-child");
+  await page.getByRole("button", { name: "Sources", exact: true }).click();
+  await page.getByRole("button", { name: /^YouTube/ }).click();
   const youtube = page.getByRole("searchbox", { name: "Search YouTube" });
   await youtube.fill("https://www.youtube.com/redirect?q=https://example.invalid/");
   await youtube.press("Enter");
@@ -217,8 +217,8 @@ async function regressions(page, clip, width, height) {
       return Promise.reject(new DOMException("Gesture required", "NotAllowedError"));
     };
   });
-  await click(".brand button");
-  await click(".source button:nth-child(2)");
+  await page.getByRole("button", { name: "Sources", exact: true }).click();
+  await page.getByRole("button", { name: /^Files/ }).click();
   await page
     .locator("input[type=file]")
     .setInputFiles({ name: "sample.mp4", mimeType: "video/mp4", buffer: clip });
@@ -731,7 +731,18 @@ async function recoveryChecks(page) {
   await click(".lead .quiet");
   await page.waitForSelector(".title .go");
   const restart = page.getByRole("button", { name: "Play from the start" });
-  assert.equal(await restart.isVisible(), false);
+  const watched = page.getByRole("button", { name: "Watched", exact: true });
+  /** The less common actions sit behind More. */
+  const inMore = async (look) => {
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    const favorite = page.getByRole("button", { name: "Favorite", exact: true });
+    await favorite.waitFor();
+    const seen = await look();
+    await page.keyboard.press("Escape");
+    await favorite.waitFor({ state: "hidden" });
+    return seen;
+  };
+  assert.equal(await inMore(() => restart.isVisible()), false);
   await page.evaluate(() => {
     window.movieResume = 74;
     dispatchEvent(new CustomEvent("librarychange", { detail: "spring" }));
@@ -739,7 +750,7 @@ async function recoveryChecks(page) {
   await page.waitForFunction(() =>
     document.querySelector(".title .go").textContent.includes("Continue"),
   );
-  checks.restart = await restart.isVisible();
+  checks.restart = await inMore(() => restart.isVisible());
   await page.evaluate(() => {
     window.movieResume = 0;
     window.movieFinished = true;
@@ -748,10 +759,11 @@ async function recoveryChecks(page) {
   await page.waitForFunction(
     () => !document.querySelector(".title .go").textContent.includes("Continue"),
   );
-  const watched = page.getByRole("button", { name: "Watched", exact: true });
-  checks.finished =
-    (await watched.getAttribute("aria-pressed")) === "true" && !(await restart.isVisible());
-  await watched.click();
+  checks.finished = await inMore(
+    async () =>
+      (await watched.getAttribute("aria-pressed")) === "true" && !(await restart.isVisible()),
+  );
+  await inMore(() => watched.click());
   checks.unwatch = await page.evaluate(() => window.lastWatched?.on === false);
 
   await home();
