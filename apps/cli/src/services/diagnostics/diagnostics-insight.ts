@@ -10,6 +10,7 @@ import type { ProviderHealth, ProviderId } from "@kunai/types";
 
 import type { DiagnosticEvent } from "./diagnostic-event";
 import { NO_ACTION_LABEL, NOTHING_WRONG } from "./diagnostics-health-format";
+import { interruptedSearch } from "./interrupted-search";
 import { buildRuntimeHealthSnapshot } from "./runtime-health";
 import type { RuntimeMemorySample, RuntimeMemorySnapshot } from "./runtime-memory";
 
@@ -301,7 +302,7 @@ function buildHealthRows(
         : "healthy";
 
   const providerSeverity: DiagnosticSeverity = providerFailed
-    ? isTimeoutFailure(providerTimeline)
+    ? isTimeoutFailure(providerTimeline) || interruptedSearch(providerTimeline, recentEvents)
       ? "recoverable"
       : "blocked"
     : state.stream?.providerResolveResult ||
@@ -377,7 +378,9 @@ function buildHealthRows(
       "provider",
       providerSeverity,
       resolveProviderReason(input, providerTimeline, runtimeHealth.provider.detail),
-      resolveProviderAction(providerSeverity, providerTimeline),
+      providerSeverity === "healthy" || providerSeverity === "unknown"
+        ? "none"
+        : "fallback-provider",
     ),
     buildHealthRow(
       "network",
@@ -477,6 +480,8 @@ function resolveLikelyCause(
 
   const providerTimeline = recentEvents.find((e) => e.operation === "provider.resolve.timeline");
   if (providerTimeline?.context?.status === "failed") {
+    const interrupted = interruptedSearch(providerTimeline, recentEvents);
+    if (interrupted) return interrupted;
     const providerId =
       (typeof providerTimeline.providerId === "string" ? providerTimeline.providerId : null) ??
       state.provider;
@@ -649,10 +654,6 @@ function isTimeoutFailure(event: DiagnosticEvent | undefined): boolean {
   if (!event?.context) return false;
   if (event.context.failureClass === "timeout") return true;
   if (event.context.primaryFailure === "provider-timeout") return true;
-  return recentAttemptHasTimeout(event);
-}
-
-function recentAttemptHasTimeout(_event: DiagnosticEvent): boolean {
   return false;
 }
 
@@ -728,6 +729,8 @@ function resolveProviderReason(
   }
 
   if (timeline?.context?.status === "failed") {
+    const interrupted = interruptedSearch(timeline, recentEvents);
+    if (interrupted) return interrupted;
     const failureClass =
       typeof timeline.context.failureClass === "string" ? timeline.context.failureClass : "failed";
     if (failureClass === "timeout") return `${provider} timed out`;
@@ -748,15 +751,6 @@ function resolveProviderReason(
 function resolveDiscordReason(presenceSnapshot: PresenceSnapshot | null | undefined): string {
   if (!presenceSnapshot || presenceSnapshot.status === "disabled") return "Off";
   return presenceStatusDetail(presenceSnapshot.status, presenceSnapshot.detail, ", ");
-}
-
-function resolveProviderAction(
-  severity: DiagnosticSeverity,
-  timeline: DiagnosticEvent | undefined,
-): RecommendedAction {
-  if (severity === "healthy" || severity === "unknown") return "none";
-  if (isTimeoutFailure(timeline) || severity === "recoverable") return "fallback-provider";
-  return "fallback-provider";
 }
 
 function resolveDownloadReason(

@@ -1,8 +1,7 @@
-import { brotliDecompressSync } from "node:zlib";
-
 import type { BunFile } from "bun";
 import streamPlayer from "hls.js/dist/hls.min.mjs" with { type: "file" };
 
+import { unpackText } from "../../infra/build/unpack-text";
 import {
   BAD_REQUEST,
   createPhoneAnswers,
@@ -110,12 +109,6 @@ const PAGE_POLICY = [
 
 const PAGE_HEADERS = { ...SAFE_HEADERS, "content-security-policy": PAGE_POLICY } as const;
 
-/** Development imports are plain text. Release builds pack only the two browser entry points. */
-export function unpackPage(assetText: string): string {
-  if (!assetText.startsWith("br:")) return assetText;
-  return brotliDecompressSync(Buffer.from(assetText.slice(3), "base64")).toString("utf8");
-}
-
 const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/media.js", pageMedia],
   ["/layers.js", pageLayers],
@@ -162,8 +155,8 @@ export function createPhoneHandler(
 ): (request: Request, peer: string | undefined) => Promise<Response> {
   const { gate, playback } = deps;
   const answers = createPhoneAnswers(deps);
-  const scriptBundle = unpackPage(pageScript);
-  const style = phoneStyle(unpackPage(pageStyle));
+  const scriptBundle = unpackText(pageScript);
+  const style = phoneStyle(unpackText(pageStyle));
 
   async function answer(request: Request, peer: string): Promise<Response> {
     const url = new URL(request.url);

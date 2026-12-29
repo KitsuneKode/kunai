@@ -71,7 +71,7 @@ import { isStremioAddonProviderId } from "@kunai/providers";
 import type { ProviderFailure, ProviderId } from "@kunai/types";
 
 import { planEpisodeRefresh } from "./playback-source-refresh";
-import { startupWindow, remainingStartupMs } from "./startup-window";
+import { expiredLookup, startupWindow, remainingStartupMs } from "./startup-window";
 
 export type AcquiredEpisodeStream =
   | { readonly kind: "exit"; readonly step: PlaybackIterationStep }
@@ -320,8 +320,8 @@ export async function acquireEpisodeStream(
           selectedStreamId: currentPreferredStreamSelection.streamId,
         });
       }
-      const timeout =
-        run.startupWindow && AbortSignal.timeout(remainingStartupMs(run.startupWindow));
+      const budgetMs = run.startupWindow && remainingStartupMs(run.startupWindow);
+      const timeout = budgetMs === undefined ? undefined : AbortSignal.timeout(budgetMs);
       const resolveResult = await container.playbackResolveWork
         .resolve(
           {
@@ -357,24 +357,18 @@ export async function acquireEpisodeStream(
             onEvent: (event) => {
               if (event.type === "cache-hit" || event.type === "cache-miss") {
                 const hit = event.type === "cache-hit";
-                if (hit) {
-                  logger.info("Provider resolve cache hit", {
-                    provider: event.providerId,
-                    titleId: title.id,
-                    season: currentEpisode.season,
-                    episode: currentEpisode.episode,
-                  });
-                }
+                const lookup = {
+                  provider: event.providerId,
+                  titleId: title.id,
+                  season: currentEpisode.season,
+                  episode: currentEpisode.episode,
+                };
+                if (hit) logger.info("Provider resolve cache hit", lookup);
                 diagnosticsService.record({
                   ...playbackCorrelation,
                   category: "cache",
                   message: hit ? "Provider resolve cache hit" : "Provider resolve cache miss",
-                  context: {
-                    provider: event.providerId,
-                    titleId: title.id,
-                    season: currentEpisode.season,
-                    episode: currentEpisode.episode,
-                  },
+                  context: lookup,
                 });
                 return;
               }
@@ -458,6 +452,10 @@ export async function acquireEpisodeStream(
         .catch((error: unknown) => {
           if (!timeout?.aborted || resolveController.signal.aborted) throw error;
           startupExpired = true;
+          diagnosticsService.record({
+            ...playbackCorrelation,
+            ...expiredLookup(budgetMs, run.autoSourceRecoverAttempts),
+          });
           return { stream: null, providerId: sourceProviderId, provenance: "fresh", attempts: [] };
         });
 

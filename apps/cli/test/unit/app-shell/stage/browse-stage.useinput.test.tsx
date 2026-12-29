@@ -319,3 +319,19 @@ describe("palette", () => {
     expect(shell.calls).toEqual([]);
   });
 });
+
+test("Enter browses a channel and Ctrl+Y reaches the author without launching playback", async () => {
+  const opened: string[] = [];
+  using shell = mount({
+    ...results,
+    mode: "youtube",
+    provider: "youtube",
+    youtubeTarget: (row) => ({
+      kind: row === RESULTS[0]?.value ? "channel" : "author",
+      open: () => opened.push(row.title),
+    }),
+  });
+  await shell.press(ENTER, DOWN, "\x19");
+  expect(opened).toEqual([RESULTS[0]!.value.title, RESULTS[1]!.value.title]);
+  expect(shell.calls).toEqual([]);
+});

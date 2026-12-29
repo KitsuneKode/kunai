@@ -207,7 +207,13 @@ export function syncNotificationQueueFromActive(
       const [first] = group;
       if (!first) return [];
       const { title, body } = describeNotices(group);
-      return [{ dedupKey: first.dedupKey, kind, title: body ? `${title}: ${body}` : title }];
+      return [
+        {
+          dedupKey: first.dedupKey,
+          kind,
+          title: kind === "app-restart-required" ? first.title : body ? `${title}: ${body}` : title,
+        },
+      ];
     },
   );
 
