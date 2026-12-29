@@ -4,14 +4,15 @@
  * @import { PhoneCard, PhonePerson, PhoneTitle } from "../phone-types"
  */
 
-import { factsOf, KINDS, row, wideArtwork } from "./cards.js";
+import { factsOf, KINDS, wideArtwork } from "./cards.js";
 import { downloadsSupported, queueDownload } from "./downloads.js";
 import { episodeList } from "./episodes.js";
 import { dismiss, focusLayer, sheet } from "./layers.js";
 import { clock, code, flips, guardTap, h, icon, message, picture } from "./parts.js";
+import { drawing } from "./places.js";
 import { start } from "./player.js";
 import { problem, titleBones } from "./states.js";
-import { art, ask, askKnown, cards, openOutside, similarRows, summaries } from "./talk.js";
+import { art, ask, askKnown, cards, openOutside, similarCards, summaries } from "./talk.js";
 
 /** Long enough to tell reading a title from passing by. */
 const STAYS_MS = 400;
@@ -568,8 +569,7 @@ async function addSimilar(place, key, signal) {
     () => null,
   );
   if (!signal.aborted && found && found.cards.length > 0) {
-    const again = () => row("More like this", found.cards);
-    similarRows.set(key, again);
-    place.replaceChildren(again());
+    similarCards.set(key, found.cards);
+    place.replaceChildren(drawing.similar(found.cards));
   }
 }

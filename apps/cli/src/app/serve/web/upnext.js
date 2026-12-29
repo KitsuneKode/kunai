@@ -7,7 +7,8 @@
 import { neighbours } from "./controls.js";
 import { around, episodeList, marksOf } from "./episodes.js";
 import { code, h } from "./parts.js";
-import { ask, similarRows, summaries } from "./talk.js";
+import { drawing } from "./places.js";
+import { ask, similarCards, summaries } from "./talk.js";
 
 const NEXT_IN_SECONDS = 8;
 const SKIPS = { intro: "intro", recap: "recap", credits: "credits", preview: "preview" };
@@ -99,14 +100,14 @@ export function skipNote(key, { note, skipped, mark, after }, onStart) {
  */
 export function fillFilmBody(key, host) {
   const overview = summaries.get(key);
-  const similar = similarRows.get(key);
+  const similar = similarCards.get(key);
   const nodes = [];
   if (overview) {
     nodes.push(
       h("section", { class: "player-about" }, h("p", { class: "dim synopsis" }, overview)),
     );
   }
-  if (similar) nodes.push(similar());
+  if (similar) nodes.push(drawing.similar(similar));
   if (nodes.length > 0) host.replaceChildren(...nodes);
 }
 

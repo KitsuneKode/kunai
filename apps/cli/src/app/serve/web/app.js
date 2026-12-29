@@ -116,6 +116,7 @@ function openTitle(key, restoreId) {
   void showTitle(content, key, controller.signal);
 }
 drawing.title = openTitle;
+drawing.similar = (cards) => row("More like this", cards);
 
 /* Home */
 

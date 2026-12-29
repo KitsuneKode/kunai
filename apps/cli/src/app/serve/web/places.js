@@ -1,7 +1,7 @@
 /**
  * Where the page is. The address keeps it, so Back and a reload both work.
  *
- * @import { PhoneLane } from "../phone-types"
+ * @import { PhoneCard, PhoneLane } from "../phone-types"
  * @typedef {"home" | "search" | "calendar" | "list" | "settings"} Tab
  * @typedef {{ view: Tab | "title", key?: string, query?: string, filter?: string, lane?: PhoneLane }} Place
  */
@@ -11,7 +11,11 @@ history.scrollRestoration = "manual";
 const scrolled = new Map();
 
 /** What draws a place. `app.js` fills it in. */
-export const drawing = { show: () => {}, title: (/** @type {string} */ _key) => {} };
+export const drawing = {
+  show: () => {},
+  title: (/** @type {string} */ _key) => {},
+  similar: (/** @type {readonly PhoneCard[]} */ _cards) => document.createElement("section"),
+};
 /** @type {Map<Tab,Place>} */
 const tabs = new Map();
 let current = here();

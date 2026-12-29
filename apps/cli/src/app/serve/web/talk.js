@@ -41,8 +41,8 @@ export const art = new Map();
 /** Cached title summaries so portrait film playback needs no extra request. @type {Map<string, string>} */
 export const summaries = new Map();
 
-/** Draws the "More like this" row a title page already fetched. @type {Map<string, () => Node>} */
-export const similarRows = new Map();
+/** Recommendations already fetched by the title page. @type {Map<string, readonly PhoneCard[]>} */
+export const similarCards = new Map();
 
 /** What the page does when it is not connected. `app.js` fills it in. */
 export const unpaired = { show: () => {} };
