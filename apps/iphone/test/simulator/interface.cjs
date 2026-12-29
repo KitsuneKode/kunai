@@ -1,9 +1,7 @@
 // Offline phone simulator. Use playwright-core and an installed Chromium. The only
-// video is a silent, locally generated MP4. All other requests fail closed.
+// video is the silent dual-audio fixture. All other requests fail closed.
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
-const { tmpdir } = require("node:os");
-const { readFileSync, mkdtempSync, rmSync } = require("node:fs");
+const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { chromium } = require("playwright-core");
 
@@ -909,47 +907,7 @@ async function measureStart(page, width) {
 
 async function main() {
   const html = readFileSync(join(__dirname, "../../dist/page.html"));
-  const dir = mkdtempSync(join(tmpdir(), "kunai-clip-"));
-  let clip;
-  try {
-    const file = join(dir, "clip.mp4");
-    execFileSync("ffmpeg", [
-      "-loglevel",
-      "error",
-      "-f",
-      "lavfi",
-      "-i",
-      "color=c=navy:s=320x180:r=8:d=60",
-      "-f",
-      "lavfi",
-      "-i",
-      "anullsrc=r=44100:cl=stereo:d=60",
-      "-map",
-      "0:v",
-      "-map",
-      "1:a",
-      "-map",
-      "1:a",
-      "-metadata:s:a:0",
-      "language=hin",
-      "-metadata:s:a:1",
-      "language=jpn",
-      "-c:a",
-      "aac",
-      "-c:v",
-      "libx264",
-      "-threads",
-      "1",
-      "-g",
-      "8",
-      "-movflags",
-      "faststart",
-      file,
-    ]);
-    clip = readFileSync(file);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const clip = readFileSync(join(__dirname, "dual-audio.mp4"));
   const browser = await chromium.launch({
     headless: true,
     executablePath: process.env.BROWSER,
