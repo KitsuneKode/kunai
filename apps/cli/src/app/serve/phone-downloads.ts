@@ -116,7 +116,7 @@ export class PhoneDownloadManager {
   private readonly controllers = new Map<string, AbortController>();
   private readonly pausedIds = new Set<string>();
   private readonly working = new Set<string>();
-  private readonly tasks = new Map<string, Promise<void>>();
+  private readonly tasks = new Set<Promise<void>>();
   private wifiOnly = true;
 
   constructor(private readonly deps: PhoneDownloadsDeps) {
@@ -414,17 +414,17 @@ export class PhoneDownloadManager {
   }
 
   async waitForIdle(): Promise<void> {
-    await Promise.allSettled(this.tasks.values());
+    await Promise.allSettled(this.tasks);
   }
 
   private async startJob(id: string, _isResume: boolean): Promise<void> {
     if (this.working.has(id)) return;
     const task = this.runJob(id, _isResume);
-    this.tasks.set(id, task);
+    this.tasks.add(task);
     try {
       await task;
     } finally {
-      this.tasks.delete(id);
+      this.tasks.delete(task);
     }
   }
 
