@@ -83,3 +83,9 @@ describe("notification-queue", () => {
     expect(synced.toast).toBeNull();
   });
 });
+
+test("background installation asks for a restart without claiming the new version is running", () => {
+  expect(
+    formatNotificationToast({ kind: "app-restart-required", title: "Kunai 0.7.2 is ready" }),
+  ).toBe("Kunai 0.7.2 is ready · Restart to use it");
+});

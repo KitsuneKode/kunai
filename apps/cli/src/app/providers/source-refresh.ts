@@ -1,6 +1,7 @@
 import type { Container } from "@/container";
 import { loadPublishedCheck } from "@/services/playback/published-check";
 import {
+  BACKGROUND_REFRESH_INTERVAL_MS,
   getActiveProviderHotfixManifest,
   groupProvidersByLane,
   maybeBackgroundRefreshProviderManifest,
@@ -16,6 +17,28 @@ type RefreshContainer = Pick<
   Container,
   "config" | "engine" | "notificationService" | "providerRegistry" | "sourceUpdates"
 >;
+
+/** Run once after paint, then six hours after each completed check. */
+export async function startSourceRefresh(
+  container: RefreshContainer & Pick<Container, "logger">,
+  closing: AbortSignal,
+): Promise<void> {
+  let next: ReturnType<typeof setTimeout> | undefined;
+  const check = async () => {
+    if (closing.aborted) return;
+    try {
+      await refreshSourcesAfterStartup(container, closing);
+    } catch {
+      if (!closing.aborted) container.logger.warn("Could not check for source updates");
+    }
+    if (!closing.aborted) {
+      next = setTimeout(check, BACKGROUND_REFRESH_INTERVAL_MS);
+      next.unref?.();
+    }
+  };
+  closing.addEventListener("abort", () => clearTimeout(next), { once: true });
+  await check();
+}
 
 /** After the first frame: load the installed source pack, then look for newer fixes. */
 export async function refreshSourcesAfterStartup(

@@ -672,7 +672,7 @@ export function RootOverlayShell({
   }
 
   if (overlay.type === "guide") {
-    const { directory, ...page } = guidePage(overlay.view);
+    const { directory, ...page } = guidePage(overlay.view, container.updateService?.currentVersion);
     const guideSections = buildGuideRows({
       directory,
       commands: resolveCommands(state, guideCommandIds(directory)),

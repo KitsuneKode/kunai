@@ -36,6 +36,8 @@ import type { KitsuneConfig as BaseKitsuneConfig } from "@kunai/config";
 /** CLI config shape with typed tuning overrides. */
 export interface KitsuneConfig extends BaseKitsuneConfig {
   tuningOverrides?: Partial<TuningConfig>;
+  /** Highest stable version opened in the TUI on this profile. */
+  lastOpenedVersion?: string;
 }
 
 export type AnalyticsPingCompletion = {

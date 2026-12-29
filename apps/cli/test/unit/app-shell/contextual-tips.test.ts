@@ -375,6 +375,7 @@ describe("the line after an update", () => {
     const { container, config } = await createContainer(new MemoryConfigStore());
     Object.assign(container, {
       updateService: { currentVersion: input.version },
+      notificationService: { listAllActive: () => [] },
       historyRepository: { listRecent: () => (input.watched ? [{}] : []) },
     });
     noteWhatsNew(container);
@@ -383,9 +384,27 @@ describe("the line after an update", () => {
     return { lines, seen: config.seenTips };
   }
 
+  test("a real patch upgrade shows its running version once even without history", async () => {
+    const lines: string[] = [];
+    setContextualTipListener((line) => lines.push(line));
+    const store = new MemoryConfigStore();
+    for (const version of ["0.7.0", "0.7.1", "0.7.1", "0.7.0", "0.7.1"]) {
+      const { container } = await createContainer(store);
+      Object.assign(container, {
+        updateService: { currentVersion: version },
+        historyRepository: { listRecent: () => [] },
+        notificationService: { listAllActive: () => [] },
+      });
+      noteWhatsNew(container);
+      await drainMicrotasks();
+      await container.config.flushPending();
+    }
+    expect(lines).toEqual(["Updated to Kunai 0.7.1 · /new"]);
+  });
+
   test("is said once, to someone who used Kunai before", async () => {
     const { lines } = await linesFor({ version: WHATS_NEW.version, watched: true });
-    expect(lines).toEqual([`New in ${WHATS_NEW.version}: type /new to see it`]);
+    expect(lines).toEqual([`Kunai ${WHATS_NEW.version} · /new`]);
   });
 
   test("is never said on a first install, nor later on that one", async () => {

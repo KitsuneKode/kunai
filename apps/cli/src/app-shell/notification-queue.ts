@@ -56,6 +56,7 @@ export function formatNotificationToast(
   item: Pick<NotificationQueueItem, "kind" | "title">,
   mode: CompanionMode = companionMode(),
 ): string {
+  if (item.kind === "app-restart-required") return item.title + " · Restart to use it";
   // A finished download is the companion's beat; everything else just says it.
   const done = item.kind === "download-complete" ? kannaDoneText("downloaded", mode) : null;
   return done === null ? item.title : `${done}: ${item.title}`;

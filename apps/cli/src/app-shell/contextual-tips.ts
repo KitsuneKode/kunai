@@ -22,6 +22,8 @@ import {
   type ContextualTipMoment,
   type ContextualTipSurface,
 } from "@/domain/session/contextual-tips";
+import { settleUpdates } from "@/services/notifications/settle-notices";
+import { parseCanonicalVersion, compareCanonicalVersions } from "@/services/update/version";
 
 import { bindingKeys, KEYBINDINGS } from "./keybindings";
 import { hasNewsFor, WHATS_NEW } from "./whats-new";
@@ -82,11 +84,31 @@ export function noteTipMoment(container: Container, moment: ContextualTipMoment)
 
 /** After an update, one line that says where to see what it brought. Never on a first install. */
 export function noteWhatsNew(container: Container): void {
-  if (!hasNewsFor(container.updateService.currentVersion)) return;
-  const id = `whats-new:${WHATS_NEW.version}`;
-  const returning = container.historyRepository.listRecent(1).length > 0;
-  if (claimTip(container, id) && returning) {
-    tipListener?.(`New in ${WHATS_NEW.version}: type /new to see it`);
+  const { config, updateService, stateManager } = container;
+  const version = parseCanonicalVersion(updateService.currentVersion);
+  if (!version || !tipListener || stateManager.getState().activeModals.length) return;
+  const prior = config.getRaw().lastOpenedVersion;
+  const previous = typeof prior === "string" ? parseCanonicalVersion(prior) : null;
+  if (previous && compareCanonicalVersions(version, previous) <= 0) return;
+
+  const restarted = settleUpdates(container);
+  const hasNews = hasNewsFor(version);
+  const id = "whats-new:" + WHATS_NEW.version;
+  const unseen = hasNews && !config.seenTips.includes(id);
+  void config
+    .update({
+      lastOpenedVersion: version,
+      ...(unseen && { seenTips: [...config.seenTips, id] }),
+    })
+    .then(() => config.save())
+    .catch(() => undefined);
+
+  if (!config.tipsEnabled) return;
+  if (previous || restarted) {
+    tipListener("Updated to Kunai " + version + (hasNews ? " · /new" : ""));
+  } else if (unseen && container.historyRepository.listRecent(1).length) {
+    // Existing profiles from before exact version tracking get a neutral hint.
+    tipListener("Kunai " + version + " · /new");
   }
 }
 
