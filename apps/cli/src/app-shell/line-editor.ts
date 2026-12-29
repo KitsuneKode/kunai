@@ -1,3 +1,4 @@
+import { measureColumns } from "@/domain/text-display";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type LineEditorKey = {
@@ -69,7 +70,7 @@ export function clampCursor(value: string, cursor: number): number {
   return Math.min(Math.max(0, Math.trunc(cursor)), value.length);
 }
 
-function previousGrapheme(value: string, cursor: number): number {
+export function previousGrapheme(value: string, cursor: number): number {
   const current = clampCursor(value, cursor);
   const boundaries = graphemeBoundaries(value);
   for (let index = boundaries.length - 1; index >= 0; index--) {
@@ -128,7 +129,11 @@ function replaceRange(value: string, start: number, end: number, replacement = "
 }
 
 function sanitizePrintableInput(input: string): string {
-  return stripCsiSequences(input).replace(/^\[[:?>]?\d+(?:;\d+)*c$/u, "");
+  return stripCsiSequences(input)
+    .replace(/^\[[:?>]?\d+(?:;\d+)*c$/u, "")
+    .replace(/^[\r\n]+|[\r\n]+$/g, "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\p{Cc}+/gu, "");
 }
 
 function stripCsiSequences(input: string): string {
@@ -343,20 +348,71 @@ export function getLineEditorViewport(
   maxWidth?: number,
 ): LineEditorViewport {
   const safeCursor = clampCursor(value, cursor);
-  if (!maxWidth || maxWidth <= 0 || value.length <= maxWidth) {
+  if (!maxWidth || maxWidth <= 0 || measureColumns(value) <= maxWidth) {
     return { value, cursor: safeCursor };
   }
 
   const width = Math.max(1, Math.trunc(maxWidth));
-  let start = 0;
-  if (safeCursor >= width) {
-    start = safeCursor - width + 1;
+  const boundaries = graphemeBoundaries(value);
+  const graphemes: { readonly start: number; readonly end: number; readonly cols: number }[] = [];
+  for (let index = 0; index < boundaries.length - 1; index++) {
+    const start = boundaries[index] ?? 0;
+    const end = boundaries[index + 1] ?? start;
+    graphemes.push({ start, end, cols: measureColumns(value.slice(start, end)) });
   }
-  start = Math.min(start, Math.max(0, value.length - width));
+  if (graphemes.length === 0) {
+    return { value, cursor: safeCursor };
+  }
 
+  let cursorIndex = graphemes.length;
+  for (let index = 0; index < graphemes.length; index++) {
+    const grapheme = graphemes[index];
+    if (grapheme && safeCursor < grapheme.end) {
+      cursorIndex = index;
+      break;
+    }
+  }
+
+  // Keep the cursor grapheme inside [startIndex, endIndex) within `width` columns.
+  const requiredEnd = cursorIndex < graphemes.length ? cursorIndex + 1 : graphemes.length;
+  let colsToCursor = 0;
+  for (let index = 0; index < requiredEnd; index++) {
+    colsToCursor += graphemes[index]?.cols ?? 0;
+  }
+
+  let startIndex = 0;
+  let endIndex = 0;
+  let usedCols = 0;
+
+  if (colsToCursor <= width) {
+    while (endIndex < graphemes.length) {
+      const cols = graphemes[endIndex]?.cols ?? 0;
+      if (endIndex > 0 && usedCols + cols > width) break;
+      usedCols += cols;
+      endIndex += 1;
+    }
+  } else {
+    endIndex = requiredEnd;
+    startIndex = endIndex;
+    while (startIndex > 0) {
+      const cols = graphemes[startIndex - 1]?.cols ?? 0;
+      if (startIndex < endIndex && usedCols + cols > width) break;
+      usedCols += cols;
+      startIndex -= 1;
+    }
+    while (endIndex < graphemes.length) {
+      const cols = graphemes[endIndex]?.cols ?? 0;
+      if (usedCols + cols > width) break;
+      usedCols += cols;
+      endIndex += 1;
+    }
+  }
+
+  const sliceStart = graphemes[startIndex]?.start ?? 0;
+  const sliceEnd = graphemes[endIndex - 1]?.end ?? sliceStart;
   return {
-    value: value.slice(start, start + width),
-    cursor: safeCursor - start,
+    value: value.slice(sliceStart, sliceEnd),
+    cursor: Math.max(0, safeCursor - sliceStart),
   };
 }
 

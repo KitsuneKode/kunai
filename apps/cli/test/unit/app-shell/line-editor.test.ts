@@ -111,4 +111,38 @@ describe("line editor", () => {
       cursor: 2,
     });
   });
+
+  test("windows wide CJK and emoji text by display columns without splitting graphemes", () => {
+    const cjk = "進撃の巨人進撃の巨人";
+    const endView = getLineEditorViewport(cjk, cjk.length, 6);
+    expect(endView).toEqual({
+      value: "の巨人",
+      cursor: "の巨人".length,
+    });
+
+    const startView = getLineEditorViewport(cjk, 1, 6);
+    expect(startView).toEqual({
+      value: "進撃の",
+      cursor: 1,
+    });
+
+    const emoji = "a🦊b🦊c";
+    const emojiView = getLineEditorViewport(emoji, emoji.length, 4);
+    expect(emojiView).toEqual({
+      value: "b🦊c",
+      cursor: "b🦊c".length,
+    });
+  });
+
+  test("flattens pasted line breaks and control characters in single-line input", () => {
+    let state = createLineEditorState("");
+    state = edit(state, "Attack\non\r\nTitan\n", {});
+    expect(state.value).toBe("Attack on Titan");
+
+    state = edit(createLineEditorState(""), "\x1b[200~Dune\n\x1b[201~", {});
+    expect(state.value).toBe("Dune");
+
+    state = edit(createLineEditorState("hi"), "\n", {});
+    expect(state.value).toBe("hi");
+  });
 });
