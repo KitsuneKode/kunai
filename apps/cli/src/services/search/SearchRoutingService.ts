@@ -21,7 +21,7 @@ import { applyDeArrowTitles } from "@/services/youtube/dearrow";
 import { enrichAnimeSearchResultsWithAniList } from "./anime-metadata";
 import { askInTurn } from "./ask-in-turn";
 import { aniListGenres } from "./definitions/anilist";
-import type { NarrowMatches } from "./search-pages";
+import type { NarrowMatches, SearchPagePolicy } from "./search-pages";
 import type { SearchRegistry } from "./SearchRegistry";
 
 export type SearchRoutingContext = {
@@ -35,6 +35,8 @@ export type SearchRoutingContext = {
   providerRegistry: ProviderRegistry;
   enrichAnimeMetadata?: boolean;
   filterLibrary?: NarrowMatches;
+  /** 1-indexed catalog page when loading more results as the user scrolls. */
+  page?: number;
   /** Test seam for the TMDB-outage search fallback. */
   searchWikidata?: typeof searchWikidataTmdbTitles;
 };
@@ -79,6 +81,7 @@ export type SearchRoutingResult = {
   readonly sourceName: string;
   readonly strategy: "provider-native" | "registry" | "unsupported";
   readonly evidence: SearchFilterEvidence;
+  readonly nextPage?: number;
   readonly warnings?: readonly string[];
   readonly diagnosis?: SearchRoutingDiagnosis;
   readonly providerSearchFailures?: readonly ProviderSearchFailure[];
@@ -100,6 +103,16 @@ export async function searchTitles(
   const resolvedLane = shellModeToProviderLane(routing.mode);
   const provider = context.providerRegistry.get(routing.providerId);
   const advanced = hasAdvancedSearchFilters(intent);
+  let nextPage: number | undefined;
+  const pagePolicy: SearchPagePolicy | undefined =
+    context.page !== undefined
+      ? {
+          startPage: context.page,
+          onNextPage: (page) => {
+            nextPage = page;
+          },
+        }
+      : undefined;
 
   if (provider && routing.mode === "youtube" && provider.search) {
     const youtubeProfile = context.youtubeLanguageProfile ?? {
@@ -158,6 +171,7 @@ export async function searchTitles(
             }
           : undefined;
       const candidates = await compatibleSearch.search(query, context.signal, intent, {
+        ...pagePolicy,
         narrow,
         warn: (message) => warnings.push(message),
       });
@@ -169,15 +183,16 @@ export async function searchTitles(
         compatibleSearch.metadata.name,
         false,
       );
-      const base = {
+      const base: SearchRoutingResult = {
         results: withResolvedSearchLane(results, resolvedLane),
         resolvedLane,
         sourceId: compatibleSearch.metadata.id,
         sourceName: compatibleSearch.metadata.name,
-        strategy: "registry" as const,
+        strategy: "registry",
         evidence,
       };
-      return warnings.length ? { ...base, warnings } : base;
+      const paged = nextPage === undefined ? base : { ...base, nextPage };
+      return warnings.length ? { ...paged, warnings } : paged;
     }
 
     // No declared compatible catalog. A provider-native search keeps the
@@ -236,7 +251,7 @@ export async function searchTitles(
 
   const providerSearchFailures: ProviderSearchFailure[] = [];
 
-  if (routing.mode === "anime") {
+  if (routing.mode === "anime" && (context.page ?? 1) === 1) {
     /* The configured provider leads; the rest of the lane follows in priority
      * order. One provider's outage must not read as "no results" or hide the
      * search three working providers could have answered (#464). */
@@ -318,7 +333,7 @@ export async function searchTitles(
   const evidence = classifySearchEvidence(intent, searchService.metadata.id, context.mode);
   let upstream: SearchResult[];
   try {
-    upstream = [...(await searchService.search(query, context.signal, intent))];
+    upstream = [...(await searchService.search(query, context.signal, intent, pagePolicy))];
   } catch (error) {
     // An anime provider without its own search (Miruro) reaches the catalog
     // only through this registry service, so an AniList outage — it answers
@@ -369,7 +384,7 @@ export async function searchTitles(
   const results = applyLocalSearchFilters(upstream, intent, evidence);
   recordSearchAnswer(resolvedLane, searchService.metadata.id, searchService.metadata.name, false);
 
-  return {
+  const base: SearchRoutingResult = {
     results: withResolvedSearchLane(results, resolvedLane),
     resolvedLane,
     sourceId: searchService.metadata.id,
@@ -378,6 +393,7 @@ export async function searchTitles(
     evidence,
     providerSearchFailures: providerSearchFailures.length > 0 ? providerSearchFailures : undefined,
   };
+  return nextPage !== undefined ? { ...base, nextPage } : base;
 }
 
 /**

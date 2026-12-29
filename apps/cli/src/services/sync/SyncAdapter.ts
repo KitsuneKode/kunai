@@ -18,6 +18,8 @@ export interface SyncConnectOptions {
    * the text and decides how to show it.
    */
   readonly onPrompt?: (message: string) => void;
+  /** Optional browser-open hook for embedded phone hosts that cannot run xdg-open. */
+  readonly onAuthUrl?: (url: string) => void;
 }
 
 export interface SyncAdapter {

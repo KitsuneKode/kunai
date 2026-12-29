@@ -1,7 +1,7 @@
 ---
 status: active
 created: "2026-10-11"
-lastReviewed: "2026-12-25"
+lastReviewed: "2026-12-29"
 ---
 
 # Mobile parity and the phone web surface
@@ -141,8 +141,23 @@ cannot do: lock screen and headset controls, a small window over other apps,
 - `kunai serve` stays on `127.0.0.1` with its secret, so other apps on the phone
   cannot use it.
 
-Before it is published: one signing key kept by the owner for good, a release
-job, an update notice inside the app, and a pass on a real phone.
+**Updates (2026-12-29).** Once it listens, `kunai serve` loads the installed
+source pack and checks for signed fixes every six hours. Offline mode and
+the source update setting stop network checks.
+
+After the APK release exists, the Android workflow publishes `android.json`
+on the existing `published` branch. The app checks on open and about daily
+with JobScheduler. Settings offers Automatic, Ask me and Off. Offline mode
+stops checks. Only an explicit Update may download on a metered network.
+The app checks HTTPS, size, SHA-256, package name, higher version code and
+the installed signing certificate. It waits for the player and small window
+to close, then asks Android to install. Home announces the new version once.
+
+An Android 14 emulator replaced a debug build with a newer one signed by the
+same test key and kept My list. Wrong hashes, keys and older APKs were refused.
+The playback test used simulated play and pause reports and Android’s small
+window. A test build requesting confirmation exercised Cancel and Update.
+Still to check on devices are Android 9–11, a real film and the published APK.
 
 **iPhone: not built.** An iPhone app cannot start a second program, so Kunai's
 sources have to run inside the app, in JavaScriptCore, with AVPlayer for video.

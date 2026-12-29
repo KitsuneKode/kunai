@@ -7,8 +7,11 @@
  * @import { Tab } from "./places.js"
  */
 
+import { showCalendar } from "./calendar.js";
 import { leadCard, row } from "./cards.js";
-import { covered, sheet, reconcile, resetLayers } from "./layers.js";
+import { maybeOpenOfflineDownloads } from "./downloads.js";
+import { installKeys } from "./keys.js";
+import { covered, dismiss, sheet, reconcile, resetLayers } from "./layers.js";
 import { sources } from "./media.js";
 import { h, icon, message, need } from "./parts.js";
 import {
@@ -22,20 +25,23 @@ import {
   settle,
   switchTab,
 } from "./places.js";
-import { cancelTyping, showGenre, showSearch } from "./search.js";
+import { cancelTyping, showSearch } from "./search.js";
 import { showSettings } from "./settings.js";
 import { showShelf } from "./shelf.js";
 import { homeBones, notice, problem } from "./states.js";
-import { app, lastHome, newHome, unpaired } from "./talk.js";
+import { ask, app, lastHome, newHome, unpaired } from "./talk.js";
 import { showTitle } from "./title.js";
+import { updatedNotice } from "./updates.js";
 
 const view = need("view", HTMLElement);
 const tabs = need("tabs", HTMLElement);
+installKeys({ covered, dismiss });
 
 /** @type {readonly { tab: Tab, label: string }[]} */
 const TABS = [
   { tab: "home", label: "Home" },
   { tab: "search", label: "Search" },
+  { tab: "calendar", label: "Calendar" },
   { tab: "list", label: "My list" },
   { tab: "settings", label: "Settings" },
 ];
@@ -79,11 +85,14 @@ async function show(place = here()) {
     if (link.getAttribute("data-tab") === tab) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  if (place.genre) await showGenre(view, place.genre, place.lane ?? "screen", signal);
-  else if (place.view === "search") await showSearch(view, place.query ?? "", signal);
+  if (place.view === "search") await showSearch(view, place, signal);
+  else if (place.view === "calendar") await showCalendar(view, signal);
   else if (place.view === "list") await showShelf(view, signal);
   else if (place.view === "settings") await showSettings(view, signal);
-  else await showHome(signal);
+  else {
+    await showHome(signal);
+    if (!signal.aborted && !covered()) void maybeOpenOfflineDownloads();
+  }
   if (!signal.aborted && !covered()) app?.ready();
 }
 drawing.show = () => void show();
@@ -139,13 +148,58 @@ function drawRows(home) {
 /** @param {AbortSignal} signal */
 async function showHome(signal) {
   document.title = "Kunai";
+  const surpriseNote = h("p", { class: "bad small", role: "alert", hidden: true });
+  const surpriseBtn = h(
+    "button",
+    {
+      class: "quiet brand-btn",
+      type: "button",
+      "aria-label": "Surprise me",
+      title: "Surprise me",
+      click: async () => {
+        surpriseNote.hidden = true;
+        surpriseBtn.disabled = true;
+        try {
+          /** @type {{ card: import("../phone-types").PhoneCard }} */
+          const found = await ask("/api/surprise", undefined, signal);
+          if (!signal.aborted && found?.card) go({ view: "title", key: found.card.key });
+        } catch (error) {
+          if (!signal.aborted) {
+            surpriseNote.textContent = message(error);
+            surpriseNote.hidden = false;
+          }
+        } finally {
+          surpriseBtn.disabled = false;
+        }
+      },
+    },
+    icon("shuffle"),
+    h("span", { class: "brand-label" }, "Surprise me"),
+  );
   const brand = h(
     "header",
     { class: "brand" },
     h("strong", {}, h("span", { class: "kanna", "aria-hidden": "true" }), "Kunai"),
-    h("button", { class: "quiet", click: sources }, icon("server"), "Sources"),
+    h(
+      "div",
+      { class: "brand-tools" },
+      surpriseBtn,
+      h(
+        "button",
+        {
+          class: "quiet brand-btn",
+          type: "button",
+          "aria-label": "Sources",
+          title: "Sources",
+          click: sources,
+        },
+        icon("server"),
+        h("span", { class: "brand-label" }, "Sources"),
+      ),
+    ),
   );
-  view.replaceChildren(brand, body);
+  const updated = updatedNotice();
+  view.replaceChildren(brand, surpriseNote, ...(updated ? [updated] : []), body);
   const last = lastHome();
   if (last && last.rows.length > 0) {
     drawRows(last);

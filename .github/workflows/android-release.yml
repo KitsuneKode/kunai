@@ -95,3 +95,19 @@ jobs:
           gh release create "android-v$VERSION" "$RUNNER_TEMP/Kunai.apk" -R "$GITHUB_REPOSITORY" \
             --target "$(git rev-parse HEAD)" --latest=false --title "Kunai $VERSION for Android" \
             --notes "Download Kunai.apk on the phone and open it. Needs Android 9 or newer and a 64-bit phone. What is new: https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION"
+
+      - name: Tell installed apps about this release
+        env:
+          PUBLISH_NEWEST_BY: .versionCode
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/Kunai.apk"
+          package="$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk" | sed -n '1p')"
+          [[ "$package" == *"versionName='$VERSION'"* ]]
+          code="$(sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" <<<"$package")"
+          [[ "$code" =~ ^[1-9][0-9]*$ ]]
+          jq -n --arg version "$VERSION" --argjson versionCode "$code" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/android-v$VERSION/Kunai.apk" \
+            --argjson size "$(stat -c%s "$apk")" --arg sha256 "$(sha256sum "$apk" | cut -d' ' -f1)" \
+            '{ $version, $versionCode, $url, $size, $sha256 }' > "$RUNNER_TEMP/android.json"
+          .github/scripts/publish-files.sh "Android $VERSION" "$RUNNER_TEMP/android.json"

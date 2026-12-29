@@ -1,5 +1,5 @@
-import { yearToken } from "./filter-catalog";
-import type { FilterState } from "./SearchIntent";
+import { canonicalGenre, setFilterChoice, yearToken, type FilterWord } from "./filter-catalog";
+import { clearFilterStateKey, type FilterState } from "./SearchIntent";
 
 export function filterStateToQueryTokens(state: FilterState): string[] {
   const tokens: string[] = [];
@@ -26,4 +26,13 @@ export function filterStateToQueryTokens(state: FilterState): string[] {
 export function serializeFilterStateQuery(state: FilterState): string {
   const tokens = filterStateToQueryTokens(state);
   return [state.query, ...tokens].filter(Boolean).join(" ");
+}
+
+/** Remove one active filter word (a single genre when genres has several). */
+export function removeFilterWordFromState(state: FilterState, word: FilterWord): FilterState {
+  if (word.key === "genres") {
+    const raw = word.label.startsWith("not ") ? word.label.slice(4) : word.label;
+    return setFilterChoice(state, "genres", canonicalGenre(raw), "off");
+  }
+  return clearFilterStateKey(state, word.key);
 }

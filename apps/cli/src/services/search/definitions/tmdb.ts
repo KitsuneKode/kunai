@@ -29,9 +29,14 @@ export class TMDBSearchService implements SearchService {
     this.deps.logger.debug("TMDB search", { query });
 
     try {
-      const results = intent
-        ? await discoverTmdbCatalog(intent, signal, policy)
-        : await searchTmdbCatalog(query, signal);
+      const results =
+        intent || policy?.startPage !== undefined
+          ? await discoverTmdbCatalog(
+              intent ?? { query, mode: "series", filters: {}, sort: "relevance" },
+              signal,
+              policy,
+            )
+          : await searchTmdbCatalog(query, signal);
       this.deps.logger.info("TMDB search complete", { query, count: results.length });
       return results;
     } catch (e) {

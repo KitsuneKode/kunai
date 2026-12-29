@@ -176,12 +176,9 @@ export async function discoverTmdbCatalog(
   policy?: SearchPagePolicy,
 ): Promise<SearchResult[]> {
   if (intent.query.trim()) {
-    if (!policy?.narrow) return searchTmdbCatalog(intent.query, signal);
-    return collectSearchPages(
-      [(page) => readTextPage(intent.query, page, signal)],
-      signal,
-      policy.narrow,
-    );
+    if (!policy?.narrow && policy?.startPage === undefined)
+      return searchTmdbCatalog(intent.query, signal);
+    return collectSearchPages([(page) => readTextPage(intent.query, page, signal)], signal, policy);
   }
   const { urls } = buildTmdbDiscoverPlan(intent);
   const sources = urls.map(({ url, type }) => async (page: number) => {
@@ -207,7 +204,7 @@ export async function discoverTmdbCatalog(
       return isJsonNumber(minutes) && minutes > 0 && minutes <= limit;
     });
   }
-  const rows = await collectSearchPages(sources, signal, policy?.narrow);
+  const rows = await collectSearchPages(sources, signal, policy);
   if (intent.sort !== "rating" && intent.sort !== "recent") {
     // Each endpoint ranks its own titles, and popularity counts films and series on
     // different scales, so take one of each in turn.
@@ -220,10 +217,10 @@ export async function discoverTmdbCatalog(
       if (film) mixed.push(film);
       if (show) mixed.push(show);
     }
-    return policy?.narrow ? mixed : mixed.slice(0, 20);
+    return policy?.narrow || policy?.startPage !== undefined ? mixed : mixed.slice(0, 20);
   }
   rows.sort((a, b) => compareTmdbResults(a, b, intent.sort));
-  return policy?.narrow ? rows : rows.slice(0, 20);
+  return policy?.narrow || policy?.startPage !== undefined ? rows : rows.slice(0, 20);
 }
 
 export function compareTmdbResults(

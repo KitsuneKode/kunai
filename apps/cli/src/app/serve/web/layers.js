@@ -37,6 +37,38 @@ function sync() {
   for (const entry of stack) entry.root.inert = entry !== top();
 }
 
+const FOCUSABLE = "a[href],button,input,select,summary,textarea,video[controls],[tabindex='0']";
+
+/** @param {HTMLElement} root @returns {HTMLElement[]} */
+function visibleStops(root) {
+  /** @type {HTMLElement[]} */
+  const out = [];
+  for (const node of root.querySelectorAll(FOCUSABLE)) {
+    if (
+      node instanceof HTMLElement &&
+      !node.closest("[hidden],[inert]") &&
+      node.getClientRects().length > 0 &&
+      !node.matches(":disabled")
+    ) {
+      out.push(node);
+    }
+  }
+  return out;
+}
+
+/** Moves focus onto the first visible control in a sheet so TV focus is never hidden.
+ * @param {HTMLElement} root
+ * @param {boolean} [preferContent] */
+export function focusLayer(root, preferContent = true) {
+  if (top()?.root !== root) return;
+  const stops = visibleStops(root);
+  const target =
+    (preferContent ? stops.find((node) => !node.closest(".handle")) : undefined) ??
+    stops[0] ??
+    root;
+  target.focus({ preventScroll: true });
+}
+
 /** @param {HTMLElement} root @param {()=>void} end @param {string} [address] @param {number} [restoreId] */
 export function present(root, end, address, restoreId) {
   const id = restoreId ?? ++serial;
@@ -63,7 +95,7 @@ export function present(root, end, address, restoreId) {
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   sync();
-  root.focus({ preventScroll: true });
+  focusLayer(root);
 }
 
 /** Only video-owned sheets close when playback changes. Keep the episode picker below.
@@ -136,7 +168,21 @@ export function unwind(id) {
     item.end();
     sync();
     const target = item.opener;
-    if (target instanceof HTMLElement && target.isConnected) target.focus({ preventScroll: true });
+    const exposed = top()?.root;
+    if (
+      target instanceof HTMLElement &&
+      target.isConnected &&
+      target !== document.body &&
+      !target.closest("[hidden],[inert]") &&
+      target.getClientRects().length > 0 &&
+      (!exposed || exposed.contains(target))
+    ) {
+      target.focus({ preventScroll: true });
+    } else if (exposed) {
+      focusLayer(exposed);
+    } else {
+      visibleStops(main)[0]?.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -147,7 +193,12 @@ export function sheet(name, content, end, address, restoreId) {
     { class: "step", "aria-label": "Close " + name, click: dismiss },
     icon("failed"),
   );
-  const head = h("header", { class: "handle" }, h("h2", {}, name), close);
+  const head = h(
+    "header",
+    { class: "handle" },
+    h("h2", {}, name),
+    h("div", { class: "handle-actions" }, close),
+  );
   const panel = h("div", { class: "panel" }, head, content);
   const root = h(
     "section",
@@ -182,14 +233,7 @@ addEventListener("keydown", (e) => {
     dismiss();
   }
   if (e.key !== "Tab") return;
-  const stops = [
-    ...root.querySelectorAll(
-      "a[href],button,input,select,summary,textarea,video[controls],[tabindex='0']",
-    ),
-  ].filter(
-    (/** @returns {node is HTMLElement} */ node) =>
-      node instanceof HTMLElement && node.getClientRects().length > 0 && !node.matches(":disabled"),
-  );
+  const stops = visibleStops(root);
   const first = stops[0],
     last = stops[stops.length - 1];
   if (document.activeElement === root || document.activeElement === (e.shiftKey ? first : last)) {
@@ -197,6 +241,14 @@ addEventListener("keydown", (e) => {
     const target = e.shiftKey ? last : first;
     if (target instanceof HTMLElement) target.focus();
   }
+});
+
+// Focus must never slip behind an open sheet (for example after an async refresh).
+document.addEventListener("focusin", (event) => {
+  const root = top()?.root;
+  if (!root) return;
+  if (event.target instanceof Node && root.contains(event.target)) return;
+  focusLayer(root);
 });
 
 // Start only at a screen edge or a sheet handle. Leave scroll, pinch and scrub alone.

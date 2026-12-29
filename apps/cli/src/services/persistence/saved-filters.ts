@@ -139,6 +139,17 @@ export function createSavedFiltersStore(
       );
       return entry;
     },
+    rename(id: string, name: string): SavedFilter | null {
+      const trimmed = name.trim();
+      if (!trimmed) return null;
+      const existing = current().entries.find((entry) => entry.id === id);
+      if (!existing) return null;
+      const updated: SavedFilter = { ...existing, name: trimmed };
+      commit((entries) =>
+        entries.map((entry) => (entry.id === id ? { ...entry, name: trimmed } : entry)),
+      );
+      return updated;
+    },
     remove(id: string): { readonly removed: SavedFilter; readonly index: number } | null {
       const entries = current().entries;
       const index = entries.findIndex((entry) => entry.id === id);

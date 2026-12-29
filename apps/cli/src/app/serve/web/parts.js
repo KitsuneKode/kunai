@@ -94,8 +94,18 @@ const ICONS = {
   after: "M6 6l9 6-9 6zM18 6v12",
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
   search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   list: "M7 4h10v16l-5-4-5 4z",
   settings: "M4 8h9M17 8h3M4 16h3M11 16h9M15 5.5v5M9 13.5v5",
+  filter: "M4 6h16M7 12h10M10 18h4",
+  edit: "M4 20h4l10.5-10.5a2 2 0 0 0-4-4L4 16v4z",
+  up: "M6 15l6-6 6 6",
+  down: "M6 9l6 6 6-6",
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0",
+  download: "M12 3v12M8 11l4 4 4-4M5 19h14",
+  share: "M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6",
+  more: "M6 12a1 1 0 1 0 .01 0M12 12a1 1 0 1 0 .01 0M18 12a1 1 0 1 0 .01 0",
+  shuffle: "M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5",
 };
 
 /** @param {keyof typeof ICONS} name */
@@ -177,4 +187,43 @@ export function flips(button, on, show, change) {
       show(on);
     },
   });
+}
+
+/**
+ * Runs `render` (which may replace children inside `container`) while keeping
+ * keyboard / TV-remote focus on the matching control (`data-focus-key`), or on
+ * an enabled fallback if that control became disabled or disappeared.
+ *
+ * @param {HTMLElement} container
+ * @param {() => void} render
+ * @param {readonly string[]} [fallbacks]
+ */
+export function keepFocus(container, render, fallbacks = []) {
+  const active = document.activeElement;
+  const focusedKey =
+    active instanceof HTMLElement && container.contains(active)
+      ? active.getAttribute("data-focus-key")
+      : null;
+  render();
+  if (!focusedKey) return;
+  const findEnabled = (/** @type {string} */ key) => {
+    for (const node of container.querySelectorAll("[data-focus-key]")) {
+      if (
+        node instanceof HTMLElement &&
+        node.getAttribute("data-focus-key") === key &&
+        !node.matches(":disabled") &&
+        !node.closest("[hidden],[inert]")
+      ) {
+        return node;
+      }
+    }
+    return null;
+  };
+  for (const key of [focusedKey, ...fallbacks]) {
+    const target = findEnabled(key);
+    if (target) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+  }
 }

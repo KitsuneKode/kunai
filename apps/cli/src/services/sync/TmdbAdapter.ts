@@ -197,7 +197,7 @@ export class TmdbAdapter implements SyncAdapter {
     return this.limiter.getSnapshot();
   }
 
-  async connect({ signal, onPrompt }: SyncConnectOptions): Promise<SyncResult> {
+  async connect({ signal, onPrompt, onAuthUrl }: SyncConnectOptions): Promise<SyncResult> {
     if (!this.apiKey) return { ok: false, error: TMDB_CONNECT_HINT };
     try {
       let tokenRes: Response;
@@ -223,7 +223,8 @@ export class TmdbAdapter implements SyncAdapter {
       const requestToken = tokenData.request_token;
       const authorizeUrl = `${TMDB_AUTHENTICATE_BASE}/${requestToken}`;
       onPrompt?.("Approve Kunai in the browser tab that just opened; waiting…");
-      void openExternalUrl(authorizeUrl);
+      if (onAuthUrl) onAuthUrl(authorizeUrl);
+      else void openExternalUrl(authorizeUrl);
 
       /**
        * Poll for approval instead of waiting on a keypress.

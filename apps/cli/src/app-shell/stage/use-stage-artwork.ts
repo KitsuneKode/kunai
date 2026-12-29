@@ -5,21 +5,13 @@
 // Terminals that draw no pictures never ask.
 
 import { fetchTitleDetail, peekTitleDetail } from "@/services/catalog/TitleDetailService";
-import type { ProviderExternalIds } from "@kunai/types";
 import { useEffect, useState } from "react";
 
 import { plainTimerAllowed } from "../plain-mode";
-import { artworkMemory, type RememberedArtwork } from "./artwork-memory";
+import { artworkMemory, type RememberedArtwork, type StageArtworkSubject } from "./artwork-memory";
 import { showsStageArtwork } from "./stage-art";
 
-export type StageArtworkSubject = {
-  readonly titleId?: string;
-  readonly titleType?: "movie" | "series";
-  readonly backdropUrl?: string;
-  readonly posterUrl?: string;
-  readonly externalIds?: ProviderExternalIds;
-  readonly isAnime?: boolean;
-};
+export type { StageArtworkSubject };
 
 /** Long enough that holding an arrow key asks for nothing. */
 const REST_MS = 220;

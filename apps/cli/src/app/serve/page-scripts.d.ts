@@ -3,11 +3,19 @@ declare module "*/web/app.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/backup.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/player.js" {
   const source: string;
   export default source;
 }
 declare module "*/web/states.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/stats.js" {
   const source: string;
   export default source;
 }
@@ -31,11 +39,31 @@ declare module "*/web/stream.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/sync.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/cards.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/calendar.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/episodes.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/filters.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/keys.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/following.js" {
   const source: string;
   export default source;
 }
@@ -48,6 +76,14 @@ declare module "*/web/search.js" {
   export default source;
 }
 declare module "*/web/settings.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/updates.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/upnext.js" {
   const source: string;
   export default source;
 }
@@ -65,6 +101,10 @@ declare module "hls.js/dist/hls.min.mjs" {
   export default path;
 }
 declare module "*/web/controls.js" {
+  const source: string;
+  export default source;
+}
+declare module "*/web/downloads.js" {
   const source: string;
   export default source;
 }

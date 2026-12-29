@@ -1,12 +1,16 @@
-import { canonicalGenre, filterWordsFor, setFilterChoice } from "@/domain/search/filter-catalog";
-import { filterStateToQueryTokens, serializeFilterStateQuery } from "@/domain/search/filter-query";
+import { canonicalGenre, filterWordsFor } from "@/domain/search/filter-catalog";
+import {
+  filterStateToQueryTokens,
+  removeFilterWordFromState,
+  serializeFilterStateQuery,
+} from "@/domain/search/filter-query";
 import { parsePastedLink } from "@/domain/search/pasted-link";
 import type { FilterState, FilterStateKey } from "@/domain/search/SearchIntent";
 import { clearFilterStateKey, normalizeFilterState } from "@/domain/search/SearchIntent";
 import { searchIntentWarnings } from "@/domain/search/SearchIntentEngine";
 import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 
-export { filterStateToQueryTokens, serializeFilterStateQuery };
+export { filterStateToQueryTokens, removeFilterWordFromState, serializeFilterStateQuery };
 
 export type BrowseEscFilterLayer = "loading" | "narrow" | "chips" | "query" | "cancel";
 
@@ -149,16 +153,4 @@ export function mergeBrowseQuery(textDraft: string, activeFilters: FilterState):
   const hasTypedTokens =
     !link && (filterStateToQueryTokens(typedFilters).length > 0 || warnings.length > 0);
   return { state, fullQuery, hasTypedTokens, warnings };
-}
-
-/** Remove one active filter word (a single genre when genres has several). */
-export function removeFilterWordFromState(
-  state: FilterState,
-  word: StructuredFilterChip,
-): FilterState {
-  if (word.key === "genres") {
-    const raw = word.label.startsWith("not ") ? word.label.slice(4) : word.label;
-    return setFilterChoice(state, "genres", canonicalGenre(raw), "off");
-  }
-  return clearFilterStateKey(state, word.key);
 }

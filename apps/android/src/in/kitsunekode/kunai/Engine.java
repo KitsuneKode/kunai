@@ -26,20 +26,25 @@ final class Engine {
 
     /** @param trouble what Kunai said went wrong, or empty when it was only closed */
     void onStopped(String trouble);
+
+    void onDownloadNotice(String json);
   }
 
   static final String TAG = "Kunai";
   private static final Pattern LINK = Pattern.compile("http://127\\.0\\.0\\.1:\\d+/#\\S+");
+  private static final String DOWNLOAD_STATE_PREFIX = "KUNAI_DOWNLOAD_STATE:";
   private static final int LINES_KEPT = 8;
 
   private final Context context;
   private final Listener listener;
   private final Handler main = new Handler(Looper.getMainLooper());
+  private final NetworkState networkState;
   private Process process;
 
   Engine(Context context, Listener listener) {
     this.context = context.getApplicationContext();
     this.listener = listener;
+    this.networkState = new NetworkState(this.context);
   }
 
   boolean isRunning() {
@@ -48,6 +53,7 @@ final class Engine {
 
   void start() {
     if (isRunning()) return;
+    networkState.start();
     File home = context.getFilesDir();
     ProcessBuilder command =
         new ProcessBuilder(
@@ -61,6 +67,8 @@ final class Engine {
     env.put("TMPDIR", context.getCacheDir().getPath());
     env.put("XDG_CACHE_HOME", context.getCacheDir().getPath());
     env.put("NO_COLOR", "1");
+    env.put("KUNAI_ANDROID_APP", "1");
+    env.put("KUNAI_NETWORK_STATE_FILE", networkState.file().getPath());
     try {
       process = command.start();
     } catch (IOException error) {
@@ -76,6 +84,7 @@ final class Engine {
 
   /** Kunai saves the place in the film on this signal, then ends. */
   void stop() {
+    networkState.stop();
     Process running = process;
     process = null;
     if (running != null) running.destroy();
@@ -91,6 +100,11 @@ final class Engine {
           String found = link.group();
           main.post(() -> listener.onReady(found));
           continue; // The link holds the secret, so it stays out of the log.
+        }
+        if (line.startsWith(DOWNLOAD_STATE_PREFIX)) {
+          String payload = line.substring(DOWNLOAD_STATE_PREFIX.length());
+          main.post(() -> listener.onDownloadNotice(payload));
+          continue;
         }
         Log.i(TAG, line);
         if (last.size() == LINES_KEPT) last.removeFirst();

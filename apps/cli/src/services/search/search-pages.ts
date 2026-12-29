@@ -4,6 +4,8 @@ export type NarrowMatches = (rows: SearchResult[]) => Promise<SearchResult[]>;
 export type SearchPagePolicy = {
   narrow?: NarrowMatches;
   warn?: (message: string) => void;
+  startPage?: number;
+  onNextPage?: (nextPage: number | undefined) => void;
 };
 
 const PAGE_TARGET = 12;
@@ -19,39 +21,58 @@ export type ReadPage = (page: number) => Promise<SearchPage>;
 export async function collectSearchPages(
   sources: readonly ReadPage[],
   signal?: AbortSignal,
-  narrow?: NarrowMatches,
+  policy?: SearchPagePolicy,
 ): Promise<SearchResult[]> {
   signal?.throwIfAborted();
-  const first = await Promise.allSettled(sources.map((read) => read(1)));
+  const startPage = Math.max(1, policy?.startPage ?? 1);
+  const first = await Promise.allSettled(sources.map((read) => read(startPage)));
   signal?.throwIfAborted();
   const firstFailure = first.find((page) => page.status === "rejected");
   if (firstFailure && first.every((page) => page.status === "rejected")) throw firstFailure.reason;
+  const hasMoreAfter = (pageNumber: number) =>
+    first.some((page) => page.status === "fulfilled" && page.value.lastPage > pageNumber);
   const rowsFrom = (pages: PromiseSettledResult<SearchPage>[]) =>
     distinctTitles(
       pages.flatMap((page) => (page.status === "fulfilled" ? page.value.results : [])),
     );
   const results = rowsFrom(first);
-  if (!narrow) return results;
-  const more: (() => Promise<SearchPage>)[] = [];
-  for (let next = 2; next <= MAX_PAGES; next++) {
-    for (const [index, page] of first.entries()) {
-      const read = sources[index];
-      if (
-        read &&
-        page.status === "fulfilled" &&
-        page.value.lastPage >= next &&
-        more.length < MAX_PAGES - 1
-      ) {
-        more.push(() => read(next));
-      }
-    }
+  if (!policy?.narrow) {
+    policy?.onNextPage?.(hasMoreAfter(startPage) ? startPage + 1 : undefined);
+    return results;
   }
-  if (!more.length) return results;
-  const matches = await narrow(results);
+  const more: (() => Promise<SearchPage>)[] = [];
+  let lastRead = startPage;
+  for (let next = startPage + 1; next < startPage + MAX_PAGES; next++) {
+    const round = first.flatMap((page, index) => {
+      const read = sources[index];
+      return read && page.status === "fulfilled" && page.value.lastPage >= next
+        ? [() => read(next)]
+        : [];
+    });
+    if (!round.length) break;
+    // Paginated callers advance by whole pages across every active source so scrolling
+    // never repeats a title from one source or skips a page from another.
+    if (policy.onNextPage && more.length + round.length > MAX_PAGES - 1) break;
+    for (const read of round) {
+      if (more.length >= MAX_PAGES - 1) break;
+      more.push(read);
+    }
+    lastRead = next;
+    if (more.length >= MAX_PAGES - 1) break;
+  }
+  if (!more.length) {
+    policy.onNextPage?.(hasMoreAfter(startPage) ? startPage + 1 : undefined);
+    return results;
+  }
+  const matches = await policy.narrow(results);
   signal?.throwIfAborted();
-  if (matches.length >= PAGE_TARGET) return results;
+  if (matches.length >= PAGE_TARGET) {
+    policy.onNextPage?.(hasMoreAfter(startPage) ? startPage + 1 : undefined);
+    return results;
+  }
   const refill = await Promise.allSettled(more.map((read) => read()));
   signal?.throwIfAborted();
+  policy.onNextPage?.(hasMoreAfter(lastRead) ? lastRead + 1 : undefined);
   return distinctTitles([...results, ...rowsFrom(refill)]);
 }
 
@@ -76,7 +97,11 @@ export async function collectShortFilms(
   const verified: SearchResult[] = [];
   const seen = new Set<string>();
   let incomplete = false;
-  for (let page = 1; page <= MAX_PAGES; page++) {
+  const startPage = Math.max(1, policy?.startPage ?? 1);
+  let lastRead = startPage;
+  let catalogLastPage = startPage;
+  let reachedEnd = false;
+  for (let page = startPage; page < startPage + MAX_PAGES; page++) {
     signal?.throwIfAborted();
     let answer: SearchPage;
     try {
@@ -88,6 +113,8 @@ export async function collectShortFilms(
       break;
     }
     signal?.throwIfAborted();
+    lastRead = page;
+    catalogLastPage = answer.lastPage;
     const fresh = answer.results.filter((row) => {
       if (seen.has(row.id)) return false;
       seen.add(row.id);
@@ -125,8 +152,13 @@ export async function collectShortFilms(
       if (!verified.length) throw failure;
       break;
     }
-    if (verified.length >= PAGE_TARGET || !answer.results.length || page >= answer.lastPage) break;
+    if (!answer.results.length || page >= answer.lastPage) {
+      reachedEnd = true;
+      break;
+    }
+    if (verified.length >= PAGE_TARGET) break;
   }
   if (incomplete) policy?.warn?.("Some film lengths could not be checked.");
+  policy?.onNextPage?.(!reachedEnd && catalogLastPage > lastRead ? lastRead + 1 : undefined);
   return verified;
 }

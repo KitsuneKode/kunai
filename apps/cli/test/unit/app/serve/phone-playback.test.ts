@@ -10,15 +10,15 @@ import type { StreamInfo, TitleInfo } from "@/domain/types";
 import { createStreamGateway } from "@/infra/player/stream-gateway";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 import type { PlaybackResolveInput } from "@/services/playback/PlaybackResolveService";
-import type { Provider } from "@/services/providers/Provider";
 import {
   HistoryRepository,
   PlaybackEventRepository,
   ProviderHealthRepository,
 } from "@kunai/storage";
-import type { ResolveErrorCode, StreamCandidate } from "@kunai/types";
+import type { CatalogIdGraph, ResolveErrorCode, StreamCandidate } from "@kunai/types";
 
 import { createTempStoreRegistry } from "../../../helpers/temp-store";
+import { makeStubProvider } from "./phone-test-fixtures";
 
 const stores = createTempStoreRegistry();
 afterEach(() => {
@@ -64,6 +64,8 @@ function harness(input: {
   /** One with a `from` only comes from that source. */
   readonly streams: readonly (StreamInfo & { readonly from?: string })[];
   readonly sources?: readonly string[];
+  readonly screenSources?: readonly string[];
+  readonly graph?: CatalogIdGraph;
   /** `null` answers and then never sends a byte. */
   readonly files: Readonly<Record<string, string | readonly string[] | null>>;
   readonly wyzieApiKey?: string;
@@ -87,10 +89,18 @@ function harness(input: {
   const container: PhoneContainer = {
     historyRepository: history,
     playbackEventRepository: new PlaybackEventRepository(db),
+    catalogIdentityService: { cachedAnime: () => input.graph },
     providerRegistry: {
       getMetadata: () => undefined,
-      getCompatible: () =>
-        (input.sources ?? ["demo"]).map((id) => ({ metadata: { id } }) as Provider),
+      getCompatible: (_, lane) => {
+        const screen = lane === "series" && input.screenSources;
+        return (screen || input.sources || ["demo"]).map((id) =>
+          makeStubProvider(id, {
+            isAnimeProvider: !screen,
+            catalogIdentity: screen ? "tmdb" : "anilist",
+          }),
+        );
+      },
     },
     providerHealth,
     diagnosticsService: { record: () => {} },
@@ -542,6 +552,122 @@ describe("on the phone itself", () => {
     expect(asked).toHaveLength(11);
   });
 
+  const anime = {
+    ...SHOW,
+    id: "anilist:9",
+    isAnime: true,
+    externalIds: { anilistId: "9", tmdbId: "1" },
+  };
+  const mapped = {
+    title: anime,
+    known: { title: anime, lane: "anime" },
+    providerId: "anime1",
+  } as const;
+  const graph: CatalogIdGraph = {
+    ...anime.externalIds,
+    confidence: "high",
+    source: "arm",
+    tmdbSeason: 2,
+  };
+
+  test.each([true, false])(
+    "linked anime can use a TV backup while retaining the anime episode (direct %s)",
+    async (direct) => {
+      const { play, asked } = harness({
+        graph,
+        sources: ["anime1"],
+        screenSources: ["punkflix"],
+        streams: [{ ...stream(C, { audioLanguages: ["ja"] }), from: "punkflix" }],
+        files: { [C]: MP4 },
+        race,
+        direct: direct ? { first: ["punkflix", "anime1"], get: site({ [C]: MP4 }) } : undefined,
+      });
+      const result = await play(mapped);
+      expect(result?.sourceId).toBe("punkflix");
+      expect(asked.map((r) => r.providerId)).toEqual(["anime1", "punkflix"]);
+      expect(asked[1]).toMatchObject({
+        mode: "anime",
+        episode: { season: 1, episode: 3 },
+        recoveryMode: "manual",
+      });
+      expect(result?.sources.map((s) => s.id)).toEqual(["anime1", "punkflix"]);
+    },
+  );
+
+  test("unknown or mismatched anime mappings cannot unlock a TV source even when pinned", async () => {
+    for (const patch of [
+      { confidence: "low" as const },
+      { tmdbSeason: undefined },
+      { tmdbSeason: 0 },
+      { tmdbId: "2" },
+      { anilistId: "11" },
+      { tmdbMedia: "movie" as const },
+    ]) {
+      const { play, asked } = harness({
+        graph: { ...graph, ...patch },
+        sources: ["anime1"],
+        screenSources: ["punkflix"],
+        streams: [],
+        files: {},
+        race,
+        direct: { first: ["punkflix"], get: site({}) },
+      });
+      expect(await play({ ...mapped, source: "punkflix" })).toBeNull();
+      expect(asked).toHaveLength(0);
+    }
+  });
+
+  test("dedicated sources get the first three turns, then a compatible backup", async () => {
+    const { play, asked } = harness({
+      graph,
+      sources: ["anime1", "anime2", "anime3", "anime4"],
+      screenSources: ["vidrock", "movy", "kaizoku-films"],
+      streams: [],
+      files: {},
+      race,
+      direct: { first: ["vidrock", "movy"], get: site({}) },
+    });
+    await play(mapped);
+    expect(asked.map((r) => r.providerId)).toEqual([
+      "anime1",
+      "anime2",
+      "anime3",
+      "movy",
+      "anime4",
+      "vidrock",
+    ]);
+  });
+
+  test("a bilingual backup keeps the requested track and stays pinned", async () => {
+    const { play, asked } = harness({
+      graph,
+      sources: ["anime1"],
+      screenSources: ["punkflix"],
+      streams: [{ ...stream(C, { audioLanguages: ["jpn", "eng"] }), from: "punkflix" }],
+      files: { [C]: MP4 },
+      race,
+      direct: { first: ["punkflix"], get: site({ [C]: MP4 }) },
+    });
+    const result = await play({ ...mapped, audio: "dub", source: "punkflix" });
+    expect(result?.audio).toBe("dub");
+    expect(asked.map((r) => r.providerId)).toEqual(["punkflix"]);
+  });
+
+  test("a requested dub cannot silently become a Japanese-only TV stream", async () => {
+    const { play, asked, phone } = harness({
+      graph,
+      sources: ["anime1"],
+      screenSources: ["punkflix"],
+      streams: [{ ...stream(C, { audioLanguages: ["ja"] }), from: "punkflix" }],
+      files: { [C]: MP4 },
+      race,
+      direct: { first: ["punkflix"], get: site({ [C]: MP4 }) },
+    });
+    expect(await play({ ...mapped, audio: "dub" })).toBeNull();
+    expect(phone.asked("phone")).toContainEqual({ source: "punkflix", state: "audio" });
+    expect(asked.map((r) => r.providerId)).toEqual(["anime1", "punkflix"]);
+  });
+
   test("the first round covers independent players before repeating a shared host", async () => {
     const sources = ["piratexplay", "animelok", "animesalt", "other"];
     const { play, asked } = harness({
@@ -682,17 +808,24 @@ describe("on the phone itself", () => {
 
   test("a site that did not answer is told apart from one without the title", async () => {
     const { play, phone, providerHealth } = harness({
-      sources: ["cut-off", "without", "broken"],
+      sources: ["cut-off", "without", "denied", "busy", "broken"],
       streams: [{ ...stream(B), from: "broken" }],
       files: {},
-      failures: { "cut-off": "timeout", without: "not-found" },
+      failures: {
+        "cut-off": "timeout",
+        without: "not-found",
+        denied: "blocked",
+        busy: "rate-limited",
+      },
       race,
-      direct: { first: ["cut-off", "without"], get: site({}) },
+      direct: { first: ["cut-off", "without", "denied", "busy"], get: site({}) },
     });
     expect(await play({ providerId: "broken" })).toBeNull();
     expect(phone.asked("phone")).toEqual([
       { source: "cut-off", state: "timeout" },
       { source: "without", state: "nothing" },
+      { source: "denied", state: "blocked" },
+      { source: "busy", state: "busy" },
       { source: "broken", state: "unplayable" },
     ]);
     // The next search knows that its stream could not be watched.

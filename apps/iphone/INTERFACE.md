@@ -12,7 +12,7 @@ Get back to a film in one tap. Follow [Apple’s tab](https://developer.apple.co
 | Screen              | Loading                                           | Empty                                    | Failure and offline recovery                                                            |
 | ------------------- | ------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- |
 | Pair and Home       | Connect state, reserved poster slots or last Home | Find a title or open personal media      | Correct the code or retry, keep cached rows                                             |
-| Search              | Keep the keyboard and prior results               | Genres or edit query                     | Retry the catalog after reconnecting                                                    |
+| Search              | Keep the keyboard and prior results               | Categories, saved filters or edit query  | Retry the catalog after reconnecting                                                    |
 | Title and episodes  | Keep title and image slots                        | Hide absent facts, explain empty seasons | Retry the failed part or close                                                          |
 | My list and history | Grid placeholders                                 | Find something                           | Retry the library, keep failed removals                                                 |
 | Settings            | Announce load                                     | Show current defaults                    | Roll back a failed change and explain                                                   |

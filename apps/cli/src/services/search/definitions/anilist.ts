@@ -119,7 +119,10 @@ export class AniListSearchService implements SearchService {
       const info = answer.pageInfo;
       return {
         results,
-        lastPage: info?.hasNextPage === false ? 1 : (info?.lastPage ?? (info?.hasNextPage ? 4 : 1)),
+        lastPage:
+          info?.hasNextPage === false
+            ? page
+            : (info?.lastPage ?? (info?.hasNextPage ? page + 1 : page)),
       };
     };
     const narrow =
@@ -127,7 +130,11 @@ export class AniListSearchService implements SearchService {
       (intersection || series || recent || minimum !== undefined
         ? async (rows: SearchResult[]) => rows
         : undefined);
-    const results = await collectSearchPages([read], signal, narrow);
+    const results = await collectSearchPages(
+      [read],
+      signal,
+      narrow || policy ? { ...policy, narrow } : undefined,
+    );
     this.deps.logger.info("AniList search complete", {
       query: searchIntent.query,
       count: results.length,
