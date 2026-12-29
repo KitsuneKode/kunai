@@ -352,20 +352,22 @@ async function resolveSubtitleTrackPick(
     return resolveSubtitleTrackPick({ ...picked, value: found.selected }, context);
   }
   const view = buildStreamInventoryView(stream);
+  const external = stream?.subtitleList?.find((track) => track.url === picked.value);
   const option =
     view?.subtitleOptions.find(
       (candidate) => (candidate.subtitleUrl ?? candidate.id) === picked.value,
     ) ??
-    stream?.subtitleList
-      ?.filter((track) => track.url === picked.value)
-      .map((track) => ({
-        label: track.display ?? track.language ?? "Subtitles",
-        language: track.language,
-        subtitleUrl: track.url,
-        delivery: "external" as const,
-        restartRequired: false,
-        streamIds: [],
-      }))[0] ??
+    (external
+      ? {
+          id: "subtitle:external",
+          label: external.display ?? external.language ?? "Subtitles",
+          language: external.language,
+          subtitleUrl: external.url,
+          delivery: "external" as const,
+          restartRequired: false,
+          streamIds: [],
+        }
+      : undefined) ??
     (picked.value === "subtitle:off" && stream?.playbackSubtitle
       ? {
           id: "subtitle:off",
