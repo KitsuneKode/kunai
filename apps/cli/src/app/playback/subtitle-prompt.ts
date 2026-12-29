@@ -38,10 +38,10 @@ export async function offerAutomaticSearch(
       { value: "once", label: "Just this time", detail: "Keep automatic search off" },
       {
         value: "always",
-        label: "Always find missing subtitles",
+        label: "Always search when missing",
         detail: changeLanguage
-          ? `Use ${name} for ${kind === "movie" ? "films" : kind} and search TheSubtitleDB automatically`
-          : "Search TheSubtitleDB when your language is missing",
+          ? `Save ${name} for ${kind === "movie" ? "films" : kind}`
+          : "Use TheSubtitleDB",
       },
     ],
   });
