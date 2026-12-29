@@ -311,3 +311,18 @@ test("filler is counted on the page, dotted in the grid and named on the episode
     page.unmount();
   }
 });
+
+test("plain mode does not navigate or play a hidden episode grid", async () => {
+  const prevPlain = process.env.KUNAI_PLAIN;
+  process.env.KUNAI_PLAIN = "1";
+  const page = await open();
+  try {
+    await page.until("Paper Boats");
+    await page.press(KEYS.down, KEYS.enter);
+    expect(page.played).toEqual(["title"]);
+  } finally {
+    page.unmount();
+    if (prevPlain === undefined) delete process.env.KUNAI_PLAIN;
+    else process.env.KUNAI_PLAIN = prevPlain;
+  }
+});
