@@ -201,11 +201,18 @@ module.exports = async function tvRemote(browser, html, clip) {
     );
 
     // 3. Controls showing with video focused: arrows move to controls instead of seeking.
+    // A pause brings the controls back, and its event can come late on a slow machine.
+    await page.evaluate(async () => {
+      const video = document.getElementById("video");
+      if (video.paused) return;
+      const paused = new Promise((done) => video.addEventListener("pause", done, { once: true }));
+      video.pause();
+      await paused;
+    });
     await page.evaluate(() => {
       const bar = document.querySelector("#player .transport");
       const video = document.getElementById("video");
       bar.classList.remove("asleep");
-      video.pause();
       video.currentTime = 25;
       video.focus();
     });
