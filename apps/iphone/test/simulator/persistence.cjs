@@ -106,6 +106,13 @@ module.exports = async function persistence(browser, html, clip) {
   assert.ok(Math.abs(shelf.watched[0].progress - 0.3) < 0.001);
   const local = await ask(reopened, "local-home");
   assert.equal(local.rows[0].label, "Continue watching");
+  const hlsReady = await reopened.evaluate(async () => {
+    const { default: Hls, FetchLoader } = await window.KunaiInside.player();
+    const player = new Hls({ loader: FetchLoader, enableWorker: false });
+    player.destroy();
+    return typeof FetchLoader === "function";
+  });
+  assert.ok(hlsReady);
   const switched = await reopened.evaluate(async (encoded) => {
     const bytes = Uint8Array.from(atob(encoded), (ch) => ch.charCodeAt(0));
     const fetch = window.fetch;

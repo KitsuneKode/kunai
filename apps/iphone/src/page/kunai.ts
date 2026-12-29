@@ -191,6 +191,9 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     void Promise.allSettled([tellWidget(library), written()]).then(() => ask({ closed: true }));
   };
 
+  // Taps on a known title don't depend on the popular titles request.
+  // A title from yesterday's Home may still need to be registered.
+  let refreshing: Promise<unknown> | undefined;
   return async (request) => {
     const stopped = scriptStopped();
     const signal = AbortSignal.any([request.signal, stopped]);
@@ -208,7 +211,13 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       if (pathname.startsWith("/g/")) return await playback.media(request);
       const body = await bodyOf(request);
       if (!body) return refuse("The page sent something Kunai could not read.", 400);
-      const answer = await answers(request, body, PHONE, signal);
+      if (pathname === "/api/play" && typeof body.key === "string" && !library.known(body.key)) {
+        await refreshing;
+        signal.throwIfAborted();
+      }
+      const pending = answers(request, body, PHONE, signal);
+      if (pathname === "/api/home") refreshing = pending.catch(() => undefined);
+      const answer = await pending;
       if (answer.ok && request.method === "POST") {
         if (
           pathname === "/api/save" ||

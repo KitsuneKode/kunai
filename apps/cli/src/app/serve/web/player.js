@@ -271,7 +271,7 @@ async function find(from, picked = false, unavailable = false) {
   }
   try {
     // From the last home, a title can be tapped before Kunai has listed it again.
-    await listed(key);
+    if (!inside) await listed(key);
     if (now !== mine || work.signal.aborted || look.check()) return;
     /** @type {PhonePlay} */
     const play = await ask(
