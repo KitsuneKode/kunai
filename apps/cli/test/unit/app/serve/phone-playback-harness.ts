@@ -1,4 +1,4 @@
-import { afterEach, setSystemTime } from "bun:test";
+import { setSystemTime } from "bun:test";
 
 import {
   PhonePlayback,
@@ -21,10 +21,10 @@ import { createTempStoreRegistry } from "../../../helpers/temp-store";
 import { makeStubProvider } from "./phone-test-fixtures";
 
 const stores = createTempStoreRegistry();
-afterEach(() => {
+export function cleanupPlayback() {
   setSystemTime();
   stores.cleanup();
-});
+}
 
 export const FAILED = { message: "no", retryable: false, at: "2026-12-26T00:00:00.000Z" } as const;
 export const MP4 = "\0\0\0\x20ftypisom-and-the-rest";
@@ -70,6 +70,7 @@ export function harness(input: {
   readonly files: Readonly<Record<string, string | readonly string[] | null>>;
   readonly wyzieApiKey?: string;
   readonly subtitleAddon?: boolean;
+  readonly subtitleLanguage?: string;
   readonly openingLimitMs?: number;
   readonly direct?: PhonePlaybackOptions["direct"];
   /** What a source without a stream says went wrong. */
@@ -107,7 +108,7 @@ export function harness(input: {
     diagnosticsService: { record: () => {} },
     config: {
       animeLanguageProfile: PROFILE,
-      seriesLanguageProfile: PROFILE,
+      seriesLanguageProfile: { ...PROFILE, subtitle: input.subtitleLanguage ?? "en" },
       movieLanguageProfile: PROFILE,
       youtubeLanguageProfile: PROFILE,
       autoNext: true,

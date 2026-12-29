@@ -235,6 +235,13 @@ export type PhoneAround = {
   readonly skipped?: PhoneEpisodeRef;
 };
 
+export type PhoneSubtitleSearch = {
+  readonly subtitles: readonly PhoneSubtitle[];
+  readonly message?: string;
+  readonly needsLanguage?: boolean;
+  readonly offerAutomatic?: boolean;
+};
+
 export type PhoneSubtitle = {
   readonly src: string;
   readonly label: string;

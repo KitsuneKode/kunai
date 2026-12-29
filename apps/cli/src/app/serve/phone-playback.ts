@@ -18,8 +18,8 @@ import type {
 import type { PlaybackResolveWorkRequest } from "@/services/playback/PlaybackResolveWorkService";
 import { orderAfterFailedStart } from "@/services/playback/provider-ordering";
 import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
-import type { resolveSubtitlesByTmdbId } from "@/subtitle";
-import { isStremioAddonProviderId } from "@kunai/providers";
+import { resolveWyzieApiKey, type resolveSubtitlesByTmdbId } from "@/subtitle";
+import { isStremioAddonProviderId, normalizeIsoLanguageCode } from "@kunai/providers";
 import type { HistoryProgress } from "@kunai/storage";
 
 import { firstToPlay, type Look, type Pace } from "./first-to-play";
@@ -62,6 +62,7 @@ import type {
   PhoneProgress,
   PhoneSkip,
   PhoneSubtitle,
+  PhoneSubtitleSearch,
 } from "./phone-types";
 
 /** Streams looked at for one Play before saying none of them suits a browser. */
@@ -538,47 +539,73 @@ export class PhonePlayback {
     return session.gateway.respond(request);
   }
 
+  private readonly offeredSearch = new Set<string>();
+
   async subtitles(
     device: string,
     id: string,
     signal: AbortSignal,
     more = false,
-  ): Promise<readonly PhoneSubtitle[]> {
+    requested?: string,
+  ): Promise<PhoneSubtitleSearch> {
     const session = this.devices.get(device);
-    if (session?.id !== id || !session.stream || signal.aborted) return [];
-    if (session.leftAt !== undefined && Date.now() - session.leftAt > COME_BACK_MS) return [];
-    if (session.late) return [session.late.track];
+    const empty = { subtitles: [] };
+    if (session?.id !== id || !session.stream || signal.aborted) return empty;
+    if (session.leftAt !== undefined && Date.now() - session.leftAt > COME_BACK_MS) return empty;
     const { known, title, episode, providerId, stream } = session;
+    const { config } = this.container;
+    const raw = config.getRaw();
+    if (!more && raw.subtitleAddon !== true && !resolveWyzieApiKey(raw.wyzieApiKey)) return empty;
+    const language = normalizeIsoLanguageCode(
+      (more ? requested : undefined) ??
+        playbackSubtitlePreference({ mode: modeOf(known.lane), title, config }),
+    );
+    if (!language) return more ? { subtitles: [], needsLanguage: true } : empty;
+    const cached = session.late?.find((item) => item.track.language === language);
+    if (cached) return { subtitles: [cached.track] };
+    if ((session.late?.length ?? 0) >= 8) return empty;
     const limit = AbortSignal.any([signal, AbortSignal.timeout(9000)]);
-    const found = await attachLateSubtitles(
+    const { stream: found, message } = await attachLateSubtitles(
       this.container,
       stream,
       { device, known, title, episode, providerId, start: 0, signal: limit },
       this.options.searchSubtitles,
       more,
+      language,
     );
-    if (found === stream || limit.aborted || this.devices.get(device) !== session) return [];
+    if (limit.aborted || this.devices.get(device) !== session) return empty;
+    if (found === stream)
+      return more
+        ? { subtitles: [], message: message ?? "Subtitle search is unavailable." }
+        : empty;
     const track = phoneSubtitles(found)[0];
     if (
       !track ||
       track.url !== found.subtitle ||
       phoneSubtitles(stream).some((item) => item.url === track.url)
     )
-      return [];
+      return empty;
     const text = await lateTrackText(found, limit, this.options.openGateway).catch(() => null);
-    if (!text || limit.aborted || this.devices.get(device) !== session) return [];
-    session.late = {
-      track: { label: track.label, language: track.language, src: `/s/${id}/99` },
-      text,
-    };
-    return [session.late.track];
+    if (!text || limit.aborted || this.devices.get(device) !== session) return empty;
+    const files = (session.late ??= []);
+    const existing = files.find((item) => item.track.language === language);
+    if (existing) return { subtitles: [existing.track] };
+    if (files.length >= 8) return empty;
+    const saved = { label: track.label, language, src: `/s/${id}/${99 - files.length}` };
+    files.push({ track: saved, text });
+    if (more && config.getRaw().subtitleAddon !== true && !this.offeredSearch.has(device)) {
+      this.offeredSearch.add(device);
+      return { subtitles: [saved], offerAutomatic: true };
+    }
+    return { subtitles: [saved] };
   }
 
   /** `/s/…`: a subtitle, turned into the one format a browser reads. */
   async subtitle(device: string, id: string, index: number): Promise<Response> {
     const session = this.devices.get(device);
-    if (session?.id === id && index === 99 && session.late)
-      return new Response(session.late.text, {
+    const late = session?.id === id ? session.late?.[99 - index] : undefined;
+    if (late)
+      return new Response(late.text, {
         headers: { "content-type": "text/vtt; charset=utf-8", "cache-control": "no-store" },
       });
     const path = session?.id === id ? session.subtitleUrls[index] : undefined;
@@ -629,7 +656,7 @@ export class PhonePlayback {
         alone: true,
       });
       if (found.stream) {
-        const stream = await attachLateSubtitles(
+        const { stream } = await attachLateSubtitles(
           this.container,
           found.stream,
           request,

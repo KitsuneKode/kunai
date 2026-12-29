@@ -3,7 +3,7 @@ import {
   playbackSubtitlePreference,
   type PlaybackProfileContextInput,
 } from "@/app/playback/playback-profile-context";
-import { searchPlaybackSubtitles } from "@/app/playback/subtitle-search";
+import { searchPlaybackSubtitles, UNKNOWN_EPISODE } from "@/app/playback/subtitle-search";
 import { shouldAttemptLateSubtitleLookup } from "@/app/playback/subtitle-selection";
 import type { Container } from "@/container";
 import { resolveProvenNumericTmdbId } from "@/domain/catalog/tmdb-identity";
@@ -28,7 +28,7 @@ import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia } from "./phone-opens";
 import type { PhoneRequest } from "./phone-playback";
 import { phoneSubtitles, toWebVtt } from "./phone-subtitles";
-import type { PhoneProgress } from "./phone-types";
+import type { PhoneProgress, PhoneSubtitle } from "./phone-types";
 
 /** Enough to tell a playlist, an MP4 and a Matroska file apart. */
 const PROBE_BYTES = 1_024;
@@ -58,7 +58,7 @@ export type PlaybackSession = {
   readonly token: string;
   readonly subtitleUrls: readonly string[];
   readonly stream?: StreamInfo;
-  late?: { track: import("./phone-types").PhoneSubtitle; text: string };
+  late?: { track: PhoneSubtitle; text: string }[];
   readonly blocked: readonly string[];
   /** Sources asked so far. Another version comes from the rest first. */
   readonly askedSources: readonly string[];
@@ -90,25 +90,26 @@ export async function attachLateSubtitles(
   request: PhoneRequest,
   searchSubtitles: typeof resolveSubtitlesByTmdbId = resolveSubtitlesByTmdbId,
   more = false,
-): Promise<StreamInfo> {
+  requested?: string,
+): Promise<{ stream: StreamInfo; message?: string }> {
   const { title, episode, known, signal } = request;
   const { config } = container;
   const mode = modeOf(known.lane);
-  const language = playbackSubtitlePreference({ mode, title, config });
+  const language = requested ?? playbackSubtitlePreference({ mode, title, config });
   const tmdbId = resolveProvenNumericTmdbId(title, mode);
   const wanted = shouldAttemptLateSubtitleLookup({
     stream,
     requestedSubLang: language,
     hasTmdbId: !!tmdbId || !!title.externalIds?.imdbId,
   });
-  if (!more && !wanted.attempt) return stream;
+  if (!more && !wanted.attempt) return { stream };
   if (
     mode === "anime" &&
     ((known.title.externalIds?.anilistId &&
       known.title.externalIds.anilistId !== title.externalIds?.anilistId) ||
       (known.title.externalIds?.tmdbId && known.title.externalIds.tmdbId !== tmdbId))
   )
-    return stream;
+    return { stream, message: UNKNOWN_EPISODE };
   const found = await searchPlaybackSubtitles(
     container,
     {
@@ -117,15 +118,18 @@ export async function attachLateSubtitles(
       episode,
       stream,
       language,
+      manual: more,
       signal: AbortSignal.any([signal, AbortSignal.timeout(SUBTITLE_SEARCH_MS)]),
     },
     searchSubtitles,
   );
-  if (!found.selected || signal.aborted) return stream;
+  if (!found.selected || signal.aborted) return { stream, message: found.message };
   return {
-    ...stream,
-    subtitleList: mergeSubtitleTracks(stream.subtitleList, found.list),
-    subtitle: found.selected,
+    stream: {
+      ...stream,
+      subtitleList: mergeSubtitleTracks(stream.subtitleList, found.list),
+      subtitle: found.selected,
+    },
   };
 }
 
