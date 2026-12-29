@@ -143,11 +143,10 @@ const catalogs = h(
             const other = (place.filter ?? "")
               .split(/\s+/)
               .filter((x) => x && !x.startsWith("type:"));
+            const currentLane = place.lane ?? "screen";
             const lane = scope === "anime" ? "anime" : "screen";
             const type = scope === "series" || scope === "movie" ? "type:" + scope : "";
-            const filter = [type, ...(lane === place.lane && type ? other : [])]
-              .filter(Boolean)
-              .join(" ");
+            const filter = [type, ...(lane === currentLane ? other : [])].filter(Boolean).join(" ");
             go({ view: "search", query, lane, filter }, true);
           },
         },

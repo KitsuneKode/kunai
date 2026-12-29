@@ -513,6 +513,24 @@ module.exports = async function pageState(browser, html) {
     });
     await page.goBack();
     await page.waitForSelector("#player", { state: "hidden" });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".details", { state: "detached" });
+
+    // 7. Switching Search scope from Series to All removes only type:series and keeps other filters.
+    await page.locator('[data-tab="search"]').click();
+    await page.waitForSelector(".search-scopes");
+    await page.evaluate(() => {
+      history.replaceState(null, "", "/?f=type%3Aseries+genre%3Aaction");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await page.waitForSelector('.search-scopes [data-scope="series"][aria-pressed="true"]');
+    await page.locator('.search-scopes [data-scope="all"]').click();
+    await page.waitForSelector('.search-scopes [data-scope="all"][aria-pressed="true"]');
+    assert.equal(
+      new URL(page.url()).searchParams.get("f"),
+      "genre:action",
+      "switching from Series to All must keep non-type filters",
+    );
 
     assert.deepEqual(errors, []);
     console.log(
