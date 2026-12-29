@@ -71,7 +71,6 @@ import {
   demoteRivestreamDeadBackends,
   isRivestreamDemotedBackend,
   promoteFastRivestreamBackends,
-  RIVESTREAM_DEMOTED_BACKENDS,
   RIVESTREAM_STATIC_PROVIDER_SERVICES,
 } from "./backend-order";
 import { rivestreamManifest, RIVESTREAM_PROVIDER_ID } from "./manifest";
@@ -118,10 +117,8 @@ const USER_AGENT = CHROME_124_USER_AGENT;
 const RIVESTREAM_CACHE_BUSTER_PROVIDERS = new Set(["primevids", "citadel"]);
 const RIVESTREAM_PROVIDER_SERVICES_TTL_MS = 24 * 60 * 60 * 1000;
 const RIVESTREAM_PROVIDERS_CACHE_NAMESPACE = "rivestream:providers";
-/**
- * Keep discovery bounded so a resetting `/api/providers` fails over to the
- * static list promptly; successful discoveries are persisted in `context.cache`.
- */
+// Short, so a stuck `/api/providers` soon gives way to the static list.
+// A list that did arrive is kept in `context.cache`.
 const RIVESTREAM_DISCOVERY_TIMEOUT_MS = 1_500;
 /**
  * The cycle is sequential and stops at the first playable server. Opening
@@ -160,12 +157,7 @@ export function clearRivestreamCachesForTest(): void {
   providerServicesCache = undefined;
 }
 
-export {
-  demoteRivestreamDeadBackends,
-  isRivestreamDemotedBackend,
-  RIVESTREAM_DEMOTED_BACKENDS,
-  RIVESTREAM_STATIC_PROVIDER_SERVICES,
-};
+export * from "./backend-order";
 export { generateSecretKey };
 
 export const rivestreamProviderModule: CoreProviderModule = {

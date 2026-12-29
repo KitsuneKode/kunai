@@ -635,6 +635,7 @@ test("a slow playable response after two DNS failures reopens the race for a fas
       {
         ...slow,
         async resolve(input, context) {
+          // sleep-allow: runs on the fake clock below
           await new Promise((resolve) => setTimeout(resolve, 250));
           return slow.resolve(input, context);
         },

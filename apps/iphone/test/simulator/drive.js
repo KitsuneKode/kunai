@@ -66,10 +66,13 @@
     input.form.requestSubmit();
     await wait(300);
     // Films and anime are listed together, so the kind on the card says which one is meant.
+    // The last search stays on screen while this one loads, so the name must match too.
     const card = await until(
       () =>
         [...document.querySelectorAll("#view .found .card")].find(
-          (each) => each.innerText.includes("Anime") === (kind === "anime"),
+          (each) =>
+            each.innerText.includes("Anime") === (kind === "anime") &&
+            each.querySelector("strong")?.textContent.trim() === name,
         ),
       40,
     );
@@ -92,10 +95,12 @@
       const seen = find("#cover").innerText + find("#playing").innerText;
       if (seen !== last) tell("sees", state());
       last = seen;
-      return video.currentTime > 3 || find("#player [role=alert]");
+      // A picture left over from the title before does not count.
+      const right = find("#playing").innerText.includes(name);
+      return (right && video.currentTime > 3) || find("#player [role=alert]");
     }, PLAY_LIMIT);
     const seconds = ((performance.now() - start) / 1000).toFixed(1);
-    if (video.currentTime > 3) {
+    if (find("#playing").innerText.includes(name) && video.currentTime > 3) {
       played += 1;
       tell(
         "RESULT",

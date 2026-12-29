@@ -716,7 +716,6 @@ export class PersistentMpvSession {
     await this.spawnProcessAndConnect(mpvOptions, args, initialUrl, initialHeaders);
   }
 
-  /** The spawn→IPC-connect→initial-loadfile tail of {@link spawn}. */
   private async spawnProcessAndConnect(
     mpvOptions: MpvRuntimeOptions | undefined,
     args: string[],
@@ -758,8 +757,7 @@ export class PersistentMpvSession {
     this.mpv = proc;
     this.mpvUnregister = registerMpvProcess(proc);
     this.alive = true;
-    // Seed the first cycle's load owner before IPC connects so the initial
-    // loadfile and its file-loaded event share the same ownership contract as replacements.
+    // Seeded before IPC connects, so the first loadfile is owned like every replacement.
     this.cycleGeneration = { process: this.cycleGeneration.process, cycle: 1 };
     const firstLoad = this.installPendingFileLoad(this.cycleGeneration);
     this.initialOptions.onPlaybackEvent?.({ type: "mpv-process-started" });
@@ -772,6 +770,7 @@ export class PersistentMpvSession {
 
     {
       const ipcBootstrapStarted = Date.now();
+      const cancelled = () => this.initialOptions.abortSignal?.aborted === true;
       const failBootstrap = async (error: string) => {
         this.currentCycleOptions().onPlaybackEvent?.({
           type: "ipc-command-failed",
@@ -782,8 +781,7 @@ export class PersistentMpvSession {
       };
       const ready = await this.runtime.waitForIpcEndpoint(this.ipcEndpoint, 5_000);
       if (this.retired) return;
-      if (this.initialOptions.abortSignal?.aborted)
-        return this.terminateAfterIpcBootstrapFailure(proc);
+      if (cancelled()) return this.terminateAfterIpcBootstrapFailure(proc);
       if (!ready)
         return failBootstrap(
           `IPC endpoint was not ready after ${Date.now() - ipcBootstrapStarted}ms at ${ipcServerCliArg(this.ipcEndpoint)}.${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
@@ -798,13 +796,9 @@ export class PersistentMpvSession {
           `${message} (${totalMs}ms total)${mpvIpcBootstrapDiagnosticsHintSuffix()}`,
         );
       }
-      if (this.retired) {
+      if (this.retired || cancelled()) {
         await openedIpcSession.close().catch(() => {});
-        return;
-      }
-      if (this.initialOptions.abortSignal?.aborted) {
-        await openedIpcSession.close().catch(() => {});
-        return this.terminateAfterIpcBootstrapFailure(proc);
+        return this.retired ? undefined : this.terminateAfterIpcBootstrapFailure(proc);
       }
       if (this.controlLink.isClosed(openedIpcSession))
         return failBootstrap(
