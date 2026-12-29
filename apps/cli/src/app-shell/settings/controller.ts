@@ -1,6 +1,7 @@
 import type { Container } from "@/container";
 import type { Key } from "ink";
 
+import { previousGrapheme } from "../line-editor";
 import { buildSettingsPage, listSettingsSectionLabels } from "./build-page";
 import { buildSettingsSubmenuView } from "./build-submenu";
 import {
@@ -118,12 +119,7 @@ function printableInputChunk(input: string): string {
   return input
     .replaceAll("\u001B[200~", "")
     .replaceAll("\u001B[201~", "")
-    .split("")
-    .filter((char) => {
-      const code = char.charCodeAt(0);
-      return code >= 0x20 && code <= 0x7e;
-    })
-    .join("");
+    .replace(/\p{Cc}+/gu, "");
 }
 
 function applySubmenuPick(
@@ -346,7 +342,7 @@ export function handleSettingsKey(
       const buffer = state.inputMode.buffer;
       return {
         handled: true,
-        state: updateInputBuffer(state, buffer.slice(0, -1)),
+        state: updateInputBuffer(state, buffer.slice(0, previousGrapheme(buffer, buffer.length))),
       };
     }
 
@@ -439,7 +435,10 @@ export function handleSettingsKey(
       };
     }
     if (key.backspace || key.delete) {
-      const nextQuery = state.searchQuery.slice(0, -1);
+      const nextQuery = state.searchQuery.slice(
+        0,
+        previousGrapheme(state.searchQuery, state.searchQuery.length),
+      );
       const filtered = buildSettingsPage(ctx.registryCtx, {
         searchQuery: nextQuery,
         activeSectionIndex: state.activeSectionIndex,
