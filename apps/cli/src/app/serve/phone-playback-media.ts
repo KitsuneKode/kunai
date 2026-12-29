@@ -83,7 +83,7 @@ type SubtitleLookupContainer = {
 type LedgerContainer = Pick<Container, "historyRepository" | "playbackEventRepository"> & {
   readonly config: Pick<Container["config"], "quitNearEndThresholdMode">;
   readonly diagnosticsService: Pick<Container["diagnosticsService"], "record">;
-  readonly providerHealth?: Container["providerHealth"];
+  readonly providerHealth?: Pick<Container["providerHealth"], "get" | "set">;
 };
 
 export async function attachLateSubtitles(
