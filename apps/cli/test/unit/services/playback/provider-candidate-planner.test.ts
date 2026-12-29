@@ -250,6 +250,31 @@ describe("ProviderCandidatePlanner", () => {
     expect(plan.candidateIds).toEqual(["primary", "fast", "slow"]);
   });
 
+  test("automatic anime fallback gives independent players a turn before more Ravok catalogs", () => {
+    const input = {
+      primaryProviderId: "piratexplay",
+      mediaKind: "anime",
+      now,
+      modules: ["piratexplay", "animesalt", "animelok", "animegg", "hianime"].map((id) =>
+        module(id, ["anime"]),
+      ),
+      getProviderHealth: (providerId: string): ProviderHealth | undefined =>
+        providerId === "hianime"
+          ? { providerId, status: "degraded", checkedAt: "2026-06-23T11:59:00.000Z" }
+          : undefined,
+    } as const;
+    expect(planProviderCandidates({ ...input, recoveryMode: "guided" }).candidateIds).toEqual([
+      "piratexplay",
+      "animegg",
+      "animesalt",
+      "animelok",
+      "hianime",
+    ]);
+    expect(planProviderCandidates({ ...input, recoveryMode: "manual" }).candidateIds).toEqual([
+      "piratexplay",
+    ]);
+  });
+
   test("configured order survives when health gives no reason to reorder", () => {
     const plan = planProviderCandidates({
       primaryProviderId: "primary",
