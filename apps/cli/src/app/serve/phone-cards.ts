@@ -13,6 +13,7 @@ import type { ProviderExternalIds } from "@kunai/types";
 
 import type {
   PhoneCard,
+  PhoneEpisode,
   PhoneHome,
   PhoneHomeMore,
   PhoneLane,
@@ -63,21 +64,14 @@ export const catalogId = (title: TitleInfo) =>
 /** Public catalog link suitable for sharing a title out of Kunai. */
 export function shareUrlOf({ title, lane }: KnownTitle): string | undefined {
   const anilistId = title.externalIds?.anilistId?.replace(/^anilist:/, "");
-  if (lane === "anime" && anilistId && /^\d+$/.test(anilistId)) {
+  if (lane === "anime" && anilistId && /^\d+$/.test(anilistId))
     return `https://anilist.co/anime/${anilistId}`;
-  }
   const imdbId = title.externalIds?.imdbId;
-  if (imdbId && /^tt\d+$/.test(imdbId)) {
-    return `https://www.imdb.com/title/${imdbId}/`;
-  }
+  if (imdbId && /^tt\d+$/.test(imdbId)) return `https://www.imdb.com/title/${imdbId}/`;
   const tmdbId = resolveProvenNumericTmdbId(title, modeOf(lane));
-  if (tmdbId && /^\d+$/.test(tmdbId)) {
-    const kind = title.type === "movie" ? "movie" : "tv";
-    return `https://www.themoviedb.org/${kind}/${tmdbId}`;
-  }
-  if (lane === "anime" && /^\d+$/.test(title.id)) {
-    return `https://anilist.co/anime/${title.id}`;
-  }
+  if (tmdbId && /^\d+$/.test(tmdbId))
+    return `https://www.themoviedb.org/${title.type === "movie" ? "movie" : "tv"}/${tmdbId}`;
+  if (lane === "anime" && /^\d+$/.test(title.id)) return `https://anilist.co/anime/${title.id}`;
   return undefined;
 }
 
@@ -742,63 +736,60 @@ export function attachNewEpisodeRow(
   };
 }
 
+type AnimeEpRow = {
+  index: number;
+  name?: string;
+  label: string;
+  overview?: string;
+  previewImageUrl?: string;
+  airDate?: string;
+  release?: { airDate?: string };
+};
+type ScreenEpRow = {
+  number: number;
+  name: string;
+  overview: string;
+  stillPath?: string;
+  airDate: string;
+  runtimeMinutes?: number;
+};
+
 export function episodeListCards(
   lane: PhoneLane,
   season: number,
   seen: ReadonlyMap<string, HistoryProgress>,
   items:
-    | {
-        readonly kind: "anime";
-        readonly rows: readonly {
-          index: number;
-          name?: string;
-          label: string;
-          overview?: string;
-          previewImageUrl?: string;
-          airDate?: string;
-          release?: { airDate?: string };
-        }[];
-      }
-    | {
-        readonly kind: "screen";
-        readonly rows: readonly {
-          number: number;
-          name: string;
-          overview: string;
-          stillPath?: string;
-          airDate: string;
-          runtimeMinutes?: number;
-        }[];
-      },
-): readonly import("./phone-types").PhoneEpisode[] {
-  const withProgress = (ep: import("./phone-types").PhoneEpisode) => {
+    | { readonly kind: "anime"; readonly rows: readonly AnimeEpRow[] }
+    | { readonly kind: "screen"; readonly rows: readonly ScreenEpRow[] },
+): readonly PhoneEpisode[] {
+  const withProgress = (ep: PhoneEpisode): PhoneEpisode => {
     const row = seen.get(`${ep.season}:${ep.episode}`);
-    if (!row) return ep;
-    return isFinished(row)
-      ? { ...ep, finished: true as const }
-      : { ...ep, progress: fraction(row) };
+    return !row
+      ? ep
+      : isFinished(row)
+        ? { ...ep, finished: true }
+        : { ...ep, progress: fraction(row) };
   };
-  if (items.kind === "anime") {
-    return items.rows.map((opt) =>
-      withProgress({
-        season: 1,
-        episode: opt.index,
-        name: opt.name ?? opt.label,
-        overview: opt.overview,
-        still: poster(opt.previewImageUrl, "w300"),
-        airDate: formatEpisodeDate(opt.airDate ?? opt.release?.airDate),
-      }),
-    );
-  }
-  return items.rows.map((row) =>
-    withProgress({
-      season: lane === "anime" ? 1 : season,
-      episode: row.number,
-      name: row.name || `Episode ${row.number}`,
-      overview: row.overview || undefined,
-      still: poster(row.stillPath, "w300"),
-      airDate: formatEpisodeDate(row.airDate),
-      minutes: row.runtimeMinutes,
-    }),
-  );
+  return items.kind === "anime"
+    ? items.rows.map((opt) =>
+        withProgress({
+          season: 1,
+          episode: opt.index,
+          name: opt.name ?? opt.label,
+          overview: opt.overview,
+          still: poster(opt.previewImageUrl, "w300"),
+          airDate: formatEpisodeDate(opt.airDate ?? opt.release?.airDate),
+        }),
+      )
+    : items.rows.map((row) =>
+        withProgress({
+          season: lane === "anime" ? 1 : season,
+          episode: row.number,
+          name: row.name || `Episode ${row.number}`,
+          overview: row.overview || undefined,
+          still: poster(row.stillPath, "w300"),
+          airDate: formatEpisodeDate(row.airDate),
+          minutes: row.runtimeMinutes,
+        }),
+      );
 }
