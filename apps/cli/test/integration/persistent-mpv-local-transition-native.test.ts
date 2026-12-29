@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,12 +8,15 @@ import type { MpvIpcSession } from "@/infra/player/mpv-ipc";
 import type { PersistentMpvSessionRuntime } from "@/infra/player/persistent-mpv-runtime";
 import { PersistentMpvSession } from "@/infra/player/PersistentMpvSession";
 import type { PlayerPlaybackEvent } from "@/infra/player/PlayerService";
+import { launchMpv } from "@/mpv";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigService";
 
 import { nativeBinary } from "./helpers/native-binaries";
 
 const MPV_BIN = nativeBinary("mpv");
+const FFMPEG_BIN = nativeBinary("ffmpeg");
 const mpvTest = MPV_BIN ? test : test.skip;
+const mpvVideoTest = MPV_BIN && FFMPEG_BIN ? test : test.skip;
 
 function parseTlsObservations(output: string): string[] {
   // Lua's text-mode file writes use CRLF on Windows and LF on POSIX.
@@ -333,3 +336,146 @@ for (const [startsExceptional, baseline] of [
     },
   );
 }
+
+mpvVideoTest(
+  "real mpv loads a locally generated video over IPC with no media URL in argv, honoring start position and subtitles",
+  async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "kunai-mpv-ipc-video-"));
+    const videoPath = join(tempDir, "secret-token-video.mp4");
+    const subtitlePath = join(tempDir, "caption.srt");
+    await Bun.write(subtitlePath, "1\n00:00:00,000 --> 00:00:03,000\nIPC subtitle\n");
+    const generated = Bun.spawnSync(
+      [
+        FFMPEG_BIN!,
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=blue:s=160x120:d=3",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=3",
+        "-c:v",
+        "libx264",
+        "-t",
+        "3",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        videoPath,
+      ],
+      { stdout: "ignore", stderr: "ignore" },
+    );
+    expect(generated.exitCode).toBe(0);
+
+    const spawnedArgvs: string[][] = [];
+    const procCmdlines: string[] = [];
+    const children: Array<ReturnType<typeof Bun.spawn>> = [];
+    const runtime: PersistentMpvSessionRuntime = {
+      which: () => MPV_BIN,
+      spawn(command, options) {
+        spawnedArgvs.push([...command]);
+        const child = Bun.spawn(
+          [...command, "--force-window=no", "--vo=null", "--ao=null", "--really-quiet"],
+          options,
+        );
+        children.push(child);
+        if (process.platform === "linux" && child.pid) {
+          void readFile(`/proc/${child.pid}/cmdline`, "utf8")
+            .then((raw) => procCmdlines.push(raw))
+            .catch(() => {});
+        }
+        return child;
+      },
+      waitForIpcEndpoint: async (...args) =>
+        (await import("@/infra/player/mpv-ipc")).waitForMpvIpcEndpoint(...args),
+      openIpcSession: async (options) =>
+        await (await import("@/infra/player/mpv-ipc")).openMpvIpcSession(options),
+    };
+
+    const persistentEvents: PlayerPlaybackEvent[] = [];
+    let session: PersistentMpvSession | null = null;
+    try {
+      session = await PersistentMpvSession.create({
+        stream: { url: videoPath, headers: {}, timestamp: Date.now() },
+        options: {
+          displayTitle: "Generated IPC Video",
+          urlKind: "local",
+          primarySubtitle: subtitlePath,
+          subtitleUrlKind: "local",
+          startAt: 2,
+          onPlaybackEvent: (event) => persistentEvents.push(event),
+        },
+        mpv: { clean: true },
+        kitsuneConfig: {
+          ...DEFAULT_CONFIG,
+          mpvKunaiScriptPath: bundledKunaiMpvBridgePath(),
+          mpvInProcessStreamReconnect: false,
+          mpvInProcessStreamReconnectMaxAttempts: 0,
+        },
+        onControlReady: () => {},
+        runtime,
+      });
+
+      const result = await withTimeout(session.waitForCurrentPlayback(), "persistent IPC video");
+      expect(result.endReason).toBe("eof");
+      expect(result.lastNonZeroPositionSeconds).toBeGreaterThanOrEqual(1.8);
+      expect(persistentEvents.map((e) => e.type)).toContain("playback-started");
+      expect(persistentEvents.map((e) => e.type)).toContain("subtitle-attached");
+      expect(spawnedArgvs).toHaveLength(1);
+      expect(spawnedArgvs[0]!.some((arg) => arg.includes("secret-token-video"))).toBe(false);
+      expect(spawnedArgvs[0]!.some((arg) => arg.startsWith("--sub-file="))).toBe(false);
+      for (const cmdline of procCmdlines) {
+        expect(cmdline).not.toContain("secret-token-video");
+      }
+    } finally {
+      await session?.close();
+      await Promise.all(children.map((child) => child.exited.catch(() => -1)));
+    }
+
+    // One-shot launchMpv also loads over IPC, keeps the URL off argv, and quits cleanly at EOF.
+    if (process.platform !== "win32") {
+      const { chmod } = await import("node:fs/promises");
+      const shimDir = join(tempDir, "mpv-shim");
+      const { mkdir } = await import("node:fs/promises");
+      await mkdir(shimDir, { recursive: true });
+      const argvLogPath = join(tempDir, "oneshot-argv.txt");
+      const shimPath = join(shimDir, "mpv");
+      await Bun.write(
+        shimPath,
+        `#!/bin/sh\nprintf '%s\\n' "$@" > "${argvLogPath}"\nexec "${MPV_BIN}" --force-window=no --vo=null --ao=null --really-quiet "$@"\n`,
+      );
+      await chmod(shimPath, 0o700);
+      const prevPath = process.env.PATH;
+      process.env.PATH = `${shimDir}:${prevPath ?? ""}`;
+      try {
+        const oneShotEvents: PlayerPlaybackEvent[] = [];
+        const oneShotResult = await withTimeout(
+          launchMpv({
+            url: videoPath,
+            urlKind: "local",
+            headers: {},
+            subtitle: subtitlePath,
+            subtitleUrlKind: "local",
+            displayTitle: "Generated One-Shot IPC Video",
+            startAt: 2,
+            mpv: { clean: true, hwdecMode: "off" },
+            onPlaybackEvent: (event) => oneShotEvents.push(event),
+          }),
+          "one-shot IPC video",
+        );
+        expect(oneShotResult.endReason).toBe("eof");
+        expect(oneShotResult.lastNonZeroPositionSeconds).toBeGreaterThanOrEqual(1.8);
+        expect(oneShotEvents.map((e) => e.type)).toContain("subtitle-attached");
+        const oneShotArgv = await readFile(argvLogPath, "utf8");
+        expect(oneShotArgv).not.toContain("secret-token-video");
+        expect(oneShotArgv).not.toContain("--sub-file=");
+        expect(oneShotArgv).toContain("--idle=yes");
+      } finally {
+        process.env.PATH = prevPath;
+      }
+    }
+  },
+);

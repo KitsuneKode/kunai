@@ -66,8 +66,8 @@ function createHarness(
     readonly initialError?: Promise<string>;
     readonly beforeSend?: (command: readonly unknown[]) => Promise<void> | void;
     readonly downloadSubtitle?: PersistentMpvSessionRuntime["downloadSubtitle"];
-    /** The one command mpv says no to. */
-    readonly refuse?: string;
+    /** The one command mpv says no to (string or predicate). */
+    readonly refuse?: string | ((command: readonly unknown[]) => boolean);
   } = {},
 ) {
   let callbacks!: CapturedCallbacks;
@@ -91,7 +91,11 @@ function createHarness(
     async send(command) {
       commands.push([...command]);
       await harnessOptions.beforeSend?.(command);
-      if (command[0] === harnessOptions.refuse)
+      if (
+        typeof harnessOptions.refuse === "function"
+          ? harnessOptions.refuse(command)
+          : command[0] === harnessOptions.refuse
+      )
         return { ok: false, command, requestId: commands.length, error: "refused" };
       return {
         ok: true,
@@ -182,13 +186,22 @@ describe("PersistentMpvSession single pending load owner", () => {
     return { harness, session };
   }
 
-  test("a missed first-open failure is available even to a late waiter", async () => {
-    const { harness, session } = await createLoadedSession(Promise.resolve("loading failed"));
+  test("a refused initial IPC loadfile fails the first cycle and keeps the URL off argv", async () => {
+    const harness = createHarness({ refuse: "loadfile" });
+    const session = await PersistentMpvSession.create({
+      stream: createStream(),
+      options: { displayTitle: "Episode 1", primarySubtitle: null },
+      // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
+      kitsuneConfig: { mpvInProcessStreamReconnect: false } as never,
+      onControlReady: () => {},
+      runtime: harness.runtime,
+    });
     try {
       await flushAsyncWork();
+      expect(harness.argv.some((arg) => arg.includes("episode-1.m3u8"))).toBe(false);
       expect(pendingLoadOwners(session)).toBe(0);
       expect(await session.waitForCurrentPlayback()).toMatchObject({ endReason: "error" });
-      expect(harness.commands.some(([name]) => name === "loadfile")).toBe(false);
+      expect(harness.commands.some(([name]) => name === "loadfile")).toBe(true);
     } finally {
       harness.endProcess();
       await session.close();
@@ -377,9 +390,13 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
   test("watchdog replacement stop preserves the new load and restores playback", async () => {
     const loadRequested = Promise.withResolvers<void>();
     const completed = Promise.withResolvers<void>();
+    let loadfileCount = 0;
     const harness = createHarness({
       beforeSend(command) {
-        if (command[0] === "loadfile") loadRequested.resolve();
+        if (command[0] === "loadfile") {
+          loadfileCount += 1;
+          if (loadfileCount >= 2) loadRequested.resolve();
+        }
       },
     });
     let emitWatchdog!: (event: PlayerPlaybackEvent) => void;
@@ -423,7 +440,7 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
       harness.callbacks().onFileLoaded?.({ observedAt: 5 });
       await completed.promise;
       // The reload carries the position: no second seek, and a paused viewer stays paused.
-      const reload = harness.commands.findIndex((command) => command[0] === "loadfile");
+      const reload = harness.commands.findLastIndex((command) => command[0] === "loadfile");
       expect(harness.commands[reload]?.at(-1)).toMatchObject({ start: "100" });
       const afterReload = harness.commands.slice(reload).map((command) => command.slice(0, 2));
       expect(afterReload.some(([name]) => name === "seek")).toBe(false);
@@ -572,7 +589,10 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
     });
 
     test("a reload mpv refuses goes to source failover instead of a frozen picture", async () => {
-      const run = await startSession(2, { refuse: "loadfile" });
+      let loadfileCalls = 0;
+      const run = await startSession(2, {
+        refuse: (command) => command[0] === "loadfile" && ++loadfileCalls > 1,
+      });
       try {
         run.emit(stall(false));
         await waitFor(() => run.escalations().length > 0);
@@ -1741,7 +1761,12 @@ test("a late Off acknowledgement cannot overwrite the next file's subtitle prefe
       primarySubtitle: null,
       subtitlePreference: "fr",
     });
-    await waitFor(() => harness.commands.some((command) => command[0] === "loadfile"));
+    await waitFor(() =>
+      harness.commands.some(
+        (command) =>
+          command[0] === "loadfile" && command[1] === "https://video.example/second.m3u8",
+      ),
+    );
     releaseOff();
     expect(await selectingOff).toBe(false);
     expect(session["currentOptions"].subtitlePreference).toBe("fr");
@@ -1809,7 +1834,12 @@ test("replacement subtitles retain unchanged process visibility without a second
       primarySubtitle: null,
       onPlaybackEvent: (event) => events.push(event),
     });
-    await waitFor(() => harness.commands.some((command) => command[0] === "loadfile"));
+    await waitFor(() =>
+      harness.commands.some(
+        (command) =>
+          command[0] === "loadfile" && command[1] === "https://video.example/second.m3u8",
+      ),
+    );
     harness.callbacks().onFileLoaded?.({ observedAt: 5 });
     await flushAsyncWork();
     harness.callbacks().onPropertyUpdate({
@@ -1938,6 +1968,7 @@ describe("PersistentMpvSession addon strict preflight", () => {
       harness.callbacks().onFileLoaded?.({ observedAt: 1 });
       harness.callbacks().onEndFile({ reason: "eof", observedAt: 2 });
       await flushAsyncWork();
+      harness.commands.length = 0;
       const playback = session.play(addonStream(), {
         displayTitle: "Addon episode",
         primarySubtitle: null,
@@ -1972,6 +2003,7 @@ describe("PersistentMpvSession addon strict preflight", () => {
       harness.callbacks().onFileLoaded?.({ observedAt: 1 });
       harness.callbacks().onEndFile({ reason: "eof", observedAt: 2 });
       await flushAsyncWork();
+      harness.commands.length = 0;
       const result = await session.play(addonStream(), {
         displayTitle: "Addon episode",
         primarySubtitle: null,
@@ -2000,6 +2032,7 @@ describe("PersistentMpvSession addon strict preflight", () => {
       harness.callbacks().onFileLoaded?.({ observedAt: 1 });
       harness.callbacks().onEndFile({ reason: "eof", observedAt: 2 });
       await flushAsyncWork();
+      harness.commands.length = 0;
       const playback = session.play(
         addonStream({ headers: { Authorization: "Bearer addon-secret" } }),
         {
@@ -2046,7 +2079,12 @@ describe("PersistentMpvSession addon strict preflight", () => {
         displayTitle: "Episode 2",
         primarySubtitle: null,
       });
-      await waitFor(() => harness.commands.some((command) => command[0] === "loadfile"));
+      await waitFor(() =>
+        harness.commands.some(
+          (command) =>
+            command[0] === "loadfile" && command[1] === "https://video.example/episode-2.m3u8",
+        ),
+      );
       expect(addonCalls).toBe(0);
       harness.callbacks().onFileLoaded?.({ observedAt: 2 });
       harness.callbacks().onEndFile({ reason: "eof", observedAt: 3 });
@@ -2113,14 +2151,10 @@ describe("PersistentMpvSession addon strict preflight", () => {
     }
   });
 
-  test("a start cancelled while its subtitle downloads never spawns mpv", async () => {
+  test("a start cancelled before spawn never spawns mpv", async () => {
     const cancel = new AbortController();
-    const harness = createHarness({
-      downloadSubtitle: async () => {
-        cancel.abort();
-        return { bytes: new TextEncoder().encode(TEST_SUBTITLE), extension: "vtt" };
-      },
-    });
+    cancel.abort();
+    const harness = createHarness();
     let spawned = 0;
     const innerSpawn = harness.runtime.spawn;
     harness.runtime.spawn = (command, options) => {
@@ -2303,7 +2337,8 @@ test("persistent late attach and interactive selection guard bundled provider su
   }
 });
 
-test("verified local-library subtitles retain their startup path", async () => {
+test("verified local-library subtitles attach over IPC without network fetches or argv exposure", async () => {
+  const attached = Promise.withResolvers<void>();
   const harness = createSubtitleGuardHarness();
   const subtitlePath = join(sandbox, "library.en.vtt");
   const session = await PersistentMpvSession.create({
@@ -2312,6 +2347,9 @@ test("verified local-library subtitles retain their startup path", async () => {
       displayTitle: "Local subtitle",
       primarySubtitle: subtitlePath,
       subtitleUrlKind: "local",
+      onPlaybackEvent: (event) => {
+        if (event.type === "subtitle-attached") attached.resolve();
+      },
     },
     // SAFETY: the harness supplies runtime; no user config is loaded.
     kitsuneConfig: { mpvInProcessStreamReconnect: false } as never,
@@ -2319,7 +2357,11 @@ test("verified local-library subtitles retain their startup path", async () => {
     runtime: harness.runtime,
   });
   try {
-    expect(harness.argv).toContain(`--sub-file=${subtitlePath}`);
+    expect(harness.argv.filter((arg) => arg.startsWith("--sub-file="))).toEqual([]);
+    expect(harness.argv.some((arg) => arg.includes("episode-1.m3u8"))).toBe(false);
+    harness.callbacks().onFileLoaded?.({ observedAt: 1 });
+    await attached.promise;
+    expect(harness.commands).toContainEqual(["sub-add", subtitlePath, "select", "", ""]);
     expect(harness.requests).toEqual([]);
   } finally {
     harness.endProcess();
