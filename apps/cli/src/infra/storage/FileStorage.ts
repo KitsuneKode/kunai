@@ -113,6 +113,10 @@ export class FileStorage implements StorageService {
 
     try {
       const parsed = JSON.parse(raw) as T;
+      if (!isJsonObject(parsed)) {
+        const shape = Array.isArray(parsed) ? "array" : parsed === null ? "null" : typeof parsed;
+        throw new Error(`Expected JSON object, got ${shape}`);
+      }
       // A clean read proves the live file is healthy — a hand repair outside
       // this process lifts the quarantine without needing explicit action.
       this.recoveryPending = false;
