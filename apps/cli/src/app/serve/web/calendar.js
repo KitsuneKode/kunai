@@ -6,7 +6,7 @@
 
 import { h, message, picture } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
-import { notice, problem, searchBones } from "./states.js";
+import { calendarBones, notice, problem } from "./states.js";
 import { ask, cards } from "./talk.js";
 
 /** @type {readonly { id: PhoneCalendarTab, label: string }[]} */
@@ -34,6 +34,8 @@ const EMPTY_LABEL = {
 
 /** @type {PhoneCalendarTab} */
 let activeTab = "all";
+/** @type {AbortController | null} */
+let tabRequest = null;
 
 /** @param {PhoneCalendarItem} item @param {boolean} isYoursGroup */
 function calendarRow(item, isYoursGroup) {
@@ -74,7 +76,13 @@ function calendarRow(item, isYoursGroup) {
  * @param {AbortSignal} signal
  */
 export async function renderCalendar(host, signal) {
-  const body = h("div", { class: "calendar-body" }, searchBones());
+  tabRequest?.abort();
+  const mine = new AbortController();
+  tabRequest = mine;
+  const onAbort = () => mine.abort();
+  signal.addEventListener("abort", onAbort, { once: true });
+
+  const body = h("div", { class: "calendar-body" }, calendarBones());
   const tabBar = h(
     "div",
     { class: "calendar-tabs", role: "tablist", "aria-label": "Calendar filter" },
@@ -102,9 +110,9 @@ export async function renderCalendar(host, signal) {
     const data = await ask(
       `/api/calendar?${new URLSearchParams({ tab: activeTab })}`,
       undefined,
-      signal,
+      mine.signal,
     );
-    if (signal.aborted) return;
+    if (signal.aborted || mine.signal.aborted) return;
     const notes = [];
     if (data.stale) notes.push(notice("Offline. Showing your last saved calendar.", drawing.show));
     else if (data.missing && data.missing.length > 0)
@@ -135,7 +143,10 @@ export async function renderCalendar(host, signal) {
     );
     settle();
   } catch (error) {
-    if (!signal.aborted) body.replaceChildren(problem(message(error), drawing.show));
+    if (!signal.aborted && !mine.signal.aborted)
+      body.replaceChildren(problem(message(error), () => void renderCalendar(host, signal)));
+  } finally {
+    signal.removeEventListener("abort", onAbort);
   }
 }
 

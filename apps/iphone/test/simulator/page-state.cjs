@@ -39,6 +39,8 @@ async function openPage(browser, html) {
         slowFirstSourcePost: false,
         sourcePostCount: 0,
         statsDelay: { "7d": 250, "30d": 10, all: 10 },
+        emptyEpisodes: false,
+        calendarDelay: { yours: 250, anime: 10, all: 10 },
         clearTimers: () => {
           for (const t of statsTimers) clearTimeout(t);
           statsTimers = [];
@@ -147,6 +149,40 @@ async function openPage(browser, html) {
             await new Promise((resolve) => setTimeout(resolve, delay));
             return Response.json(snapshot);
           }
+          if (url.pathname === "/api/episodes" && window.__testControl.emptyEpisodes) {
+            return Response.json({ episodes: [] });
+          }
+          if (url.pathname === "/api/calendar") {
+            const tab = url.searchParams.get("tab") || "all";
+            const delay = window.__testControl.calendarDelay[tab] ?? 10;
+            await new Promise((resolve, reject) => {
+              const id = setTimeout(resolve, delay);
+              statsTimers.push(id);
+              options?.signal?.addEventListener(
+                "abort",
+                () => {
+                  clearTimeout(id);
+                  reject(options.signal.reason ?? new DOMException("Aborted", "AbortError"));
+                },
+                { once: true },
+              );
+            });
+            return Response.json({
+              tab,
+              groups: [
+                {
+                  label: `Group-${tab}`,
+                  items: [
+                    {
+                      card: { key: "sintel", title: `Cal-${tab}`, kind: "series" },
+                      part: "S1 E1",
+                      when: "Today",
+                    },
+                  ],
+                },
+              ],
+            });
+          }
           if (url.pathname === "/api/shelf") {
             const base = await baseFetch(input, options);
             const data = await base.json();
@@ -251,6 +287,42 @@ module.exports = async function pageState(browser, html) {
     );
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector(".stat-tabs"));
+
+    // 2b. My list tab ARIA + Calendar rapid tab switch (newest wins).
+    assert.equal(
+      await page.locator('.shelf-switch [role="tab"][aria-pressed]').count(),
+      0,
+      "My list role=tab buttons must not set aria-pressed",
+    );
+    await page.locator('.shelf-switch button:has-text("Calendar")').click();
+    await page.waitForSelector(".calendar-list");
+    await page.locator('.calendar-tabs button:has-text("Yours")').click();
+    await page.locator('.calendar-tabs button:has-text("Anime")').click();
+    await page.waitForFunction(() =>
+      document.querySelector(".calendar-list")?.textContent?.includes("Cal-anime"),
+    );
+    await page.waitForTimeout(300);
+    assert.ok(
+      await page.evaluate(() =>
+        document.querySelector(".calendar-list")?.textContent?.includes("Cal-anime"),
+      ),
+      "slower Calendar tab response must not overwrite newer tab",
+    );
+    await page.locator('.shelf-switch button:has-text("Saved & history")').click();
+    await page.waitForSelector('[data-focus-key="queue:up:q2"]');
+
+    // 2c. Title with no episodes hides bulk mark buttons.
+    await page.evaluate(() => (window.__testControl.emptyEpisodes = true));
+    await page.locator('.queue-open:has-text("Sintel")').click();
+    await page.waitForSelector('.inline-episodes .note:has-text("No episodes listed yet.")');
+    assert.equal(
+      await page.locator(".episode-bulk").isVisible(),
+      false,
+      "bulk watched buttons must stay hidden when a season has no episodes",
+    );
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".details"));
+    await page.evaluate(() => (window.__testControl.emptyEpisodes = false));
 
     // 3. Up Next queue in shelf.js: moving item to top keeps focus on its enabled move-down fallback.
     await page.waitForSelector('[data-focus-key="queue:up:q2"]');

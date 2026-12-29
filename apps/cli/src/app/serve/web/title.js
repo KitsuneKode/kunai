@@ -479,10 +479,10 @@ function draw(view, key, title, top, signal) {
               expanded = !expanded;
               text.classList.toggle("clamped", !expanded);
               toggle.setAttribute("aria-expanded", String(expanded));
-              toggle.textContent = expanded ? "Less" : "More";
+              toggle.textContent = expanded ? "Show less" : "Read more";
             },
           },
-          "More",
+          "Read more",
         );
         return h("div", { class: "synopsis-wrap" }, text, toggle);
       })()

@@ -315,7 +315,6 @@ export async function showShelf(view, signal, section = "library") {
         class: "lane-option",
         role: "tab",
         "aria-selected": String(section === "library"),
-        "aria-pressed": String(section === "library"),
         click: () => {
           if (section !== "library") go({ view: "list" }, true);
         },
@@ -329,7 +328,6 @@ export async function showShelf(view, signal, section = "library") {
         class: "lane-option",
         role: "tab",
         "aria-selected": String(section === "calendar"),
-        "aria-pressed": String(section === "calendar"),
         click: () => {
           if (section !== "calendar") go({ view: "calendar" }, true);
         },

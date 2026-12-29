@@ -1879,7 +1879,8 @@ body.pairing {
   text-align: center;
   transition: background-color var(--quick) var(--out);
 }
-.lane-option[aria-pressed="true"] {
+.lane-option[aria-pressed="true"],
+.lane-option[aria-selected="true"] {
   background: var(--raised);
   color: var(--ink);
 }

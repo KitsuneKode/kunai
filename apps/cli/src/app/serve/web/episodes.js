@@ -209,9 +209,14 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
     "Mark watched up to…",
   );
 
+  const bulkBar = playing
+    ? null
+    : h("div", { class: "episode-bulk", hidden: true }, markSeasonButton, markUpToButton);
+
   const syncBulkButtons = () => {
     const empty = currentEpisodes.length === 0;
     const allWatched = !empty && currentEpisodes.every((episode) => episode.finished === true);
+    if (bulkBar) bulkBar.hidden = empty;
     markSeasonButton.disabled = empty || allWatched;
     markSeasonButton.setAttribute("aria-pressed", String(allWatched));
     markSeasonLabel.textContent = allWatched
@@ -368,7 +373,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
     picker,
     about,
     list,
-    playing ? null : h("div", { class: "episode-bulk" }, markSeasonButton, markUpToButton),
+    bulkBar,
     undoBar,
   );
 }
