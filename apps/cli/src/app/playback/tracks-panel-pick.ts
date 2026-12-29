@@ -307,6 +307,11 @@ async function resolveSubtitleTrackPick(
   const stream = before.stream;
   const player = container.playerControl.getActive();
   if (picked.value === "subtitle:search" && stream && player) {
+    if (!container.connectivity.isOnline()) return { kind: "noop" };
+    container.stateManager.dispatch({
+      type: "SET_PLAYBACK_FEEDBACK",
+      note: "Looking for subtitles…",
+    });
     const { title, episode } = context;
     const language = playbackSubtitlePreference({
       mode: before.mode,
@@ -351,6 +356,16 @@ async function resolveSubtitleTrackPick(
     view?.subtitleOptions.find(
       (candidate) => (candidate.subtitleUrl ?? candidate.id) === picked.value,
     ) ??
+    stream?.subtitleList
+      ?.filter((track) => track.url === picked.value)
+      .map((track) => ({
+        label: track.display ?? track.language ?? "Subtitles",
+        language: track.language,
+        subtitleUrl: track.url,
+        delivery: "external" as const,
+        restartRequired: false,
+        streamIds: [],
+      }))[0] ??
     (picked.value === "subtitle:off" && stream?.playbackSubtitle
       ? {
           id: "subtitle:off",

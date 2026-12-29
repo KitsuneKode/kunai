@@ -546,6 +546,7 @@ export class PhonePlayback {
   ): Promise<readonly PhoneSubtitle[]> {
     const session = this.devices.get(device);
     if (session?.id !== id || !session.stream || signal.aborted) return [];
+    if (session.leftAt !== undefined && Date.now() - session.leftAt > COME_BACK_MS) return [];
     if (session.late) return [session.late.track];
     const { known, title, episode, providerId, stream } = session;
     const limit = AbortSignal.any([signal, AbortSignal.timeout(9000)]);

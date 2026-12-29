@@ -1,6 +1,9 @@
+import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 import { readBoundedBody } from "@/services/network/bounded-body";
 import { langMatches, type SubtitleEntry } from "@/subtitle";
 
+type Get = (url: string, init: RequestInit) => Promise<Response>;
+const pending = createKeyedJoiner<Uint8Array | null>();
 const BASE = "https://api.thesubtitledb.org/integrations/stremio";
 const MAX_FILE = 512 * 1024;
 const TTL = 10 * 60_000;
@@ -14,11 +17,15 @@ export function addonFile(url: string): boolean {
 }
 
 // Only the two fixed addon routes below. Never forward cookies, media headers or redirects.
-async function read(url: string, limit: number, signal: AbortSignal, get: typeof fetch) {
+async function read(url: string, limit: number, signal: AbortSignal, get: Get) {
   signal.throwIfAborted();
   const hit = cache.get(url);
   if (hit && hit.expires > Date.now()) return hit.bytes;
   if (Date.now() < waitUntil) return null;
+  return pending.join(url, (upstream) => readOnce(url, limit, upstream, get), { signal });
+}
+
+async function readOnce(url: string, limit: number, signal: AbortSignal, get: Get) {
   const response = await get(url, { signal, redirect: "manual", credentials: "omit" });
   if ([429, 503].includes(response.status) || response.headers.get("ratelimit-remaining") === "0") {
     const retry = response.headers.get("retry-after") || "60";
@@ -29,7 +36,16 @@ async function read(url: string, limit: number, signal: AbortSignal, get: typeof
     await response.body?.cancel();
     return null;
   }
-  const bytes = await readBoundedBody(response.body, limit, signal);
+  let bytes = await readBoundedBody(response.body, limit, signal);
+  if (bytes && addonFile(url)) {
+    const charset = /charset=["']?([a-z0-9_-]+)/i
+      .exec(response.headers.get("content-type") ?? "")?.[1]
+      ?.toLowerCase();
+    const encoding = legacyEncodings.find((label) => label === charset);
+    const text = decodeCues(bytes, encoding);
+    bytes = text ? new TextEncoder().encode(text) : null;
+    if (bytes && bytes.length > limit) return null;
+  }
   if (bytes && !/no-store|no-cache/i.test(response.headers.get("cache-control") ?? "")) {
     const seconds = /max-age=(\d+)/i.exec(response.headers.get("cache-control") ?? "")?.[1];
     if (cache.size >= 32) cache.delete(cache.keys().next().value ?? "");
@@ -38,6 +54,20 @@ async function read(url: string, limit: number, signal: AbortSignal, get: typeof
   return bytes;
 }
 
+const legacyEncodings = [
+  "windows-1250",
+  "windows-1251",
+  "windows-1252",
+  "windows-1253",
+  "windows-1254",
+  "windows-1255",
+  "windows-1256",
+  "iso-8859-1",
+  "shift_jis",
+  "gbk",
+  "big5",
+  "euc-kr",
+] as const;
 // TSDB converts legacy files to UTF-8. Honour a BOM or an explicit legacy charset too.
 export function decodeCues(
   bytes: Uint8Array,
@@ -83,7 +113,7 @@ export function decodeCues(
   return cues.length ? "WEBVTT\n\n" + cues.join("\n\n") + "\n" : null;
 }
 
-export async function downloadAddonFile(url: string, signal?: AbortSignal, get = fetch) {
+export async function downloadAddonFile(url: string, signal?: AbortSignal, get: Get = fetch) {
   if (!addonFile(url)) return null;
   const timeout = AbortSignal.timeout(5000);
   const bytes = await read(
@@ -92,8 +122,7 @@ export async function downloadAddonFile(url: string, signal?: AbortSignal, get =
     signal ? AbortSignal.any([signal, timeout]) : timeout,
     get,
   );
-  const text = bytes && decodeCues(bytes);
-  return text ? { bytes: new TextEncoder().encode(text), extension: "vtt" as const } : null;
+  return bytes ? { bytes, extension: "vtt" as const } : null;
 }
 
 export async function addonTracks(
@@ -106,7 +135,7 @@ export async function addonTracks(
     filename?: string;
     signal: AbortSignal;
   },
-  get = fetch,
+  get: Get = fetch,
 ): Promise<SubtitleEntry[]> {
   const { imdbId, type, season, episode, language, signal } = input;
   if (!/^tt\d{7,10}$/.test(imdbId) || !/^[a-z]{2}$/.test(language)) return [];

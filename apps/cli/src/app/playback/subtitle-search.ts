@@ -102,7 +102,15 @@ export async function searchPlaybackSubtitles(
     const result = await wyzie({ ...coordinates, tmdbId, apiKey, preferredLang: language }).catch(
       () => ({ ...empty, failed: true, outcome: "failed" as const }),
     );
-    const match = selectAutomaticSubtitle(result.list, language, { fallbackLang: null });
+    const match = selectAutomaticSubtitle(
+      result.list.filter(
+        (track) =>
+          track.url !== stream.subtitle &&
+          !stream.subtitleList?.some((item) => item.url === track.url),
+      ),
+      language,
+      { fallbackLang: null },
+    );
     if (match) return { ...result, selected: match.url };
     if (services.config.getRaw().subtitleAddon !== true)
       return { ...result, list: [], selected: null };

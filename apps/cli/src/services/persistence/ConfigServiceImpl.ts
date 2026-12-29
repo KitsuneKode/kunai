@@ -687,15 +687,9 @@ export class ConfigServiceImpl implements ConfigService {
     return this.config.stremioAddonsRiskAcknowledgedAt;
   }
 
-  /**
-   * The opt-in as the live file records it — a standalone `kunai addons
-   * enable|disable` rewrites config.json under a running session, and only a
-   * file read sees that before the next restart. Pending local edits still
-   * win: a consent key this session changed but has not yet saved is answered
-   * from memory, not from the file it is about to update. When the store has
-   * no synchronous read (tests, memory backends) memory is the answer. The
-   * store's own read is fail-closed, so an unreadable file reports off.
-   */
+  // Standalone addon commands can change consent during a session. Pending
+  // local edits win, then the live file (unreadable means off), then memory
+  // for backends without a synchronous reader.
   readStremioAddonsConsent(): StremioAddonsConsent {
     const persisted = this.store.readStremioAddonsConsent?.();
     return {

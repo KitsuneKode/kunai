@@ -45,6 +45,7 @@ export function startLateSubtitleResolver({
   const iterationSignal = playbackIterationSignal ?? context.signal;
   const { stateManager, diagnosticsService, logger } = context.container;
   const mode = stateManager.getState().mode;
+  const priorPreference = stateManager.getState().playbackTrackPreferences.subtitle;
   const requestedSubLang = playbackSubtitlePreference({
     overrides: stateManager.getState().playbackTrackPreferences,
     mode,
@@ -197,7 +198,7 @@ export function startLateSubtitleResolver({
       const mergedSubtitleList = mergeSubtitleTracks(stream.subtitleList, result.list);
       const selectedUrl = result.selected;
       const isAddon = selectedUrl && addonFile(selectedUrl);
-      if (stateManager.getState().playbackTrackPreferences.subtitle === "none") return;
+      if (stateManager.getState().playbackTrackPreferences.subtitle !== priorPreference) return;
       if (!selectedUrl) {
         diagnosticsService.record(
           buildSubtitleDiagnosticEvent({

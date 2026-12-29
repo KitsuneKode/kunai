@@ -158,6 +158,21 @@ describe("finding something a phone can play", () => {
     expect(asked[0]?.excludeStremioAddons).toBe(true);
   });
 
+  test("a matching stream track suppresses search until explicitly requested", async () => {
+    const { play, phone, fetched } = harness({
+      streams: [
+        stream(B, { subtitleList: [{ language: "en", url: "https://source.example/en.vtt" }] }),
+      ],
+      files: { [B]: MP4, "https://subs.example/en.srt": "1\n00:00:01,000 --> 00:00:02,000\nHi\n" },
+      wyzieApiKey: "fixture",
+    });
+    const id = (await play())?.session ?? "";
+    const signal = new AbortController().signal;
+    expect(await phone.subtitles("phone", id, signal)).toEqual([]);
+    expect(fetched.some((item) => item.url.includes("subs.example"))).toBeFalse();
+    expect(await phone.subtitles("phone", id, signal, true)).toHaveLength(1);
+    phone.stop("phone");
+  });
   test("subtitles the source lacks are searched for with the person's own key", async () => {
     const files = {
       [B]: MP4,

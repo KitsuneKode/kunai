@@ -15,7 +15,7 @@ import {
   PlaybackEventRepository,
   ProviderHealthRepository,
 } from "@kunai/storage";
-import type { CatalogIdGraph, ResolveErrorCode, StreamCandidate } from "@kunai/types";
+import type { CatalogIdGraph, ResolveErrorCode } from "@kunai/types";
 
 import { createTempStoreRegistry } from "../../../helpers/temp-store";
 import { makeStubProvider } from "./phone-test-fixtures";
