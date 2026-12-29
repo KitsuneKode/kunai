@@ -12,7 +12,7 @@ import { code, h, icon, message, need, nowPlaying } from "./parts.js";
 import { playbackChoices, showQuality } from "./settings.js";
 import { createSleepTimer } from "./sleep.js";
 import { watchSources, playbackPanel, videoCover } from "./states.js";
-import { steady } from "./steady.js";
+import { startupTimer, steady } from "./steady.js";
 import {
   canHelp,
   mountSubtitles,
@@ -36,7 +36,6 @@ const REPORT_EVERY_MS = inside ? 5_000 : 10_000;
 
 const PINNED_LIMIT_MS = 7_000;
 const START_LIMIT_MS = 12_000;
-/** A stream the phone opens by itself starts sooner, or not at all. */
 const DIRECT_LIMIT_MS = 8_000;
 const MAX_VERSIONS = 4;
 
@@ -99,15 +98,14 @@ export const isOpen = () => !player.hidden;
 
 /** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, resume: number | undefined, wanted: boolean, keepPaused: boolean, near: PhoneAround, whole: AbortController, outside: (PhoneElsewhere & { at: number, duration: number }) | null } | null} */
 let now = null;
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-let startLimit;
+const startLimit = startupTimer(video);
 function beginWait() {
   look.reset();
   look.begin();
 }
 function endWait() {
   look.stop();
-  clearTimeout(startLimit);
+  startLimit.clear();
 }
 /** @type {(() => void) | undefined} */
 let stopCountdown;
@@ -261,9 +259,9 @@ async function find(from, picked = false, unavailable = false) {
   );
   drawPlaying();
   stopLooking = watchSources(playing, mine.asked, work.signal);
-  clearTimeout(startLimit);
+  startLimit.clear();
   if (source) {
-    startLimit = setTimeout(() => {
+    startLimit.arm(() => {
       if (!work.signal.aborted && now === mine && !mine.play) void find(from, false, true);
     }, PINNED_LIMIT_MS);
   }
@@ -369,8 +367,9 @@ async function playOutside() {
 function open(play) {
   letGo();
   void findSkips(play);
-  if (now) measureVideo(video, now.work.signal, took);
-  if (now) mountSubtitles(video, play, now.work.signal);
+  if (!now) return;
+  measureVideo(video, now.work.signal, took);
+  mountSubtitles(video, play, now.work.signal);
   const pieces = wantsPieces(play, video);
   video.addEventListener(
     "loadedmetadata",
@@ -384,8 +383,8 @@ function open(play) {
   if (pieces) void openInPieces(play, play.start);
   else {
     video.src = play.direct ?? play.media;
-    clearTimeout(startLimit);
-    startLimit = setTimeout(tooSlow, play.direct ? DIRECT_LIMIT_MS : START_LIMIT_MS);
+    const firstDirect = Boolean(play.direct && now.versions === 1 && !now.source);
+    startLimit.arm(tooSlow, play.direct ? DIRECT_LIMIT_MS : START_LIMIT_MS, firstDirect);
     roll(play);
   }
   lockScreen(video, play);
@@ -410,7 +409,7 @@ function roll(play) {
     tap.addEventListener("click", () => {
       if (now?.play !== play) return;
       beginWait();
-      startLimit = setTimeout(tooSlow, START_LIMIT_MS);
+      startLimit.arm(tooSlow, START_LIMIT_MS);
       show("Starting");
       roll(play);
     });
@@ -432,8 +431,7 @@ async function openInPieces(play, from, height) {
   now.pieces = true;
   now.begun = false;
   letGo();
-  clearTimeout(startLimit);
-  startLimit = setTimeout(tooSlow, START_LIMIT_MS);
+  startLimit.arm(tooSlow, START_LIMIT_MS);
   const { signal } = now.work;
 
   try {
@@ -471,7 +469,7 @@ function another(sameAgain = true) {
   if (!now?.play || now.begun || look.check()) return;
   if (now.key.startsWith("offline:"))
     return fail("This download won’t play. Try downloading it again.");
-  clearTimeout(startLimit);
+  startLimit.clear();
   if (sameAgain && mend(now.at)) return;
   if (now.versions >= MAX_VERSIONS)
     return fail(
@@ -730,7 +728,7 @@ video.addEventListener("playing", () => {
   now.wanted = true;
   now.keepPaused = false;
   took("playing");
-  clearTimeout(startLimit);
+  startLimit.clear();
   uncover();
   void report("playing");
   findEpisodes();

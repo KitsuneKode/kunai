@@ -82,3 +82,34 @@ export function steady(video, { waiting, moving, stuck, expired }, clock = () =>
   };
   return Object.assign(look, { begin, stop, seek, check, reset });
 }
+
+/**
+ * A direct source with no metadata after five seconds gets an early fallback.
+ * Keep the original deadline for a slow start, even if the page was suspended.
+ * @param {Pick<HTMLVideoElement, "readyState">} video
+ */
+export function startupTimer(video) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let deadline;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let silent;
+  function clear() {
+    clearTimeout(deadline);
+    clearTimeout(silent);
+  }
+  /** @param {() => void} expire @param {number} delay */
+  function arm(expire, delay, firstDirect = false) {
+    clear();
+    const finish = () => {
+      clear();
+      expire();
+    };
+    deadline = setTimeout(finish, delay);
+    if (firstDirect) {
+      silent = setTimeout(() => {
+        if (video.readyState === 0) finish();
+      }, 5_000);
+    }
+  }
+  return { arm, clear };
+}
