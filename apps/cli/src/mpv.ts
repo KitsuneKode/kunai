@@ -57,11 +57,11 @@ import {
   loadOneShotStreamViaIpc,
   writeMpvSensitiveConf,
 } from "@/mpv-ipc-launch";
+import { toYoutubeMpvSlang } from "@/services/playback/youtube-subtitle-language";
 import {
   buildYoutubeMpvScriptOpts,
   isYoutubeWatchUrl,
   joinMpvScriptOpts,
-  toYoutubeSubtitlePreferenceTokens,
 } from "@kunai/providers/youtube";
 import { isJsonString } from "@kunai/types";
 
@@ -759,7 +759,7 @@ export function buildMpvArgs(
     }
     const slang = (() => {
       if (isYoutubeWatchUrl(opts.url) || opts.requiresYtdl) {
-        return toYoutubeSubtitlePreferenceTokens(opts.subtitlePreference).mpvSlang;
+        return toYoutubeMpvSlang(opts.subtitlePreference);
       }
       return toMpvLanguageToken(opts.subtitlePreference, { forSubtitle: true });
     })();
