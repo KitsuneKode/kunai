@@ -1,5 +1,5 @@
 import { saveBrowseFilter, saveFilterSubtitle } from "@/app/search/save-browse-filter";
-import { setSessionLane } from "@/app/session/mode-switch";
+import { rememberFirstLane, setSessionLane } from "@/app/session/mode-switch";
 import type { Container } from "@/container";
 import {
   canSaveFilterQuery,
@@ -11,12 +11,12 @@ import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-ev
 import { savedFilters } from "@/services/persistence/saved-filters";
 
 import type { BrowseQueryDraft } from "../browse-shell-props";
+import { resolveCommands } from "../commands";
 import { adaptFiltersForLane } from "../filter-panel";
 import type { BrowseLaneSwitchResult } from "../hooks/use-browse-lane-switch";
 import { openCategoriesShell } from "../ink-shell";
 import { chooseTextInputShell } from "../pickers";
 import { SEARCH_BROWSE_COMMAND_IDS } from "../search-browse-command-ids";
-import { resolveCommands } from "../shell-command-model";
 import type { BrowseLaneCarry, BrowseNotice } from "../types";
 
 export async function runCategoriesPhaseAction(
@@ -106,6 +106,7 @@ export function switchBrowseLaneInPlace(input: {
   const { stateManager, providerRegistry } = container;
   cancelRequests();
   setSessionLane(stateManager, targetMode, providerRegistry);
+  void rememberFirstLane(container).catch(() => {});
   let searchOnOpen = false;
   let notice: BrowseNotice | undefined;
   if (carry) {

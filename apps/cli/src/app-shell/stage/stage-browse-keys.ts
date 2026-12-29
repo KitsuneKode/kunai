@@ -60,10 +60,10 @@ export function browseStageKeys(
     case "open":
       return [
         { key: down, label: "popular now", press: PRESS.down },
-        filters,
         { key: "/browse", label: "categories", press: "/browse" },
         lane,
         COMMANDS,
+        filters,
       ];
     case "home":
       return [

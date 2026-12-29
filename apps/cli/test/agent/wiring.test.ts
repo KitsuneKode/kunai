@@ -1016,7 +1016,10 @@ describe("agent wiring · offline mode", () => {
 
         s.press(K.esc);
         await s.waitSettled();
-        expect(s.state().activeModals.some((modal) => modal.type === "library")).toBe(false);
+        await s.waitForFrame(
+          (f) => !f.includes("Nothing downloaded yet"),
+          "downloads closed on esc",
+        );
       },
     );
   }, 30_000);

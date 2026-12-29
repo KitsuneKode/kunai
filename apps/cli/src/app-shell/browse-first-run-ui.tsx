@@ -21,9 +21,9 @@ export function formatSearchLoadingLabel(rawQuery: string): string {
   const text = parsed.query.trim();
   const words = filterWordsFor(parsed.filterState).map((word) => word.label);
   if (text && words.length > 0) {
-    return `Searching for “${truncateLine(text, 32)}” (${truncateLine(words.join(", "), 36)})…`;
+    return `Searching ${truncateLine(text, 32)} (${truncateLine(words.join(", "), 36)})…`;
   }
-  if (text) return `Searching for “${truncateLine(text, 60)}”…`;
+  if (text) return `Searching ${truncateLine(text, 60)}…`;
   if (words.length > 0) return `Finding ${truncateLine(words.join(", "), 60)}…`;
   return "Finding matching titles…";
 }

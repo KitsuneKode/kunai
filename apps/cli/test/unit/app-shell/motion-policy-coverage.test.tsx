@@ -125,6 +125,10 @@ const NON_ANIMATION_INTERVAL_FILES: ReadonlyMap<string, string> = new Map([
     "apps/cli/src/app-shell/root-content-state.ts",
     "let go of the finished screen when no other follows",
   ],
+  [
+    "apps/cli/src/app-shell/hooks/use-browse-lane-switch.ts",
+    "debounce rapid Tab lane switches so only the final lane loads",
+  ],
 ]);
 
 const ANIMATION_SIGNAL_REGEX =
