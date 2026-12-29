@@ -48,8 +48,8 @@ describe("production provider defaults", () => {
     );
     const ids = modules.map((module) => module.providerId);
 
-    expect(DEFAULT_CONFIG.provider).toBe("punkflix");
-    expect(DEFAULT_CONFIG.animeProvider).toBe("anilight");
+    expect(DEFAULT_CONFIG.provider).toBe("imovies");
+    expect(DEFAULT_CONFIG.animeProvider).toBe("kaizoku");
     expect(ids).toContain(DEFAULT_CONFIG.provider);
     expect(ids).toContain(DEFAULT_CONFIG.animeProvider);
     expect(ids).toContain(DEFAULT_CONFIG.youtubeProvider);

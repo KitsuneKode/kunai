@@ -10,7 +10,6 @@
  */
 export const RIVESTREAM_STATIC_PROVIDER_SERVICES = [
   "citadel",
-  "nomis",
   "kaizo",
   "asiacloud",
   "cinevo",
@@ -52,24 +51,35 @@ export function isRivestreamDemotedBackend(provider: string): boolean {
 }
 
 /**
+ * `nomis` serves Nomorflix, which answers apps with a notice asking viewers to
+ * register there. It is left out even when discovery lists it.
+ */
+const RIVESTREAM_LEFT_OUT_BACKENDS: ReadonlySet<string> = new Set(["nomis"]);
+
+function withoutLeftOutBackends(providers: readonly string[]): readonly string[] {
+  return providers.filter((provider) => !RIVESTREAM_LEFT_OUT_BACKENDS.has(provider.toLowerCase()));
+}
+
+/**
  * Stable partition of a service list: healthy mirrors keep discovery order up
- * front, demoted backends trail in discovery order. Nothing is dropped — a
+ * front, demoted backends trail in discovery order. Only left-out backends are dropped — a
  * demoted backend that recovers still resolves when everything ahead of it
  * fails, and an explicitly pinned source still outranks the order via the
  * candidate priority in `buildRivestreamCycleCandidates`.
  */
-export function demoteRivestreamDeadBackends(providers: readonly string[]): readonly string[] {
+export function demoteRivestreamDeadBackends(discovered: readonly string[]): readonly string[] {
+  const providers = withoutLeftOutBackends(discovered);
   const healthy = providers.filter((provider) => !isRivestreamDemotedBackend(provider));
   if (healthy.length === providers.length) return [...providers];
   const demoted = providers.filter((provider) => isRivestreamDemotedBackend(provider));
   return [...healthy, ...demoted];
 }
 
-const RIVESTREAM_FAST_LIVE_BACKENDS = ["citadel", "nomis"] as const;
+const RIVESTREAM_FAST_LIVE_BACKENDS = ["citadel"] as const;
 
 /**
- * When live discovery puts slow `kaizo` ahead of proven-fast `citadel`/`nomis`,
- * promote those fast backends ahead of `kaizo` so a `kaizo` miss or 3.5s
+ * When live discovery puts slow `kaizo` ahead of proven-fast `citadel`,
+ * promote the fast backends ahead of `kaizo` so a `kaizo` miss or 3.5s
  * scraper timeout does not abort the walk before fast mirrors are tried.
  */
 export function promoteFastRivestreamBackends(providers: readonly string[]): readonly string[] {

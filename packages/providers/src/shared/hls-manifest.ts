@@ -187,3 +187,29 @@ export function shouldMaterializeHlsManifest(manifestUrl: string, manifestText: 
   if (!manifestUsesHostRootSegmentPaths(manifestText)) return false;
   return manifestText.length > FFMPEG_HLS_PARTIAL_READ_BYTES || isKnownHostRootHlsCdn(manifestUrl);
 }
+
+/** Longest a real piece of video plausibly runs, whatever its playlist claims. */
+const LONGEST_SEGMENT_SECONDS = 300;
+
+/**
+ * Some servers answer apps with a short notice padded to a film's length: a few
+ * normal segments, then one "6896 seconds" long. HLS forbids a segment longer
+ * than the target duration, so a gap this wide is never a real recording.
+ */
+function hlsPlaylistIsPadded(playlist: string): boolean {
+  const target = Number(/#EXT-X-TARGETDURATION:(\d+)/.exec(playlist)?.[1]);
+  if (!target) return false;
+  const lengths = [...playlist.matchAll(/#EXTINF:([\d.]+)/g)].map((match) => Number(match[1]));
+  const limit = Math.max(LONGEST_SEGMENT_SECONDS, target * 10);
+  return lengths.length > 1 && lengths.some((seconds) => seconds > limit);
+}
+
+/** Why a media playlist cannot be a real video, judged from its text alone. */
+export function hlsMediaPlaylistRefusal(playlist: string): string | undefined {
+  // Empty media playlist with no URI lines: inconclusive, not healthy.
+  if (!parseFirstHlsMediaSegmentPath(playlist)) return "HLS media playlist has no segment URI";
+  if (hlsPlaylistIsPadded(playlist)) {
+    return "HLS playlist is a short clip padded to look full length";
+  }
+  return undefined;
+}

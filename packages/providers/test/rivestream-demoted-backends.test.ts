@@ -167,7 +167,7 @@ describe("rivestream demoted-backend prefetch", () => {
     ).toBe(true);
   });
 
-  test("promotes fast citadel and nomis ahead of kaizo and persists discovered services in context.cache", async () => {
+  test("leaves nomis out, promotes citadel ahead of kaizo and persists discovered services in context.cache", async () => {
     const requestedServices: string[] = [];
     let discoveryCalls = 0;
     const store = new Map<string, string>();
@@ -191,12 +191,12 @@ describe("rivestream demoted-backend prefetch", () => {
           const url = String(input);
           if (url.includes("/api/providers")) {
             discoveryCalls += 1;
-            return jsonResponse({ data: ["kaizo", "fortress", "citadel", "nomis"] });
+            return jsonResponse({ data: ["nomis", "kaizo", "fortress", "citadel"] });
           }
           if (url.includes("/api/provider?")) {
             const name = new URL(url).searchParams.get("provider") ?? "";
             requestedServices.push(name);
-            if (name === "nomis") {
+            if (name === "citadel") {
               return jsonResponse({
                 data: {
                   sources: [{ url: "https://cdn.example/video.mp4", quality: "1080" }],
@@ -221,8 +221,8 @@ describe("rivestream demoted-backend prefetch", () => {
 
     const first = await rivestreamProviderModule.resolve(input, makeContext());
     expect(first.status).toBe("resolved");
-    // citadel and nomis ran before kaizo (and slow fortress was demoted).
-    expect(requestedServices).toEqual(["citadel", "nomis"]);
+    // citadel ran before kaizo, and nomis was never asked.
+    expect(requestedServices).toEqual(["citadel"]);
     expect(discoveryCalls).toBe(1);
 
     // Clearing in-memory cache still reuses context.cache without re-fetching /api/providers.

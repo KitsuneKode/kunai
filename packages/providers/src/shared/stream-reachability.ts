@@ -12,6 +12,7 @@ import { readBoundedTextBody } from "./bounded-text-body";
 import { firstSegmentEncrypted } from "./hls-attributes";
 import {
   HLS_SEGMENT_PROBE_MIN_BYTES,
+  hlsMediaPlaylistRefusal,
   isHlsMasterPlaylist,
   isHlsPlaylistUrl,
   parseFirstHlsMediaSegmentPath,
@@ -323,13 +324,9 @@ async function probeLoadedHlsManifest(
   }
 
   const segmentPath = parseFirstHlsMediaSegmentPath(mediaPlaylistText);
-  if (!segmentPath) {
-    // Empty media playlist with no URI lines — treat as inconclusive rather than healthy.
-    return {
-      status: "unreachable",
-      reason: "HLS media playlist has no segment URI",
-      definitive: true,
-    };
+  const refusal = hlsMediaPlaylistRefusal(mediaPlaylistText);
+  if (!segmentPath || refusal) {
+    return { status: "unreachable", reason: refusal ?? "no segment", definitive: true };
   }
 
   const segmentUrl = resolveHlsSegmentUrl(mediaPlaylistUrl, segmentPath);

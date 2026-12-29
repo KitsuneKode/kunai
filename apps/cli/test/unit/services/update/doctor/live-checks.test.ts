@@ -50,8 +50,8 @@ describe("the live half of kunai doctor", () => {
   test("names the source that had the video", async () => {
     const [catalogs, films, anime] = await check();
     expect(catalogs?.state).toBe("ok");
-    expect(films).toMatchObject({ state: "ok", detail: "PunkFlix found a video in 0.1 s" });
-    expect(anime?.detail).toStartWith("AniLight");
+    expect(films).toMatchObject({ state: "ok", detail: "iMovies found a video in 0.1 s" });
+    expect(anime?.detail).toStartWith("Kaizoku");
   });
 
   test("a backup counts when the first source is down", async () => {

@@ -115,7 +115,7 @@ when more than one of its shows could be the one you picked, it steps aside rath
 
 <ProviderDocSection id="movy" title="Movy">
 
-**Adapter role:** the default for movies and series. Each upstream lane is a separate source that
+**Adapter role:** the first backup for movies and series. Each upstream lane is a separate source that
 you can select with `/source`.
 
 **Config id:** `movy`.
@@ -139,7 +139,7 @@ stream authorization is out of date.
 
 <ProviderDocSection id="hianime" title="HiAnime">
 
-**Adapter role:** default anime source. HiAnime has its own catalog and
+**Adapter role:** the first anime backup. HiAnime has its own catalog and
 search. It resolves the ZokoAnime
 server for each episode, the same one ani-cli uses, and hands the HLS ladder and subtitle tracks
 to the player.
@@ -245,7 +245,7 @@ Finds films and TV episodes by TMDB ID and checks the video before handing it to
 
 <ProviderDocSection id="anilight" title="AniLight">
 
-**Adapter role:** the default anime provider. AniLight uses its own AniList-backed catalog and separate sub/dub source queries.
+**Adapter role:** an anime backup. AniLight uses its own AniList-backed catalog and separate sub/dub source queries.
 
 **Config id:** `anilight`.
 

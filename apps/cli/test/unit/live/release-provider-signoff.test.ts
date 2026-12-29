@@ -266,9 +266,9 @@ describe("release provider route derivation", () => {
       PROVIDER_ROSTER.map(({ id }) => id),
     );
     expect(cases.map((route) => [route.lane, route.configuredProvider])).toEqual([
-      ["movie", "punkflix"],
-      ["series", "punkflix"],
-      ["anime", "anilight"],
+      ["movie", "imovies"],
+      ["series", "imovies"],
+      ["anime", "kaizoku"],
     ]);
   });
 

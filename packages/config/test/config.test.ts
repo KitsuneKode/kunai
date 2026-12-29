@@ -102,15 +102,15 @@ describe("@kunai/config parse boundary", () => {
     );
   });
 
-  test("defaults put PunkFlix first in the series automatic lane", () => {
-    expect(DEFAULT_CONFIG.provider).toBe("punkflix");
+  test("defaults put iMovies first in the series automatic lane", () => {
+    expect(DEFAULT_CONFIG.provider).toBe("imovies");
     expect(DEFAULT_CONFIG.providerPriority).toEqual([
       "vidrock",
-      "rivestream",
       "kaizoku-films",
-      "imovies",
       "cineruv",
+      "rivestream",
       "cyneva",
+      "punkflix",
       "movy",
       "vumeto",
       "modiplay",
@@ -119,17 +119,17 @@ describe("@kunai/config parse boundary", () => {
   });
 
   test("anime lane leads with a provider that answers and keeps the rest of the order behind it", () => {
-    expect(DEFAULT_CONFIG.animeProvider).toBe("anilight");
+    expect(DEFAULT_CONFIG.animeProvider).toBe("kaizoku");
     // The array holds the rest of the order — `createProviderPrioritySnapshot`
     // prepends the lane default — so it must not repeat it.
     expect(DEFAULT_CONFIG.animeProviderPriority).toEqual([
-      "kaizoku",
       "hianime",
       "anizone",
       "kickassanime",
+      "koianime",
+      "anilight",
       "animelok",
       "piratexplay",
-      "koianime",
       "animesalt",
       "animegg",
       "anidap",
