@@ -318,4 +318,11 @@ describe("palette", () => {
     await shell.press("/", ..."favourite", ENTER);
     expect(shell.calls).toEqual([]);
   });
+
+  test("pasting a YouTube or catalog URL keeps it in search instead of opening commands", async () => {
+    const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    using shell = mount();
+    await shell.press(url, ENTER);
+    expect(shell.calls).toEqual([`search:${url}`]);
+  });
 });

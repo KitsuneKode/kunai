@@ -47,7 +47,11 @@ import {
 import { setBrowseIdleRefreshListener } from "./browse-idle-context";
 import { browseFilterPlaceholder, browseIdleHint } from "./browse-placeholder-copy";
 import { browseResultStatusLine, filterBrowseOptionsByResultFilter } from "./browse-preview-rail";
-import { isQueryDirty, normalizeBrowseCommandInput } from "./browse-search-state";
+import {
+  isBrowseLinkInput,
+  isQueryDirty,
+  normalizeBrowseCommandInput,
+} from "./browse-search-state";
 import type { BrowseShellProps } from "./browse-shell-props";
 import { formatBrowseShellError } from "./browse-shell-view";
 import { momentForBrowseEmpty } from "./companion-moment";
@@ -1138,7 +1142,12 @@ export function BrowseShell<T>({
 
     if (handlePaletteKey(input, key)) return;
 
-    if (input.startsWith("/") && !key.ctrl && !key.meta) {
+    const typingLinkSlash =
+      !details &&
+      !listFocused &&
+      !resultFilterFocused &&
+      isBrowseLinkInput(`${textDraftRef.current}${input}`);
+    if (input.startsWith("/") && !key.ctrl && !key.meta && !typingLinkSlash) {
       const tail = input.slice(1).replaceAll("/", "");
       openPalette(tail.length > 0 ? tail : undefined);
       return;
@@ -1607,7 +1616,13 @@ export function BrowseShell<T>({
               cursorRef={queryCursorRef}
               maxWidth={stageWidth - 16}
               ignoreInput={(input, key) => {
-                if (commandModeRef.current || (input.startsWith("/") && !key.ctrl && !key.meta)) {
+                if (
+                  commandModeRef.current ||
+                  (input.startsWith("/") &&
+                    !key.ctrl &&
+                    !key.meta &&
+                    !isBrowseLinkInput(`${textDraftRef.current}${input}`))
+                ) {
                   return true;
                 }
                 // Space opens details on home; a search never starts with one.
