@@ -5,6 +5,8 @@ export type SearchPagePolicy = {
   narrow?: NarrowMatches;
   warn?: (message: string) => void;
   startPage?: number;
+  mixed?: boolean;
+  onMixed?: () => void;
   onNextPage?: (nextPage: number | undefined) => void;
 };
 

@@ -114,6 +114,45 @@ input.addEventListener("input", () => {
   typing = setTimeout(search, length === 0 ? 0 : TYPING_MS);
 });
 
+/** @param {Place} place */
+function selectedScope(place) {
+  if (place.lane === "anime") return "anime";
+  return /(?:^|\s)type:(movie|series)(?=\s|$)/.exec(place.filter ?? "")?.[1] ?? "all";
+}
+
+// Use the same filters as the Filters sheet, pagination and saved searches.
+const catalogs = h(
+  "div",
+  { class: "lane-switch search-scopes", role: "group", "aria-label": "Search in" },
+  ...Object.entries({ all: "All", series: "Series", movie: "Movies", anime: "Anime" }).map(
+    ([scope, name]) =>
+      h(
+        "button",
+        {
+          type: "button",
+          class: "lane-option",
+          "data-scope": scope,
+          click: () => {
+            const place = here();
+            if (scope === selectedScope(place)) return;
+            const query = input.value.trim();
+            clearTimeout(typing);
+            typing = undefined;
+            const other = (place.filter ?? "")
+              .split(/\s+/)
+              .filter((x) => x && !x.startsWith("type:"));
+            const lane = scope === "anime" ? "anime" : "screen";
+            const type = scope === "series" || scope === "movie" ? "type:" + scope : "";
+            const filter = [type, ...(lane === place.lane && type ? other : [])]
+              .filter(Boolean)
+              .join(" ");
+            go({ view: "search", query, lane, filter }, true);
+          },
+        },
+        name,
+      ),
+  ),
+);
 const bar = h(
   "header",
   { class: "bar" },
@@ -131,6 +170,7 @@ const bar = h(
     input,
     filterButton,
   ),
+  catalogs,
   chipsHost,
   noteHost,
 );
@@ -318,30 +358,6 @@ async function showCategories(lane, signal) {
     body.classList.remove("old");
     const allItems = data.sections.flatMap((section) => section.items);
 
-    const laneSwitch = h(
-      "div",
-      { class: "lane-switch categories-lane", role: "group", "aria-label": "Catalog" },
-      ...data.lanes.map((option) =>
-        h(
-          "button",
-          {
-            type: "button",
-            class: "lane-option",
-            "aria-pressed": option.id === data.lane ? "true" : "false",
-            click: () => {
-              if (option.id === data.lane) return;
-              activeLane = option.id;
-              go(
-                option.id === "anime" ? { view: "search", lane: "anime" } : { view: "search" },
-                true,
-              );
-            },
-          },
-          option.label,
-        ),
-      ),
-    );
-
     const sections = data.sections.map((section) => {
       if (section.id === "yours") {
         return h(
@@ -412,7 +428,7 @@ async function showCategories(lane, signal) {
       );
     });
 
-    body.replaceChildren(h("div", { class: "categories-view" }, laneSwitch, ...sections));
+    body.replaceChildren(h("div", { class: "categories-view" }, ...sections));
     settle();
   } catch (error) {
     if (signal.aborted) return;
@@ -426,7 +442,7 @@ async function showCategories(lane, signal) {
  *
  * @param {HTMLElement} gridEl
  * @param {Set<string>} seen
- * @param {{ query: string, filter: string, lane: PhoneLane, nextPage: number | undefined }} state
+ * @param {{ query: string, filter: string, lane: PhoneLane, nextPage: number | undefined, mixed?: boolean }} state
  * @param {AbortSignal} signal
  */
 function attachMore(gridEl, seen, state, signal) {
@@ -450,6 +466,7 @@ function attachMore(gridEl, seen, state, signal) {
     button.hidden = true;
     status.textContent = "Loading more…";
     const params = new URLSearchParams({ lane: state.lane, page: String(nextPage) });
+    if (state.mixed) params.set("catalog", "multi");
     if (state.query) params.set("q", state.query);
     if (state.filter) params.set("f", state.filter);
     try {
@@ -511,8 +528,16 @@ export async function showSearch(view, place, signal) {
   stopMoreObserver();
   const query = place.query ?? "";
   const filter = place.filter ?? "";
-  const lane = place.lane ?? activeLane;
-  if (place.lane) activeLane = place.lane;
+  const lane = place.lane ?? "screen";
+  activeLane = lane;
+  const scope = selectedScope(place);
+  for (const button of catalogs.querySelectorAll("button"))
+    button.setAttribute("aria-pressed", String(button.dataset.scope === scope));
+  if (body.dataset.scope !== scope) {
+    body.dataset.scope = scope;
+    body.replaceChildren();
+    body.classList.remove("old");
+  }
   const preserveScroll = consumeKeepScroll();
   const savedY = preserveScroll ? scrollY : 0;
 
@@ -542,9 +567,13 @@ export async function showSearch(view, place, signal) {
     return;
   }
 
-  // What was found so far stays, a little paler, until the next arrives — keeping scroll height intact.
-  if (body.querySelector(".found")) body.classList.add("old");
-  else body.replaceChildren(searchBones());
+  // Keep scroll height while the next query loads. A retained result from
+  // the last query must not open, including by keyboard or assistive tech.
+  const previous = body.querySelectorAll(".found");
+  if (previous.length) {
+    body.classList.add("old");
+    for (const results of previous) results.setAttribute("inert", "");
+  } else body.replaceChildren(searchBones());
 
   const finishScroll = () => {
     if (preserveScroll) scrollTo(0, savedY);
@@ -577,7 +606,7 @@ export async function showSearch(view, place, signal) {
         const sentinel = attachMore(
           cardsGrid,
           seen,
-          { query, filter: found.f ?? filter, lane, nextPage: found.nextPage },
+          { query, filter: found.f ?? filter, lane, nextPage: found.nextPage, mixed: found.mixed },
           signal,
         );
         body.replaceChildren(
@@ -642,7 +671,9 @@ export async function showSearch(view, place, signal) {
     return;
   }
 
-  // Plain typed search without filters: ask both lanes at once, just as before.
+  // Only All fans out to both catalogs. An explicit Anime search stays there.
+  /** @type {PhoneLane[]} */
+  const lanes = lane === "anime" ? ["anime"] : ["screen", "anime"];
   renderChips([], { query, lane, f: "", canSave: false, defaultName: "" });
   renderNote(undefined);
 
@@ -650,13 +681,11 @@ export async function showSearch(view, place, signal) {
   const found = { screen: null, anime: null };
   let failure = "";
   const drawBoth = () => {
-    const answered = [found.screen, found.anime];
+    const answered = lanes.map((id) => found[id]);
     const waiting = answered.includes(null);
-    // The film catalog lists anime too. The anime one knows them better.
+    // A match in the anime catalog is no reason to hide other TV titles.
     const anime = found.anime?.cards ?? [];
-    const screen = (found.screen?.cards ?? []).filter(
-      ({ kind }) => kind !== "anime" || anime.length === 0,
-    );
+    const screen = found.screen?.cards ?? [];
     const sections = [
       {
         lane: /** @type {PhoneLane} */ ("screen"),
@@ -674,6 +703,10 @@ export async function showSearch(view, place, signal) {
     if (sections.length === 0 && waiting) return;
     body.classList.remove("old");
     if (sections.length > 0) {
+      if (!waiting && answered.some((one) => one?.failed)) {
+        const missing = found.screen?.failed ? "Movies and series" : "Anime";
+        renderNote(missing + " didn’t load. Tap the category to retry.");
+      }
       stopMoreObserver();
       const single = sections.length === 1 ? sections[0] : null;
       return body.replaceChildren(
@@ -693,7 +726,7 @@ export async function showSearch(view, place, signal) {
         }),
       );
     }
-    const broken = failure || answered.every((one) => one?.failed);
+    const broken = failure || answered.some((one) => one?.failed);
     body.replaceChildren(
       broken
         ? problem(failure || "Search is not answering right now.", drawing.show)
@@ -709,7 +742,7 @@ export async function showSearch(view, place, signal) {
   };
 
   await Promise.all(
-    /** @type {PhoneLane[]} */ (["screen", "anime"]).map(async (searchLane) => {
+    lanes.map(async (searchLane) => {
       const words = new URLSearchParams({ q: query, lane: searchLane, page: "1" });
       try {
         found[searchLane] = await ask(`/api/search?${words}`, undefined, signal);

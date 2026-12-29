@@ -293,7 +293,7 @@ export class PhoneLibrary {
     query: string | SearchIntent,
     lane: PhoneLane,
     signal: AbortSignal,
-    options: { readonly f?: string; readonly page?: number } = {},
+    options: { readonly f?: string; readonly page?: number; readonly mixed?: boolean } = {},
   ): Promise<PhoneSearch> {
     const { intent, textQuery, watchedFilter, filterState, canonical, errors } = preparePhoneSearch(
       { query, lane, f: options.f },
@@ -318,6 +318,7 @@ export class PhoneLibrary {
       providerRegistry: this.container.providerRegistry,
       signal,
       page: options.page ?? 1,
+      mixed: options.mixed === true,
     };
     if (filterLibrary) searchContext.filterLibrary = filterLibrary;
     const found = await this.catalog.search(intent, searchContext);
@@ -351,6 +352,7 @@ export class PhoneLibrary {
       laneLabel: laneLabel(lane),
     };
     if (nextPage !== undefined) response.nextPage = nextPage;
+    if (found.mixed) response.mixed = true;
     if (chips && chips.length > 0) response.chips = chips;
     if (note) response.note = note;
     if (canonical) response.f = canonical;
