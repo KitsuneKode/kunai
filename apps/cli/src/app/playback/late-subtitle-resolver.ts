@@ -116,7 +116,7 @@ export function startLateSubtitleResolver({
     if (!wyzieKeyNoticeShown) {
       wyzieKeyNoticeShown = true;
       updatePlaybackFeedback(context, {
-        note: "Preferred subtitles unavailable. Turn on Find missing subtitles in Settings › General.",
+        note: "For subtitles, open Tracks › Subtitles › Find subtitles.",
       });
     }
     return;

@@ -13,6 +13,7 @@ import type { EpisodeInfo, TitleInfo } from "@/domain/types";
 import { mergeSubtitleTracks } from "@/subtitle";
 
 import { playbackSubtitlePreference } from "./playback-profile-context";
+import { chooseSearchLanguage, offerAutomaticSearch } from "./subtitle-prompt";
 import { searchPlaybackSubtitles } from "./subtitle-search";
 
 export type TracksPanelPickContext = {
@@ -306,40 +307,53 @@ async function resolveSubtitleTrackPick(
   const before = container.stateManager.getState();
   const stream = before.stream;
   const player = container.playerControl.getActive();
-  if (picked.value === "subtitle:search" && stream && player) {
-    if (!container.connectivity.isOnline()) return { kind: "noop" };
-    container.stateManager.dispatch({
-      type: "SET_PLAYBACK_FEEDBACK",
-      note: "Looking for subtitles…",
-    });
+  if (picked.value === "subtitle:search" && stream) {
+    const note = (note: string) =>
+      container.stateManager.dispatch({ type: "SET_PLAYBACK_FEEDBACK", note });
+    if (!player || !container.connectivity.isOnline()) {
+      note(
+        !player
+          ? "Start playback to find subtitles."
+          : "Connect to the internet to find subtitles.",
+      );
+      return { kind: "noop" };
+    }
     const { title, episode } = context;
-    const language = playbackSubtitlePreference({
-      mode: before.mode,
-      title,
-      config: container.config,
-    });
+    const currentPlayback = () => {
+      const now = container.stateManager.getState();
+      return (
+        now.stream?.url === stream.url &&
+        now.stream.timestamp === stream.timestamp &&
+        now.playbackGeneration === before.playbackGeneration &&
+        now.currentTitle === before.currentTitle &&
+        now.currentEpisode === before.currentEpisode &&
+        container.playerControl.getActive() === player
+      );
+    };
+    const language = await chooseSearchLanguage(
+      container,
+      playbackSubtitlePreference({
+        mode: before.mode,
+        title,
+        config: container.config,
+        overrides: before.playbackTrackPreferences,
+      }),
+    );
+    if (!language || !currentPlayback()) return { kind: "noop" };
+    note("Looking for subtitles…");
     const found = await searchPlaybackSubtitles(container, {
       mode: before.mode,
       title,
       episode,
       stream,
       language,
+      manual: true,
       signal: AbortSignal.timeout(7000),
     });
     const current = container.stateManager.getState();
-    if (
-      current.stream?.url !== stream.url ||
-      current.playbackGeneration !== before.playbackGeneration ||
-      current.currentTitle !== before.currentTitle ||
-      current.currentEpisode !== before.currentEpisode ||
-      container.playerControl.getActive() !== player
-    )
-      return { kind: "noop" };
+    if (!current.stream || !currentPlayback()) return { kind: "noop" };
     if (!found.selected) {
-      container.stateManager.dispatch({
-        type: "SET_PLAYBACK_FEEDBACK",
-        note: "No more subtitles found. Check your subtitle language in Settings.",
-      });
+      note(found.message ?? "Subtitle search is unavailable. Try again later.");
       return { kind: "noop" };
     }
     container.stateManager.dispatch({
@@ -349,7 +363,11 @@ async function resolveSubtitleTrackPick(
         subtitleList: mergeSubtitleTracks(current.stream.subtitleList, found.list),
       },
     });
-    return resolveSubtitleTrackPick({ ...picked, value: found.selected }, context);
+    const applied = await resolveSubtitleTrackPick({ ...picked, value: found.selected }, context);
+    if (applied.kind === "subtitle-switch" && applied.applied && currentPlayback()) {
+      await offerAutomaticSearch(container, title, before.mode, language);
+    }
+    return applied;
   }
   const view = buildStreamInventoryView(stream);
   const external = stream?.subtitleList?.find((track) => track.url === picked.value);

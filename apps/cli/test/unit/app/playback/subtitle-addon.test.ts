@@ -115,3 +115,51 @@ test("Wyzie gets first choice, then only a high-confidence anime map can ask the
   );
   expect(called).toHaveLength(3);
 });
+
+test("manual permission covers one search and cannot turn on background lookups", async () => {
+  const config = { getRaw: () => ({ ...DEFAULT_CONFIG, subtitleAddon: false }) };
+  const query = {
+    title: {
+      type: "series" as const,
+      id: "tmdb:1",
+      name: "Example",
+      externalIds: { imdbId: "tt0012345" },
+    },
+    episode: { season: 1, episode: 1 },
+    mode: "series" as const,
+    language: "es",
+    signal,
+    stream: { url: "https://example.org", headers: {}, timestamp: 1 },
+  };
+  let calls = 0;
+  const addon = async () => {
+    calls++;
+    return [{ language: "es", url }];
+  };
+  expect(
+    (await searchPlaybackSubtitles({ config }, { ...query, manual: true }, undefined, addon))
+      .selected,
+  ).toBe(url);
+  expect((await searchPlaybackSubtitles({ config }, query, undefined, addon)).selected).toBeNull();
+  expect(
+    (
+      await searchPlaybackSubtitles(
+        { config },
+        { ...query, manual: true, mode: "anime" },
+        undefined,
+        addon,
+      )
+    ).message,
+  ).toContain("can't tell which episode this is");
+  expect(
+    (
+      await searchPlaybackSubtitles(
+        { config },
+        { ...query, manual: true },
+        undefined,
+        async () => [],
+      )
+    ).message,
+  ).toContain("Spanish");
+  expect(calls).toBe(1);
+});

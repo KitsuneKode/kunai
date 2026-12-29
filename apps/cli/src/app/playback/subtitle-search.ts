@@ -10,7 +10,7 @@ import {
   type WyzieFetchResult,
 } from "@/subtitle";
 import { mapAnimeEpisodeToTmdbCoordinates } from "@kunai/core";
-import { normalizeIsoLanguageCode } from "@kunai/providers";
+import { normalizeIsoLanguageCode, subtitleLanguageDisplayName } from "@kunai/providers";
 import type { CatalogIdGraph } from "@kunai/types";
 
 type Services = {
@@ -38,6 +38,7 @@ export function animeSeason(title: TitleInfo, episode: EpisodeInfo, map?: Catalo
   return mapAnimeEpisodeToTmdbCoordinates({ season: 1, episode: episode.episode }, map)?.season;
 }
 
+export const UNKNOWN_EPISODE = "Kunai can't tell which episode this is.";
 const empty: WyzieFetchResult = { list: [], selected: null, failed: false, outcome: "empty" };
 
 export async function searchPlaybackSubtitles(
@@ -48,11 +49,12 @@ export async function searchPlaybackSubtitles(
     mode: ShellMode;
     stream: StreamInfo;
     language: string;
+    manual?: boolean;
     signal: AbortSignal;
   },
   wyzie = resolveSubtitlesByTmdbId,
   addon = addonTracks,
-): Promise<WyzieFetchResult> {
+): Promise<WyzieFetchResult & { message?: string }> {
   const { title, episode, mode, stream } = input;
   const language = normalizeIsoLanguageCode(input.language);
   if (
@@ -63,7 +65,13 @@ export async function searchPlaybackSubtitles(
     stream.playbackSourceKind === "local"
   )
     return empty;
+  const allowAddon = () => input.manual === true || services.config.getRaw().subtitleAddon === true;
   const { type } = title;
+  const noMatch = {
+    ...empty,
+    message: `No ${subtitleLanguageDisplayName(language) ?? language} subtitles found.`,
+  };
+  const unknown = { ...empty, message: UNKNOWN_EPISODE };
   const tmdbId = resolveProvenNumericTmdbId(title, mode);
   const { anilistId, imdbId } = title.externalIds ?? {};
   const anime = mode === "anime";
@@ -79,7 +87,7 @@ export async function searchPlaybackSubtitles(
       !Number.isSafeInteger(episode.episode) ||
       episode.episode < 1)
   )
-    return empty;
+    return anime ? unknown : noMatch;
   if (
     anime &&
     (!tmdbId ||
@@ -89,7 +97,7 @@ export async function searchPlaybackSubtitles(
           map.tmdbId !== tmdbId ||
           map.anilistId !== anilistId)))
   )
-    return empty;
+    return type === "series" ? unknown : noMatch;
   const signal = AbortSignal.any([input.signal, AbortSignal.timeout(6500)]);
   const apiKey = resolveWyzieApiKey(services.config.getRaw().wyzieApiKey);
   const coordinates = {
@@ -112,16 +120,16 @@ export async function searchPlaybackSubtitles(
       { fallbackLang: null },
     );
     if (match) return { ...result, selected: match.url };
-    if (services.config.getRaw().subtitleAddon !== true)
-      return { ...result, list: [], selected: null };
+    if (!allowAddon()) return { ...noMatch, failed: result.failed, outcome: result.outcome };
   }
-  if (signal.aborted || services.config.getRaw().subtitleAddon !== true) return empty;
+  if (signal.aborted || !allowAddon()) return empty;
   try {
     const id =
       (anime ? map?.imdbId : imdbId) ??
       (tmdbId &&
         (await resolveImdbIdFromTmdb({ tmdbId: Number(tmdbId), mediaKind: type, signal })));
-    if (!id || signal.aborted) return empty;
+    if (signal.aborted || !allowAddon()) return empty;
+    if (!id) return anime && type === "series" ? unknown : noMatch;
     const result = stream.providerResolveResult;
     const filename = result?.streams.find((row) => row.id === result.selectedStreamId)?.metadata
       ?.filename;
@@ -131,11 +139,12 @@ export async function searchPlaybackSubtitles(
       language,
       filename: typeof filename === "string" ? filename : undefined,
     });
+    if (!list.length) return noMatch;
     return {
       list,
       selected: list[0]?.url ?? null,
       failed: false,
-      outcome: list.length ? "ok" : "empty",
+      outcome: "ok",
     };
   } catch {
     return { ...empty, failed: true, outcome: signal.aborted ? "cancelled" : "failed" };

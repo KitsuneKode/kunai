@@ -179,15 +179,16 @@ export async function buildTracksPanelData(
     stream &&
     state.currentTitle &&
     state.mode !== "youtube" &&
-    container.config.getRaw().subtitleAddon === true
+    !state.currentTitle.externalIds?.youtubeId
   ) {
     const search: TrackCapability = {
       section: "subtitle",
-      label: "Find more subtitles",
+      label: "Find subtitles",
       value: "subtitle:search",
       selected: false,
       enabled: true,
-      detail: "Search for your preferred language",
+      detail:
+        "Send title ID, episode and language to Wyzie if set. Send IMDb ID, episode, language and release tags to TheSubtitleDB.",
       risk: "normal",
     };
     const existing = inventoryGroups.find((group) => group.section === "subtitle");

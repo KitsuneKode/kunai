@@ -284,3 +284,34 @@ test("Tracks does not mark Off while mpv is rendering an embedded subtitle", asy
   expect(subtitles?.rows.find((row) => row.value === "subtitle:off")?.selected).toBe(false);
   expect(subtitles?.rows.find((row) => row.selected)?.label).toContain("Embedded English");
 });
+
+test("online titles always offer a one-time search with a disclosure even without tracks", async () => {
+  for (const mode of ["series", "anime", "youtube"]) {
+    // SAFETY: the projection only reads the state, config and registry on this path.
+    const container = {
+      config: { getRaw: () => ({ ...config, subtitleAddon: false }) },
+      stateManager: {
+        getState: () => ({
+          mode,
+          currentTitle: { id: "123", type: "series", name: "Fixture" },
+          currentEpisode: { season: 1, episode: 1 },
+          playbackTrackPreferences: {},
+        }),
+      },
+      providerRegistry: { getAll: () => [], get: () => undefined },
+    } as never;
+    const data = await buildTracksPanelData(
+      { url: "https://example.org/video", timestamp: 1, headers: {} },
+      container,
+    );
+    const row = data.groups
+      .find((group) => group.section === "subtitle")
+      ?.rows.find((row) => row.value === "subtitle:search");
+    if (mode === "youtube") expect(row).toBeUndefined();
+    else {
+      expect(row).toMatchObject({ label: "Find subtitles", enabled: true });
+      expect(row?.detail).toContain("IMDb ID");
+      expect(row?.detail).toContain("TheSubtitleDB");
+    }
+  }
+});
