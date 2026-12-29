@@ -10,7 +10,7 @@ import { createDirectProviderResponseFetch } from "../shared/provider-json-fetch
 import { normalizeTitleKey } from "../shared/provider-title-match";
 import { ANIMESALT_PROVIDER_ID, animesaltManifest } from "./manifest";
 
-const origin = "https://animesalt.cx";
+const origin = "https://animesalt.pw";
 const page = createDirectProviderResponseFetch(ANIMESALT_PROVIDER_ID, "Anime Salt", 5000);
 export const animesaltProviderModule: CoreProviderModule = {
   providerId: ANIMESALT_PROVIDER_ID,

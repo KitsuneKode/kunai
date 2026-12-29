@@ -12,7 +12,7 @@ const wanted: ProviderResolveInput = {
   allowedRuntimes: ["direct-http"],
 };
 const page =
-  '<meta property="og:url" content="https://animesalt.cx/episode/naruto-1x3/" /><h1>Naruto</h1><iframe src="https://ravok.buzz/video/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"></iframe>';
+  '<meta property="og:url" content="https://animesalt.pw/episode/naruto-1x3/" /><h1>Naruto</h1><iframe src="https://ravok.buzz/video/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"></iframe>';
 async function attempt(html: string, denied = false) {
   const requests: string[] = [];
   const context: ProviderRuntimeContext = {
@@ -22,7 +22,7 @@ async function attempt(html: string, denied = false) {
       fetch: async (input) => {
         const url = new URL(String(input));
         requests.push(url.pathname);
-        if (url.host === "animesalt.cx") return new Response(html);
+        if (url.host === "animesalt.pw") return new Response(html);
         if (url.pathname === "/player/index.php")
           return Response.json({ hls: true, videoSource: "https://cdn.example/master.m3u8" });
         if (url.pathname === "/master.m3u8") return new Response("#EXTM3U\n#EXTINF:6,\nseg.ts\n");
@@ -45,7 +45,11 @@ test("checks the requested episode and segment before returning Anime Salt", asy
   expect((await attempt(page, true)).result.status).toBe("exhausted");
 });
 test("wrong title or episode cannot reach the player", async () => {
-  for (const html of [page.replace("Naruto", "Another"), page.replace("1x3", "1x4")]) {
+  for (const html of [
+    page.replace("Naruto", "Another"),
+    page.replace("1x3", "1x4"),
+    page.replace("animesalt.pw", "animesalt.cx"),
+  ]) {
     const { result, requests } = await attempt(html);
     expect(result.status).toBe("exhausted");
     expect(requests).toHaveLength(1);
