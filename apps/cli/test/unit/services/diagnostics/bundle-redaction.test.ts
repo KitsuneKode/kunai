@@ -290,4 +290,18 @@ describe("support-bundle privacy acceptance", () => {
     expect(serialized).not.toContain(SECRET);
     expect(serialized).toContain("https://addon.example/[redacted]/manifest.json");
   });
+
+  test("hides cookies and authorization headers, and repeats of their values", () => {
+    const text = JSON.stringify(
+      redactBundleValue({
+        headers: {
+          Cookie: "ac_ss=abc123",
+          "Set-Cookie": "sid=xyz789",
+          Authorization: "Bearer t0k3n",
+        },
+        message: "sent ac_ss=abc123",
+      }),
+    );
+    for (const secret of ["abc123", "xyz789", "t0k3n"]) expect(text).not.toContain(secret);
+  });
 });

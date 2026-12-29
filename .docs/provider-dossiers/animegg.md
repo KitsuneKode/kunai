@@ -7,6 +7,19 @@ lastReviewed: "2026-12-26"
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
+## Live verification (2026-12-29)
+
+- **Site status:** `www.animegg.org` is still up and at the same domain (not dead or moved), but remains intermittently slow/flaky. Direct probe returned HTTP 200 in `4.03 s` (plain curl) and `1.86 s` (`curl_chrome151`).
+- **`providers:sweep animegg` (two rounds):**
+  - Round 1: **`11/12`**, median **`10.6 s`** (only miss: `Solo Leveling` ambiguous match; `Attack on Titan` passed via the `/series/` fallback).
+  - Round 2: **`11/12`**, median **`10.1 s`** (only miss: `Solo Leveling`).
+- **Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`):** **`0/4`** (3× 12 s timeout during resolve, `Your Name.` unmatched). No frame captured from the extra run because all 4 failed during that burst; both 12-title sweeps passed 11/12 with full 10-frame `mpv` decode.
+- **Round 2 diagnosis (2026-12-29):**
+  - `Your Name.` fails because AnimeGG search returns **two** rows with `Your Name.` in `altNames`: `kimi-no-na-wa` and `suntory-minami-alps-no-tennen-mizu` (a commercial), and search rows carry no movie/TV flag. `matchProviderCatalogTitle` must stay strict.
+  - Direct search timing when healthy: JJK `0.68 s`, Steins;Gate `1.40 s`, Vinland Saga `0.94 s`, Your Name `0.81 s`.
+  - Per-step resolve timing: JJK `resolve=4052ms` (3-hop redirect `658+805+784ms = 2247ms`), `mat=1ms`, `mpv=4394ms` (ttff `3588ms`); Steins;Gate `resolve=9302ms` (3-hop redirect `1168+793+899ms = 2860ms`, HTML ~6.4 s), `mat=0ms`, `mpv=6567ms` (ttff `5752ms`).
+  - **Status: shaky / late fallback — does not count toward the solid total.** The 3× 12 s timeouts were upstream HTML/origin latency waves, not a code bug.
+
 ## Live latency measurement and fix (2026-12-25)
 
 - **Baseline sweep (`providers:sweep animegg`):** `10/12`, median `13.4 s`.

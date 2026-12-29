@@ -86,8 +86,11 @@ describe("Anidap direct resolver", () => {
     expect(rows?.[0]?.name).toContain("Luffy");
   });
 
-  test("resolves every recorded sub server slot with provider headers and subtitles", async () => {
-    const result = await anidapProviderModule.resolve(INPUT, anidapContext());
+  test("resolves every recorded sub server slot on refresh with provider headers and subtitles", async () => {
+    const result = await anidapProviderModule.resolve(
+      { ...INPUT, intent: "refresh" },
+      anidapContext(),
+    );
 
     expect(result.status).toBe("resolved");
     expect(result.streamReachabilityVerified).toBe(true);
@@ -199,7 +202,33 @@ describe("Anidap direct resolver", () => {
     );
   });
 
-  test("sends only the headers the API gave and skips opaque tokens", async () => {
+  test("queries only the default slot first on automatic starts when it returns a playable stream", async () => {
+    const requestedSlots: string[] = [];
+    const ctx = contextReturning((url) => {
+      if (url.includes("graphql")) return Response.json({ data: { anime: fixture.anime } });
+      if (url.includes("/rest/api/episodes")) return Response.json(fixture.episodes);
+      if (url.includes("/rest/api/servers")) return Response.json(fixture.servers);
+      if (url.includes("/rest/api/sources")) {
+        requestedSlots.push(new URL(url).searchParams.get("providerId") ?? "");
+        return Response.json(fixture.sources["sub-nero"]);
+      }
+      if (url.endsWith("/master.m3u8")) {
+        return new Response("#EXTM3U\n#EXTINF:5,\nseg.ts\n", { status: 200 });
+      }
+      if (url.endsWith("/seg.ts")) {
+        return new Response(new Uint8Array(2048), {
+          status: 206,
+          headers: { "content-type": "video/mp2t", "content-range": "bytes 0-2047/2048" },
+        });
+      }
+      return new Response("miss", { status: 404 });
+    });
+    const result = await anidapProviderModule.resolve(INPUT, ctx);
+    expect(result.status).toBe("resolved");
+    expect(requestedSlots).toEqual(["nero"]);
+  });
+
+  test("falls back to Anidap's own Origin and Referer when the API omits headers and skips opaque tokens", async () => {
     const seenHeaders: RequestInit["headers"][] = [];
     const ctx = contextReturning((url, init) => {
       if (url.includes("graphql")) return Response.json({ data: { anime: fixture.anime } });
@@ -229,16 +258,33 @@ describe("Anidap direct resolver", () => {
           sources: [{ url: "v1.opaqueEncryptedToken", quality: "auto" }],
         });
       }
-      if (url.startsWith("https://s-91.megavid.se/")) {
+      if (url.endsWith("/master.m3u8")) {
         seenHeaders.push(init?.headers);
-        return new Response(null, { status: 403 });
+        const h = new Headers(init?.headers);
+        if (
+          h.get("referer") !== "https://anidap.lol/" ||
+          h.get("origin") !== "https://anidap.lol"
+        ) {
+          return new Response(null, { status: 403 });
+        }
+        return new Response("#EXTM3U\n#EXTINF:5,\nseg.ts\n", { status: 200 });
+      }
+      if (url.endsWith("/seg.ts")) {
+        return new Response(new Uint8Array(2048), {
+          status: 206,
+          headers: { "content-type": "video/mp2t", "content-range": "bytes 0-2047/2048" },
+        });
       }
       return new Response("miss", { status: 404 });
     });
     const result = await anidapProviderModule.resolve(INPUT, ctx);
-    expect(result.status).not.toBe("resolved");
+    expect(result.status).toBe("resolved");
+    expect(result.streamReachabilityVerified).toBe(true);
     expect(result.streams.some((stream) => stream.url?.startsWith("v1."))).toBe(false);
-    expect(seenHeaders.every((headers) => !new Headers(headers).has("referer"))).toBe(true);
+    expect(result.streams[0]?.headers).toEqual({
+      Origin: "https://anidap.lol",
+      Referer: "https://anidap.lol/",
+    });
     expect(seenHeaders.length).toBeGreaterThan(0);
   });
 });

@@ -136,4 +136,9 @@ export const SOURCE_ROSTER = [
     lane: "anime",
     load: async () => (await import("./animesalt/direct")).animesaltProviderModule,
   },
+  {
+    id: "aniclover",
+    lane: "anime",
+    load: async () => (await import("./aniclover/direct")).anicloverProviderModule,
+  },
 ] as const satisfies readonly ProviderRosterEntry[];

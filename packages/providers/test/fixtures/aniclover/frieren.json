@@ -1,0 +1,49 @@
+{
+  "ok": {
+    "ok": true,
+    "track": "sub",
+    "streamUrl": "/api/hls?t=sub-master-token",
+    "subtitles": [
+      {
+        "url": "/api/hls?t=sub-ar",
+        "label": "Arabic",
+        "default": false
+      },
+      {
+        "url": "/api/hls?t=sub-en",
+        "label": "English",
+        "default": true
+      },
+      {
+        "url": "/api/hls?t=sub-pt-br",
+        "label": "Portuguese (- Portuguese(Brazil))",
+        "default": false
+      },
+      {
+        "url": "/api/hls?t=sub-es-419",
+        "label": "Spanish (- Spanish(Latin America))",
+        "default": false
+      }
+    ],
+    "intro": { "start": 0, "end": 89 },
+    "outro": { "start": 1460, "end": 1549 }
+  },
+  "dub": {
+    "ok": true,
+    "track": "dub",
+    "streamUrl": "/api/hls?t=dub-master-token",
+    "subtitles": [
+      {
+        "url": "/api/hls?t=dub-en",
+        "label": "English",
+        "default": true
+      }
+    ],
+    "intro": { "start": 0, "end": 89 },
+    "outro": { "start": 1460, "end": 1549 }
+  },
+  "empty": {
+    "ok": false,
+    "error": "No stream found"
+  }
+}

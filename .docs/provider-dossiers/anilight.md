@@ -7,6 +7,22 @@ lastReviewed: "2026-12-28T16:20:46Z"
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
 
+## Browser headers, curl-impersonate fallback, and request reduction (2026-12-29)
+
+- **403 root cause:** `api.anilight.live/api/sources/session` started rejecting requests without browser Fetch Metadata headers (`invalid_fetch_metadata`) and rejecting Bun/plain-curl TLS handshakes with Cloudflare `Just a moment...`. Sending `Sec-Fetch-Site: same-site`, `Sec-Fetch-Mode: cors`, `Sec-Fetch-Dest: empty` over the repo's existing `curl-impersonate` fallback (`packages/providers/src/anilight/transport.ts`, mirroring Movy) returned HTTP 200 with a 24-hour `sessionToken` (`expiresAt`).
+- **429 reduction (fewer requests per resolve, never dodging the limit):**
+  1. Cached `sessionToken` in memory (keyed on `context.fetch ?? context`, never persisted to disk) until `expiresAt - 60_000`, with a single refresh on 401/403 (never on 429).
+  2. Keyed the existing `watch` episode-list `TTLCache` on `context.fetch ?? context` instead of `context` (`ProviderEngine` allocates a new `ProviderRuntimeContext` per resolve, so the old `WeakMap<context>` never hit across resolves).
+  3. On automatic starts (`!complete`), AniLight now queries `backup=false` first and calls `backup=true` only when the primary fails (non-429), times out, returns empty, or fails `verifyCandidateStream` — cutting `/sources` requests in half on healthy starts.
+- **Measured after fix:**
+  - `providers:sweep anilight` Round 1: **`12/12`**, median **`9.4 s`** (0× HTTP 429).
+  - `providers:sweep anilight` Round 2: **`12/12`**, median **`10.7 s`** (0× HTTP 429).
+  - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`3/4`** (`12.8–20.5 s`; `Steins;Gate` returned no playable streams).
+  - Frame check: `/var/tmp/kunai-anime-frames/anilight/00000001.png` (Jujutsu Kaisen E1) — crisp 1080p anime video, no watermark.
+- **Per-step timing (one source alone, 2026-12-29):**
+  - Frieren (cold process): `resolve=6318ms` (first Bun fetch `check-exists` CF 403 `313ms` before falling back to `curl_chrome151`, plus DoH + `watch` + `session` + `sources` + `HEAD 200 530ms`), `mat=0ms`, `mpv=4060ms` (ttff `3240ms`).
+  - Jujutsu Kaisen (warm process): `resolve=3819ms` (`HEAD 200 220ms`), `mat=0ms`, `mpv=3156ms` (ttff `2319ms`). Total warm start **~7.0 s**.
+
 ## Mirror recovery (2026-12-28)
 
 A failed primary request used to discard a usable backup, and a stalled mirror

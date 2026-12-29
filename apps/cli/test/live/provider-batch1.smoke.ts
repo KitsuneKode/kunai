@@ -118,6 +118,15 @@ const config = {
       externalIds: { anilistId: "154587" },
     },
   },
+  aniclover: {
+    mode: "anime" as const,
+    title: {
+      id: "anilist:154587",
+      type: "series" as const,
+      name: "Frieren: Beyond Journey's End",
+      externalIds: { anilistId: "154587" },
+    },
+  },
 }[providerId];
 
 if (!config) {
@@ -126,7 +135,7 @@ if (!config) {
       ok: false,
       stage: "argv",
       reason:
-        "expected cineruv|modiplay|punkflix|kaizoku-films|imovies|anilight|kaizoku|piratexplay|anidap|anizone|koianime|animelok|vumeto|animesalt|cyneva",
+        "expected cineruv|modiplay|punkflix|kaizoku-films|imovies|anilight|kaizoku|piratexplay|anidap|anizone|koianime|aniclover|animelok|vumeto|animesalt|cyneva",
     }),
   );
   process.exit(1);

@@ -27,6 +27,7 @@
     "vumeto",
     "animelok",
     "animesalt",
+    "aniclover",
     "youtube"
   ],
   "providers": [
@@ -411,6 +412,20 @@
       "mediaKinds": ["anime"],
       "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
       "notes": []
+    },
+    {
+      "id": "aniclover",
+      "displayName": "Aniclover",
+      "description": "Fast anime HLS (up to 1080p) with sub, dub, and multi-language soft subtitles",
+      "domain": "aniclover.cc",
+      "recommended": false,
+      "mediaKinds": ["anime"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "Queries `GET /api/stream?anilistId={id}&ep={ep}&track={sub|dub}` with standard browser Origin, Referer, and Sec-Fetch-* headers.",
+        "Keeps the short-lived `ac_ss` session cookie returned by `/api/stream` in memory and forwards it with the HLS master and VTT subtitle requests.",
+        "Because streams require session Cookie and Sec-Fetch-* headers, playback is desktop mpv/CLI only."
+      ]
     },
     {
       "id": "youtube",

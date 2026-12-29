@@ -36,6 +36,7 @@ const TMDB_ANIMATION_GENRE_ID = 16;
  */
 const animeOnlyProviderIds = new Set([
   "allanime",
+  "aniclover",
   "anidb",
   "anidap",
   "anilight",

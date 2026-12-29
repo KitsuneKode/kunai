@@ -36,6 +36,10 @@ const SENSITIVE_CONTENT_KEYS = new Set([
   "movietitle",
   "episodetitle",
   "stremioaddons",
+  "cookie",
+  "set-cookie",
+  "setcookie",
+  "authorization",
 ]);
 
 const HOST_FIELD_KEYS = new Set(["host", "streamhost", "cdnhost"]);
