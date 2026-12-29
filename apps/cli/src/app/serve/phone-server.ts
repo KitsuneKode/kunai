@@ -3,10 +3,10 @@ import streamPlayer from "hls.js/dist/hls.min.mjs" with { type: "file" };
 
 import {
   BAD_REQUEST,
-  bodyOf,
   createPhoneAnswers,
   json,
   type PhoneAnswersDeps,
+  readJsonBody,
   refuse,
   SAFE_HEADERS,
   text,
@@ -174,17 +174,21 @@ export function createPhoneHandler(
       }
     }
     const maxBytes = LARGE_BODY_PATHS.has(pathname) ? MAX_BACKUP_BODY_BYTES : MAX_BODY_BYTES;
-    const declaredLength = Number(request.headers.get("content-length") ?? "0");
-    if (request.method === "POST" && Number.isFinite(declaredLength) && declaredLength > maxBytes)
-      return refuse("That file is too large.", 413);
-    const body = await bodyOf(request);
-    if (!body) return refuse(BAD_REQUEST, 400);
+    const signal = AbortSignal.any([request.signal, deps.closing]);
+    const read = await readJsonBody(request, maxBytes, signal);
+    if (!read.ok) {
+      if (read.reason === "aborted") return refuse("Stopped.", 499);
+      return read.reason === "too-large"
+        ? refuse("That file is too large.", 413)
+        : refuse(BAD_REQUEST, 400);
+    }
+    const { body } = read;
     if (request.method === "POST" && pathname === "/api/pair")
       return pair({ secret: text(body.secret), code: text(body.code) });
 
     const device = gate.deviceOf(request);
     if (!device) return refuse("Connect this phone first.", 401, { pair: true });
-    return answers(request, body, device, AbortSignal.any([request.signal, deps.closing]));
+    return answers(request, body, device, signal);
   }
 
   function pair(attempt: PairAttempt): Response {

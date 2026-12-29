@@ -410,3 +410,100 @@ test("only paired devices can release a named media session", async () => {
   expect((await ask("/api/release", { session: "first" })).status).toBe(200);
   expect(changed).toEqual([["release", "first"]]);
 });
+
+test("chunked POST bodies over 8 KiB are refused with 413 on /api/pair and /api/settings", async () => {
+  const gate = createPhoneGate({ port: () => 8486 });
+  const hosts = new Set<string>();
+  const raw = structuredClone(DEFAULT_CONFIG);
+  const config = {
+    getRaw: () => raw,
+    update: async () => {},
+    save: async () => {},
+  };
+  const handler = createPhoneHandler({
+    gate,
+    hosts,
+    closing: new AbortController().signal,
+    library: {
+      home: async () => ({ rows: [] }),
+      search: async () => ({ cards: [], failed: false }),
+      similar: async () => null,
+      title: async () => null,
+      episodes: async () => null,
+      marks: async () => null,
+      around: async () => null,
+      known: () => undefined,
+      playable: async ({ title }, ref) => ({ title, episode: { ...ref } }),
+      providerFor: () => "demo",
+      resumeAt: () => 0,
+    },
+    playback: {
+      play: async () => null,
+      ready: async () => {},
+      elsewhere: () => null,
+      media: async () => new Response("video"),
+      subtitle: async () => new Response("WEBVTT"),
+      asked: () => [],
+      skips: async () => [],
+      release: () => {},
+      progress: () => true,
+    },
+    shelf: {
+      all: async () => ({ saved: [], watched: [] }),
+      save: () => {},
+      tick: async () => {},
+      forget: () => {},
+      clearHistory: () => {},
+    },
+    settings: {
+      read: () => readSettings(config),
+      change: (body) => changeSettings(config, body),
+    },
+  });
+  const server = listenForPhones({
+    addresses: ["127.0.0.1"],
+    port: 0,
+    handler,
+  });
+  const host = `127.0.0.1:${server.port}`;
+  hosts.add(host);
+  const chunked = (payload: string) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        const encoded = new TextEncoder().encode(payload);
+        for (let offset = 0; offset < encoded.length; offset += 2048) {
+          controller.enqueue(encoded.subarray(offset, offset + 2048));
+        }
+        controller.close();
+      },
+    });
+  try {
+    const bigPair = JSON.stringify({ code: "123456", pad: "x".repeat(64 * 1024) });
+    const pairRes = await fetch(`http://${host}/api/pair`, {
+      method: "POST",
+      headers: { host, origin: `http://${host}`, "content-type": "application/json" },
+      body: chunked(bigPair),
+    });
+    expect(pairRes.status).toBe(413);
+    expect(await pairRes.json()).toEqual({ error: "That file is too large." });
+
+    const paired = await fetch(`http://${host}/api/pair`, {
+      method: "POST",
+      headers: { host, origin: `http://${host}`, "content-type": "application/json" },
+      body: JSON.stringify({ secret: gate.secret }),
+    });
+    expect(paired.status).toBe(200);
+    const cookie = paired.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+    const bigSettings = JSON.stringify({ movieSubtitles: "en", pad: "y".repeat(64 * 1024) });
+    const settingsRes = await fetch(`http://${host}/api/settings`, {
+      method: "POST",
+      headers: { host, origin: `http://${host}`, cookie, "content-type": "application/json" },
+      body: chunked(bigSettings),
+    });
+    expect(settingsRes.status).toBe(413);
+    expect(await settingsRes.json()).toEqual({ error: "That file is too large." });
+  } finally {
+    await server.stop();
+  }
+});
