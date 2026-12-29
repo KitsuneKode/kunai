@@ -8,21 +8,21 @@ import { controls, lockScreen, neighbours } from "./controls.js";
 import { asksOutside, showElsewhere } from "./elsewhere.js";
 import { around } from "./episodes.js";
 import { dismissAbove, focusLayer, present, sheet } from "./layers.js";
-import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
-import { playbackChoices } from "./settings.js";
+import { code, h, icon, message, need, nowPlaying } from "./parts.js";
+import { playbackChoices, showQuality } from "./settings.js";
 import { createSleepTimer } from "./sleep.js";
-import { watchSources, playbackPanel } from "./states.js";
+import { watchSources, playbackPanel, videoCover } from "./states.js";
 import { steady } from "./steady.js";
 import {
   canHelp,
   mountSubtitles,
   measureVideo,
   playInPieces,
-  preferSoundtrack,
+  prepareTracks,
   releaseTracks,
   wantsPieces,
 } from "./stream.js";
-import { app, art, ask, begin, cards, inside, listed, releaseSession, took } from "./talk.js";
+import { app, ask, begin, cards, inside, listed, releaseSession, took } from "./talk.js";
 import {
   createSkipOffer,
   fetchSkips,
@@ -76,15 +76,28 @@ function showOptions() {
     );
 }
 
-const refreshControls = controls(video, player, screen, showOptions, () => {
-  if (now?.near.after) void start(now.key, now.near.after);
-});
+const transport = controls(
+  video,
+  player,
+  screen,
+  showOptions,
+  () => {
+    if (now?.near.after) void start(now.key, now.near.after);
+  },
+  () => {
+    const play = now?.play;
+    if (play)
+      showQuality(video, play, (height) => {
+        if (now?.play === play) void openInPieces(play, place(), height);
+      });
+  },
+);
 /** Confirmed by a playing event, never by a successful lookup alone. @type {Map<string,string>} */
 const worked = new Map();
 
 export const isOpen = () => !player.hidden;
 
-/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, resume: number | undefined, wanted: boolean,  near: PhoneAround, whole: AbortController, outside: (PhoneElsewhere & { at: number, duration: number }) | null } | null} */
+/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, resume: number | undefined, wanted: boolean, keepPaused: boolean, near: PhoneAround, whole: AbortController, outside: (PhoneElsewhere & { at: number, duration: number }) | null } | null} */
 let now = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let startLimit;
@@ -113,26 +126,7 @@ function releasePending() {
   pendingSession = undefined;
 }
 
-/**
- * What stands in the picture's place until there is one.
- *
- * @param {string} words
- * @param {Node} [mark]
- */
-function show(words, mark = h("i", { class: "spin" })) {
-  screen.classList.add("covered-video");
-  screen.classList.toggle("buffering", Boolean(now?.play || player.classList.contains("locked")));
-  const image = now ? (art.get(now.key) ?? cards.get(now.key)?.poster) : undefined;
-  // The same picture stays put while the words under it change.
-  const old = cover.querySelector("img");
-  const still = old && old.getAttribute("src") === image ? old : picture(image, true);
-  cover.replaceChildren(...(still ? [still] : []), mark, h("p", {}, words));
-}
-
-function uncover() {
-  screen.classList.remove("covered-video", "buffering");
-  cover.replaceChildren();
-}
+const { show, uncover } = videoCover(screen, player, cover, () => now);
 
 /** Where they are. A video that broke, or has yet to start, says 0, which is not where they were. */
 const place = () =>
@@ -166,7 +160,7 @@ export async function start(key, ref, from, offlineJobId) {
   cancelCountdown();
   endWait();
   if (player.hidden) present(player, () => void close());
-  refreshControls(false);
+  transport.refresh(false);
   now = {
     key,
     ref,
@@ -186,6 +180,7 @@ export async function start(key, ref, from, offlineJobId) {
     at: 0,
     resume: from,
     wanted: false,
+    keepPaused: false,
     whole: new AbortController(),
     outside: null,
   };
@@ -380,11 +375,8 @@ function open(play) {
   video.addEventListener(
     "loadedmetadata",
     () => {
-      // The video before this one may have been closed while it was still loading.
       if (now?.play !== play) return;
-      if (play.start > 0) video.currentTime = play.start;
-      // A remuxed file already picked its track before attaching.
-      if (!pieces || play.kind === "hls") preferSoundtrack(video, play.audio);
+      prepareTracks(video, play, pieces);
       drawPlaying();
     },
     { once: true },
@@ -401,6 +393,14 @@ function open(play) {
 
 /** @param {PhonePlay} play */
 function roll(play) {
+  // Reopening a paused quality selection can take several attempts, even
+  // across sources. Only a real play event clears this intent.
+  if (now?.keepPaused) {
+    endWait();
+    now.begun = true;
+    uncover();
+    return;
+  }
   video.play().catch((error) => {
     if (now?.play !== play) return;
     took(`play: ${error instanceof Error ? error.name : error}`);
@@ -421,10 +421,12 @@ function roll(play) {
 /**
  * @param {PhonePlay} play
  * @param {number} from
+ * @param {number} [height]
  */
-async function openInPieces(play, from) {
+async function openInPieces(play, from, height) {
   if (!now) return;
   beginWait();
+  if (height) now.keepPaused = video.paused;
   now.at = from;
   now.resume = from;
   now.pieces = true;
@@ -433,8 +435,9 @@ async function openInPieces(play, from) {
   clearTimeout(startLimit);
   startLimit = setTimeout(tooSlow, START_LIMIT_MS);
   const { signal } = now.work;
+
   try {
-    const release = await playInPieces(video, play, from, broke, signal);
+    const release = await playInPieces(video, play, from, broke, signal, height);
     if (signal.aborted || now?.play !== play) return release();
     letGo = release;
     roll(play);
@@ -570,7 +573,7 @@ function pick(wish) {
 function drawPlaying(trouble) {
   if (!now) return;
   const { key, ref, play, near, resume, outside } = now;
-  refreshControls(Boolean(near.after && play && !trouble));
+  transport.refresh(Boolean(near.after && play && !trouble));
   screen.classList.toggle("failed", Boolean(trouble));
   const sleepLabel = sleep.label();
   playbackPanel(
@@ -646,6 +649,7 @@ export function close() {
   stopLooking();
   sleep.reset();
   player.hidden = true;
+  transport.reset();
   app?.closed();
   player.classList.remove("locked");
   uncover();
@@ -724,6 +728,7 @@ video.addEventListener("playing", () => {
   worked.set(now.key, now.play.sourceId);
   now.begun = true;
   now.wanted = true;
+  now.keepPaused = false;
   took("playing");
   clearTimeout(startLimit);
   uncover();

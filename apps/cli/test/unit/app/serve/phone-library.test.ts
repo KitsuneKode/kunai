@@ -587,6 +587,22 @@ test("unified search ranks exact matches first across films, series, and anime, 
   ]);
 });
 
+test("a search says which catalog did not answer, and never calls that nothing found", async () => {
+  const { phone } = library({
+    search: async (query, { mode }) => {
+      if (mode === "anime") throw new Error("offline");
+      const results = query === "dune" ? [film("1", "Dune", "2021-01-01")] : [];
+      // SAFETY: a partial answer; searchAll reads only the results here.
+      return { results } as never;
+    },
+  });
+  const some = await phone.searchAll("dune", quiet);
+  expect(some).toMatchObject({ failed: false, note: "Anime didn’t load. Search again to retry." });
+  expect(some.cards).toHaveLength(1);
+  const none = await phone.searchAll("nothing", quiet);
+  expect(none).toEqual({ cards: [], failed: true });
+});
+
 test("lazy home rows cache results and exclude titles already shown near the top", async () => {
   let calls = 0;
   const { phone } = library({

@@ -54,7 +54,6 @@ import {
   WATCHED_LIMIT,
   watchedCards,
   type KnownTitle,
-  type RankedSearchCandidate,
 } from "./phone-cards";
 import {
   buildPhoneChips,
@@ -64,6 +63,7 @@ import {
   reconcilePhoneEvidence,
 } from "./phone-filters";
 import { followStateOf } from "./phone-following";
+import { searchEveryLane } from "./phone-search-all";
 import type {
   PhoneAround,
   PhoneCard,
@@ -349,7 +349,7 @@ export class PhoneLibrary {
     query: string | SearchIntent,
     lane: PhoneLane,
     signal: AbortSignal,
-    options: { readonly f?: string; readonly page?: number } = {},
+    options: { readonly f?: string; readonly page?: number; readonly mixed?: boolean } = {},
   ): Promise<PhoneSearch> {
     const { intent, textQuery, watchedFilter, filterState, canonical, errors } = preparePhoneSearch(
       { query, lane, f: options.f },
@@ -374,6 +374,7 @@ export class PhoneLibrary {
       providerRegistry: this.container.providerRegistry,
       signal,
       page: options.page ?? 1,
+      mixed: options.mixed === true,
     };
     if (filterLibrary) searchContext.filterLibrary = filterLibrary;
     const found = await this.catalog.search(intent, searchContext);
@@ -415,6 +416,7 @@ export class PhoneLibrary {
       laneLabel: laneLabel(lane),
     };
     if (nextPage !== undefined) response.nextPage = nextPage;
+    if (found.mixed) response.mixed = true;
     if (chips && chips.length > 0) response.chips = chips;
     if (note) response.note = note;
     if (canonical) response.f = canonical;
@@ -427,10 +429,12 @@ export class PhoneLibrary {
     signal: AbortSignal,
     options: { readonly page?: number } = {},
   ): Promise<PhoneSearch> {
-    const page = options.page ?? 1;
-    const runLane = (lane: PhoneLane) =>
-      this.catalog
-        .search(query, {
+    return searchEveryLane(query, {
+      page: options.page ?? 1,
+      signal,
+      now: this.now(),
+      find: (lane, page) =>
+        this.catalog.search(query, {
           mode: modeOf(lane),
           providerId: this.providerFor(lane),
           animeLanguageProfile: this.container.config.animeLanguageProfile,
@@ -438,33 +442,9 @@ export class PhoneLibrary {
           providerRegistry: this.container.providerRegistry,
           signal,
           page,
-        })
-        .then((res) => ({
-          results: res.results,
-          nextPage: res.nextPage,
-          failed: res.results.length === 0 && (res.providerSearchFailures?.length ?? 0) > 0,
-        }))
-        .catch((error) => {
-          if (signal.aborted) throw error;
-          const results: SearchResult[] = [];
-          return { results, nextPage: undefined, failed: true };
-        });
-    const [screen, anime] = await Promise.all([runLane("screen"), runLane("anime")]);
-    const candidates: RankedSearchCandidate[] = [
-      ...anime.results.map((result) => ({ result, lane: "anime" as const })),
-      ...screen.results.map((result) => ({ result, lane: "screen" as const })),
-    ];
-    const cards = rankSearchCandidates(query, candidates, this.now()).map(({ result, lane }) =>
-      this.card(result, lane),
-    );
-    const nextPages = [screen.nextPage, anime.nextPage].filter(
-      (n): n is number => n !== undefined && n <= MAX_SEARCH_PAGE,
-    );
-    return {
-      cards,
-      failed: cards.length === 0 && screen.failed && anime.failed,
-      ...(nextPages.length > 0 ? { nextPage: Math.min(...nextPages) } : {}),
-    };
+        }),
+      toCard: (result, lane) => this.card(result, lane),
+    });
   }
 
   async title(key: string, signal: AbortSignal): Promise<PhoneTitle | null> {

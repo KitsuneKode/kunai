@@ -297,22 +297,6 @@
   left: clamp(2rem, var(--position), 100% - 2rem);
 }
 
-/* The fullscreen target is the document so playback options remain available.
-   Loading and failure states still need their Cancel or Retry actions. */
-:root:fullscreen #screen:not(.covered-video):not(.external) video {
-  max-height: none;
-  height: calc(100vh - env(safe-area-inset-top));
-  height: calc(100dvh - env(safe-area-inset-top));
-}
-:root:fullscreen #screen:not(.covered-video):not(.external) ~ .player-body {
-  display: none;
-}
-:root:fullscreen #player {
-  padding: 0;
-}
-:root:fullscreen .tools {
-  padding-top: var(--s3);
-}
 :root:fullscreen #player .tools button[data-icon="settings"] {
   display: grid;
 }
@@ -402,36 +386,75 @@
   }
 }
 
-/* Inside a portrait-only host the user can turn the whole player, including
-   the timeline and touch targets. Native fullscreen stays a separate action. */
+/* Give the picture the entire viewport. Safe areas belong to the transport.
+   Searching, retry and external players still need their actions below. */
+:is(#player.cinema, :root:fullscreen #player) {
+  padding: 0;
+  background: black;
+}
+:is(#player.cinema, :root:fullscreen #player)
+  #screen:is(:not(.covered-video), .buffering):not(.failed, .external) {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+}
+:is(#player.cinema, :root:fullscreen #player)
+  #screen:is(:not(.covered-video), .buffering):not(.failed, .external)
+  video {
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+:is(#player.cinema, :root:fullscreen #player)
+  #screen:is(:not(.covered-video), .buffering):not(.failed, .external)
+  ~ .player-body {
+  display: none;
+}
+:is(#player.cinema, :root:fullscreen #player).fill
+  #screen:is(:not(.covered-video), .buffering):not(.failed, .external)
+  video {
+  object-fit: cover;
+}
+:is(#player.cinema, :root:fullscreen #player) .transport {
+  padding-bottom: max(var(--s2), var(--player-bottom));
+}
+/* Turn the controls and the video together when the host stays in portrait. */
 @media (orientation: portrait) {
-  #player.sideways {
-    padding: 0;
-    background: black;
-  }
-  #player.sideways #screen:not(.failed):not(.external) {
+  #player.sideways.cinema #screen:is(:not(.covered-video), .buffering):not(.failed, .external) {
     position: absolute;
     inset: 0 auto auto 100%;
+    width: 100vh;
     width: 100dvh;
+    height: 100vw;
     height: 100dvw;
-    padding: 0;
     transform-origin: 0 0;
     transform: rotate(90deg);
     --player-bottom: env(safe-area-inset-left);
   }
-  #player.sideways #screen:not(.failed):not(.external) video {
-    height: 100%;
-    max-height: none;
-    object-fit: contain;
-  }
-  #player.sideways #screen:not(.failed):not(.external) .transport {
-    inset: 0;
+  #player.sideways .transport {
+    inset: env(safe-area-inset-right) 0 0;
     padding-inline: max(var(--s2), env(safe-area-inset-top))
       max(var(--s2), env(safe-area-inset-bottom));
   }
-  #player.sideways #screen:not(.failed):not(.external) ~ .player-body {
-    display: none;
+  #player.sideways #skip {
+    right: max(1rem, env(safe-area-inset-bottom));
   }
+  #player.sideways #cover {
+    inset: 0;
+  }
+}
+.timeline .quality {
+  min-width: var(--target);
+  min-height: var(--target);
+  font-size: var(--caption);
+  font-weight: 650;
+  padding-inline: var(--s2);
+  border-radius: var(--control);
+  color: white;
+  background: #0009;
 }
 
 .tools.handle::before {

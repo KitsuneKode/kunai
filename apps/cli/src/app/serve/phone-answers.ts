@@ -282,7 +282,12 @@ export function createPhoneAnswers(
         const lane = parsePhoneLane(rawLane);
         if (!lane) return refuse(BAD_REQUEST, 400);
         if (!query && !f) return json({ cards: [], failed: false });
-        const result = await library.search(query, lane, signal, { f, page });
+        const mixed = page > 1 && url.searchParams.get("catalog") === "multi";
+        const result = await library.search(query, lane, signal, {
+          f,
+          page,
+          ...(mixed && { mixed }),
+        });
         return json(
           result.f
             ? {

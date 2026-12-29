@@ -99,3 +99,24 @@ test("a server that opens and then sends nothing is a slow one", async () => {
   );
   expect(await silent).toEqual({ kind: "hls", quick: false });
 });
+
+test("direct HLS offers real resolutions, without guessed sizes or URLs", async () => {
+  const { opens } = site({
+    [MASTER]: {
+      body: [
+        "#EXTM3U",
+        "#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=1280x720",
+        "hd/list.m3u8",
+        "#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1920x1080",
+        "large.m3u8",
+        "#EXT-X-STREAM-INF:BANDWIDTH=1300000,RESOLUTION=1280x720",
+        "other.m3u8",
+        '#EXT-X-STREAM-INF:BANDWIDTH=5000000,NAME="4K"',
+        "auto.m3u8",
+      ].join("\n"),
+    },
+    [PIECES]: { body: list(PIECE) },
+    [PIECE]: { body: "G" },
+  });
+  expect(await opens(MASTER)).toEqual({ kind: "hls", quick: true, heights: [1080, 720] });
+});

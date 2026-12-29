@@ -95,6 +95,10 @@ final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKSc
       try? Data(base64Encoded: $1)?.write(to: URL(fileURLWithPath: $0))
     }
     give("__write", write)
+    let remove: @convention(block) (String) -> Void = {
+      try? FileManager.default.removeItem(atPath: $0)
+    }
+    give("__remove", remove)
     let move: @convention(block) (String, String) -> Void = {
       try? FileManager.default.removeItem(atPath: $1)
       try? FileManager.default.moveItem(atPath: $0, toPath: $1)
@@ -187,7 +191,10 @@ final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKSc
       web.evaluateJavaScript(
         "window.completion = (value) => webkit.messageHandlers.done.postMessage([\(id), value ?? null]);\(code);0"
       ) { _, error in
-        if let error { say("evaluate failed: \(error)") }
+        if let error {
+          self.calls.removeValue(forKey: id)?.call(withArguments: [error.localizedDescription])
+          say("evaluate failed: \(error.localizedDescription)")
+        }
       }
       return
     }

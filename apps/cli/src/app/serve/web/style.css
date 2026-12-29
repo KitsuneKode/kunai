@@ -2418,3 +2418,24 @@ body.pairing {
 .title-act {
   transition: transform var(--quick) var(--out);
 }
+
+.bar .search-scopes {
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.search-scopes .lane-option {
+  padding-inline: var(--s2);
+}
+.search-scopes .lane-option[aria-pressed="true"] {
+  color: var(--ground);
+  background: var(--sakura);
+}
+
+.quality-options button {
+  width: 100%;
+  text-align: start;
+}
+.quality-options [aria-pressed="true"] {
+  color: var(--sakura);
+}

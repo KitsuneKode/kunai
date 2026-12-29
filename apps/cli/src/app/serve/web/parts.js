@@ -126,6 +126,8 @@ const ICONS = {
   pause: "M9 6v12m6-12v12",
   mini: "M3 5h18v14H3zM12 11h6v5h-6z",
   rotate: "M7 3h10v18H7z M3 9V5l-2 2m20 8v4l2-2 M10 18h4",
+  fill: "M3 5h18v14H3zM7 13l-2-1 2-1m10 0 2 1-2 1M5 12h5m4 0h5",
+  fit: "M3 5h18v14H3zM8 8v8m8-8v8M3 12h3m12 0h3",
   expand: "M4 10V5h5m6 0h5v5m0 4v5h-5m-6 0H4v-5",
   lock: "M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3",
   rewind: "M8 2 4 6l4 4M4 6h9a8 8 0 1 1-8 9",

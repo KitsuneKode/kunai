@@ -37,6 +37,7 @@ export type SearchRoutingContext = {
   filterLibrary?: NarrowMatches;
   /** 1-indexed catalog page when loading more results as the user scrolls. */
   page?: number;
+  mixed?: boolean;
   /** Test seam for the TMDB-outage search fallback. */
   searchWikidata?: typeof searchWikidataTmdbTitles;
 };
@@ -82,6 +83,7 @@ export type SearchRoutingResult = {
   readonly strategy: "provider-native" | "registry" | "unsupported";
   readonly evidence: SearchFilterEvidence;
   readonly nextPage?: number;
+  readonly mixed?: boolean;
   readonly warnings?: readonly string[];
   readonly diagnosis?: SearchRoutingDiagnosis;
   readonly providerSearchFailures?: readonly ProviderSearchFailure[];
@@ -104,10 +106,15 @@ export async function searchTitles(
   const provider = context.providerRegistry.get(routing.providerId);
   const advanced = hasAdvancedSearchFilters(intent);
   let nextPage: number | undefined;
+  let mixed = context.mixed === true;
   const pagePolicy: SearchPagePolicy | undefined =
     context.page !== undefined
       ? {
           startPage: context.page,
+          mixed,
+          onMixed: () => {
+            mixed = true;
+          },
           onNextPage: (page) => {
             nextPage = page;
           },
@@ -191,7 +198,7 @@ export async function searchTitles(
         strategy: "registry",
         evidence,
       };
-      const paged = nextPage === undefined ? base : { ...base, nextPage };
+      const paged = nextPage === undefined ? base : { ...base, nextPage, ...(mixed && { mixed }) };
       return warnings.length ? { ...paged, warnings } : paged;
     }
 

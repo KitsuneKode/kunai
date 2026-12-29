@@ -1,11 +1,9 @@
 import { anySignal, h } from "./parts.js";
-import { ask } from "./talk.js";
-
 // Plays an HLS stream in a browser that cannot open one by itself: Firefox,
 // Android web views too old for streams cut into MP4 pieces, and an iPhone with
 // Kunai in the page.
-
 /** @import { PhoneInside, PhonePlay, PhoneQualityMenu, PhoneTracks } from "../phone-types" */
+import { ask } from "./talk.js";
 
 /** @type {WeakMap<HTMLVideoElement, PhoneTracks>} */
 const audio = new WeakMap();
@@ -99,12 +97,12 @@ export function patient({ fragLoadPolicy, playlistLoadPolicy, manifestLoadPolicy
  */
 const STREAM_PLAYER = new URL("/hls.js", location.origin).href;
 
-/** Kunai itself, when it runs in this page. @type {PhoneInside | undefined} */
-const inside = /** @type {{ KunaiInside?: PhoneInside }} */ (globalThis).KunaiInside;
+/** Kunai itself, when it runs in this page. @returns {PhoneInside | undefined} */
+const insideApp = () => /** @type {{ KunaiInside?: PhoneInside }} */ (globalThis).KunaiInside;
 
 /** Whether this browser takes the address of an HLS stream. Kunai in the page has no address. */
 const opensHls = (/** @type {HTMLVideoElement} */ video) =>
-  !inside && video.canPlayType("application/vnd.apple.mpegurl") !== "";
+  !insideApp() && video.canPlayType("application/vnd.apple.mpegurl") !== "";
 
 /** iPhones have the second one from iOS 17.1. */
 export const canHelp = () => "MediaSource" in globalThis || "ManagedMediaSource" in globalThis;
@@ -116,7 +114,7 @@ export const canHelp = () => "MediaSource" in globalThis || "ManagedMediaSource"
  * @param {HTMLVideoElement} video
  */
 export const wantsPieces = ({ kind, direct }, video) =>
-  !direct && (inside !== undefined || (kind === "hls" && !opensHls(video)));
+  !direct && (insideApp() !== undefined || (kind === "hls" && !opensHls(video)));
 
 /** Here or in the phone's own player: both turn a track on by its mode. @param {HTMLTrackElement} track @param {TextTrackList} all @param {AbortSignal} signal */
 const chosen = ({ track }, all, signal) =>
@@ -151,7 +149,7 @@ export async function loadTrack(
   signal = new AbortController().signal,
   eager = false,
 ) {
-  if (!inside) {
+  if (!insideApp()) {
     track.src = address;
     return;
   }
@@ -181,6 +179,7 @@ export async function loadTrack(
  * @param {PhonePlay} play
  * @param {number} start
  * @param {() => void} onTrouble Told once, when it cannot go on.
+ * @param {number} [preferredHeight] Height chosen on the native stream, before switching to the managed player.
  * @param {AbortSignal} signal Cancels setup before a release callback is available.
  * @returns {Promise<() => void>} Lets go of the video and its memory.
  */
@@ -190,7 +189,9 @@ export async function playInPieces(
   start,
   onTrouble,
   signal,
+  preferredHeight,
 ) {
+  const inside = insideApp();
   if (inside && kind === "file") {
     /** @type {PhoneTracks | undefined} */
     let current;
@@ -219,6 +220,7 @@ export async function playInPieces(
   if (!("MediaSource" in globalThis)) video.disableRemotePlayback = true;
   const hls = new Hls({
     ...BUFFER,
+    ...(preference && { audioPreference: { lang: preference === "dub" ? "en" : "ja" } }),
     loader: inside ? FetchLoader : Hls.DefaultConfig.loader,
     ...(inside && patient(Hls.DefaultConfig)),
     startPosition: start > 0 ? start : -1,
@@ -290,6 +292,13 @@ export async function playInPieces(
   };
   audio.set(video, menu);
   qualities.set(video, levels);
+  if (preferredHeight)
+    hls.once(Hls.Events.MANIFEST_PARSED, () => {
+      if (over || signal.aborted) return;
+      const index = hls.levels.findIndex((level) => level.height === preferredHeight);
+      if (index >= 0) hls.startLevel = index;
+      if (index >= 0) hls.loadLevel = index;
+    });
   hls.attachMedia(video);
   hls.loadSource(address);
   return () => {
@@ -442,4 +451,11 @@ export function mountSubtitles(video, play, signal) {
   };
   subtitleMenus.set(video, menu);
   video.addEventListener("playing", () => void search(), { once: true, signal });
+}
+
+/** @param {HTMLVideoElement} video @param {PhonePlay} play @param {boolean} pieces */
+export function prepareTracks(video, play, pieces) {
+  if (play.start > 0) video.currentTime = play.start;
+  // Remuxed files pick the soundtrack before attaching.
+  if (!pieces || play.kind === "hls") preferSoundtrack(video, play.audio);
 }

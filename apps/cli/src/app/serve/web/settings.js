@@ -11,7 +11,7 @@ import { drawing, settle } from "./places.js";
 import { SLEEP_OPTIONS } from "./sleep.js";
 import { openSources } from "./sources.js";
 import { problem } from "./states.js";
-import { quality, soundtrack, subtitleMenus } from "./stream.js";
+import { canHelp, quality, soundtrack, subtitleMenus } from "./stream.js";
 import { syncSection } from "./sync.js";
 import { app, ask, inside } from "./talk.js";
 import { updateSection } from "./updates.js";
@@ -658,4 +658,52 @@ function offerAutomaticSearch(offer, status) {
     ),
     h("div", { class: "actions" }, decline, accept),
   );
+}
+
+/** @param {HTMLVideoElement} video @param {PhonePlay} play @param {(height:number)=>void} switchPlayer */
+export function showQuality(video, play, switchPlayer) {
+  const menu = quality(video);
+  const managed = menu.levels.length > 0;
+  const native = play.direct && play.kind === "hls" && canHelp() && !managed;
+  const levels = managed
+    ? menu.levels
+    : native
+      ? (play.heights ?? []).map((height) => ({ index: height, label: height + "p" }))
+      : [];
+  const current = video.videoHeight ? video.videoHeight + "p" : "";
+  const content = h("div", { class: "choices quality-options" });
+  if (levels.length > 1) {
+    for (const level of [{ index: -1, label: "Auto" }, ...levels]) {
+      const selected = level.index === menu.selected;
+      content.append(
+        h(
+          "button",
+          {
+            type: "button",
+            class: "choice",
+            "aria-pressed": String(selected),
+            click: () => {
+              if (!selected && managed && !menu.choose(level.index)) return;
+              dismiss();
+              if (!selected && native && level.index > 0) switchPlayer(level.index);
+            },
+          },
+          level.label,
+          selected ? "✓" : "",
+        ),
+      );
+    }
+  } else {
+    content.append(
+      h(
+        "p",
+        { class: "small dim" },
+        play.kind === "hls" && !managed
+          ? "This player adjusts quality automatically."
+          : "This source offers one quality.",
+      ),
+    );
+  }
+  if (current) content.prepend(h("p", { class: "small dim" }, "Playing at " + current));
+  sheet("Quality", content);
 }

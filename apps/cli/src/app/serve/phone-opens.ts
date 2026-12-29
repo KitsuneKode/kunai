@@ -3,6 +3,7 @@
  * works with AirPlay and the lock screen, so a stream it can fetch by itself is
  * worth looking for.
  */
+
 import type { StreamInfo } from "@/domain/types";
 import { readBoundedBody } from "@/services/network/bounded-body";
 import { videoKeepsUp, VIDEO_SAMPLE_BYTES } from "@kunai/core";
@@ -38,7 +39,11 @@ export function browserMedia(contentType: string, head: Uint8Array): BrowserMedi
 type Get = (url: string, init: RequestInit) => Promise<Response>;
 
 /** A stream the phone opens by itself, and whether its server keeps up with the picture. */
-export type OpensAlone = { readonly kind: BrowserMedia; readonly quick: boolean };
+export type OpensAlone = {
+  readonly kind: BrowserMedia;
+  readonly quick: boolean;
+  readonly heights?: readonly number[];
+};
 
 /**
  * Many servers open at once and then send less than the film needs, which plays as a
@@ -81,6 +86,7 @@ export async function opensAlone(
 ): Promise<OpensAlone | null> {
   let address = url;
   let seconds: number | undefined;
+  let heights: number[] = [];
   const ask = (at: string, bytes: number) =>
     get(at, { headers: { "user-agent": IPHONE, range: `bytes=0-${bytes - 1}` }, signal });
   const tasted = async (kind: BrowserMedia): Promise<OpensAlone | null> => {
@@ -92,7 +98,7 @@ export async function opensAlone(
       taste(ask, address, signal, { seconds, now }),
       tooLong,
     ]).finally(() => clearTimeout(timer));
-    return quick === null ? null : { kind, quick };
+    return quick === null ? null : { kind, quick, ...(heights.length > 1 ? { heights } : {}) };
   };
   for (let step = 0; step < MAX_STEPS; step += 1) {
     // A page may not open plain http, and says nothing when it is asked to.
@@ -111,6 +117,18 @@ export async function opensAlone(
     // An iPhone jumps around in a file, and refuses one that only comes whole.
     if (kind === "file") return answer.status === 206 ? tasted("file") : null;
     const text = new TextDecoder().decode(bytes);
+    if (step === 0 && text.includes("#EXT-X-STREAM-INF:")) {
+      // A bandwidth or an arbitrary variant name is not a pixel height.
+      const sizes = new Set<number>();
+      for (const line of text.split(/\r?\n/)) {
+        if (!line.startsWith("#EXT-X-STREAM-INF:")) continue;
+        const height = Number(
+          /(?:^|[:,])RESOLUTION=\d{1,5}x(\d{1,5})(?:,|$)/i.exec(line.trim())?.[1],
+        );
+        if (height > 0 && height <= 8640) sizes.add(height);
+      }
+      heights = [...sizes].sort((a, b) => b - a);
+    }
     const next = text.split(/\r?\n/).find((line) => line.trim() && !line.startsWith("#"));
     if (!next) return null;
     seconds = Number(/#EXTINF:([\d.]+)/.exec(text)?.[1]) || undefined;

@@ -22,7 +22,36 @@ async function exercise(page, width, height) {
   await page.evaluate(() => scrollTo(0, 240));
   await tab("search");
   const input = page.locator("input[type=search]");
+  await click('[data-scope="series"]');
   await input.fill("Sintel");
+  await page.waitForSelector(".found .card");
+  assert.equal(await page.evaluate(() => window.searchLog.at(-1).f), "type:series");
+  // A submitted query should retire the previous cards before the network
+  // replies. Edits during the typing debounce are covered separately below.
+  await page.evaluate(() => {
+    window.holdSearch = new Promise((resolve) => (window.resumeSearch = resolve));
+    const field = document.querySelector("input[type=search]");
+    field.value = "Spring";
+    field.form.requestSubmit();
+  });
+  await until(() => window.searchLog.at(-1)?.q === "spring");
+  assert.equal(
+    await page
+      .locator(".found button.card:not([inert])")
+      .evaluateAll((cards) => cards.filter((card) => !card.closest("[inert]")).length),
+    0,
+    "the previous search must no longer offer a title",
+  );
+  await page.evaluate(() => window.resumeSearch());
+  await page.waitForSelector("#view [role=alert]");
+  await input.fill("Sintel");
+  await page.waitForSelector(".found .card");
+  await click('[data-scope="movie"]');
+  await page.waitForSelector("#view [role=alert]");
+  assert.equal(await input.inputValue(), "Sintel");
+  await click('[data-scope="anime"]');
+  await page.waitForFunction(() => window.searchLog.at(-1)?.lane === "anime");
+  await click('[data-scope="all"]');
   await page.waitForSelector(".found .card");
   await tab("list");
   await tab("search");
@@ -52,17 +81,71 @@ async function exercise(page, width, height) {
     }),
     0,
   );
+  const wide = async (fit) => {
+    await page.waitForFunction((mode) => {
+      const video = document.querySelector("#video");
+      const rect = video.getBoundingClientRect();
+      return (
+        Math.abs(rect.width - innerWidth) < 2 &&
+        Math.abs(rect.height - innerHeight) < 2 &&
+        Math.abs(rect.x) < 2 &&
+        Math.abs(rect.y) < 2 &&
+        getComputedStyle(video).objectFit === mode &&
+        !document.querySelector("#playing").getClientRects().length &&
+        !document.querySelector("#episodes").getClientRects().length
+      );
+    }, fit);
+  };
   await click('[aria-label="Watch sideways"]');
-  const rotated = await page.locator("#video").boundingBox();
-  assert.ok(
-    rotated && Math.abs(rotated.height - height) < 2 && Math.abs(rotated.width - width) < 2,
-    "sideways player fills the phone",
-  );
+  await wide("contain");
+  await click('.timeline [aria-label="Quality"]');
+  await page.waitForSelector(".quality-options");
+  assert.match(await page.locator(".quality-options").innerText(), /180p/);
+  await click('[aria-label="Close Quality"]');
+  await until(() => !document.querySelector("#player").inert);
+  await click('[aria-label="Fill screen"]');
+  await wide("cover");
+  // Replacing an audio or video source also empties the element.
+  await page.evaluate(() => document.querySelector("#video").dispatchEvent(new Event("emptied")));
+  await wide("cover");
+  await click('[aria-label="Fit video"]');
+  await wide("contain");
   await click('[aria-label="Return to portrait"]');
-  await click('[aria-label="Watch sideways"]');
+  await page.waitForSelector("#playing");
+  // Simulate the WebKit event contract and a host refusing native fullscreen.
+  await page.evaluate(() => {
+    const v = document.querySelector("#video");
+    v.webkitEnterFullscreen = () => v.dispatchEvent(new Event("webkitbeginfullscreen"));
+    v.webkitExitFullscreen = () => v.dispatchEvent(new Event("webkitendfullscreen"));
+  });
+  await click('[aria-label="Full screen"]');
+  await click('[aria-label="Exit full screen"]');
+  await page.evaluate(() => {
+    document.querySelector("#video").webkitEnterFullscreen = () => {
+      throw new Error("denied");
+    };
+  });
+  await click('[aria-label="Full screen"]');
+  await wide("contain");
+  await page.evaluate(() => {
+    const v = document.querySelector("#video");
+    delete v.webkitEnterFullscreen;
+    delete v.webkitExitFullscreen;
+  });
   await page.setViewportSize({ width: height, height: width });
   await until(() => !document.querySelector("#player").classList.contains("sideways"));
   await until(() => innerWidth > innerHeight);
+  await wide("contain");
+  await click('[aria-label="Show details"]');
+  await page.waitForSelector("#playing");
+  await click('[aria-label="Watch full window"]');
+  await wide("contain");
+  await click('[aria-label="Fill screen"]');
+  await wide("cover");
+  assert.equal(await page.evaluate(() => window.plays.length), 1);
+  assert.ok(
+    await page.evaluate(() => Math.abs(document.querySelector("#video").currentTime - 33) < 0.1),
+  );
   const close = await page.locator('[aria-label="Close player"]').boundingBox();
   assert.ok(close && close.y >= 0 && close.y + close.height <= width);
   await click('.tools [aria-label="Playback options"]');

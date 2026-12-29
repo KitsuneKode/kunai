@@ -124,6 +124,7 @@ export type PhoneSearch = {
   readonly failed: boolean;
   /** Next page number when the catalog has more results, omitted at the end. */
   readonly nextPage?: number;
+  readonly mixed?: boolean;
   /** Plain lane label supplied by the server. */
   readonly laneLabel?: string;
   /** Active filter chips from the shared model, with any source caveats. */
@@ -262,6 +263,7 @@ export type PhonePlay = {
   readonly media: string;
   /** The stream's own address, when this page may open it without Kunai in between. */
   readonly direct?: string;
+  readonly heights?: readonly number[];
   readonly kind: "hls" | "file";
   readonly title: string;
   readonly detail?: string;
