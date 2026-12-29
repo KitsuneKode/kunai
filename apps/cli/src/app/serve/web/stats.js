@@ -24,6 +24,11 @@ function formatHours(seconds) {
   return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
 }
 
+/** @param {number} count */
+function formatDays(count) {
+  return count === 1 ? "1 day" : `${count} days`;
+}
+
 /**
  * @param {PhoneStats} stats
  * @param {HTMLElement} body
@@ -36,8 +41,6 @@ function renderStats(stats, body) {
   const peak = Math.max(...stats.topShows.map((show) => show.totalSeconds), 1);
   const fact = (/** @type {string} */ label, /** @type {string} */ value) =>
     h("div", { class: "stat-card" }, h("strong", {}, value), h("small", { class: "dim" }, label));
-  const streakLabel =
-    stats.streakDays > 0 ? `${stats.streakDays}d` : stats.longestStreak > 0 ? `0d` : "0d";
   body.replaceChildren(
     h(
       "div",
@@ -48,8 +51,8 @@ function renderStats(stats, body) {
     h(
       "div",
       { class: "stat-grid" },
-      fact("Streak", streakLabel),
-      fact("Longest streak", `${stats.longestStreak}d`),
+      fact("Streak", formatDays(stats.streakDays)),
+      fact("Longest streak", formatDays(stats.longestStreak)),
       fact("Finished", `${stats.completedEpisodes}`),
       fact("Active days", `${stats.activeDays}`),
     ),
@@ -67,7 +70,7 @@ function renderStats(stats, body) {
                 formatHours(show.totalSeconds),
               ]
                 .filter(Boolean)
-                .join(" · ");
+                .join(", ");
               return h(
                 "li",
                 { class: "stat-show" },
@@ -91,7 +94,7 @@ export function openStats() {
   /** @type {PhoneStatsRange} */
   let range = "30d";
   const body = h("div", { class: "stat-body" }, h("p", { class: "dim small" }, "Loading…"));
-  const tabs = h("div", { class: "calendar-tabs", role: "tablist", "aria-label": "Stats range" });
+  const tabs = h("div", { class: "stat-tabs", role: "tablist", "aria-label": "Stats range" });
 
   const load = async () => {
     tabs.replaceChildren(

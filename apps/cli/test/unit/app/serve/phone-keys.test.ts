@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { pickNextFocusable, playerShortcut } from "@/app/serve/web/keys.js";
+import { pickNextFocusable, playerShortcut, shouldNavigateKey } from "@/app/serve/web/keys.js";
 
 describe("TV remote and keyboard navigation", () => {
   test("moves focus spatially across a grid in all four directions", () => {
@@ -36,6 +36,37 @@ describe("TV remote and keyboard navigation", () => {
     expect(playerShortcut("MediaTrackPrevious")).toBe("prev");
     expect(playerShortcut("BrowserBack")).toBe("close");
     expect(playerShortcut("Escape")).toBe("close");
+  });
+
+  test("arrow keys escape single-line inputs and selects so TV remotes are never trapped", () => {
+    const emptySearch = {
+      tagName: "INPUT",
+      type: "search",
+      value: "",
+      selectionStart: 0,
+      selectionEnd: 0,
+    };
+    expect(shouldNavigateKey(emptySearch, "ArrowUp")).toBe(true);
+    expect(shouldNavigateKey(emptySearch, "ArrowDown")).toBe(true);
+    expect(shouldNavigateKey(emptySearch, "ArrowRight")).toBe(true);
+    expect(shouldNavigateKey(emptySearch, "ArrowLeft")).toBe(true);
+
+    const midText = {
+      tagName: "INPUT",
+      type: "search",
+      value: "dune",
+      selectionStart: 2,
+      selectionEnd: 2,
+    };
+    expect(shouldNavigateKey(midText, "ArrowUp")).toBe(true);
+    expect(shouldNavigateKey(midText, "ArrowDown")).toBe(true);
+    expect(shouldNavigateKey(midText, "ArrowLeft")).toBe(false);
+    expect(shouldNavigateKey(midText, "ArrowRight")).toBe(false);
+
+    const select = { tagName: "SELECT" };
+    expect(shouldNavigateKey(select, "ArrowUp")).toBe(true);
+    expect(shouldNavigateKey(select, "ArrowDown")).toBe(true);
+    expect(shouldNavigateKey(select, "ArrowLeft")).toBe(false);
   });
 
   test("Android manifest declares Leanback launcher, banner, and optional touchscreen", () => {

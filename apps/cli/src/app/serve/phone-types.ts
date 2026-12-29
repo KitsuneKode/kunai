@@ -415,6 +415,7 @@ export type PhoneBackupSummary = {
   readonly savedFilters: number;
   readonly settings: number;
   readonly ignoredFields?: readonly string[];
+  readonly skippedYoutube?: number;
 };
 
 export type PhoneBackupResult = {
@@ -440,6 +441,7 @@ export type PhoneSync = {
   readonly canSignIn: boolean;
   readonly note?: string;
   readonly trackers: readonly PhoneSyncTracker[];
+  readonly pending?: number;
   readonly message?: string;
 };
 

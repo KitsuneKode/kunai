@@ -19,7 +19,7 @@ function summaryLines(summary) {
     ["Settings", summary.settings],
   ].filter(([, count]) => Number(count) > 0);
   if (parts.length === 0) return "Nothing new to add. Everything in this file is already here.";
-  return parts.map(([label, count]) => `${label}: ${count}`).join(" · ");
+  return parts.map(([label, count]) => `${label}: ${count}`).join(", ");
 }
 
 /** @param {HTMLElement} status */
@@ -90,6 +90,13 @@ async function previewAndConfirmImport(payload, status) {
       { class: "small dim" },
       "Merges with your current library. Nothing is deleted, and later resume points are kept.",
     );
+    const youtubeNote = h(
+      "p",
+      { class: "small dim" },
+      summary.skippedYoutube && summary.skippedYoutube > 0
+        ? `YouTube history is left out (${summary.skippedYoutube} skipped).`
+        : "YouTube history is left out of library files.",
+    );
     const ignored =
       summary.ignoredFields && summary.ignoredFields.length > 0
         ? h("p", { class: "small dim" }, `Ignored for safety: ${summary.ignoredFields.join(", ")}.`)
@@ -128,6 +135,7 @@ async function previewAndConfirmImport(payload, status) {
         { class: "source" },
         detail,
         note,
+        youtubeNote,
         ignored,
         errorLine,
         confirm,
@@ -216,7 +224,7 @@ export function backupSection() {
         "Import library",
       ),
     ),
-    h("p", { class: "small dim" }, "One file without keys, tokens or your install id."),
+    h("p", { class: "small dim" }, "Your list, history and settings in one file."),
     status,
   ];
 }

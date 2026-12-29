@@ -100,10 +100,14 @@ describe("phone-calendar", () => {
     });
 
     const all = await calendar("all", new AbortController().signal);
-    expect(all.summary).toBe("1 of yours today");
+    expect(all.summary).toBeUndefined();
     expect(all.groups[0]?.label).toBe("Yours today");
     expect(all.groups[0]?.items[0]?.card.title).toBe("Followed Anime");
     expect(all.groups[0]?.items[0]?.tie).toBe("following");
+    // Concise time under "Yours today": no "Comes out today at ..., in 3 hours" repetition.
+    expect(all.groups[0]?.items[0]?.when).not.toContain("Comes out");
+    expect(all.groups[0]?.items[0]?.when).not.toContain("in ");
+    expect(all.groups[0]?.items[0]?.when).toMatch(/\d+:\d+/);
     expect(registered.has("anime:series:anilist:200")).toBe(true);
     expect(registered.has("screen:series:tmdb:100")).toBe(true);
 

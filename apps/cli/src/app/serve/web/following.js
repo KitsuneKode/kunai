@@ -4,13 +4,17 @@
  * @import { PhoneNotifications } from "../phone-types"
  */
 
-import { dismiss, sheet } from "./layers.js";
+import { dismiss, focusLayer, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
 import { go } from "./places.js";
 import { ask } from "./talk.js";
 
-/** @param {PhoneNotifications} data @param {HTMLElement} content */
-function renderNotifications(data, content) {
+/**
+ * @param {PhoneNotifications} data
+ * @param {HTMLElement} content
+ * @param {HTMLElement} root
+ */
+function renderNotifications(data, content, root) {
   const said = h("p", { class: "bad small", role: "alert", hidden: true });
   /** @param {{ dedupKey?: string, all?: true }} body */
   const mark = async (body) => {
@@ -19,30 +23,34 @@ function renderNotifications(data, content) {
       /** @type {PhoneNotifications} */
       const next = await ask("/api/notifications/read", body);
       dispatchEvent(new CustomEvent("notificationschange", { detail: next.unreadCount }));
-      renderNotifications(next, content);
+      renderNotifications(next, content, root);
     } catch (error) {
       said.textContent = message(error);
       said.hidden = false;
     }
   };
+
+  // Keep "Mark all read" right in the sheet header row when unread items exist.
+  root.querySelector(".handle-action")?.remove();
+  if (data.unreadCount > 0) {
+    const actions = root.querySelector(".handle-actions");
+    const markAll = h(
+      "button",
+      {
+        class: "quiet handle-action",
+        type: "button",
+        click: () => void mark({ all: true }),
+      },
+      "Mark all read",
+    );
+    actions?.prepend(markAll);
+  }
+
   if (data.items.length === 0) {
     content.replaceChildren(h("p", { class: "dim notice-empty" }, "No new episodes yet."));
     return;
   }
-  const markAll =
-    data.unreadCount > 0
-      ? h(
-          "button",
-          {
-            class: "quiet",
-            type: "button",
-            click: () => void mark({ all: true }),
-          },
-          "Mark all read",
-        )
-      : null;
   content.replaceChildren(
-    ...(markAll ? [h("div", { class: "notice-head" }, markAll)] : []),
     h(
       "ul",
       { class: "notice-list" },
@@ -75,7 +83,7 @@ function renderNotifications(data, content) {
                   "aria-label": `Mark ${item.title} read`,
                   click: () => void mark({ dedupKey: item.dedupKey }),
                 },
-                "Read",
+                "Mark read",
               )
             : null,
         ),
@@ -92,12 +100,13 @@ export function openNotifications() {
     { class: "source" },
     h("p", { class: "dim small", role: "status" }, "Loading…"),
   );
-  sheet("New episodes", content, () => controller.abort());
+  const root = sheet("New episodes", content, () => controller.abort());
   void ask("/api/notifications", undefined, controller.signal)
     .then((/** @type {PhoneNotifications} */ data) => {
       if (controller.signal.aborted) return undefined;
       dispatchEvent(new CustomEvent("notificationschange", { detail: data.unreadCount }));
-      renderNotifications(data, content);
+      renderNotifications(data, content, root);
+      focusLayer(root);
       return undefined;
     })
     .catch((error) => {

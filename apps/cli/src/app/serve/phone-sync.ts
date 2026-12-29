@@ -9,7 +9,8 @@ export type PhoneSyncDeps = {
   readonly syncService: Pick<
     Container["syncService"],
     "adapters" | "syncNow" | "resumeAfterReauth" | "deliverSoon"
-  >;
+  > &
+    Partial<Pick<Container["syncService"], "getStatus">>;
   readonly historyRepository: Pick<Container["historyRepository"], "listRecent">;
   readonly config: Pick<Container["config"], "getRaw" | "update" | "save">;
   /** False on iPhone where Scriptable cannot finish an interactive OAuth sign-in. */
@@ -89,10 +90,12 @@ export function createPhoneSync(deps: PhoneSyncDeps) {
           enabled,
         };
       });
+    const pending = deps.syncService.getStatus?.().pending ?? 0;
     return {
       canSignIn: deps.canSignIn,
       ...(deps.unavailableNote ? { note: deps.unavailableNote } : {}),
       trackers,
+      pending,
       ...(message ? { message } : {}),
     };
   }

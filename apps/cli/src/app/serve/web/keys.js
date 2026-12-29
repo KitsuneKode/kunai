@@ -106,6 +106,35 @@ export function playerShortcut(key) {
 const BACK_KEYS = new Set(["Backspace", "BrowserBack", "GoBack", "XF86Back"]);
 const DIRECTIONS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
+/**
+ * Decides whether an arrow key should move spatial focus rather than stay inside a form control.
+ * Single-line inputs yield on vertical arrows (and at text edges horizontally), and selects yield
+ * on vertical arrows so a TV remote can reach every screen and setting without getting trapped.
+ *
+ * @param {{ tagName: string, type?: string, value?: string, selectionStart?: number | null, selectionEnd?: number | null, isContentEditable?: boolean } | null} target
+ * @param {string} key
+ */
+export function shouldNavigateKey(target, key) {
+  if (!target) return true;
+  const tag = target.tagName.toUpperCase();
+  if (tag === "TEXTAREA" || target.isContentEditable) return false;
+  if (tag === "SELECT") return key === "ArrowUp" || key === "ArrowDown";
+  if (tag === "INPUT") {
+    const type = (target.type ?? "text").toLowerCase();
+    if (type === "button" || type === "submit" || type === "checkbox" || type === "radio") {
+      return true;
+    }
+    if (key === "ArrowUp" || key === "ArrowDown") return true;
+    const len = target.value?.length ?? 0;
+    const start = target.selectionStart;
+    const end = target.selectionEnd;
+    if (key === "ArrowLeft") return len === 0 || (start === 0 && end === 0);
+    if (key === "ArrowRight") return len === 0 || (start === len && end === len);
+    return false;
+  }
+  return true;
+}
+
 /** @param {Element | null} target */
 function isEditable(target) {
   if (!(target instanceof HTMLElement)) return false;
@@ -203,7 +232,19 @@ export function installKeys({ covered, dismiss }) {
   installed = true;
   addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (isEditable(event.target instanceof Element ? event.target : null)) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const direction = DIRECTIONS.has(event.key);
+    if (direction) {
+      const control =
+        target instanceof HTMLInputElement
+          ? target
+          : target instanceof HTMLElement
+            ? { tagName: target.tagName, isContentEditable: target.isContentEditable }
+            : null;
+      if (!shouldNavigateKey(control, event.key)) return;
+    } else if (isEditable(target)) {
+      return;
+    }
 
     const player = document.getElementById("player");
     const scope = activeScope();
@@ -222,7 +263,7 @@ export function installKeys({ covered, dismiss }) {
       return;
     }
 
-    if (!DIRECTIONS.has(event.key) || !scope) return;
+    if (!direction || !scope) return;
     const candidates = focusablesIn(scope);
     if (candidates.length === 0) return;
     const current = document.activeElement;

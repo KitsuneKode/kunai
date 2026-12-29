@@ -123,10 +123,11 @@ function renderSync(data, container, status) {
     );
   });
   const anyConnected = data.trackers.some((t) => t.state === "connected");
+  const waiting = (data.pending ?? 0) > 0;
   container.replaceChildren(
     ...(data.note ? [h("p", { class: "small dim" }, data.note)] : []),
     ...rows,
-    ...(anyConnected
+    ...(anyConnected && waiting
       ? [
           h(
             "button",
@@ -147,7 +148,7 @@ export function syncSection(signal) {
   const container = h(
     "div",
     { class: "sync-list" },
-    h("p", { class: "small dim" }, "Checking tracker sync…"),
+    h("p", { class: "small dim" }, "Checking AniList and TMDB…"),
   );
   const status = h("p", { class: "small dim", role: "status" });
   void ask("/api/sync", undefined, signal)
@@ -160,5 +161,5 @@ export function syncSection(signal) {
         container.replaceChildren(h("p", { class: "small dim" }, message(error)));
       }
     });
-  return [h("h2", {}, "Tracker sync"), container, status];
+  return [h("h2", {}, "AniList and TMDB"), container, status];
 }

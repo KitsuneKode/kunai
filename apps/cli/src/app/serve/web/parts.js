@@ -101,6 +101,10 @@ const ICONS = {
   edit: "M4 20h4l10.5-10.5a2 2 0 0 0-4-4L4 16v4z",
   up: "M6 15l6-6 6 6",
   down: "M6 9l6 6 6-6",
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0",
+  share: "M12 3v12M8 7l4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6",
+  more: "M6 12a1 1 0 1 0 .01 0M12 12a1 1 0 1 0 .01 0M18 12a1 1 0 1 0 .01 0",
+  shuffle: "M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5",
 };
 
 /** @param {keyof typeof ICONS} name */

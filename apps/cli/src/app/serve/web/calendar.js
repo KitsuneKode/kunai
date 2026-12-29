@@ -35,16 +35,17 @@ const EMPTY_LABEL = {
 /** @type {PhoneCalendarTab} */
 let activeTab = "all";
 
-/** @param {PhoneCalendarItem} item */
-function calendarRow(item) {
+/** @param {PhoneCalendarItem} item @param {boolean} isYoursGroup */
+function calendarRow(item, isYoursGroup) {
   cards.set(item.card.key, item.card);
-  const meta = [
-    item.part,
-    item.when,
-    item.watched ? "Watched" : item.tie ? TIE_LABEL[item.tie] : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const tieLabel = item.watched
+    ? "Watched"
+    : item.tie === "following"
+      ? "Following"
+      : !isYoursGroup && activeTab !== "yours" && item.tie
+        ? TIE_LABEL[item.tie]
+        : "";
+  const meta = [item.part, item.when, tieLabel].filter(Boolean).join(", ");
   return h(
     "li",
     {},
@@ -73,7 +74,6 @@ function calendarRow(item) {
 export async function showCalendar(view, signal) {
   document.title = "Calendar | Kunai";
   const body = h("div", { class: "calendar-body" }, searchBones());
-  const summary = h("p", { class: "small dim calendar-summary", hidden: true });
   const tabBar = h(
     "div",
     { class: "calendar-tabs", role: "tablist", "aria-label": "Calendar filter" },
@@ -98,7 +98,6 @@ export async function showCalendar(view, signal) {
   view.replaceChildren(
     h("header", { class: "heading" }, h("h1", { tabindex: "-1" }, "Calendar")),
     tabBar,
-    summary,
     body,
   );
   try {
@@ -109,12 +108,6 @@ export async function showCalendar(view, signal) {
       signal,
     );
     if (signal.aborted) return;
-    if (data.summary) {
-      summary.textContent = data.summary;
-      summary.hidden = false;
-    } else {
-      summary.hidden = true;
-    }
     const notes = [];
     if (data.stale) notes.push(notice("Offline. Showing your last saved calendar.", drawing.show));
     else if (data.missing && data.missing.length > 0)
@@ -129,14 +122,19 @@ export async function showCalendar(view, signal) {
     }
     body.replaceChildren(
       ...notes,
-      ...data.groups.map((group) =>
-        h(
+      ...data.groups.map((group) => {
+        const isYoursGroup = group.label.startsWith("Yours");
+        return h(
           "section",
           { class: "row" },
           h("h2", {}, group.label),
-          h("ul", { class: "calendar-list" }, ...group.items.map(calendarRow)),
-        ),
-      ),
+          h(
+            "ul",
+            { class: "calendar-list" },
+            ...group.items.map((item) => calendarRow(item, isYoursGroup)),
+          ),
+        );
+      }),
     );
     settle();
   } catch (error) {

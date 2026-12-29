@@ -93,6 +93,7 @@ type ParsedBackup = {
   readonly savedFilters: readonly SavedFilter[];
   readonly settings: Partial<PhoneSettings>;
   readonly ignoredFields: readonly string[];
+  readonly skippedYoutube: number;
 };
 
 export type PhoneBackupDeps = {
@@ -146,11 +147,25 @@ function listEntryFromItem(item: ListItem): BackupListEntry | null {
   };
 }
 
-function parseListEntries(raw: unknown): BackupListEntry[] {
-  if (!Array.isArray(raw)) return [];
+function isYoutubeBackupItem(item: JsonObject): boolean {
+  if (item.mediaKind === "video") return true;
+  if (isJsonString(item.titleId) && item.titleId.startsWith("youtube:")) return true;
+  return isJsonObject(item.externalIds) && isJsonString(item.externalIds.youtubeId);
+}
+
+function parseListEntries(raw: unknown): {
+  readonly entries: BackupListEntry[];
+  readonly skippedYoutube: number;
+} {
+  if (!Array.isArray(raw)) return { entries: [], skippedYoutube: 0 };
   const out: BackupListEntry[] = [];
+  let skippedYoutube = 0;
   for (const item of raw.slice(0, MAX_BACKUP_ITEMS)) {
     if (!isJsonObject(item)) continue;
+    if (isYoutubeBackupItem(item)) {
+      skippedYoutube += 1;
+      continue;
+    }
     if (!isJsonString(item.titleId) || !isJsonString(item.title)) continue;
     const titleId = item.titleId.trim();
     const title = item.title.trim();
@@ -173,14 +188,22 @@ function parseListEntries(raw: unknown): BackupListEntry[] {
       ...(externalIds ? { externalIds } : {}),
     });
   }
-  return out;
+  return { entries: out, skippedYoutube };
 }
 
-function parseHistoryEntries(raw: unknown): BackupHistoryEntry[] {
-  if (!Array.isArray(raw)) return [];
+function parseHistoryEntries(raw: unknown): {
+  readonly entries: BackupHistoryEntry[];
+  readonly skippedYoutube: number;
+} {
+  if (!Array.isArray(raw)) return { entries: [], skippedYoutube: 0 };
   const out: BackupHistoryEntry[] = [];
+  let skippedYoutube = 0;
   for (const item of raw.slice(0, MAX_BACKUP_ITEMS)) {
     if (!isJsonObject(item)) continue;
+    if (isYoutubeBackupItem(item)) {
+      skippedYoutube += 1;
+      continue;
+    }
     if (!isJsonString(item.titleId) || !isJsonString(item.title)) continue;
     const titleId = item.titleId.trim();
     const title = item.title.trim();
@@ -217,7 +240,7 @@ function parseHistoryEntries(raw: unknown): BackupHistoryEntry[] {
         : {}),
     });
   }
-  return out;
+  return { entries: out, skippedYoutube };
 }
 
 function parseSavedFilterEntries(raw: unknown): SavedFilter[] {
@@ -278,13 +301,18 @@ export function parseBackup(payload: unknown): ParsedBackup | { readonly error: 
   const upNext = parseListEntries(payload.upNext);
   const savedFilters = parseSavedFilterEntries(payload.savedFilters);
   return {
-    watchlist,
-    favorites,
-    history,
-    upNext,
+    watchlist: watchlist.entries,
+    favorites: favorites.entries,
+    history: history.entries,
+    upNext: upNext.entries,
     savedFilters,
     settings: settings as Partial<PhoneSettings>,
     ignoredFields: [...ignored],
+    skippedYoutube:
+      watchlist.skippedYoutube +
+      favorites.skippedYoutube +
+      history.skippedYoutube +
+      upNext.skippedYoutube,
   };
 }
 
@@ -455,6 +483,7 @@ export function createPhoneBackup(deps: PhoneBackupDeps) {
       savedFilters,
       settings,
       ...(parsed.ignoredFields.length > 0 ? { ignoredFields: parsed.ignoredFields } : {}),
+      ...(parsed.skippedYoutube > 0 ? { skippedYoutube: parsed.skippedYoutube } : {}),
     };
   }
 
@@ -585,6 +614,7 @@ export function createPhoneBackup(deps: PhoneBackupDeps) {
       added: {
         ...added,
         ...(parsed.ignoredFields.length > 0 ? { ignoredFields: parsed.ignoredFields } : {}),
+        ...(parsed.skippedYoutube > 0 ? { skippedYoutube: parsed.skippedYoutube } : {}),
       },
     };
   }

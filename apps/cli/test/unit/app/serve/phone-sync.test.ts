@@ -4,7 +4,7 @@ import { createPhoneAnswers } from "@/app/serve/phone-answers";
 import { PhoneShelf } from "@/app/serve/phone-shelf";
 import { createPhoneSync } from "@/app/serve/phone-sync";
 
-function makeSyncFixture(canSignIn = true) {
+function makeSyncFixture(canSignIn = true, pending = 0) {
   let anilistState: "disconnected" | "connected" = "disconnected";
   let anilistEnabled = false;
   let tmdbEnabled = false;
@@ -68,6 +68,13 @@ function makeSyncFixture(canSignIn = true) {
         } as never,
       ],
       resumeAfterReauth: () => 0,
+      getStatus: () => ({
+        connected: anilistState === "connected" ? 1 : 0,
+        pending,
+        needsReauth: 0,
+        deadLettered: 0,
+        health: "ok",
+      }),
       deliverSoon: () => {
         delivered += 1;
       },
@@ -88,7 +95,11 @@ describe("phone-sync", () => {
 
     const initial = sync.status();
     expect(initial.canSignIn).toBe(true);
+    expect(initial.pending).toBe(0);
     expect(initial.trackers.find((t) => t.id === "anilist")?.state).toBe("disconnected");
+
+    const waiting = makeSyncFixture(true, 3).sync.status();
+    expect(waiting.pending).toBe(3);
 
     const connected = await sync.connect("anilist", signal);
     expect("error" in connected).toBe(false);

@@ -181,6 +181,22 @@ export function calendarWhen({ item, out, day }: CalendarEntry, now: number): st
   return `Comes out ${day < 7 ? WEEKDAY.format(at) : DAY.format(at)}${clock}`;
 }
 
+/** Concise time label when a section heading already names the day. */
+export function calendarShortWhen({ item, out, day, group }: CalendarEntry): string {
+  const at = releaseMs(item);
+  if (at === undefined || day === undefined || group === "No date yet") return "";
+  if (group === YOURS_WAITING) {
+    if (item.contentKind === "movie") {
+      return day === 0 ? "In cinemas" : `In cinemas since ${WEEKDAY.format(at)}`;
+    }
+    if (day === 0) return hasClock(item) ? `Out, ${CLOCK.format(at)}` : "Out";
+    return day === -1 ? "Yesterday" : WEEKDAY.format(at);
+  }
+  if (item.contentKind === "movie") return "In cinemas";
+  if (hasClock(item)) return out ? `Out, ${CLOCK.format(at)}` : CLOCK.format(at);
+  return out ? "Out" : "";
+}
+
 /** The schedule lists films by the day cinemas get them. */
 function cinemaWhen(out: boolean, day: number, at: number): string {
   if (out) return day === 0 ? "In cinemas from today" : `In cinemas since ${WEEKDAY.format(at)}`;

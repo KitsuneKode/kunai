@@ -148,8 +148,10 @@ async function showHome(signal) {
   const surpriseBtn = h(
     "button",
     {
-      class: "quiet",
+      class: "quiet brand-btn",
       type: "button",
+      "aria-label": "Surprise me",
+      title: "Surprise me",
       click: async () => {
         surpriseNote.hidden = true;
         surpriseBtn.disabled = true;
@@ -167,7 +169,8 @@ async function showHome(signal) {
         }
       },
     },
-    "Surprise me",
+    icon("shuffle"),
+    h("span", { class: "brand-label" }, "Surprise me"),
   );
   const brand = h(
     "header",
@@ -177,7 +180,18 @@ async function showHome(signal) {
       "div",
       { class: "brand-tools" },
       surpriseBtn,
-      h("button", { class: "quiet", click: sources }, icon("server"), "Sources"),
+      h(
+        "button",
+        {
+          class: "quiet brand-btn",
+          type: "button",
+          "aria-label": "Sources",
+          title: "Sources",
+          click: sources,
+        },
+        icon("server"),
+        h("span", { class: "brand-label" }, "Sources"),
+      ),
     ),
   );
   const updated = updatedNotice();

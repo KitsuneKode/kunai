@@ -261,6 +261,44 @@ describe("phone-backup", () => {
     expect(target.history.get("movie:500")?.positionSeconds).toBe(950);
   });
 
+  test("preview and import skip YouTube items and report skippedYoutube instead of coercing to series", async () => {
+    const target = makeFakeStore();
+    const incoming = {
+      version: 1,
+      watchlist: [{ titleId: "yt1", mediaKind: "video", title: "Clip" }],
+      history: [
+        {
+          titleId: "youtube:abc",
+          mediaKind: "video",
+          title: "Video",
+          positionSeconds: 45,
+          completed: false,
+          externalIds: { youtubeId: "abc" },
+        },
+        {
+          titleId: "438631",
+          mediaKind: "movie",
+          title: "Dune",
+          positionSeconds: 120,
+          completed: false,
+        },
+      ],
+    };
+    const preview = target.backup.preview(incoming);
+    expect("error" in preview).toBe(false);
+    if ("error" in preview) return;
+    expect(preview.watchlist).toBe(0);
+    expect(preview.history).toBe(1);
+    expect(preview.skippedYoutube).toBe(2);
+
+    const imported = await target.backup.importLibrary(incoming);
+    expect("error" in imported).toBe(false);
+    if ("error" in imported) return;
+    expect(imported.added.history).toBe(1);
+    expect(imported.added.skippedYoutube).toBe(2);
+    expect(target.history.has("series:youtube:abc")).toBe(false);
+  });
+
   test("server keeps 8KB limit on ordinary POSTs but allows larger backup imports", async () => {
     const store = makeFakeStore();
     const handler = createPhoneHandler({

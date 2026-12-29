@@ -6,7 +6,7 @@
 
 import { factsOf, KINDS, row } from "./cards.js";
 import { episodeList } from "./episodes.js";
-import { sheet } from "./layers.js";
+import { dismiss, focusLayer, sheet } from "./layers.js";
 import { clock, code, flips, h, icon, message, picture } from "./parts.js";
 import { start } from "./player.js";
 import { problem, titleBones } from "./states.js";
@@ -57,13 +57,13 @@ export async function showTitle(view, key, signal) {
 }
 
 /**
- * A button that is on or off, changes at once and goes back when Kunai says no.
+ * A button in the More sheet that flips immediately and reverts if Kunai refuses.
  *
  * @param {boolean} on
  * @param {[string, string]} words Off, on.
  * @param {(on: boolean) => Promise<unknown>} change
  */
-function toggle(on, words, change) {
+function sheetToggle(on, words, change) {
   const button = h("button", { class: "quiet", type: "button" });
   return flips(
     button,
@@ -96,6 +96,12 @@ const face = ({ name, role, photo }) =>
 function draw(view, key, title, top, signal) {
   const { card, seasons, trailer } = title;
   let next = title.next;
+  let saved = title.saved;
+  let favorite = title.favorite === true;
+  let finished = title.finished === true;
+  /** @type {"following" | "muted" | "implicit"} */
+  let followState = title.following ?? "implicit";
+  let hidden = title.hidden === true;
   document.title = `${card.title} | Kunai`;
   cards.set(key, card);
   if (title.backdrop && !art.has(key)) {
@@ -120,156 +126,237 @@ function draw(view, key, title, top, signal) {
     type: "button",
     click: () => void start(key, series ? next : undefined),
   });
-  const restart = h(
-    "button",
-    {
-      class: "quiet",
-      type: "button",
-      click: () => void start(key, series ? next : undefined, 0),
+  const statusNote = h("p", { class: "small", role: "status", hidden: true });
+  /** @param {string} text @param {string} [tone] */
+  const say = (text, tone = "ok small") => {
+    statusNote.className = tone;
+    statusNote.textContent = text;
+    statusNote.hidden = false;
+  };
+
+  // Primary icon-over-word actions: My list, Follow (series only), Share, More.
+  const listBtn = h("button", { class: "title-act", type: "button" });
+  flips(
+    listBtn,
+    saved,
+    (now) => {
+      saved = now;
+      listBtn.setAttribute("aria-pressed", String(now));
+      listBtn.replaceChildren(icon(now ? "done" : "list"), h("span", {}, "My list"));
     },
-    "Play from the start",
+    (on) => ask("/api/save", { key, on }),
   );
-  // A series whose seasons did not load is still a series.
-  const followControl = isEpisodic
-    ? (() => {
-        const followBtn = h("button", { class: "quiet", type: "button" });
-        const muteBtn = h("button", { class: "quiet", type: "button" });
-        /** @type {"following" | "muted" | "implicit"} */
-        let state = title.following ?? "implicit";
-        let busy = false;
-        const paint = () => {
-          const following = state === "following";
-          const muted = state === "muted";
-          followBtn.setAttribute("aria-pressed", String(following));
-          followBtn.replaceChildren(
-            icon(following ? "done" : "add"),
-            following ? "Following" : "Follow",
-          );
-          muteBtn.setAttribute("aria-pressed", String(muted));
-          muteBtn.replaceChildren(muted ? "Muted" : "Mute");
-        };
-        /** @param {"following" | "muted" | "implicit"} target */
-        const update = async (target) => {
-          if (busy) return;
-          busy = true;
-          const previous = state;
-          state = target;
-          paint();
-          try {
-            await ask("/api/follow", { key, state: target });
-          } catch (error) {
-            state = previous;
-            paint();
-            const note = h("p", { class: "bad small", role: "alert" }, message(error));
-            muteBtn.after(note);
-            setTimeout(() => note.remove(), 6000);
-          }
-          busy = false;
-        };
-        followBtn.addEventListener(
-          "click",
-          () => void update(state === "following" ? "implicit" : "following"),
-        );
-        muteBtn.addEventListener(
-          "click",
-          () => void update(state === "muted" ? "implicit" : "muted"),
-        );
-        paint();
-        return [followBtn, muteBtn];
-      })()
-    : [];
-  const watched =
-    series || card.kind === "series"
-      ? null
-      : toggle(title.finished === true, ["Mark watched", "Watched"], (on) =>
-          ask("/api/watched", { key, on }),
-        );
-  const trailerNote = h("p", { class: "bad small", role: "alert", hidden: true });
-  const queueNote = h("p", { class: "small", role: "status", hidden: true });
+
+  let followBusy = false;
+  const followBtn = isEpisodic ? h("button", { class: "title-act", type: "button" }) : null;
+  const paintFollow = () => {
+    if (!followBtn) return;
+    const following = followState === "following";
+    followBtn.setAttribute("aria-pressed", String(following));
+    followBtn.replaceChildren(
+      icon(following ? "done" : "bell"),
+      h("span", {}, following ? "Following" : "Follow"),
+    );
+  };
+  /** @param {"following" | "muted" | "implicit"} target @param {() => void} [onPaint] */
+  const setFollow = async (target, onPaint) => {
+    if (followBusy) return;
+    followBusy = true;
+    const previous = followState;
+    followState = target;
+    paintFollow();
+    onPaint?.();
+    try {
+      await ask("/api/follow", { key, state: target });
+    } catch (error) {
+      followState = previous;
+      paintFollow();
+      onPaint?.();
+      say(message(error), "bad small");
+    }
+    followBusy = false;
+  };
+  if (followBtn) {
+    followBtn.addEventListener(
+      "click",
+      () => void setFollow(followState === "following" ? "implicit" : "following"),
+    );
+    paintFollow();
+  }
+
   const shareUrl = title.shareUrl;
   const shareBtn = shareUrl
     ? h(
         "button",
         {
-          class: "quiet",
+          class: "title-act",
           type: "button",
           click: async () => {
-            queueNote.hidden = true;
+            statusNote.hidden = true;
             try {
               if (navigator.share) {
                 await navigator.share({ title: card.title, url: shareUrl });
                 return;
               }
               await navigator.clipboard.writeText(shareUrl);
-              queueNote.className = "ok small";
-              queueNote.textContent = "Link copied.";
-              queueNote.hidden = false;
+              say("Link copied.");
             } catch (error) {
               if (error instanceof DOMException && error.name === "AbortError") return;
-              queueNote.className = "small dim";
-              queueNote.textContent = shareUrl;
-              queueNote.hidden = false;
+              say(shareUrl, "small dim");
             }
           },
         },
-        "Share",
+        icon("share"),
+        h("span", {}, "Share"),
       )
     : null;
-  const notInterestedBtn = h("button", { class: "quiet", type: "button" });
-  let hidden = title.hidden === true;
-  let hiding = false;
-  const paintHidden = () => {
-    notInterestedBtn.setAttribute("aria-pressed", String(hidden));
-    notInterestedBtn.textContent = hidden ? "Hidden from picks" : "Not interested";
-  };
-  notInterestedBtn.addEventListener("click", async () => {
-    if (hiding) return;
-    hiding = true;
-    const prev = hidden;
-    hidden = !hidden;
-    paintHidden();
-    try {
-      await ask("/api/not-interested", { key, hidden });
-      dispatchEvent(new Event("librarychange"));
-    } catch (error) {
-      hidden = prev;
-      paintHidden();
-      queueNote.className = "bad small";
-      queueNote.textContent = message(error);
-      queueNote.hidden = false;
-    }
-    hiding = false;
-  });
-  paintHidden();
-  const addQueue = h(
-    "button",
-    {
-      class: "quiet",
-      type: "button",
-      click: async () => {
-        queueNote.hidden = true;
-        try {
-          await ask("/api/queue", {
-            action: "add",
-            key,
-            ...(series ? { season: next.season, episode: next.episode } : {}),
-          });
-          queueNote.className = "ok small";
-          queueNote.textContent = "Added to Up Next.";
-          queueNote.hidden = false;
-        } catch (error) {
-          queueNote.className = "bad small";
-          queueNote.textContent = message(error);
-          queueNote.hidden = false;
-        }
+
+  const openMore = () => {
+    const resuming = next.resumeSeconds > 0;
+    const sheetError = h("p", { class: "bad small", role: "alert", hidden: true });
+    const favBtn = sheetToggle(favorite, ["Favorite", "Favorited"], async (on) => {
+      await ask("/api/favorite", { key, on });
+      favorite = on;
+    });
+    const upNextBtn = h(
+      "button",
+      {
+        class: "quiet",
+        type: "button",
+        click: async () => {
+          sheetError.hidden = true;
+          try {
+            await ask("/api/queue", {
+              action: "add",
+              key,
+              ...(series ? { season: next.season, episode: next.episode } : {}),
+            });
+            dismiss();
+            say("Added to Up Next.");
+          } catch (error) {
+            sheetError.textContent = message(error);
+            sheetError.hidden = false;
+          }
+        },
       },
-    },
-    icon("add"),
-    "Up Next",
+      icon("add"),
+      "Add to Up Next",
+    );
+    const muteBtn = isEpisodic
+      ? (() => {
+          const btn = h("button", { class: "quiet", type: "button" });
+          const paintMute = () => {
+            const muted = followState === "muted";
+            btn.setAttribute("aria-pressed", String(muted));
+            btn.replaceChildren(
+              icon(muted ? "done" : "none"),
+              muted ? "Muted" : "Mute new episodes",
+            );
+          };
+          btn.addEventListener(
+            "click",
+            () => void setFollow(followState === "muted" ? "implicit" : "muted", paintMute),
+          );
+          paintMute();
+          return btn;
+        })()
+      : null;
+    const watchedBtn =
+      series || card.kind === "series"
+        ? null
+        : sheetToggle(finished, ["Mark watched", "Watched"], async (on) => {
+            await ask("/api/watched", { key, on });
+            finished = on;
+          });
+    const hideBtn = h("button", { class: "quiet", type: "button" });
+    let hiding = false;
+    const paintHide = () => {
+      hideBtn.setAttribute("aria-pressed", String(hidden));
+      hideBtn.replaceChildren(
+        icon(hidden ? "done" : "none"),
+        hidden ? "Hidden from picks" : "Not interested",
+      );
+    };
+    hideBtn.addEventListener("click", async () => {
+      if (hiding) return;
+      hiding = true;
+      const previous = hidden;
+      hidden = !hidden;
+      paintHide();
+      try {
+        await ask("/api/not-interested", { key, hidden });
+        dispatchEvent(new Event("librarychange"));
+      } catch (error) {
+        hidden = previous;
+        paintHide();
+        sheetError.textContent = message(error);
+        sheetError.hidden = false;
+      }
+      hiding = false;
+    });
+    paintHide();
+    const trailerBtn = trailer
+      ? h(
+          "button",
+          {
+            class: "quiet",
+            type: "button",
+            click: async () => {
+              sheetError.hidden = true;
+              const failed = await openOutside(trailer);
+              if (failed) {
+                sheetError.textContent = failed;
+                sheetError.hidden = false;
+              } else dismiss();
+            },
+          },
+          icon("play"),
+          "Trailer",
+        )
+      : null;
+    const restartBtn = resuming
+      ? h(
+          "button",
+          {
+            class: "quiet",
+            type: "button",
+            click: () => {
+              dismiss();
+              void start(key, series ? next : undefined, 0);
+            },
+          },
+          icon("rewind"),
+          "Play from the start",
+        )
+      : null;
+    sheet(
+      "More",
+      h(
+        "div",
+        { class: "source" },
+        favBtn,
+        upNextBtn,
+        watchedBtn,
+        muteBtn,
+        hideBtn,
+        trailerBtn,
+        restartBtn,
+        sheetError,
+      ),
+    );
+  };
+
+  const moreBtn = h(
+    "button",
+    { class: "title-act", type: "button", click: openMore },
+    icon("more"),
+    h("span", {}, "More"),
   );
+
   /** @param {PhoneTitle} latest */
   const updateActions = (latest) => {
     next = latest.next;
+    finished = latest.finished === true;
     const resuming = next.resumeSeconds > 0;
     const label = series
       ? (resuming ? "Continue " : "Play ") + code(next)
@@ -277,8 +364,6 @@ function draw(view, key, title, top, signal) {
         ? "Continue from " + clock(next.resumeSeconds)
         : "Play";
     primary.replaceChildren(icon("play"), label);
-    restart.hidden = !resuming;
-    watched?.sync(latest.finished === true);
   };
   updateActions(title);
   const overview = title.overview ? h("p", { class: "dim synopsis" }, title.overview) : null;
@@ -297,44 +382,16 @@ function draw(view, key, title, top, signal) {
         "p",
         { class: "small dim" },
         h("span", { class: card.kind }, KINDS[card.kind]),
-        ...[...title.facts, ...title.genres.slice(0, 2)].map((fact) => ` · ${fact}`),
+        ...[...title.facts, ...title.genres.slice(0, 2)].map((fact) => `, ${fact}`),
       ),
       title.note ? h("p", { class: "small" }, title.note) : null,
-      primary,
       h(
         "div",
-        { class: "actions" },
-        toggle(title.saved, ["My list", "On my list"], (on) => ask("/api/save", { key, on })),
-        toggle(title.favorite === true, ["Favorite", "Favorited"], (on) =>
-          ask("/api/favorite", { key, on }),
-        ),
-        ...followControl,
-        addQueue,
-        watched,
-        shareBtn,
-        notInterestedBtn,
-        trailer
-          ? h(
-              "button",
-              {
-                class: "quiet",
-                type: "button",
-                click: async () => {
-                  trailerNote.hidden = true;
-                  const failed = await openOutside(trailer);
-                  if (failed) {
-                    trailerNote.textContent = failed;
-                    trailerNote.hidden = false;
-                  }
-                },
-              },
-              "Trailer",
-            )
-          : null,
-        restart,
+        { class: "title-controls" },
+        primary,
+        h("div", { class: "title-bar" }, listBtn, followBtn, shareBtn, moreBtn),
       ),
-      trailerNote,
-      queueNote,
+      statusNote,
       overview,
     ),
     ...(episodes
@@ -346,7 +403,7 @@ function draw(view, key, title, top, signal) {
               "button",
               { class: "quiet", click: () => sheet("Episodes", episodes) },
               icon("list"),
-              "Episodes · " + seasons.length + (seasons.length === 1 ? " season" : " seasons"),
+              "Episodes, " + seasons.length + (seasons.length === 1 ? " season" : " seasons"),
             ),
           ),
         ]
@@ -363,6 +420,9 @@ function draw(view, key, title, top, signal) {
       : []),
     similar,
   );
+
+  const sheetRoot = view.closest(".sheet");
+  if (sheetRoot instanceof HTMLElement) focusLayer(sheetRoot);
 
   let refresh = 0;
   addEventListener(

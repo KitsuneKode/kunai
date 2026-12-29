@@ -7,9 +7,8 @@ import type { Container } from "@/container";
 import {
   calendarEntries,
   calendarPart,
-  calendarWhen,
+  calendarShortWhen,
   inCalendarTab,
-  yoursToday,
   type CalendarTabId,
   type CalendarTies,
 } from "@/domain/calendar/calendar-entries";
@@ -102,7 +101,6 @@ export function createPhoneCalendar(deps: PhoneCalendarDeps) {
       stale = true;
     }
     const all = calendarEntries(bundle.results, tiesFor(deps.container), nowMs);
-    const summary = yoursToday(all);
     const filtered = all.filter((entry) => inCalendarTab(entry, tab));
     const grouped = new Map<string, PhoneCalendarGroup["items"][number][]>();
     for (const entry of filtered) {
@@ -114,7 +112,7 @@ export function createPhoneCalendar(deps: PhoneCalendarDeps) {
         id: entry.id,
         card,
         ...(part ? { part } : {}),
-        when: calendarWhen(entry, nowMs),
+        when: calendarShortWhen(entry),
         ...(entry.tie ? { tie: entry.tie } : {}),
         out: entry.out,
         watched: entry.watched,
@@ -123,7 +121,6 @@ export function createPhoneCalendar(deps: PhoneCalendarDeps) {
     }
     return {
       tab: rawTab,
-      ...(summary ? { summary } : {}),
       groups: [...grouped.entries()].map(([label, items]) => ({ label, items })),
       ...(bundle.missing.length > 0 ? { missing: bundle.missing } : {}),
       ...(bundle.savedAtMs ? { savedAt: new Date(bundle.savedAtMs).toISOString() } : {}),
