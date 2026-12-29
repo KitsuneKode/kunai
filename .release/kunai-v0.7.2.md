@@ -1,5 +1,7 @@
 # Kunai 0.7.2
 
+Released 2026-12-29
+
 Choose Series, Movies or Anime before or after typing a search. A TV search checks the TV catalog even when movie matches fill the first page.
 
 Turn the phone sideways to watch in the full window. Fit keeps the whole picture, and Fill crops the edges. The Quality button shows the current resolution and lets you switch when the stream offers multiple sizes.
