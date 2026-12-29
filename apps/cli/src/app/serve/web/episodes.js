@@ -111,7 +111,7 @@ function episodeRow(key, episode, mark, playing, click, ticked) {
               void queueDownload(key, { season: episode.season, episode: episode.episode }, note);
             },
           },
-          icon("down"),
+          icon("download"),
         )
       : null,
     tick(key, episode, ticked),
