@@ -23,6 +23,8 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -41,6 +43,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
   private Updater updater;
   private FrameLayout root;
   private WebView web;
+  private WebMessagePort updatePort;
   private LinearLayout note;
   private View fullScreen;
   private WebChromeClient.CustomViewCallback fullScreenDone;
@@ -119,6 +122,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
 
           @Override
           public void onPageStarted(WebView view, String url, Bitmap icon) {
+            closeUpdatePort();
             keepAwake(false);
             PlaybackService.end();
             updater.setPlayerOpen(false);
@@ -127,6 +131,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
           @Override
           public void onPageFinished(WebView view, String url) {
             if (home == null) return;
+            connectUpdates(view);
             view.setVisibility(View.VISIBLE);
             LinearLayout covering = note;
             // The words stay until the page has something to show, not an empty screen.
@@ -162,6 +167,30 @@ public final class MainActivity extends Activity implements Engine.Listener {
     return page;
   }
 
+  private void closeUpdatePort() {
+    if (updatePort != null) updatePort.close();
+    updatePort = null;
+  }
+
+  /** The normal JS bridge is visible to embedded players. Give only our top page the controls. */
+  private void connectUpdates(WebView page) {
+    if (updatePort != null) return;
+    WebMessagePort[] pair = page.createWebMessageChannel();
+    updatePort = pair[0];
+    updatePort.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+      @Override
+      public void onMessage(WebMessagePort port, WebMessage message) {
+        String command = message.getData();
+        if (port != updatePort || command == null) return;
+        if (command.startsWith("mode:")) updater.setMode(command.substring(5));
+        else if ("seen".equals(command)) updater.dismissUpdated();
+        else updater.performAction(command);
+      }
+    });
+    page.postWebMessage(new WebMessage("kunai-updates", new WebMessagePort[] {pair[1]}),
+        Uri.parse("http://" + home.getAuthority()));
+  }
+
   /** The calls the page makes. They arrive on another thread. */
   private final class Bridge {
     @JavascriptInterface
@@ -182,7 +211,9 @@ public final class MainActivity extends Activity implements Engine.Listener {
           () -> {
             keepAwake(false);
             PlaybackService.end();
-            updater.setPlayerOpen(false);
+            web.evaluateJavascript("document.getElementById('player')?.hidden", hidden -> {
+              if ("true".equals(hidden)) updater.setPlayerOpen(false);
+            });
           });
     }
 
@@ -192,18 +223,8 @@ public final class MainActivity extends Activity implements Engine.Listener {
     }
 
     @JavascriptInterface
-    public void setUpdateMode(String mode) {
-      runOnUiThread(() -> updater.setMode(mode));
-    }
-
-    @JavascriptInterface
-    public void updateAction(String action) {
-      runOnUiThread(() -> updater.performAction(action));
-    }
-
-    @JavascriptInterface
-    public void dismissUpdated() {
-      runOnUiThread(() -> updater.dismissUpdated());
+    public boolean beginPlayback() {
+      return updater.beginPlayback();
     }
 
     @JavascriptInterface
@@ -449,6 +470,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
     updater.detach(this);
     engine.stop();
     root.removeAllViews();
+    closeUpdatePort();
     web.destroy();
     super.onDestroy();
   }

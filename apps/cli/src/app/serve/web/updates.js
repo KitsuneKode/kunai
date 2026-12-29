@@ -2,11 +2,23 @@
  * Android app updates inside Settings, and the one-time note after an update.
  * Hidden in browsers and on iPhone.
  *
- * @import { PhoneUpdateMode, PhoneUpdateState } from "../phone-types"
+ * @import { PhoneUpdateState } from "../phone-types"
  */
 
 import { h } from "./parts.js";
 import { app } from "./talk.js";
+
+/** @type {MessagePort | undefined} */
+let controls;
+let seen = false;
+if (app?.updateState) {
+  addEventListener("message", (event) => {
+    if (event.source || event.data !== "kunai-updates" || !event.ports[0]) return;
+    controls = event.ports[0];
+    if (seen) controls.postMessage("seen", []);
+    dispatchEvent(new Event("kunaiupdate"));
+  });
+}
 
 /** @returns {PhoneUpdateState | null} */
 function readState() {
@@ -90,7 +102,7 @@ export function updateSummary(now) {
  */
 export function updateSection(signal) {
   const initial = readState();
-  if (!initial || !app?.setUpdateMode || !app?.updateAction) return null;
+  if (!initial) return null;
 
   const versionNote = h("small", { class: "dim" }, `Version ${initial.version}`);
   const select = h(
@@ -102,8 +114,7 @@ export function updateSection(signal) {
   );
   select.value = initial.mode;
   select.addEventListener("change", () => {
-    const chosen = /** @type {PhoneUpdateMode} */ (select.value);
-    app?.setUpdateMode?.(chosen);
+    controls?.postMessage("mode:" + select.value, []);
   });
 
   const statusLine = h("div", { class: "choice" });
@@ -111,6 +122,7 @@ export function updateSection(signal) {
     const now = readState();
     if (!now) return;
     versionNote.textContent = `Version ${now.version}`;
+    select.disabled = !controls || now.state === "installing";
     if (select.value !== now.mode) select.value = now.mode;
     const { text, bad, action } = updateSummary(now);
     const words = h(
@@ -129,7 +141,8 @@ export function updateSection(signal) {
               action.id === "allow" || action.id === "install" || action.id === "update"
                 ? "go"
                 : "quiet",
-            click: () => app?.updateAction?.(action.id),
+            disabled: !controls,
+            click: () => controls?.postMessage(action.id, []),
           },
           action.label,
         )
@@ -140,7 +153,7 @@ export function updateSection(signal) {
   render();
   addEventListener("kunaiupdate", render, { signal });
   return [
-    h("h2", {}, "Updates"),
+    h("h2", {}, "Kunai for Android"),
     h("label", { class: "choice" }, h("span", {}, "Updates", versionNote), select),
     statusLine,
   ];
@@ -153,7 +166,9 @@ export function updateSection(signal) {
  */
 export function updatedNotice() {
   const now = readState();
-  if (!now?.updatedTo) return null;
+  if (seen || !now?.updatedTo) return null;
+  seen = true;
+  controls?.postMessage("seen", []);
   const box = h(
     "div",
     { class: "notice", role: "status" },
@@ -162,7 +177,6 @@ export function updatedNotice() {
       "button",
       {
         click: () => {
-          app?.dismissUpdated?.();
           box.remove();
         },
       },

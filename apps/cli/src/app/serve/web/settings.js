@@ -8,7 +8,7 @@ import { h, message } from "./parts.js";
 import { drawing, settle } from "./places.js";
 import { problem } from "./states.js";
 import { soundtrack } from "./stream.js";
-import { ask, inside } from "./talk.js";
+import { app, ask, inside } from "./talk.js";
 import { updateSection } from "./updates.js";
 
 const LANGUAGES = "en es pt fr de it nl pl tr ru ar hi id vi th ja ko zh".split(" ");
@@ -146,7 +146,7 @@ export async function showSettings(view, signal) {
         { class: "small dim" },
         inside
           ? "Your list, history and settings stay on this iPhone."
-          : "These belong to the Kunai you are connected to, so they change there too.",
+          : app ? "Your list, history and settings stay on this phone." : "These belong to the Kunai you are connected to, so they change there too.",
       ),
     );
     settle();

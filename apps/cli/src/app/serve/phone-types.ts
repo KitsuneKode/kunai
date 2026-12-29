@@ -244,7 +244,5 @@ export type PhoneApp = {
   readonly ready: () => void;
   /** Returns `PhoneUpdateState` as JSON. */
   readonly updateState?: () => string;
-  readonly setUpdateMode?: (mode: PhoneUpdateMode) => void;
-  readonly updateAction?: (action: string) => void;
-  readonly dismissUpdated?: () => void;
+  readonly beginPlayback?: () => boolean;
 };

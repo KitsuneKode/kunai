@@ -155,6 +155,7 @@ const NEEDS_ANOTHER_BROWSER =
  * @param {number} [from]
  */
 export async function start(key, ref, from) {
+  if (app?.beginPlayback?.() === false) return;
   void report("stopped");
   // The next episode goes on in the language picked for this one.
   const audio = now?.key === key ? now.audio : undefined;
@@ -640,7 +641,6 @@ export function close() {
   const key = now?.key;
   if (told) void told.then(() => dispatchEvent(new CustomEvent("librarychange", { detail: key })));
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-  app?.closed();
   now?.work.abort();
   now?.whole.abort();
   now = null;
@@ -650,6 +650,7 @@ export function close() {
   clearInterval(countdown);
   clearTimeout(looking);
   player.hidden = true;
+  app?.closed();
   player.classList.remove("locked");
   uncover();
   unload();
