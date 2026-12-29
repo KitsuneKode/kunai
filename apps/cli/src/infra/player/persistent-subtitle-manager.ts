@@ -7,6 +7,7 @@ import {
   collectAdditionalSubtitleTracks,
   describeSubtitleTrackForMpv,
 } from "./mpv-subtitle-tracks";
+import type { PlayerCycleOptions } from "./persistent-player-cycle";
 import { extractExternalSubtitleIds } from "./subtitle-track-cache";
 
 const MPV_SUBTITLE_ATTACH_TIMEOUT_MS = 8_000;
@@ -47,6 +48,39 @@ export class PersistentSubtitleManager {
 
   private observedSubtitleId: number | undefined;
   private explicitlyOff = false;
+
+  private readonly addedTracks = new Map<string, SubtitleTrack>();
+  private addedPrimary?: string;
+
+  beginFile(): void {
+    this.resetSelectionObservation();
+    this.addedTracks.clear();
+    this.addedPrimary = undefined;
+  }
+
+  /** File-local ids vanish on reload. Keep the chosen URL and any explicit Off. */
+  prepareForReload(
+    options: PlayerCycleOptions,
+    existingPath: (url: string) => string | undefined,
+  ): PlayerCycleOptions {
+    const tracks = new Map(options.subtitleTracks?.map((track) => [track.url, track]));
+    for (const [url, track] of this.addedTracks) tracks.set(url, track);
+    const selected = this.observedSubtitleId;
+    this.observedSubtitleId = undefined;
+    const picked =
+      selected &&
+      [...tracks.keys()].find((url) => {
+        const path = existingPath(url);
+        return path && this.findExternalSubtitleId(path) === selected;
+      });
+    const primary = picked || this.addedPrimary || options.primarySubtitle;
+    return {
+      ...options,
+      primarySubtitle: primary,
+      subtitleUrlKind: primary === options.primarySubtitle ? options.subtitleUrlKind : "remote",
+      subtitleTracks: [...tracks.values()],
+    };
+  }
 
   noteSelectedSubtitle(id: number, explicit = false): void {
     if (id === 0 && (explicit || (this.observedSubtitleId ?? 0) > 0)) this.explicitlyOff = true;
@@ -212,20 +246,24 @@ export class PersistentSubtitleManager {
         attachment.primarySubtitle ?? "",
         attachment.subtitleTracks,
       );
+      const select = selectPrimary && this.selectionEnabled();
       const result = await ipcSession.send(
-        [
-          "sub-add",
-          safePrimary,
-          selectPrimary && this.selectionEnabled() ? "select" : "auto",
-          primary.title,
-          primary.language,
-        ],
+        ["sub-add", safePrimary, select ? "select" : "auto", primary.title, primary.language],
         MPV_SUBTITLE_ATTACH_TIMEOUT_MS,
       );
       if (!isCurrent()) return { status: "none-requested", attachedCount: 0 };
       await this.preserveOff(ipcSession, isCurrent);
-      if (result.ok) attached += 1;
-      else return { status: "sub-add-failed", attachedCount: attached, failedTrack: "primary" };
+      if (!result.ok)
+        return { status: "sub-add-failed", attachedCount: attached, failedTrack: "primary" };
+      const url = attachment.primarySubtitle;
+      if (url && isCurrent()) {
+        this.addedTracks.set(
+          url,
+          attachment.subtitleTracks?.find((track) => track.url === url) ?? { url },
+        );
+        if (select) this.addedPrimary = url;
+      }
+      attached += 1;
     }
 
     for (const track of additionalTracks) {
@@ -239,8 +277,11 @@ export class PersistentSubtitleManager {
       );
       if (!isCurrent()) return { status: "none-requested", attachedCount: 0 };
       await this.preserveOff(ipcSession, isCurrent);
-      if (result.ok) attached += 1;
-      else return { status: "sub-add-failed", attachedCount: attached, failedTrack: "additional" };
+      if (result.ok) {
+        if (isCurrent()) this.addedTracks.set(track.url, track);
+        attached += 1;
+      } else
+        return { status: "sub-add-failed", attachedCount: attached, failedTrack: "additional" };
     }
 
     return attached > 0

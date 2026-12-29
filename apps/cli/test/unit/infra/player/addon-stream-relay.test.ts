@@ -599,6 +599,73 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
     }
   });
 
+  test.each(["default", "picked", "late", "off"])(
+    "a reconnect restores the current subtitle choice (%s)",
+    async (choice) => {
+      const h = createMockSessionHarness();
+      const en = { language: "en", url: "https://subs.example/en.vtt" };
+      const es = { language: "es", url: "https://subs.example/es.vtt" };
+      const ready = Promise.withResolvers<void>();
+      const restored = Promise.withResolvers<void>();
+      h.runtime.downloadSubtitle = async () => ({
+        extension: "vtt",
+        bytes: new TextEncoder().encode("WEBVTT\n\n00:01.000 --> 00:02.000\nHi\n"),
+      });
+      const session = await h.start(
+        {
+          primarySubtitle: choice === "late" ? null : en.url,
+          subtitleTracks: choice === "late" ? [] : [en, es],
+          onPlaybackEvent(event) {
+            if (event.type === "subtitle-attached") ready.resolve();
+            if (event.type === "mpv-in-process-reconnect" && event.phase === "complete")
+              restored.resolve();
+          },
+        },
+        true,
+      );
+      try {
+        const ipc = h.callbacks();
+        ipc.onFileLoaded?.({ observedAt: 1 });
+        const control = session.getControl();
+        if (choice === "late") {
+          await control.attachSubtitles?.({ primarySubtitle: es.url, subtitleTracks: [es] });
+        } else {
+          await ready.promise;
+          if (choice !== "default")
+            await control.selectSubtitle?.({
+              subtitleUrl: choice === "off" ? null : es.url,
+              subtitleTracks: [en, es],
+            });
+        }
+        ipc.onPropertyUpdate({
+          name: "sid",
+          value: choice === "off" ? false : choice === "picked" ? 2 : 1,
+          observedAt: 2,
+        });
+        h.commands.length = 0;
+        h.emitWatchdog({
+          type: "stream-stalled",
+          stallKind: "network-read-dead",
+          secondsWithoutProgress: 8,
+        });
+        await waitForCondition(() => h.commands.some(([name]) => name === "loadfile"));
+        ipc.onEndFile({ reason: "stop", observedAt: 3 });
+        ipc.onPropertyUpdate({ name: "sid", value: false, observedAt: 4 });
+        ipc.onFileLoaded?.({ observedAt: 5 });
+        await restored.promise;
+        const selected = h.commands.filter(
+          ([name, , mode]) => name === "sub-add" && mode === "select",
+        );
+        expect(selected.map((cmd) => cmd[4])).toEqual(
+          choice === "off" ? [] : [choice === "default" ? "en" : "es"],
+        );
+      } finally {
+        h.endProcess();
+        await session.close();
+      }
+    },
+  );
+
   test("start, next episode, reconnect, and stop only ever pass loopback URLs and clean up every relay", async () => {
     const h = createMockSessionHarness();
     const preflightUrls: string[] = [];

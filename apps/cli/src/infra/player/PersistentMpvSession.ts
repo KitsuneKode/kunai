@@ -133,7 +133,6 @@ const RELOAD_DEADLINE_MS = 30_000;
 const RECONNECT_ATTEMPT_CEILING = 12;
 
 export class PersistentMpvSession {
-  private static readonly readyWorkFallbackMs = 750;
   private static readonly loadfileReadyWorkFallbackMs = 12_000;
   private readonly id = newMpvIpcSessionId();
   private readonly ipcEndpoint = createMpvIpcEndpoint(this.id);
@@ -446,7 +445,7 @@ export class PersistentMpvSession {
       void oldScope?.close();
     });
     options.onPlaybackEvent?.({ type: "resolving-playback" });
-    this.queueReadyWork(options, { armFallback: false });
+    this.queueReadyWork(options);
 
     this.loadStartAt = shouldApplyStartAtSeek(options.startAt) ? (options.startAt ?? 0) : 0;
 
@@ -539,7 +538,7 @@ export class PersistentMpvSession {
       return await cycle.promise;
     }
 
-    this.armReadyWorkFallback(options, PersistentMpvSession.loadfileReadyWorkFallbackMs);
+    this.armReadyWorkFallback(options);
     return await cycle.promise;
   }
 
@@ -813,7 +812,7 @@ export class PersistentMpvSession {
       this.currentCycleOptions().onPlaybackEvent?.({ type: "opening-stream" });
 
       this.controlLink.use(openedIpcSession);
-      this.queueReadyWork(this.initialOptions, { armFallback: false });
+      this.queueReadyWork(this.initialOptions);
       const loadResult = await openedIpcSession.send(
         buildPersistentLoadfileCommand(
           initialUrl,
@@ -842,12 +841,7 @@ export class PersistentMpvSession {
         return;
       }
     }
-    if (this.pendingReadyWork) {
-      this.armReadyWorkFallback(
-        this.initialOptions,
-        PersistentMpvSession.loadfileReadyWorkFallbackMs,
-      );
-    }
+    if (this.pendingReadyWork) this.armReadyWorkFallback(this.initialOptions);
   }
 
   private handleFileLoaded(): void {
@@ -909,7 +903,7 @@ export class PersistentMpvSession {
       acceptPlaybackProperties: cycleOptions.acceptPlaybackProperties ?? true,
     };
     this.propertyRouter.resetSubtitleObservation();
-    this.subtitleManager.resetSelectionObservation();
+    this.subtitleManager.beginFile();
     this.activeCycle = cycle;
     this.currentOptions = options;
     return cycle;
@@ -1024,7 +1018,7 @@ export class PersistentMpvSession {
     this.pendingFileLoad = null;
   }
 
-  private queueReadyWork(options: PlayerCycleOptions, opts: { armFallback?: boolean } = {}): void {
+  private queueReadyWork(options: PlayerCycleOptions): void {
     const generation = this.cycleGeneration;
     this.pendingReadyWork = { options, generation };
     this.clearReadyWorkFallback();
@@ -1032,23 +1026,16 @@ export class PersistentMpvSession {
       this.pendingReadyWork = null;
       this.acceptPlaybackPropertiesForActiveCycle();
       void this.runReadyWork(options, generation);
-      return;
-    }
-    if (opts.armFallback !== false) {
-      this.armReadyWorkFallback(options);
     }
   }
 
-  private armReadyWorkFallback(
-    options: PlayerCycleOptions,
-    timeoutMs = PersistentMpvSession.readyWorkFallbackMs,
-  ): void {
+  private armReadyWorkFallback(options: PlayerCycleOptions): void {
     if (!this.ipcSession) return;
     this.clearReadyWorkFallback();
     this.readyWorkFallbackTimer = setTimeout(() => {
       this.readyWorkFallbackTimer = null;
       this.drainPendingReadyWork(options);
-    }, timeoutMs);
+    }, PersistentMpvSession.loadfileReadyWorkFallbackMs);
   }
 
   private drainPendingReadyWork(expected?: PlayerCycleOptions): void {
@@ -1778,6 +1765,10 @@ export class PersistentMpvSession {
         nextAddonRelay = prepared.target;
       }
 
+      this.propertyRouter.resetSubtitleObservation();
+      this.currentOptions = this.subtitleManager.prepareForReload(this.currentOptions, (url) =>
+        this.ownedSubtitleFiles?.existingPath(url),
+      );
       const savedEndReason = active.stats.endReason;
       const savedMaxTrusted = active.stats.maxTrustedProgressSeconds;
       const savedLastReliable = active.stats.lastReliableProgressSeconds;
