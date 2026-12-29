@@ -12,17 +12,30 @@ const KEY = "FRQ+w7ZnVG+h5M1CV2pUBn+WokxqtZ8eQZVfMY/7J4I=";
 const files = FileManager.local();
 const folder = files.joinPath(files.documentsDirectory(), "kunai");
 const at = (name) => files.joinPath(folder, name);
-const KEPT = new Set(["settings.json", "library.sqlite", "cache.sqlite", "next.json"]);
+const KEPT = new Set([
+  "settings.json",
+  "saved-filters.json",
+  "hidden-titles.json",
+  "library.sqlite",
+  "cache.sqlite",
+  "next.json",
+]);
 
 /** The page answers at once. This is for one the phone has already thrown away. */
 const CLOSING_MS = 4_000;
 
 if (!files.fileExists(folder)) files.createDirectory(folder, true);
 
-/** Puts the new copy beside the old one first, so closing half-way never costs the history. */
+/** Writes the new copy beside the old one first; Scriptable's move refuses to overwrite. */
+function replace(manager, path, data) {
+  const next = `${path}.new`;
+  manager.write(next, data);
+  if (manager.fileExists(path)) manager.remove(path);
+  manager.move(next, path);
+}
+
 function keep(name, data) {
-  files.write(at(`${name}.new`), data);
-  files.move(at(`${name}.new`), at(name));
+  replace(files, at(name), data);
 }
 
 function kept(name) {
@@ -63,18 +76,19 @@ async function update() {
     (await download("kunai.signed")).toRawString(),
     check,
   );
+  const savedNumber = kept("number.txt");
   const have =
-    files.fileExists(at("page.html")) && files.fileExists(at("number.txt"))
-      ? Number(files.readString(at("number.txt")))
+    (files.fileExists(at("page.html")) || files.fileExists(at("page.html.new"))) && savedNumber
+      ? Number(savedNumber.toRawString())
       : 0;
   if (number <= have) return;
   const [page, script] = [await download("page.html"), await download("Kunai.js")];
   if (check.digest(bytes(page)) !== pageHash || check.digest(bytes(script)) !== scriptHash)
     throw new Error("Kunai did not arrive whole. Open it again in a few minutes.");
-  files.write(at("page.html"), page);
+  keep("page.html", page);
   const own = files.isFileStoredIniCloud(module.filename) ? FileManager.iCloud() : files;
-  own.write(module.filename, script);
-  files.writeString(at("number.txt"), String(number));
+  replace(own, module.filename, script);
+  keep("number.txt", Data.fromString(String(number)));
 }
 
 /** Text that stays readable on any poster. */
@@ -137,16 +151,42 @@ async function fetchFor(id, { url, method, headers, body, follow }) {
 }
 
 async function answer(question) {
-  const { id, fetch, read, write, data, open, closed, here } = JSON.parse(question);
+  const { id, fetch, read, write, data, open, exportFile, pickFile, closed, here } =
+    JSON.parse(question);
   // The page only wanted to know that this script still runs.
   if (here) return;
   if (closed) return page.done();
   try {
     if (fetch) return await fetchFor(id, fetch);
+    if (exportFile) {
+      const safeName = String(exportFile.filename ?? "kunai-library.json").replace(
+        /[^a-zA-Z0-9._-]/g,
+        "-",
+      );
+      const path = files.joinPath(files.temporaryDirectory(), safeName);
+      files.writeString(path, String(exportFile.content ?? ""));
+      await ShareSheet.present([path]);
+      return await say(`kunai.reply(${id}, 200, "", {}, "")`);
+    }
+    if (pickFile) {
+      const picked = await DocumentPicker.open(["public.json", "public.plain-text"]).catch(
+        () => null,
+      );
+      const chosen = Array.isArray(picked) ? picked[0] : picked;
+      if (!chosen) return await say(`kunai.reply(${id}, 204, "", {}, "")`);
+      const contents = files.readString(chosen);
+      return await say(
+        `kunai.reply(${id}, 200, "${Data.fromString(contents).toBase64String()}", {}, "")`,
+      );
+    }
     if (open) {
       // Only trailers. A page must not get to open any other app.
-      if (!/^https:\/\/(?:www\.)?(?:youtube|dailymotion)\.com\//.test(open))
-        throw new Error("not a trailer");
+      if (
+        !/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/|youtu\.be\/|(?:www\.)?dailymotion\.com\/|dai\.ly\/|(?:www\.)?vimeo\.com\/)/.test(
+          open,
+        )
+      )
+        throw new Error("That trailer link is not from a supported site.");
       Safari.open(open);
       return await say(`kunai.reply(${id}, 200, "", {}, "")`);
     }
@@ -181,8 +221,8 @@ async function listen() {
 }
 
 async function run() {
-  if (!files.fileExists(at("page.html"))) await update();
-  await view.loadHTML(files.readString(at("page.html")), "https://kunai.invalid/");
+  if (!files.fileExists(at("page.html")) && !files.fileExists(at("page.html.new"))) await update();
+  await view.loadHTML(kept("page.html").toRawString(), "https://kunai.invalid/");
   void listen();
   await view.present(true);
   // What was playing, and the place in it, still have to be written down.
