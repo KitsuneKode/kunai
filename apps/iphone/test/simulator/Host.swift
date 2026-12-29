@@ -100,6 +100,10 @@ final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKSc
       try? FileManager.default.moveItem(atPath: $0, toPath: $1)
     }
     give("__move", move)
+    let remove: @convention(block) (String) -> Void = {
+      try? FileManager.default.removeItem(atPath: $0)
+    }
+    give("__remove", remove)
     let bytes: @convention(block) (String) -> [UInt8] = { [UInt8](Data(base64Encoded: $0) ?? Data()) }
     give("__bytes", bytes)
     let text: @convention(block) (String) -> String? = {

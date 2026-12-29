@@ -31,7 +31,7 @@ import {
   startNextCountdown,
 } from "./upnext.js";
 
-const REPORT_EVERY_MS = 10_000;
+const REPORT_EVERY_MS = inside ? 5_000 : 10_000;
 
 const PINNED_LIMIT_MS = 7_000;
 const START_LIMIT_MS = 12_000;
@@ -793,3 +793,7 @@ document.addEventListener("visibilitychange", () => {
     void report("playing");
 });
 addEventListener("pagehide", () => void report("stopped"));
+
+addEventListener("kunai:closing", (event) => {
+  if (event instanceof CustomEvent && now) event.detail.push(close());
+});

@@ -31,7 +31,10 @@ export async function openDisk(): Promise<void> {
   await Promise.all(
     kept.map(async ({ path, name }) => {
       const { status, bytes } = await ask({ read: name });
-      if (status === 200) files.set(path, bytes);
+      if (status === 404) return;
+      if (status !== 200 || !bytes.length)
+        throw new Error("A saved file could not be read. Reopen Kunai to try again.");
+      files.set(path, bytes);
     }),
   );
 }

@@ -623,7 +623,17 @@ export class PhonePlayback {
   progress(device: string, report: PhoneProgress): boolean {
     const session = this.devices.get(device);
     if (!session) return false;
-    return applySessionProgress(this.container, session, report, this.options.onSaved);
+    const newer = report.session === session.id && report.order > session.heard;
+    const finished = applySessionProgress(this.container, session, report, this.options.onSaved);
+    // Scriptable can disappear without a final pause or stop notification.
+    if (
+      this.options.direct &&
+      newer &&
+      session.tracking &&
+      (report.state === "playing" || report.state === "seeked")
+    )
+      session.ledger.checkpoint();
+    return finished;
   }
 
   /** A cancelled start can arrive after the device has selected another session. */

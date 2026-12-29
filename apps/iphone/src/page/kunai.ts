@@ -181,7 +181,10 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
   });
   window.addEventListener("pagehide", settleLibrary);
   // The page is about to go: stop what plays, then write everything down.
-  scriptSide.close = () => {
+  scriptSide.close = async () => {
+    const pending: Promise<unknown>[] = [];
+    dispatchEvent(new CustomEvent("kunai:closing", { detail: pending }));
+    await Promise.allSettled(pending);
     playback.close();
     retryWrites();
     settleAll();
@@ -223,8 +226,11 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
           retryWrites();
           if (!(await librarySaved()))
             return refuse("Couldn’t save to Scriptable. Keep Kunai open and try again.", 503);
-        } else if (pathname === "/api/progress" && (body.state !== "playing" || document.hidden)) {
+        } else if (pathname === "/api/progress") {
           settleLibrary();
+          retryWrites();
+          if (!(await librarySaved()))
+            return refuse("Couldn’t save your place. Reopen Kunai.", 503);
         }
       }
       // The home screen answers with what it has, and says so when the rest failed.

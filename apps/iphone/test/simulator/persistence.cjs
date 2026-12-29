@@ -94,8 +94,10 @@ module.exports = async function persistence(browser, html, clip) {
   const { session } = await ask(page, "elsewhere", { key });
   assert.ok(session);
   const state = { session, duration: 3000 };
+  const beforeProgress = disk.get("library.sqlite");
   await ask(page, "progress", { ...state, position: 0, state: "playing", order: 1 });
-  await ask(page, "progress", { ...state, position: 900, state: "paused", order: 2 });
+  await ask(page, "progress", { ...state, position: 900, state: "playing", order: 2 });
+  assert.ok(disk.get("library.sqlite") !== beforeProgress, "progress committed before crash");
   await page.close();
   const reopened = await open();
   const shelf = await ask(reopened, "shelf");
