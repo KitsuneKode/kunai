@@ -225,7 +225,7 @@ export class PersistentSubtitleManager {
     ipcSession: MpvIpcSession | null,
     attachment: PersistentLateSubtitleAttachment,
     isCurrent: () => boolean = () => true,
-    selectPrimary = true,
+    selectLatePrimary?: boolean,
   ): Promise<SubtitleAttachmentResult> {
     if (!ipcSession || !isCurrent()) return { status: "no-ipc", attachedCount: 0 };
     let attached = 0;
@@ -233,6 +233,9 @@ export class PersistentSubtitleManager {
       ? await this.resolveForMpv(attachment.primarySubtitle, "remote", isCurrent)
       : null;
     if (!isCurrent()) return { status: "none-requested", attachedCount: 0 };
+    // Manual picks omit this flag. A background download must still yield to a newer pick.
+    const selectPrimary =
+      selectLatePrimary === undefined || (selectLatePrimary && this.shouldSelectLatePrimary());
     const additionalTracks = collectAdditionalSubtitleTracks(
       attachment.primarySubtitle ?? null,
       attachment.subtitleTracks,

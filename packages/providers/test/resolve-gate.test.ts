@@ -517,3 +517,25 @@ test("a cancelled stalled media read releases its body and never reports a quick
   expect(closed).toBe(true);
   expect((await verdict).accepted).toBe(false);
 });
+
+test("a server capping each file range at 32 KiB cannot win on a slow partial sample", async () => {
+  const { context } = contextRecording(
+    () =>
+      new Response(new Uint8Array(32 * 1024), {
+        status: 206,
+        headers: { "content-type": "video/mp4", "content-range": "bytes 0-32767/100000000" },
+      }),
+  );
+  const samples: boolean[] = [];
+  let clock = 0;
+  const verdict = await verifyCandidateStream({
+    stream: { url: "https://cdn.example/movie.mp4", protocol: "mp4" },
+    context: {
+      ...context,
+      now: () => new Date((clock += 400)).toISOString(),
+      onStreamPace: (_, quick) => samples.push(quick),
+    },
+  });
+  expect(verdict).toEqual({ accepted: true, verified: true });
+  expect(samples).toEqual([false]);
+});

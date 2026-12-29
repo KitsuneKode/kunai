@@ -20,7 +20,10 @@ export function videoKeepsUp(
   seconds?: number,
 ): boolean {
   if (!bytes) return false;
-  if (!seconds) return elapsedMs * 1.25 <= WHOLE_FILE_SAMPLE_MS;
+  // Servers can cap a Range response below the requested size. Compare the
+  // bytes they sent at the same rate, without rewarding oversized reads.
+  const sampleFraction = Math.min(1, bytes / VIDEO_SAMPLE_BYTES);
+  if (!seconds) return elapsedMs * 1.25 <= WHOLE_FILE_SAMPLE_MS * sampleFraction;
   const whole = Number(
     headers.get("content-range")?.split("/")[1] ?? headers.get("content-length"),
   );

@@ -235,7 +235,9 @@ export function startLateSubtitleResolver({
         currentStream.providerResolveResult === stream.providerResolveResult
       ) {
         // A choice made while the file was attaching wins; only the list grows.
-        const chosenSince = currentState.playbackTrackPreferences.subtitle !== priorPreference;
+        const chosenSince =
+          currentState.playbackTrackPreferences.subtitle !== priorPreference ||
+          currentStream.subtitle !== stream.subtitle;
         // The attach is silent otherwise: subtitles appear mid-playback with no
         // account of where they came from or how many alternates were found.
         if (!chosenSince)

@@ -519,3 +519,21 @@ describe("PersistentSubtitleManager generation guard", () => {
     expect(commands).toEqual([]);
   });
 });
+
+test("a track picked during a late download stays selected when the download finishes", async () => {
+  const { ipc, commands } = createFakeIpc();
+  const manager = new PersistentSubtitleManager(
+    () => true,
+    async (url) => {
+      manager.noteSelectedSubtitle(3);
+      return fakeLocalize(url);
+    },
+  );
+  await manager.attachSubtitles(
+    ipc,
+    { primarySubtitle: "https://subs.example/late.vtt" },
+    () => true,
+    manager.shouldSelectLatePrimary(),
+  );
+  expect(commands[0]?.slice(0, 3)).toEqual(["sub-add", "/local/late.vtt", "auto"]);
+});
