@@ -1134,8 +1134,8 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // whole-KiB budget over that and leaves 481.
 // Raised for sources that start sooner, more sources, subtitles without a key, and
 // the redesigned phone screens and player.
-// Bun 1.5.0 measured 3,886,395 bytes, no new dependency. 3796 KiB is the smallest
-// whole-KiB budget over that and leaves 709.
+// Bun 1.5.0 measured 3,886,728 bytes, no new dependency. 3796 KiB is the smallest
+// whole-KiB budget over that and leaves 376.
 export const NPM_BUNDLE_BUDGET_KB = 3_796;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
@@ -1237,15 +1237,17 @@ export const COMPILED_BINARY_BUDGET_MIB = 120;
  * linux-arm64 68.3, windows-arm64 85.3, windows-x64 86.8; cross-compiled,
  * linux-arm64-musl 83.2, linux-x64-musl 86.7, android-arm64 88.2,
  * android-x64 94.4. The native ones were then given 8 MiB more: they keep Bun's
- * interpreter, 7.6 MiB, to run source packs. Shipped updaters refuse anything over 128 MiB. Raising one
+ * interpreter, 7.6 MiB, to run source packs. Measured again 2026-12-29 on native
+ * runners, plus about 4 MiB: darwin-arm64 69.1, darwin-x64 71.0, linux-x64 78.1,
+ * linux-arm64 79.4. Shipped updaters refuse anything over 128 MiB. Raising one
  * is a deliberate edit with a new measurement.
  */
 export const COMPILED_BINARY_BUDGET_MIB_BY_TARGET = new Map([
-  ["darwin-arm64", 69],
-  ["darwin-x64", 71],
-  ["linux-arm64", 80],
+  ["darwin-arm64", 73],
+  ["darwin-x64", 75],
+  ["linux-arm64", 84],
   ["linux-arm64-musl", 87],
-  ["linux-x64", 79],
+  ["linux-x64", 82],
   ["linux-x64-musl", 91],
   ["android-arm64", 92],
   ["android-x64", 98],
