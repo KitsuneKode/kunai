@@ -21,24 +21,24 @@ module.exports = async function stalled(page) {
     });
     await page.click(".lead .go");
     await page.waitForFunction(() => window.attempted);
-    const result = await page.evaluate(async (kind) => {
+    const result = await page.evaluate(async (scenario) => {
       const video = document.querySelector("#video");
       const advance = (ms) => {
         const later = Date.now() + ms;
         Date.now = () => later;
         document.dispatchEvent(new Event("visibilitychange"));
       };
-      if (kind !== "silent") {
+      if (scenario !== "silent") {
         video.dispatchEvent(new Event("playing"));
         video.dispatchEvent(new Event("playing"));
-        if (kind === "seek") {
+        if (scenario === "seek") {
           video.currentTime = 600;
           video.dispatchEvent(new Event("seeking"));
         }
         advance(4000);
       }
       window.waiting = true;
-      advance(kind === "seek" ? 5000 : 357000);
+      advance(scenario === "seek" ? 5000 : 357000);
       await new Promise(requestAnimationFrame);
       const failed = !!document.querySelector("#playing [role=alert]");
       const switched = window.plays[1];
