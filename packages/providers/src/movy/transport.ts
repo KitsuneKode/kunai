@@ -1,5 +1,4 @@
 import { setBoundedMapEntry } from "@kunai/core";
-import { isRelayedResponse } from "@kunai/types";
 import type { ProviderRuntimeContext } from "@kunai/types";
 
 import { providerFetch } from "../runtime/fetch";
@@ -17,8 +16,6 @@ const DEFAULT_MOVY_ORIGIN = "https://www.movy.sx";
 const SEED_CACHE_MAX = 64;
 const SEED_EXPIRY_HEADROOM_MS = 5_000;
 const seedCache = new Map<string, { seed: string; expiresAt: number }>();
-let preferCurlForMovy = false;
-
 export function getMovyCachedSeed(cacheKey: string, now = Date.now()): string | undefined {
   const cached = seedCache.get(cacheKey);
   return cached && cached.expiresAt - SEED_EXPIRY_HEADROOM_MS > now ? cached.seed : undefined;
@@ -33,7 +30,6 @@ export function invalidateMovyCachedSeed(cacheKey: string): void {
 }
 
 export function resetMovyTransportForTest(): void {
-  preferCurlForMovy = false;
   seedCache.clear();
 }
 
@@ -107,19 +103,11 @@ export async function movyApiFetch(
   headers: Record<string, string>,
   signal?: AbortSignal,
 ): Promise<Response> {
-  const allowCurl = canUseLocalCurl(context, url);
-  if (allowCurl && preferCurlForMovy) {
-    const curlResponse = await fetchMovyViaCurl(url, headers, signal);
-    if (curlResponse) return curlResponse;
+  // Avoid the cold-start 403 on local connections. Relays and injected
+  // transports own their requests, including refusals.
+  if (canUseLocalCurl(context, url)) {
+    const response = await fetchMovyViaCurl(url, headers, signal);
+    if (response) return response;
   }
-  const response = await providerFetch(context, url, { headers, signal });
-  if (response.status === 403 && !isRelayedResponse(response) && allowCurl) {
-    const curlResponse = await fetchMovyViaCurl(url, headers, signal);
-    if (curlResponse) {
-      if (curlResponse.status !== 403) preferCurlForMovy = true;
-      await response.body?.cancel().catch(() => undefined);
-      return curlResponse;
-    }
-  }
-  return response;
+  return providerFetch(context, url, { headers, signal });
 }

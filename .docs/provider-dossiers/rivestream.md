@@ -7,6 +7,14 @@ lastReviewed: "2026-12-29"
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
+## Mirror timeouts (2026-12-29)
+
+After one valid scraper reply, even an empty list, a later scraper timeout
+can be specific to a mirror. Continue within the caller's budget. A timeout
+before any reply or an unscoped block still ends the walk. Try cinevo, lumen,
+cynis and primetime before kaizo when available. Explicit pins still win.
+The historical timings below do not measure this order.
+
 ## `nomis` left out (2026-12-29)
 
 An independent run found `nomis` (Nomorflix, `lazurs.cfd`) answering apps with a notice that asks
@@ -16,7 +24,7 @@ results below were measured with `nomis` still in the walk.
 
 ## Live sweep & server-order/discovery-cache fix (2026-12-29)
 
-**Status: qualified — 12/12 on two sweeps (usually 5.1 s / 5.9 s, down from 10/12 at 9.1 s), 4/4 on non-sweep titles (3.1 s), `providers:check` 2.2 s.**
+**Historical result — 12/12 on two sweeps (usually 5.1 s / 5.9 s, down from 10/12 at 9.1 s), 4/4 on non-sweep titles (3.1 s), `providers:check` 2.2 s.**
 
 - Root causes of misses on The Lives of Others / Dark and 9.1 s typical wait:
   1. `kaizo` led the walk (2–3.5 s, empty on Dark and timing out on The Lives of Others, which triggered `shouldStopRivestreamWalk` before fast working mirrors `citadel` and `nomis` were tried).
