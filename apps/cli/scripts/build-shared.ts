@@ -9,6 +9,7 @@
 // resolve `react-devtools-core` because it lacked the bundle's stub plugin).
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { brotliCompressSync } from "node:zlib";
 
 import { isJsonString } from "@kunai/types";
 import type { BunPlugin } from "bun";
@@ -148,8 +149,8 @@ export function phonePagePlugin(root: string): BunPlugin {
       for (const file of built.outputs) {
         // The CLI never executes these browser assets. Store them together with
         // the program, compressed, and unpack only when serving the phone page.
-        const bytes = Bun.gzipSync(await file.arrayBuffer(), { level: 9 });
-        small.set(basename(file.path), "gzip:" + Buffer.from(bytes).toString("base64"));
+        const bytes = brotliCompressSync(new Uint8Array(await file.arrayBuffer()));
+        small.set(basename(file.path), "br:" + bytes.toString("base64"));
       }
       if (!small.get("app.js") || !small.get("style.css"))
         throw new Error("[build] the phone page has no small copy");

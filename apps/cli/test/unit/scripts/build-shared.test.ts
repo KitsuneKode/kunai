@@ -105,7 +105,7 @@ test("the program carries a small phone page that stands on its own", async () =
     plugins: [phonePagePlugin(cli)],
   });
   const program = (await built.outputs[0]?.text()) ?? "";
-  const packed = program.match(/gzip:[\w+/=]+/g) ?? [];
+  const packed = program.match(/br:[\w+/=]+/g) ?? [];
   expect(packed).toHaveLength(2);
   const unpacked = packed.map(unpackPage);
   const script = unpacked.find((value) => value.includes("/api/progress"));
