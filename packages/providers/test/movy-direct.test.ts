@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import type { LooseJsonValue } from "@kunai/types";
 import type {
@@ -14,6 +17,7 @@ import {
   movyProviderModule,
 } from "../src/movy/direct";
 import { decryptMovyPayload, MovyDecryptError } from "../src/movy/streamcrypto";
+import { movyApiFetch } from "../src/movy/transport";
 
 /**
  * Captured live from `api.wecollege.net/denver/sources` (TMDB 1423191,
@@ -172,8 +176,14 @@ describe("resolveMovyDirect", () => {
       if (url.includes("/berlin/sources")) {
         return new Response(FIXTURE.body, { status: 200 });
       }
-      return new Response(JSON.stringify({ error: "Error", message: "lane down" }), {
-        status: 500,
+      if (url.includes("/sources")) {
+        return new Response(JSON.stringify({ error: "Error", message: "lane down" }), {
+          status: 500,
+        });
+      }
+      return new Response(null, {
+        status: 200,
+        headers: { "content-type": "video/mp4", "content-length": "1024" },
       });
     });
 
@@ -210,8 +220,14 @@ describe("resolveMovyDirect", () => {
         if (url.includes("/seattle/sources")) {
           return new Response(FIXTURE.body, { status: 200 });
         }
-        return new Response(JSON.stringify({ error: "Error", message: "lane down" }), {
-          status: 500,
+        if (url.includes("/sources")) {
+          return new Response(JSON.stringify({ error: "Error", message: "lane down" }), {
+            status: 500,
+          });
+        }
+        return new Response(null, {
+          status: 200,
+          headers: { "content-type": "video/mp4", "content-length": "1024" },
         });
       }),
       endpointHealth,
@@ -416,7 +432,11 @@ describe("movy seed cache — untrusted envelope", () => {
         });
       }
       if (url.includes("/miami/sources")) return new Response(FIXTURE.body, { status: 200 });
-      return new Response("{}", { status: 500 });
+      if (url.includes("/sources")) return new Response("{}", { status: 500 });
+      return new Response(null, {
+        status: 200,
+        headers: { "content-type": "video/mp4", "content-length": "1024" },
+      });
     });
 
     const r1 = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
@@ -438,7 +458,11 @@ describe("movy seed cache — untrusted envelope", () => {
         return new Response(JSON.stringify({ seed, ttlMs: 30000 }), { status: 200 });
       }
       if (url.includes("/miami/sources")) return new Response(FIXTURE.body, { status: 200 });
-      return new Response("{}", { status: 500 });
+      if (url.includes("/sources")) return new Response("{}", { status: 500 });
+      return new Response(null, {
+        status: 200,
+        headers: { "content-type": "video/mp4", "content-length": "1024" },
+      });
     });
 
     const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
@@ -487,7 +511,7 @@ test("Movy expands real HLS qualities and preserves manifest-only subtitles", as
   expect(result.subtitles.map((s) => s.url)).toEqual(["https://cdn.example/en.vtt"]);
 });
 
-test("Movy falls back to the candidate-gated stream when bounded final probes fail", async () => {
+test("Movy drops refused qualities and ships the verified alternative", async () => {
   const lowUrl = "https://low.example/720.mp4";
   const highUrls = [
     "https://high-a.example/2160.mp4",
@@ -558,3 +582,147 @@ test("Movy checks the stream it plays once, and asks for subtitles once", async 
   expect(requests.filter((path) => path.startsWith("sub."))).toHaveLength(1);
   expect(result.subtitles).toMatchObject([{ language: "en", sourceId: selected?.sourceId }]);
 });
+
+test("Movy moves on to the next lane without quarantining when a lane's HLS probe times out", async () => {
+  const slowBody = encryptFixturePayload({
+    sources: [{ url: "https://slow.example/master.m3u8", type: "hls", quality: "Auto" }],
+  });
+  const fastBody = encryptFixturePayload({
+    sources: [{ url: "https://fast.example/master.m3u8", type: "hls", quality: "Auto" }],
+  });
+  const recordedFailures: string[] = [];
+  const ctx: ProviderRuntimeContext = {
+    providerId: "movy",
+    now: () => "2026-12-29T00:00:00.000Z",
+    endpointHealth: {
+      shouldTry: () => true,
+      recordSuccess: () => {},
+      recordFailure: (_p, endpoint, failureClass) => {
+        recordedFailures.push(`${endpoint}:${failureClass}`);
+      },
+    },
+    fetch: {
+      runtime: "direct-http",
+      fetch: async (url: string | URL | Request) => {
+        const href = String(url);
+        if (href.includes("/seed")) return Response.json({ seed: FIXTURE.seed, ttlMs: 30000 });
+        if (href.includes("/boise/sources")) return new Response(slowBody);
+        if (href.includes("/seattle/sources")) return new Response(fastBody);
+        if (href.includes("/sources")) return new Response("down", { status: 500 });
+        if (href.endsWith("master.m3u8")) {
+          return new Response(
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1920x1080\n1080.m3u8\n",
+          );
+        }
+        if (href.endsWith("1080.m3u8")) {
+          return new Response("#EXTM3U\n#EXTINF:4,\nsegment.ts\n");
+        }
+        if (href.startsWith("https://slow.example/")) {
+          throw new DOMException("The operation timed out.", "TimeoutError");
+        }
+        return new Response(new Uint8Array(2048), {
+          status: 206,
+          headers: { "content-range": "bytes 0-2047/2048" },
+        });
+      },
+    } as ProviderRuntimeContext["fetch"],
+  };
+
+  const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
+  expect(result.status).toBe("resolved");
+  expect(result.streamReachabilityVerified).toBe(true);
+  const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+  expect(selected?.url).toBe("https://fast.example/1080.m3u8");
+  expect(selected?.sourceId).toBe("source:movy:seattle");
+  expect(recordedFailures.some((entry) => entry.startsWith("boise:candidate-blocked"))).toBe(false);
+});
+
+test("Movy moves on to the next lane when a lane's stream probe times out", async () => {
+  const timeoutBody = encryptFixturePayload({
+    sources: [{ url: "https://hung.example/video.mp4", type: "mp4", quality: "1080p" }],
+  });
+  const okBody = encryptFixturePayload({
+    sources: [{ url: "https://ok.example/video.mp4", type: "mp4", quality: "1080p" }],
+  });
+  const ctx = contextReturning((url) => {
+    if (url.includes("/seed")) return Response.json({ seed: FIXTURE.seed, ttlMs: 30000 });
+    if (url.includes("/boise/sources")) return new Response(timeoutBody);
+    if (url.includes("/seattle/sources")) return new Response(okBody);
+    if (url.includes("/sources")) return new Response("down", { status: 500 });
+    if (url.startsWith("https://hung.example/")) {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    }
+    return new Response(null, {
+      status: 200,
+      headers: { "content-type": "video/mp4", "content-length": "1024" },
+    });
+  });
+
+  const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
+  expect(result.status).toBe("resolved");
+  const selected = result.streams.find((stream) => stream.id === result.selectedStreamId);
+  expect(selected?.url).toBe("https://ok.example/video.mp4");
+  expect(selected?.sourceId).toBe("source:movy:seattle");
+});
+
+test("Movy keeps the verified lower quality when the preferred quality times out", async () => {
+  const body = encryptFixturePayload({
+    sources: [
+      { url: "https://slow.example/1080.mp4", type: "mp4", quality: "1080p" },
+      { url: "https://fast.example/720.mp4", type: "mp4", quality: "720p" },
+    ],
+  });
+  const ctx = contextReturning((url) => {
+    if (url.includes("/seed")) return Response.json({ seed: FIXTURE.seed, ttlMs: 30000 });
+    if (url.includes("/sources")) return new Response(body);
+    if (url.includes("slow.example")) throw new DOMException("timeout", "TimeoutError");
+    return new Response(null, {
+      headers: { "content-type": "video/mp4", "content-length": "1024" },
+    });
+  });
+  const result = await movyProviderModule.resolve(
+    { ...MOVIE_INPUT, startupPriority: "quality-first" },
+    ctx,
+  );
+  expect(result.streams.find((s) => s.id === result.selectedStreamId)?.url).toBe(
+    "https://fast.example/720.mp4",
+  );
+});
+
+test.skipIf(process.platform === "win32")(
+  "Movy uses local curl on the first request and fetch when the wrapper is absent",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "movy-transport-"));
+    const savedPath = process.env.PATH;
+    let calls = 0;
+    const context: ProviderRuntimeContext = {
+      ...TEST_CONTEXT,
+      fetch: {
+        runtime: "direct-http",
+        resolvesLocally: () => true,
+        fetch: async () => {
+          calls++;
+          return new Response("fetch");
+        },
+      },
+    };
+    const request = () => movyApiFetch(context, "https://movy.invalid/seed", {});
+    try {
+      process.env.PATH = dir;
+      expect(await (await request()).text()).toBe("fetch");
+      const bin = join(dir, "bin");
+      mkdirSync(bin);
+      writeFileSync(
+        join(bin, "curl_chrome151"),
+        "#!/bin/sh\nprintf 'curl\\n__MOVY_HTTP_STATUS__:200'\n",
+        { mode: 0o755 },
+      );
+      process.env.PATH = bin;
+      expect(await (await request()).text()).toBe("curl");
+      expect(calls).toBe(1);
+    } finally {
+      process.env.PATH = savedPath;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);

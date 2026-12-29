@@ -296,6 +296,7 @@ export const rivestreamProviderModule: CoreProviderModule = {
         candidateTimeoutMs,
         RIVESTREAM_RESOLVE_GATE_TIMEOUT_MS,
       );
+      let scraperAnswered = false;
       const cycleResult = await runProviderCycle({
         providerId: RIVESTREAM_PROVIDER_ID,
         candidates: cycleCandidates,
@@ -311,8 +312,9 @@ export const rivestreamProviderModule: CoreProviderModule = {
         candidateTimeoutMs,
         // One shared front door: see shouldStopRivestreamWalk. The cycle timer
         // stamps `candidate-timeout` on a slow CDN probe too, so the class alone
-        // must not end the walk.
-        shouldStopAfterFailure: (failure) => shouldStopRivestreamWalk(failure),
+        // must not end the walk. Once an earlier mirror already got an HTTP
+        // response from the scraper, a later timeout may be mirror-specific.
+        shouldStopAfterFailure: (failure) => shouldStopRivestreamWalk(failure, scraperAnswered),
         resolveCandidate: async (candidate, candidateContext) => {
           const provider = String(candidate.serverId ?? candidate.metadata?.provider ?? "");
           if (!provider) {
@@ -350,7 +352,10 @@ export const rivestreamProviderModule: CoreProviderModule = {
                 signal: candidateContext.signal ?? context.signal,
               },
               cachePolicy,
-              sourceDataPromise,
+              sourceDataPromise: sourceDataPromise.then((data) => {
+                scraperAnswered = true;
+                return data;
+              }),
               signal: candidateContext.signal,
               // The candidate signal aborts for both a user cancel and the
               // cycle's own timer. Only the caller's signal is a user cancel.
@@ -877,14 +882,17 @@ function rivestreamScraperTimeoutFailure(
  * Whether one failure should end the whole Rivestream walk.
  *
  * Every service goes through the same scrapper.rivestream.app front door, so a
- * timeout marked on that `GET /api/provider` repeats for every later name. A
+ * timeout there before any valid reply suggests a shared outage. A
  * `candidate-timeout` from the cycle timer is one service's manifest or stream
  * probe, and the next service can still work. An endpoint-scoped refusal names
  * one service's own stream CDN, so it never ends the walk.
  */
-export function shouldStopRivestreamWalk(failure: ProviderCycleFailure): boolean {
+export function shouldStopRivestreamWalk(
+  failure: ProviderCycleFailure,
+  scraperAnswered = false,
+): boolean {
   return (
-    isRivestreamScraperTimeout(failure) ||
+    (!scraperAnswered && isRivestreamScraperTimeout(failure)) ||
     (failure.failureClass === "candidate-blocked" && failure.endpointScoped !== true)
   );
 }

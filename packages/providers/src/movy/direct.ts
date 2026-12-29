@@ -34,7 +34,6 @@ import {
 import {
   dropRefusedStreams,
   resolveGateBudgetMs,
-  selectProbedFinalStream,
   selectVerifiedStream,
 } from "../shared/resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
@@ -101,20 +100,6 @@ type MovySourcesPayload = {
 };
 
 const MOVY_CANDIDATE_TIMEOUT_MS = 7_000;
-/** Mirrors the shared engine's probe cap: three candidates inside one budget. */
-const MOVY_RESOLVE_GATE_MAX_PROBES = 3;
-
-/**
- * Keep only variants that still name a shipped stream — a variant whose rungs
- * were all refused by the gate would offer a quality ladder that resolves nothing.
- */
-function dropRefusedVariants(
-  variants: readonly ProviderVariantCandidate[],
-  shippedStreams: readonly StreamCandidate[],
-): ProviderVariantCandidate[] {
-  const shippedIds = new Set(shippedStreams.map((stream) => stream.id));
-  return variants.filter((variant) => (variant.streamIds ?? []).some((id) => shippedIds.has(id)));
-}
 
 async function fetchMovySeed(
   context: ProviderRuntimeContext,
@@ -235,7 +220,6 @@ type MovyResolvedCandidate = {
   readonly variants: readonly ProviderVariantCandidate[];
   readonly subtitles: readonly SubtitleCandidate[];
   readonly candidateGateStream: StreamCandidate;
-  readonly candidateGateVerified: boolean;
 };
 
 async function resolveMovyLaneCandidate({
@@ -433,27 +417,28 @@ async function resolveMovyLaneCandidate({
   if (subtitles.length === 0) void lookUpSubtitles();
 
   // Probe before accepting the lane: a lane payload can carry dead mirrors
-  // (the status sweep caught a Denver source answering 404), and reporting it
-  // unprobed is the videasy failure shape — success claimed for a stream that
-  // cannot play. The gate only rejects on a definitive refusal; a slow or
-  // non-committal host still ships. The stream about to be played goes first,
-  // so its proof also serves the final gate.
+  // (the status sweep caught a Denver source answering 404) or slow/stalled
+  // video hosts that would hang mpv. Require a verified probe so timed-out
+  // hosts move on to the next lane immediately instead of shipping unverified.
   const { selected, ordered } = selectRequestedStream(streams, input);
   const selection = await selectVerifiedStream({
     streams: [selected, ...ordered.filter((stream) => stream !== selected)],
     context,
     signal,
     timeoutMs: gateTimeoutMs,
+    requireVerifiedStream: true,
   });
   if (!selection.accepted) {
+    const definitiveRefusal =
+      selection.probe?.status === "unreachable" && selection.probe.definitive;
     throw createProviderCycleFailureError(candidate, {
-      failureClass: "candidate-blocked",
+      failureClass: definitiveRefusal ? "candidate-blocked" : "candidate-timeout",
       message: `${displayLabel}: ${selection.reason}`,
-      retryable: false,
+      retryable: !definitiveRefusal,
       at: context.now(),
-      // Every rung of this lane was refused by probing its own URLs, so it is
-      // durable evidence about that lane's endpoints rather than our network.
-      endpointScoped: true,
+      // Only definitive refusals from probing this lane's own URLs are durable
+      // endpoint evidence; timeouts/slow hosts move on without quarantining.
+      ...(definitiveRefusal ? { endpointScoped: true } : null),
     });
   }
   // Keep the alternatives, drop the rungs the gate proved dead.
@@ -468,7 +453,6 @@ async function resolveMovyLaneCandidate({
     variants: gatedVariants,
     subtitles: [...new Map(subtitles.map((subtitle) => [subtitle.url, subtitle])).values()],
     candidateGateStream: selection.stream,
-    candidateGateVerified: selection.verified,
   };
 }
 
@@ -740,56 +724,15 @@ export async function resolveMovyDirect(
     variants: selectedVariants,
     subtitles,
     provider: laneUsed,
-    candidateGateStream,
-    candidateGateVerified,
+    candidateGateStream: selectedStream,
   } = cycleResult.selected;
   const streams = selectedStreams.toSorted((a, b) => (b.qualityRank || 0) - (a.qualityRank || 0));
   const variants = selectedVariants.toSorted((a, b) => (b.qualityRank || 0) - (a.qualityRank || 0));
 
   const selection = selectRequestedStream(selectedStreams, input);
 
-  // Resolve gate: the chosen stream is probed with its own headers before any
-  // success is reported. URL-scoped refusals leave sibling rungs eligible, and
-  // the walk continues through the rank-ordered remainder — a dead CDN lane
-  // must end in an exhausted result, never a shipped "resolved".
-  const gated = await selectProbedFinalStream({
-    selected: selection.selected,
-    selectableStreams: selection.ordered,
-    candidateGateStream,
-    candidateGateVerified,
-    context,
-    signal: context.signal,
-    timeoutMs: gateTimeoutMs,
-    maxProbes: MOVY_RESOLVE_GATE_MAX_PROBES,
-  });
-
-  if (context.signal?.aborted) {
-    return createExhaustedResult(
-      input,
-      context,
-      MOVY_PROVIDER_ID,
-      { code: "cancelled", message: "Movy resolve-gate probe was cancelled", retryable: false },
-      { cachePolicy, events, failures, sources, startedAt },
-    );
-  }
-
-  if (!gated.accepted) {
-    const gateFailure: Omit<ProviderFailure, "providerId" | "at"> = {
-      code: "not-found",
-      message: `Movy selected stream is unreachable (${gated.reason})`,
-      retryable: true,
-    };
-    return createExhaustedResult(input, context, MOVY_PROVIDER_ID, gateFailure, {
-      cachePolicy,
-      events,
-      failures: [...failures, { providerId: MOVY_PROVIDER_ID, at: context.now(), ...gateFailure }],
-      sources,
-      startedAt,
-    });
-  }
-
-  const selectedStream = gated.stream;
-  const shippedStreams = dropRefusedStreams(streams, gated.refusals);
+  // The lane already verified this exact stream in requested order. Picking
+  // again could resurrect a higher quality rung whose probe timed out.
   const enrichedSubtitles =
     subtitles.length > 0
       ? subtitles
@@ -821,16 +764,17 @@ export async function resolveMovyDirect(
     status: "resolved",
     providerId: MOVY_PROVIDER_ID,
     selectedStreamId: selectedStream.id,
+    streamReachabilityVerified: true,
     selectionDecision: { ...selection.decision, selectedQualityRank: selectedStream.qualityRank },
     sources: finalizeCycleSourceInventory({
       sources: sourceInventorySeeds,
       attempts: cycleResult.attempts,
       selectedSources: [selectedSource],
-      streams: shippedStreams,
+      streams,
       selectedStreamId: selectedStream.id,
     }),
-    streams: shippedStreams,
-    variants: dropRefusedVariants(variants, shippedStreams),
+    streams,
+    variants,
     subtitles: enrichedSubtitles,
     cachePolicy,
     trace: createResolveTrace({

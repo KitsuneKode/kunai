@@ -10,22 +10,22 @@
  */
 export const RIVESTREAM_STATIC_PROVIDER_SERVICES = [
   "citadel",
+  "cinevo",
+  "lumen",
+  "cynis",
+  "primetime",
   "kaizo",
   "asiacloud",
-  "cinevo",
   "phantom",
   "ridge",
   "riona",
   "auris",
   "bellatrix",
   "meteora",
-  "lumen",
   "pulse",
-  "primetime",
   "primevids",
   "vaultis",
   "astron",
-  "cynis",
   "ionis",
   "rune",
 ] as const;
@@ -75,7 +75,7 @@ export function demoteRivestreamDeadBackends(discovered: readonly string[]): rea
   return [...healthy, ...demoted];
 }
 
-const RIVESTREAM_FAST_LIVE_BACKENDS = ["citadel"] as const;
+const RIVESTREAM_FAST_LIVE_BACKENDS = ["citadel", "cinevo", "lumen", "cynis", "primetime"] as const;
 
 /**
  * When live discovery puts slow `kaizo` ahead of proven-fast `citadel`,

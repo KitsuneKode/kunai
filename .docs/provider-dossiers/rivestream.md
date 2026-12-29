@@ -7,6 +7,24 @@ lastReviewed: "2026-12-29"
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
+## Local playback check (2026-12-29)
+
+At `929465619` the 12-title series sweep decoded 10/12 and 11/12, with at
+least five films and five episodes each time. Typical waits were 3.1 s and
+3.4 s, with maxima of 26.0 s and 27.3 s. The Lives of Others timed out twice
+and The Office once. All four extra titles decoded with plausible durations.
+The Matrix and Inception used Citadel hosts, How I Met Your Mother S1E1
+and The Sopranos S1E1 used Cyneva. The Matrix frame at 90 s matched
+the other players. Count the overlap when estimating independent coverage.
+
+## Mirror timeouts (2026-12-29)
+
+After one valid scraper reply, even an empty list, a later scraper timeout
+can be specific to a mirror. Continue within the caller's budget. A timeout
+before any reply or an unscoped block still ends the walk. Try cinevo, lumen,
+cynis and primetime before kaizo when available. Explicit pins still win.
+The historical timings below do not measure this order.
+
 ## `nomis` left out (2026-12-29)
 
 An independent run found `nomis` (Nomorflix, `lazurs.cfd`) answering apps with a notice that asks
@@ -16,7 +34,7 @@ results below were measured with `nomis` still in the walk.
 
 ## Live sweep & server-order/discovery-cache fix (2026-12-29)
 
-**Status: qualified — 12/12 on two sweeps (usually 5.1 s / 5.9 s, down from 10/12 at 9.1 s), 4/4 on non-sweep titles (3.1 s), `providers:check` 2.2 s.**
+**Historical result — 12/12 on two sweeps (usually 5.1 s / 5.9 s, down from 10/12 at 9.1 s), 4/4 on non-sweep titles (3.1 s), `providers:check` 2.2 s.**
 
 - Root causes of misses on The Lives of Others / Dark and 9.1 s typical wait:
   1. `kaizo` led the walk (2–3.5 s, empty on Dark and timing out on The Lives of Others, which triggered `shouldStopRivestreamWalk` before fast working mirrors `citadel` and `nomis` were tried).
