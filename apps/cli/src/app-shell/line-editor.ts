@@ -302,14 +302,17 @@ export function applyLineEditorInput(
     !key.tab &&
     !key.escape
   ) {
-    if (!safeInput) {
+    const inserted = /[\r\n]/.test(safeInput)
+      ? safeInput.replace(/^[\r\n]+|[\r\n]+$/g, "").replace(/[\r\n]+/g, " ")
+      : safeInput;
+    if (!inserted) {
       return { state: current, handled: true, submitted: false };
     }
     return {
       state: {
         ...current,
-        value: replaceRange(current.value, cursor, cursor, safeInput),
-        cursor: cursor + safeInput.length,
+        value: replaceRange(current.value, cursor, cursor, inserted),
+        cursor: cursor + inserted.length,
       },
       handled: true,
       submitted: false,

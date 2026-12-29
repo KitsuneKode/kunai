@@ -128,4 +128,14 @@ describe("line editor", () => {
     expect(emojiView.value).toBe("b🦊c");
     expect(emojiView.cursor).toBe(emojiView.value.length);
   });
+
+  test("collapses pasted newlines into single-line spaces", () => {
+    let state = createLineEditorState("");
+    state = edit(state, "Dune\nLine2\r\nLine3\n", {});
+    expect(state.value).toBe("Dune Line2 Line3");
+    expect(state.cursor).toBe("Dune Line2 Line3".length);
+
+    state = edit(state, "\r\n", {});
+    expect(state.value).toBe("Dune Line2 Line3");
+  });
 });
