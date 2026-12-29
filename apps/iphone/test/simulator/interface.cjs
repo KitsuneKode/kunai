@@ -911,8 +911,9 @@ async function main() {
         }
         return route.abort();
       });
-      if (width === 390) await require("./stalled.cjs")(page);
       await measureStart(page, width);
+      if (width === 390) await require("./stalled.cjs")(page);
+      if (width === 390) await require("./player.cjs")(page);
       await recoveryChecks(page);
       await exercise(page, width, height);
       await regressions(page, clip, width, height);

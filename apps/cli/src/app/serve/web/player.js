@@ -4,7 +4,7 @@
  * @import { PhoneAround, PhoneAsked, PhoneAudio, PhoneElsewhere, PhoneEpisodeRef, PhonePlay, PhoneProgress, PhoneSkip, PhoneTitle } from "../phone-types"
  */
 
-import { controls, neighbours } from "./controls.js";
+import { controls, lockScreen, neighbours } from "./controls.js";
 import { asksOutside, showElsewhere } from "./elsewhere.js";
 import { around } from "./episodes.js";
 import { dismissAbove, focusLayer, present, sheet } from "./layers.js";
@@ -120,7 +120,7 @@ function releasePending() {
  */
 function show(words, mark = h("i", { class: "spin" })) {
   screen.classList.add("covered-video");
-  screen.classList.toggle("buffering", Boolean(now?.begun || player.classList.contains("locked")));
+  screen.classList.toggle("buffering", Boolean(now?.play || player.classList.contains("locked")));
   const image = now ? (art.get(now.key) ?? cards.get(now.key)?.poster) : undefined;
   // The same picture stays put while the words under it change.
   const old = cover.querySelector("img");
@@ -138,7 +138,7 @@ const place = () =>
   now?.outside?.at ?? (video.readyState > 0 && now?.begun ? video.currentTime : (now?.at ?? 0));
 
 const NEEDS_ANOTHER_BROWSER =
-  "This browser cannot play the kind of stream Kunai found. Use a current version of it, or of Chrome, Firefox or Safari.";
+  "This browser can’t play the video. Update your browser and try again.";
 
 /**
  * @param {string} key
@@ -158,6 +158,7 @@ export async function start(key, ref, from, offlineJobId) {
   neighbours(null, null);
   episodes.replaceChildren();
   player.scrollTo(0, 0);
+  playing.parentElement?.scrollTo(0, 0);
   // Inside the tap: iPhones only let a video start later if it was touched now.
   unload();
   now?.work.abort();
@@ -184,13 +185,13 @@ export async function start(key, ref, from, offlineJobId) {
     at: 0,
     resume: from,
     wanted: false,
-
     whole: new AbortController(),
     outside: null,
   };
   if (offlineJobId) {
     beginWait();
     show("Opening saved copy");
+    drawPlaying();
     const mine = now;
     try {
       /** @type {PhonePlay} */
@@ -295,7 +296,6 @@ async function find(from, picked = false, unavailable = false) {
     mine.play = play;
     mine.at = play.start;
     mine.resume = play.start;
-
     mine.begun = false;
     mine.pieces = false;
     if (wantsPieces(play, video) && !canHelp()) {
@@ -402,13 +402,7 @@ function open(play) {
     startLimit = setTimeout(tooSlow, play.direct ? DIRECT_LIMIT_MS : START_LIMIT_MS);
     roll(play);
   }
-  if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: play.detail ? `${play.title}, ${play.detail}` : play.title,
-      artist: "Kunai",
-      artwork: play.poster ? [{ src: play.poster }] : [],
-    });
-  }
+  lockScreen(video, play);
 }
 
 /** @param {PhonePlay} play */
@@ -416,9 +410,7 @@ function roll(play) {
   video.play().catch((error) => {
     if (now?.play !== play) return;
     took(`play: ${error instanceof Error ? error.name : error}`);
-    if (!(error instanceof DOMException && error.name === "NotAllowedError")) {
-      return;
-    }
+    if (!(error instanceof DOMException && error.name === "NotAllowedError")) return;
     endWait();
     const tap = h("button", { class: "tap", type: "button", "aria-label": "Play" }, icon("play"));
     tap.addEventListener("click", () => {
@@ -494,6 +486,7 @@ function another(sameAgain = true) {
 }
 
 function unload() {
+  lockScreen(video);
   screen.classList.remove("external");
   letGo();
   letGo = () => {};
@@ -506,6 +499,7 @@ function unload() {
 /** @param {string} words */
 function fail(words) {
   player.classList.remove("locked");
+  cancelCountdown();
   releasePending();
   dismissAbove(player);
   now?.work.abort();
@@ -528,7 +522,7 @@ function fail(words) {
   if (navigator.onLine === false && !now?.key.startsWith("offline:"))
     words = "Your phone is offline. Connect it and try again.";
   took(words);
-  show("Did not play", icon("failed"));
+  show("Couldn’t play this video", icon("failed"));
   // One that had not answered yet did not say that it has nothing.
   for (const [name, { state }] of now?.asked ?? []) if (state === "asking") now?.asked.delete(name);
   drawPlaying(words);
@@ -646,6 +640,7 @@ export function close() {
   now?.work.abort();
   now?.whole.abort();
   now = null;
+  neighbours(null, null);
   episodes.replaceChildren();
   skipOffer.reset();
   endWait();
@@ -693,10 +688,12 @@ async function offerNext() {
   endWait();
   const mine = now;
   const ended = report("ended");
+  skipOffer.reset();
   if (ended)
     void ended.then(() => dispatchEvent(new CustomEvent("librarychange", { detail: mine?.key })));
-  if (!mine?.ref || !ended) return;
+  if (!mine || !ended) return;
   mine.begun = false;
+  if (!mine.ref) return;
   await ended;
   const near = await around(mine.key, mine.ref).catch(() => mine.near);
   if (now !== mine || mine.begun) return;
@@ -709,6 +706,7 @@ async function offerNext() {
     key: mine.key,
     next,
     playingEl: playing,
+    screen,
     stopAfter: sleep.consumeStopAfterCurrent(),
     autoNext: Boolean((mine.outside ?? mine.play)?.autoNext),
     onStart: (key, episode) => void start(key, episode),

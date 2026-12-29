@@ -26,10 +26,10 @@ export function steady(video, { waiting, moving, stuck, expired }, clock = () =>
     clear();
     expired?.();
   }
-  function begin(start = clock()) {
+  function begin(start = clock(), delay = LIMIT) {
     if (until !== Infinity) return;
     until = start + LIMIT;
-    timer = setTimeout(expire, Math.max(0, until - clock()));
+    timer = setTimeout(expire, delay);
   }
   function reset() {
     last = -1;
@@ -76,7 +76,7 @@ export function steady(video, { waiting, moving, stuck, expired }, clock = () =>
       waiting();
     }
     if (now - changed < HELP_AFTER) return;
-    begin(changed);
+    begin(changed, Math.max(0, LIMIT - (now - changed)));
     reset();
     if (!check()) stuck();
   };
