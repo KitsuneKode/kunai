@@ -69,7 +69,7 @@ export function orderProviderCandidates(
 // reason to try independent hosts first, not to mark sibling catalogs down.
 const ravok = new Set(["piratexplay", "animelok", "animesalt"]);
 
-/** Keep the best ranked catalog per player ahead of its siblings on phones. */
+/** Keep the best ranked catalog per player ahead of its siblings. */
 export function independentPlayersFirst(ids: readonly ProviderId[]): ProviderId[] {
   const first = ids.find((id) => ravok.has(id));
   if (!first) return [...ids];

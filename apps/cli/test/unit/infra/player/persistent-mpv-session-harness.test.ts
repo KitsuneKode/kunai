@@ -1234,10 +1234,14 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
       observedAt: 5,
     });
     harness.callbacks().onEndFile({ reason: "error", observedAt: 6 });
-    await flushAsyncWork();
+    await waitUntil(() => harness.commands.some(([name]) => name === "loadfile"), {
+      label: "reconnect requested a reload",
+    });
     harness.callbacks().onFileLoaded?.({ observedAt: 18_100 });
-    // The subtitle is written to a real file first, which takes as long as the disk does.
-    await waitFor(() => harness.commands.some(([name]) => name === "sub-add"));
+    // Restoring subtitles writes a real file. Event-loop turns do not bound disk latency.
+    await waitUntil(() => harness.commands.some(([name]) => name === "sub-add"), {
+      label: "reconnect attached the subtitle",
+    });
     await flushAsyncWork();
 
     expect(harness.commands).toContainEqual([

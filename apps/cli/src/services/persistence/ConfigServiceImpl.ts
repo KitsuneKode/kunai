@@ -1275,16 +1275,16 @@ export class ConfigServiceImpl implements ConfigService {
     return this.savePending;
   }
 
-  /** Persist any pending debounced save immediately (shutdown path). */
+  /** Finish writes before shutdown closes the profile. */
   async flushPending(): Promise<void> {
-    if (this.savePending) {
-      await this.persistPendingSave();
-      return;
+    // Await the original save promise so a settings write failure still reaches the caller.
+    try {
+      if (this.savePending) await this.persistPendingSave();
+      else if (this.saveInFlight) await this.saveInFlight;
+    } finally {
+      // Version claims and other locked writes bypass the debounce entirely.
+      await this.persistChain;
     }
-    // A debounce that already fired cleared `savePending` while its store write
-    // is still running. Returning here let shutdown reach `process.exit()`
-    // under an in-flight write and truncate config.json.
-    if (this.saveInFlight) await this.saveInFlight;
   }
 
   private persistPendingSave(): Promise<void> {

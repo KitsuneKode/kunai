@@ -4,7 +4,10 @@ import {
   resolveEffectiveProviderHealth,
   type EffectiveProviderHealth,
 } from "@/services/playback/provider-health-policy";
-import { orderProviderCandidates } from "@/services/playback/provider-ordering";
+import {
+  independentPlayersFirst,
+  orderProviderCandidates,
+} from "@/services/playback/provider-ordering";
 import type { CachedPublishedCheck } from "@/services/playback/published-check";
 import type { MediaKind, ProviderHealth, ProviderId } from "@kunai/types";
 
@@ -212,17 +215,17 @@ export function planProviderCandidates(
   const healthyRest = rest.filter((id) => effectiveHealthById[id]?.effectiveStatus !== "degraded");
   const primaryDegraded =
     !primaryDown && primaryHealth?.effectiveStatus === "degraded" && healthyRest.length > 0;
-  const candidateIds: ProviderId[] = suggested ? [suggested] : [];
-  if (primaryDegraded) {
-    const degradedRest = rest.filter(
-      (id) => effectiveHealthById[id]?.effectiveStatus === "degraded",
-    );
-    candidateIds.push(...healthyRest, primary, ...degradedRest);
-  } else {
-    if (!primaryDown) candidateIds.push(primary);
-    candidateIds.push(...rest);
-    if (primaryDown) candidateIds.push(primary);
-  }
+  // Three catalogs can point at a single player. Spread the first attempts
+  // across players without promoting a degraded or unavailable source.
+  const first: ProviderId[] = suggested ? [suggested] : [];
+  if (!primaryDown && !primaryDegraded) first.push(primary);
+  first.push(...healthyRest);
+  const candidateIds = input.mediaKind === "anime" ? independentPlayersFirst(first) : first;
+  if (primaryDegraded) candidateIds.push(primary);
+  candidateIds.push(
+    ...rest.filter((id) => effectiveHealthById[id]?.effectiveStatus === "degraded"),
+  );
+  if (primaryDown) candidateIds.push(primary);
   const notes = [
     suggested ? `Trying ${name(suggested)} first: it worked for this title before.` : undefined,
     primaryDown

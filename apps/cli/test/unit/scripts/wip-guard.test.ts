@@ -75,7 +75,10 @@ describe("wip guard", () => {
     expect(inventory.dirtyWorktrees[0]).toMatchObject({ changes: 2, untracked: 1 });
     expect(inventory.stashes).toBe(1);
     expect(isAtRisk(inventory)).toBe(true);
-    expect(formatInventory(inventory)).toContain("wip/redesign");
+    const report = formatInventory(inventory);
+    expect(report).toContain("wip/redesign");
+    expect(report).toContain("owner");
+    expect(report).not.toContain("bun run wip:backup");
   });
 
   test("backup snapshots everything without touching the working tree", () => {

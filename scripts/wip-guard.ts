@@ -123,7 +123,7 @@ export function formatInventory(inventory: WipInventory): string {
   }
   out.push(`Stashes: ${inventory.stashes}`);
   if (isAtRisk(inventory)) {
-    out.push("Run `bun run wip:backup` to snapshot all of it outside the repo.");
+    out.push("Ask the owner before deleting any of this local work.");
   }
   return out.join("\n");
 }
