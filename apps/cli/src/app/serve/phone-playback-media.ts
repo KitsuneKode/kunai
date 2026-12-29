@@ -27,7 +27,7 @@ import type { HistoryProgress } from "@kunai/storage";
 
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia } from "./phone-opens";
-import type { PhoneRequest } from "./phone-playback";
+import type { PhoneRequest } from "./phone-playback-types";
 import { phoneSubtitles, toWebVtt } from "./phone-subtitles";
 import type { PhoneProgress, PhoneSubtitle } from "./phone-types";
 

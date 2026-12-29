@@ -1,11 +1,11 @@
 import { setSystemTime } from "bun:test";
 
-import {
-  PhonePlayback,
-  type PhoneContainer,
-  type PhonePlaybackOptions,
-  type PhoneRequest,
-} from "@/app/serve/phone-playback";
+import { PhonePlayback } from "@/app/serve/phone-playback";
+import type {
+  PhoneContainer,
+  PhonePlaybackOptions,
+  PhoneRequest,
+} from "@/app/serve/phone-playback-types";
 import type { StreamInfo, TitleInfo } from "@/domain/types";
 import { createStreamGateway } from "@/infra/player/stream-gateway";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";

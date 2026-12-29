@@ -2,27 +2,18 @@ import {
   playbackAudioPreference,
   playbackQualityPreference,
   playbackSubtitlePreference,
-  type PlaybackProfileContextInput,
 } from "@/app/playback/playback-profile-context";
-import type { Container } from "@/container";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
 import type { EpisodeInfo, StreamInfo, TitleInfo } from "@/domain/types";
-import type { StreamGateway } from "@/infra/player/stream-gateway";
 import { AniSkipTimingSource } from "@/infra/timing/AniSkipTimingSource";
 import { IntroDbTimingSource } from "@/infra/timing/IntroDbTimingSource";
 import { PlaybackTimingAggregator } from "@/infra/timing/PlaybackTimingAggregator";
-import type {
-  PlaybackResolveInput,
-  PlaybackResolveOutput,
-} from "@/services/playback/PlaybackResolveService";
-import type { PlaybackResolveWorkRequest } from "@/services/playback/PlaybackResolveWorkService";
 import { orderAfterFailedStart } from "@/services/playback/provider-ordering";
 import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
-import { resolveWyzieApiKey, type resolveSubtitlesByTmdbId } from "@/subtitle";
+import { resolveWyzieApiKey } from "@/subtitle";
 import { isStremioAddonProviderId, normalizeIsoLanguageCode } from "@kunai/providers";
-import type { HistoryProgress } from "@kunai/storage";
 
-import { firstToPlay, type Look, type Pace } from "./first-to-play";
+import { firstToPlay, type Look } from "./first-to-play";
 import { elsewhere, NO_GATEWAY } from "./phone-elsewhere";
 import { modeOf, type KnownTitle } from "./phone-library";
 import { opensAlone } from "./phone-opens";
@@ -39,6 +30,7 @@ import {
   type OpenedStream,
   type PlaybackSession,
 } from "./phone-playback-media";
+import type { PhoneContainer, PhonePlaybackOptions, PhoneRequest } from "./phone-playback-types";
 import { type Place, quickestPlace } from "./phone-quickest";
 import {
   bestFirst,
@@ -56,7 +48,6 @@ import {
 import { phoneSubtitles } from "./phone-subtitles";
 import type {
   PhoneAsked,
-  PhoneAudio,
   PhoneElsewhere,
   PhonePlay,
   PhoneProgress,
@@ -69,75 +60,6 @@ import type {
 const MAX_STREAMS = 5;
 /** How long a page that ended or closed can still play the same address. */
 const COME_BACK_MS = 30 * 60_000;
-
-export type PhoneRequest = {
-  readonly device: string;
-  readonly known: KnownTitle;
-  readonly title: TitleInfo;
-  readonly episode: EpisodeInfo;
-  readonly providerId: string;
-  readonly start: number;
-  /** The session the browser could not play, so its stream is not offered again. */
-  readonly failed?: string;
-  /** A pinned source that just timed out before it could start a session. */
-  readonly avoid?: string;
-  /** The one source to ask, when someone picked it. */
-  readonly source?: string;
-  /** What an anime should speak this time, whatever the settings say. */
-  readonly audio?: PhoneAudio;
-  readonly signal: AbortSignal;
-};
-
-export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEventRepository"> & {
-  readonly config: PlaybackProfileContextInput["config"] &
-    Pick<
-      Container["config"],
-      | "autoNext"
-      | "skipCredits"
-      | "skipIntro"
-      | "skipRecap"
-      | "favoriteSources"
-      | "getRaw"
-      | "quitNearEndThresholdMode"
-      | "recoveryMode"
-      | "startupPriority"
-    > &
-    Partial<Pick<Container["config"], "update" | "save">>;
-  readonly playbackResolveWork: {
-    readonly resolve: (
-      input: PlaybackResolveInput,
-      request: PlaybackResolveWorkRequest,
-    ) => Promise<
-      Pick<PlaybackResolveOutput, "stream" | "providerId"> &
-        Partial<Pick<PlaybackResolveOutput, "attempts">>
-    >;
-  };
-  readonly catalogIdentityService?: Pick<Container["catalogIdentityService"], "cachedAnime">;
-  /** What was found out about each source before, here. */
-  readonly providerHealth?: Pick<Container["providerHealth"], "get" | "set"> &
-    Partial<Pick<Container["providerHealth"], "delete" | "deleteMany">>;
-  readonly endpointHealth?: Partial<Pick<Container["endpointHealth"], "deleteByProvider">>;
-  readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible" | "getMetadata"> &
-    Partial<Pick<Container["providerRegistry"], "getAllRegistered" | "setPriority">>;
-  readonly diagnosticsService: Pick<Container["diagnosticsService"], "record">;
-};
-
-export type PhonePlaybackOptions = {
-  readonly openGateway?: () => StreamGateway;
-  readonly searchSubtitles?: typeof resolveSubtitlesByTmdbId;
-  readonly timing?: Pick<PlaybackTimingAggregator, "resolve">;
-  readonly openingLimitMs?: number;
-  /**
-   * Only when the page runs on the machine Kunai runs on, so both reach the same
-   * addresses. Names the sources to ask first: those whose streams a phone's own
-   * player usually opens. Every other source comes after them.
-   */
-  readonly direct?: { readonly first: readonly string[]; readonly get?: typeof fetch };
-  readonly race?: Pace;
-  readonly onTiming?: (findMs: number, checkMs: number, prepared: boolean) => void;
-  /** Told after the history has it, so a watch on the phone reaches AniList and Trakt too. */
-  readonly onSaved?: (titleId: string, saved: HistoryProgress) => void;
-};
 
 /** Sources asked at once, and how far apart they start, when the phone opens streams itself. */
 const RACE = { immediate: 2, nextAfterMs: 650, patienceMs: 1_200, atOnce: 3 } as const;

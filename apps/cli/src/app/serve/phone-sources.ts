@@ -14,7 +14,7 @@ import {
 import { justFailed } from "@/services/playback/ProviderCandidatePlanner";
 import { isJsonString, type JsonObject } from "@kunai/types";
 
-import type { PhoneContainer, PhoneRequest } from "./phone-playback";
+import type { PhoneContainer, PhoneRequest } from "./phone-playback-types";
 import type {
   PhoneAsked,
   PhoneAudio,
