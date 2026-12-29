@@ -50,6 +50,7 @@ final class Updater {
   private boolean visible;
   private boolean player;
   private boolean small;
+  private int downloads;
   private boolean permissionOpened;
   private boolean explicit;
   private Intent confirmation;
@@ -84,11 +85,12 @@ final class Updater {
     schedule();
   }
 
-  void detach(Activity from) {
+  synchronized void detach(Activity from) {
     if (activity == from) {
       activity = null;
       listener = null;
       visible = false;
+      downloads = 0;
       setSmallWindow(false);
     }
   }
@@ -113,25 +115,53 @@ final class Updater {
   synchronized boolean beginPlayback() {
     if ("installing".equals(state)) return false;
     player = true;
+    if (deferred != null && "ready".equals(state)) resumeDeferred();
     return true;
   }
 
   synchronized void setPlayerOpen(boolean open) {
     player = open;
-    if (!open) resumeDeferred();
+    if (!open || (deferred != null && "ready".equals(state))) resumeDeferred();
   }
 
   synchronized void setSmallWindow(boolean active) {
     small = active;
-    if (!active) resumeDeferred();
+    if (!active || (deferred != null && "ready".equals(state))) resumeDeferred();
   }
 
-  private synchronized boolean blocked() {
+  synchronized void setActiveDownloads(int count) {
+    int next = Math.max(0, count);
+    if (downloads == next) return;
+    downloads = next;
+    resumeDeferred();
+  }
+
+  private synchronized boolean playerBlocked() {
     return player || small;
   }
 
+  private synchronized boolean blocked() {
+    return playerBlocked() || (!explicit && downloads > 0);
+  }
+
+  private synchronized String holdReason() {
+    return playerBlocked()
+        ? "Ready. Close the player to finish updating."
+        : "Ready. Updates when downloads finish.";
+  }
+
   private void resumeDeferred() {
-    if (!blocked() && deferred != null && "ready".equals(state)) run(explicit, deferred, null);
+    if (confirmation != null) {
+      if (visible && activity != null && !blocked()) confirm();
+      else if ("ready".equals(state) && !explicit && downloads > 0 && !playerBlocked())
+        show("ready", "Ready. Updates when downloads finish.", "install");
+      else if ("ready".equals(state) && playerBlocked())
+        show("ready", "Tap Install to finish updating.", "install");
+      return;
+    }
+    if (deferred == null || !"ready".equals(state)) return;
+    if (blocked()) show("ready", holdReason(), playerBlocked() ? null : "update");
+    else run(explicit, deferred, null);
   }
 
   private boolean canInstall() {
@@ -187,9 +217,9 @@ final class Updater {
         show("failed", "Open Android Settings to allow Kunai to install updates.", "retry");
       }
     } else if ("install".equals(choice) && confirmation != null) {
-      if (!blocked()) confirm();
+      if (!playerBlocked()) confirm();
     } else {
-      run("update".equals(choice), "install".equals(choice) ? deferred : null, null);
+      run("update".equals(choice), ("install".equals(choice) || "update".equals(choice)) ? deferred : null, null);
     }
   }
 
@@ -274,7 +304,7 @@ final class Updater {
     if (id != generation) return true;
     if (!blocked()) return false;
     deferred = update;
-    show("ready", "Ready. Close the player to finish updating.", null);
+    show("ready", holdReason(), playerBlocked() ? null : "update");
     return true;
   }
 
@@ -332,6 +362,8 @@ final class Updater {
       confirmation = intent.getParcelableExtra(Intent.EXTRA_INTENT);
       if (confirmation == null) show("failed", "Could not open the Android installer.", "retry");
       else if (visible && activity != null && !blocked()) confirm();
+      else if (!explicit && downloads > 0 && !playerBlocked())
+        show("ready", "Ready. Updates when downloads finish.", "install");
       else show("ready", "Tap Install to finish updating.", "install");
       return;
     }

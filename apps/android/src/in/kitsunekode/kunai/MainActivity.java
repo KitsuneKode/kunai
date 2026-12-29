@@ -468,6 +468,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
     home = null;
     keepAwake(false);
     PlaybackService.end();
+    updater.setActiveDownloads(0);
     updater.setPlayerOpen(false);
     web.setVisibility(View.INVISIBLE);
     say(getString(R.string.stopped), trouble, getString(R.string.start_again));
@@ -619,17 +620,20 @@ public final class MainActivity extends Activity implements Engine.Listener {
       int active = data.optInt("active", 0);
       if (active <= 0) {
         lastDownloadActive = 0;
+        updater.setActiveDownloads(0);
         DownloadNoticeService.stop(this);
       } else {
         lastDownloadActive = active;
         lastDownloadTitle = data.optString("title", "Downloading…");
         lastDownloadProgress = data.optInt("progress", 0);
+        updater.setActiveDownloads(active);
         maybeAskNotificationPermission();
         DownloadNoticeService.update(
             this, onScreen, lastDownloadTitle, lastDownloadProgress, lastDownloadActive);
       }
     } catch (JSONException ignored) {
       lastDownloadActive = 0;
+      updater.setActiveDownloads(0);
       DownloadNoticeService.stop(this);
     }
   }
