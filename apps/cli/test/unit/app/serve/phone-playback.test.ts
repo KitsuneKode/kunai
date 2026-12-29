@@ -761,7 +761,7 @@ test("an active phone can request a keyless track after Play, with no third-part
   const endpoint = "https://api.thesubtitledb.org/integrations/stremio/s/phonefixture.vtt";
   try {
     globalThis.fetch = Object.assign(
-      async (input: RequestInfo | URL) => {
+      async (input: string | Request | URL) => {
         const url = String(input);
         urls.push(url);
         return url === endpoint
