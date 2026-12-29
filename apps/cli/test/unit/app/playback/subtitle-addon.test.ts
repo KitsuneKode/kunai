@@ -163,3 +163,29 @@ test("manual permission covers one search and cannot turn on background lookups"
   ).toContain("Spanish");
   expect(calls).toBe(1);
 });
+
+test("a popular release for another episode cannot win or enter the returned subtitle list", async () => {
+  const config = {
+    getRaw: () => ({ ...DEFAULT_CONFIG, wyzieApiKey: "fixture", subtitleAddon: false }),
+  };
+  const list = ["Show.S01E04", "Show.S02E03", "Show.S02E04", "Show.WEB-DL"].map((release, i) => ({
+    release,
+    language: "es",
+    url: "https://subs.example/" + i + ".vtt",
+    downloadCount: i < 2 ? 10000 : 1,
+  }));
+  const result = await searchPlaybackSubtitles(
+    { config },
+    {
+      title: { type: "series", name: "Show", id: "tmdb:1", externalIds: { tmdbId: "1" } },
+      episode: { season: 2, episode: 4 },
+      mode: "series",
+      language: "es",
+      signal,
+      stream: { url: "https://video.example", timestamp: 1, headers: {} },
+    },
+    async () => ({ list, selected: null, failed: false, outcome: "ok" }),
+  );
+  expect(result.selected).toBe("https://subs.example/2.vtt");
+  expect(result.list).toEqual(list.slice(2));
+});

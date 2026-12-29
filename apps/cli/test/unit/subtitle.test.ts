@@ -450,3 +450,15 @@ describe("resolveSubtitlesByTmdbId", () => {
     expect(result.list).toEqual([]);
   });
 });
+
+test("a release title or label cannot override a known subtitle language", () => {
+  const french = {
+    language: "fr",
+    release: "Spanish Movie.S02E04",
+    url: "https://subs.example/fr.vtt",
+  };
+  expect(selectAutomaticSubtitle([french], "es", { fallbackLang: null })).toBeNull();
+  expect(
+    selectAutomaticSubtitle([{ ...french, display: "Spanish" }], "es", { fallbackLang: null }),
+  ).toBeNull();
+});

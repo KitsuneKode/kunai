@@ -16,6 +16,7 @@ import type { PlayerPlaybackEvent } from "./PlayerService";
 type LatestIpcSample = NonNullable<PlayerStatsState["latestIpcSample"]>;
 
 export type PersistentMpvPropertyCycle = {
+  preparing?: AbortController;
   stats: PlayerStatsState;
   acceptPlaybackProperties: boolean;
   playerReadyNotified: boolean;
@@ -197,6 +198,15 @@ export class PersistentMpvPropertyRouter {
     "cycle-audio": "cycle-audio",
   };
 
+  // IPC can deliver end-file before the last Lua key in a burst. Leave the request
+  // alone until the burst drains: clearing the first key can erase its successor.
+  async finishNavigation(wait: (ms: number) => Promise<void>): Promise<void> {
+    const cycle = this.deps.getActiveCycle();
+    await wait(50);
+    if (cycle !== this.deps.getActiveCycle()) return;
+    void this.deps.getIpcSession()?.send(["set_property", "user-data/kunai-request", ""], 500);
+  }
+
   private handleKunaiRequest(value: unknown): void {
     const req = typeof value === "string" ? value : null;
     if (!req) return;
@@ -204,6 +214,9 @@ export class PersistentMpvPropertyRouter {
     const action = PersistentMpvPropertyRouter.MPV_REQUEST_ACTIONS[req];
     if (action) {
       this.deps.notifyMpvActionRequest(action);
+      const cycle = this.deps.getActiveCycle();
+      if (action !== "pick-source" && action !== "pick-quality" && cycle && !cycle.preparing)
+        return;
     } else if (req === "resume-seek") {
       void this.deps.handleResumeSeekFromMpv();
     } else if (req.startsWith("key:") && /^[a-z-]{1,64}$/.test(req.slice(4))) {
@@ -218,9 +231,7 @@ export class PersistentMpvPropertyRouter {
       return;
     }
 
-    // Every handled request clears the property so the next one is observed as a
-    // change. This used to be repeated per branch, which is how a new verb could
-    // be added without one.
+    // Non-navigation commands can repeat without a file change.
     void this.deps.getIpcSession()?.send(["set_property", "user-data/kunai-request", ""], 500);
   }
 

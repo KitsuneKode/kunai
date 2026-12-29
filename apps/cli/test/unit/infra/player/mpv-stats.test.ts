@@ -596,3 +596,29 @@ describe("mpv-stats", () => {
     expect(result.endReason).not.toBe("eof");
   });
 });
+
+test.each([65, 195, 260])("a dropped %ss network video is not a natural end", (duration) => {
+  const stats = createPlayerStatsState();
+  applyObservedPropertySample(stats, { name: "demuxer-via-network", value: true });
+  applyObservedPropertySample(stats, { name: "duration", value: duration });
+  applyObservedPropertySample(stats, { name: "time-pos", value: 26.5 });
+  applyObservedPropertySample(stats, { name: "percent-pos", value: 2650 / duration });
+  applyEndFileEvent(stats, "eof");
+  expect(finalizePlaybackResult(stats, { socketPathCleanedUp: false })).toMatchObject({
+    endReason: "unknown",
+    suspectedDeadStream: true,
+    watchedSeconds: 26.5,
+    duration,
+  });
+});
+
+test("a stale low percentage cannot undo real progress at the end of a short video", () => {
+  const stats = createPlayerStatsState();
+  applyObservedPropertySample(stats, { name: "demuxer-via-network", value: true });
+  applyObservedPropertySample(stats, { name: "duration", value: 65 });
+  applyObservedPropertySample(stats, { name: "time-pos", value: 26.5 });
+  applyObservedPropertySample(stats, { name: "percent-pos", value: 41 });
+  applyObservedPropertySample(stats, { name: "time-pos", value: 64.9 });
+  applyEndFileEvent(stats, "eof");
+  expect(finalizePlaybackResult(stats, { socketPathCleanedUp: false }).endReason).toBe("eof");
+});

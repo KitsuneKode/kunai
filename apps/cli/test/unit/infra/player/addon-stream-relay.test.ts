@@ -7,10 +7,12 @@ import {
 } from "@/infra/player/addon-stream-relay";
 import type { MpvIpcSession, MpvIpcSessionOptions } from "@/infra/player/mpv-ipc";
 import type { PersistentMpvSessionRuntime } from "@/infra/player/persistent-mpv-runtime";
+import type { PlayerCycleOptions } from "@/infra/player/persistent-player-cycle";
 import { PersistentMpvSession } from "@/infra/player/PersistentMpvSession";
 import type { PlayerPlaybackEvent } from "@/infra/player/PlayerService";
 import { createStreamGateway, type StreamGateway } from "@/infra/player/stream-gateway";
 import { prepareVlcTarget } from "@/infra/player/vlc/vlc-target";
+import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 import { checkStremioPlaybackPreflight } from "@/services/playback/stream-health-check";
 import { probeStreamReachability } from "@kunai/providers";
 import { isJsonString } from "@kunai/types";
@@ -382,7 +384,7 @@ describe("VLC addon target", () => {
 });
 
 describe("PersistentMpvSession addon relay lifecycle", () => {
-  function createMockSessionHarness() {
+  function createMockSessionHarness(refuseSecondLoad = false) {
     const spawnedArgs: string[][] = [];
     const commands: (readonly unknown[])[] = [];
     const events: PlayerPlaybackEvent[] = [];
@@ -425,9 +427,17 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
       openIpcSession: async (options) => {
         ipcCallbacks = options;
         let nextId = 1;
+        let loads = 0;
         const ipc: MpvIpcSession = {
           send: async (cmd) => {
             commands.push(cmd);
+            if (refuseSecondLoad && cmd[0] === "loadfile" && ++loads === 2)
+              return {
+                ok: false,
+                command: cmd,
+                requestId: nextId++,
+                error: "mpv IPC write queue is full",
+              };
             return {
               ok: true,
               command: cmd,
@@ -444,6 +454,18 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
 
     return {
       runtime,
+      start: (options: Partial<PlayerCycleOptions> = {}, reconnect = false) =>
+        PersistentMpvSession.create({
+          stream: addonStream(),
+          options: { displayTitle: "Episode 1", primarySubtitle: null, ...options },
+          kitsuneConfig: {
+            ...DEFAULT_CONFIG,
+            mpvInProcessStreamReconnect: reconnect,
+            mpvInProcessStreamReconnectMaxAttempts: 1,
+          },
+          onControlReady: () => {},
+          runtime,
+        }),
       spawnedArgs,
       commands,
       events,
@@ -459,6 +481,190 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
       },
     };
   }
+
+  test("an IPC refusal on replacement ends the attempt without waiting for end-file", async () => {
+    const h = createMockSessionHarness(true);
+    const session = await h.start();
+    try {
+      const first = session.waitForCurrentPlayback();
+      h.callbacks().onFileLoaded?.({ observedAt: 1 });
+      h.callbacks().onEndFile({ reason: "eof", observedAt: 2 });
+      await first;
+      let ended = false;
+      const second = session.play(addonStream(), {
+        displayTitle: "Episode 2",
+        primarySubtitle: null,
+      });
+      void second.then(() => {
+        ended = true;
+        return true;
+      });
+      await waitForCondition(() => ended);
+      expect(await second).toMatchObject({ endReason: "error", watchedSeconds: 0 });
+      expect(h.gateways[1]?.isStopped()).toBe(true);
+    } finally {
+      h.endProcess();
+      await session.close();
+    }
+  });
+
+  test("a file stop retains the idle mpv window and the old episode's position", async () => {
+    const h = createMockSessionHarness();
+    const session = await h.start();
+    try {
+      const first = session.waitForCurrentPlayback();
+      h.callbacks().onFileLoaded?.({ observedAt: 1 });
+      h.callbacks().onPropertyUpdate({ name: "time-pos", value: 17, observedAt: 2 });
+      await session.getControl().stopCurrentFile?.();
+      h.callbacks().onEndFile({ reason: "stop", observedAt: 3 });
+      expect(await first).toMatchObject({ endReason: "quit", watchedSeconds: 17 });
+      expect(session.isReusable()).toBe(true);
+    } finally {
+      h.endProcess();
+      await session.close();
+    }
+  });
+
+  test.each(["mpv", "terminal"])(
+    "switching in %s during preflight skips the pending episode",
+    async (origin) => {
+      const h = createMockSessionHarness();
+      const session = await h.start();
+      try {
+        const first = session.waitForCurrentPlayback();
+        h.callbacks().onFileLoaded?.({ observedAt: 1 });
+        h.callbacks().onEndFile({ reason: "eof", observedAt: 2 });
+        await first;
+        const entered = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        h.runtime.checkAddonPreflight = async () => {
+          entered.resolve();
+          await release.promise;
+          return { status: "reachable" };
+        };
+        h.commands.length = 0;
+        const second = session.play(addonStream({ url: "https://addon-cdn.example/ep2.m3u8" }), {
+          displayTitle: "Episode 2",
+          primarySubtitle: null,
+        });
+        await entered.promise;
+        // Idle mpv acknowledges stop but has no file to send an end-file event for.
+        if (origin === "mpv")
+          h.callbacks().onPropertyUpdate({
+            name: "user-data/kunai-request",
+            value: "next",
+            observedAt: 3,
+          });
+        else await session.getControl().stopCurrentFile?.();
+        release.resolve();
+        let settled = false;
+        void second.then(() => {
+          settled = true;
+          return true;
+        });
+        await waitForCondition(() => settled || h.commands.some(([name]) => name === "loadfile"));
+        expect(h.commands.some(([name]) => name === "loadfile")).toBe(false);
+        expect(await second).toMatchObject({ endReason: "quit", watchedSeconds: 0 });
+        expect(session.isReusable()).toBe(true);
+      } finally {
+        h.endProcess();
+        await session.close();
+      }
+    },
+  );
+
+  test("mpv's last key reaches the app even when end-file arrives before the property", async () => {
+    const h = createMockSessionHarness();
+    const drain = Promise.withResolvers<void>();
+    h.runtime.sleep = () => drain.promise;
+    let action = "";
+    const session = await h.start({
+      onMpvActionRequest: (value) => {
+        action = value;
+      },
+    });
+    try {
+      const consumed = session.waitForCurrentPlayback().then(() => action);
+      const ipc = h.callbacks();
+      ipc.onFileLoaded?.({ observedAt: 1 });
+      ipc.onPropertyUpdate({ name: "user-data/kunai-request", value: "previous", observedAt: 2 });
+      ipc.onEndFile({ reason: "stop", observedAt: 3 });
+      await Promise.resolve();
+      ipc.onPropertyUpdate({ name: "user-data/kunai-request", value: "next", observedAt: 4 });
+      drain.resolve();
+      expect(await consumed).toBe("next");
+    } finally {
+      h.endProcess();
+      await session.close();
+    }
+  });
+
+  test.each(["default", "picked", "late", "off"])(
+    "a reconnect restores the current subtitle choice (%s)",
+    async (choice) => {
+      const h = createMockSessionHarness();
+      const en = { language: "en", url: "https://subs.example/en.vtt" };
+      const es = { language: "es", url: "https://subs.example/es.vtt" };
+      const ready = Promise.withResolvers<void>();
+      const restored = Promise.withResolvers<void>();
+      h.runtime.downloadSubtitle = async () => ({
+        extension: "vtt",
+        bytes: new TextEncoder().encode("WEBVTT\n\n00:01.000 --> 00:02.000\nHi\n"),
+      });
+      const session = await h.start(
+        {
+          primarySubtitle: choice === "late" ? null : en.url,
+          subtitleTracks: choice === "late" ? [] : [en, es],
+          onPlaybackEvent(event) {
+            if (event.type === "subtitle-attached") ready.resolve();
+            if (event.type === "mpv-in-process-reconnect" && event.phase === "complete")
+              restored.resolve();
+          },
+        },
+        true,
+      );
+      try {
+        const ipc = h.callbacks();
+        ipc.onFileLoaded?.({ observedAt: 1 });
+        const control = session.getControl();
+        if (choice === "late") {
+          await control.attachSubtitles?.({ primarySubtitle: es.url, subtitleTracks: [es] });
+        } else {
+          await ready.promise;
+          if (choice !== "default")
+            await control.selectSubtitle?.({
+              subtitleUrl: choice === "off" ? null : es.url,
+              subtitleTracks: [en, es],
+            });
+        }
+        ipc.onPropertyUpdate({
+          name: "sid",
+          value: choice === "off" ? false : choice === "picked" ? 2 : 1,
+          observedAt: 2,
+        });
+        h.commands.length = 0;
+        h.emitWatchdog({
+          type: "stream-stalled",
+          stallKind: "network-read-dead",
+          secondsWithoutProgress: 8,
+        });
+        await waitForCondition(() => h.commands.some(([name]) => name === "loadfile"));
+        ipc.onEndFile({ reason: "stop", observedAt: 3 });
+        ipc.onPropertyUpdate({ name: "sid", value: false, observedAt: 4 });
+        ipc.onFileLoaded?.({ observedAt: 5 });
+        await restored.promise;
+        const selected = h.commands.filter(
+          ([name, , mode]) => name === "sub-add" && mode === "select",
+        );
+        expect(selected.map((cmd) => cmd[4])).toEqual(
+          choice === "off" ? [] : [choice === "default" ? "en" : "es"],
+        );
+      } finally {
+        h.endProcess();
+        await session.close();
+      }
+    },
+  );
 
   test("start, next episode, reconnect, and stop only ever pass loopback URLs and clean up every relay", async () => {
     const h = createMockSessionHarness();

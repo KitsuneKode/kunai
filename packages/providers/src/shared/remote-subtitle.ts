@@ -19,6 +19,9 @@ export interface RemoteSubtitleFile {
 const SUBTITLE_BODY_BYTES = 512 * 1024;
 const SUBTITLE_TIMEOUT_MS = 3_000;
 const WEBVTT_BODY = /^WEBVTT(?:[ \t]|\r?\n|$)/;
+// mpv accepts a header-only track and reports success even though it has no cues.
+const WEBVTT_TIMING =
+  /^[ \t]*(?:\d{2,}:)?[0-5]\d:[0-5]\d\.\d{3}[ \t]+-->[ \t]+(?:\d{2,}:)?[0-5]\d:[0-5]\d\.\d{3}(?:[ \t]|$)/m;
 // An SRT opens (after blank lines) with a cue counter then a timestamp line.
 const SRT_BODY =
   /^(?:[ \t]*\r?\n)*[ \t]*\d+[ \t]*\r?\n\d{2}:\d{2}:\d{2}[,.]\d{3}[ \t]+-->[ \t]+\d{2}:\d{2}:\d{2}[,.]\d{3}/;
@@ -44,7 +47,7 @@ function sniffableText(bytes: Uint8Array): string {
 
 function subtitleExtensionFor(text: string): RemoteSubtitleFile["extension"] | null {
   const unbombed = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
-  if (WEBVTT_BODY.test(unbombed)) return "vtt";
+  if (WEBVTT_BODY.test(unbombed) && WEBVTT_TIMING.test(unbombed)) return "vtt";
   if (SRT_BODY.test(unbombed)) return "srt";
   // ASS needs the script-info header plus an events section with dialogue;
   // a stray [Script Info] line alone is not a playable track.

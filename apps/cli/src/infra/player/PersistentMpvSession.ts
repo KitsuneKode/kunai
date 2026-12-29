@@ -61,7 +61,7 @@ import {
 import { mpvIpcFailureEvents } from "./mpv-ipc-failure-events";
 import type { MpvNetworkBackend } from "./mpv-network-backend";
 import { shouldEmitPlaybackProgress } from "./mpv-playback-kernel";
-import { needsMpvNetworkPreflight, type MpvUrlKind } from "./mpv-playback-url";
+import { needsMpvNetworkPreflight } from "./mpv-playback-url";
 import { moveMpv } from "./mpv-remote";
 import type { MpvRuntimeOptions } from "./mpv-runtime-options";
 import { resolveMpvRuntimeOptions } from "./mpv-runtime-probe";
@@ -83,7 +83,11 @@ import {
   type MpvProcess,
   type PersistentMpvSessionRuntime,
 } from "./persistent-mpv-runtime";
-import type { PlayerCycleOptions, PlayerCycleState } from "./persistent-player-cycle";
+import {
+  unopenedPlaybackResult,
+  type PlayerCycleOptions,
+  type PlayerCycleState,
+} from "./persistent-player-cycle";
 import { PersistentReadyWorkExecutor } from "./persistent-ready-work-executor";
 import {
   resolveNearEofPrefetchTriggerSeconds,
@@ -129,7 +133,6 @@ const RELOAD_DEADLINE_MS = 30_000;
 const RECONNECT_ATTEMPT_CEILING = 12;
 
 export class PersistentMpvSession {
-  private static readonly readyWorkFallbackMs = 750;
   private static readonly loadfileReadyWorkFallbackMs = 12_000;
   private readonly id = newMpvIpcSessionId();
   private readonly ipcEndpoint = createMpvIpcEndpoint(this.id);
@@ -168,7 +171,11 @@ export class PersistentMpvSession {
     getIpcSession: () => this.ipcSession,
     getCurrentOptions: () => this.currentCycleOptions(),
     subtitleManager: this.subtitleManager,
-    notifyMpvActionRequest: (action) => this.currentCycleOptions().onMpvActionRequest?.(action),
+    notifyMpvActionRequest: (action) => {
+      if (action !== "pick-source" && action !== "pick-quality")
+        this.activeCycle?.preparing?.abort();
+      this.currentCycleOptions().onMpvActionRequest?.(action);
+    },
     finishResumeChoiceWait: (choice) => {
       if (this.resumeChoiceWait) {
         this.finishResumeChoiceWait(choice);
@@ -318,6 +325,7 @@ export class PersistentMpvSession {
     this.currentControl = {
       id: this.id,
       stop: async () => {
+        this.activeCycle?.preparing?.abort();
         if (this.ipcSession) {
           const result = await this.ipcSession.send(["quit"], 1_000);
           if (result.ok) return;
@@ -325,6 +333,8 @@ export class PersistentMpvSession {
         this.mpv?.kill("SIGTERM");
       },
       stopCurrentFile: async () => {
+        // Idle mpv acknowledges stop without an end-file event.
+        if (this.activeCycle?.preparing) return this.activeCycle.preparing.abort();
         if (!this.ipcSession) {
           this.mpv?.kill("SIGTERM");
           return;
@@ -417,6 +427,9 @@ export class PersistentMpvSession {
     const clearExternalAudio = Boolean(this.playbackStream.audioUrl) && !stream.audioUrl;
     this.playbackStream = stream;
     const cycle = this.beginCycle(options, { acceptPlaybackProperties: false });
+    const preparing = new AbortController();
+    const isCurrent = () => this.activeCycle === cycle;
+    cycle.preparing = preparing;
     this.resetCycleState();
     options.onPlaybackEvent?.({ type: "opening-stream" });
 
@@ -432,7 +445,7 @@ export class PersistentMpvSession {
       void oldScope?.close();
     });
     options.onPlaybackEvent?.({ type: "resolving-playback" });
-    this.queueReadyWork(options, { armFallback: false });
+    this.queueReadyWork(options);
 
     this.loadStartAt = shouldApplyStartAtSeek(options.startAt) ? (options.startAt ?? 0) : 0;
 
@@ -465,11 +478,19 @@ export class PersistentMpvSession {
       void removeMpvChaptersFile(oldChapters);
     }
 
-    const preparedAddon = addon
-      ? await this.addonRelay.prepare(stream, options.abortSignal)
-      : undefined;
-    if (addon && (!this.isGenerationCurrent(generation) || this.activeCycle !== cycle)) {
+    const signal = options.abortSignal
+      ? AbortSignal.any([preparing.signal, options.abortSignal])
+      : preparing.signal;
+    const preparedAddon = addon ? await this.addonRelay.prepare(stream, signal) : undefined;
+    cycle.preparing = undefined;
+    if (!isCurrent() || this.retired || signal.aborted) {
       if (preparedAddon?.ok) preparedAddon.target.stop();
+      if (isCurrent() && signal.aborted) {
+        this.clearPendingFileLoadIf(fileLoadId, generation);
+        this.pendingReadyWork = null;
+        this.activeCycle = null;
+        cycle.resolve(unopenedPlaybackResult("quit"));
+      }
       return await cycle.promise;
     }
     const addonRefused = preparedAddon !== undefined && !preparedAddon.ok;
@@ -496,13 +517,15 @@ export class PersistentMpvSession {
     else if (preparedAddon?.ok) preparedAddon.target.stop();
 
     const preflight = await preflightPromise;
-    if (
-      addonRefused ||
-      (preflight.status === "unreachable" && preflight.definitive && !loadResult?.ok)
-    ) {
+    if (!isCurrent()) return await cycle.promise;
+    // A rejected command has no file to emit end-file or become ready.
+    if (!loadResult?.ok && !cycle.acceptPlaybackProperties) {
       const error = addonRefused
         ? `addon stream refused: ${describeAddonPreflightRefusal(preparedAddon)}`
-        : `stream unreachable: ${preflight.status === "unreachable" ? preflight.reason : ""}`;
+        : preflight.status === "unreachable" && preflight.definitive
+          ? `stream unreachable: ${preflight.reason}`
+          : (loadResult?.error ?? "ipc unavailable");
+      this.pendingReadyWork = null;
       void this.ipcSession?.send(["set_property", "user-data/kunai-loading", ""], 500);
       options.onPlaybackEvent?.({
         type: "ipc-command-failed",
@@ -510,36 +533,12 @@ export class PersistentMpvSession {
         error,
       });
       this.clearPendingFileLoadIf(fileLoadId, generation);
-      cycle.stats.endReason = "error";
       this.activeCycle = null;
-      cycle.resolve({
-        watchedSeconds: 0,
-        duration: 0,
-        endReason: "error",
-        resultSource: "ipc",
-        playerExitedCleanly: true,
-        playerExitCode: 0,
-        playerExitSignal: null,
-        socketPathCleanedUp: false,
-        lastNonZeroPositionSeconds: 0,
-        lastNonZeroDurationSeconds: 0,
-        lastTrustedProgressSeconds: 0,
-        lastReliableProgressSeconds: 0,
-      });
+      cycle.resolve(unopenedPlaybackResult("error"));
       return await cycle.promise;
     }
 
-    if (!loadResult?.ok) {
-      // Compare id and generation so an older rejection cannot erase a newer owner.
-      this.clearPendingFileLoadIf(fileLoadId, generation);
-      void this.ipcSession?.send(["set_property", "user-data/kunai-loading", ""], 500);
-      options.onPlaybackEvent?.({
-        type: "ipc-command-failed",
-        command: "loadfile",
-        error: loadResult?.error ?? "ipc unavailable",
-      });
-    }
-    this.armReadyWorkFallback(options, PersistentMpvSession.loadfileReadyWorkFallbackMs);
+    this.armReadyWorkFallback(options);
     return await cycle.promise;
   }
 
@@ -634,9 +633,6 @@ export class PersistentMpvSession {
     this.initialOptions.onPlaybackEvent?.({ type: "launching-player" });
 
     const includeStartArg = shouldApplyStartAtSeek(this.initialOptions.startAt);
-    // Persistent replacements always pass a file-local loadfile `start` option
-    // (`0` for normal navigation, resume seconds for direct continue). That
-    // clears any process-level --start used for the initial file.
     if (this.initialOptions.timing) {
       try {
         this.currentChaptersFilePath = await writeMpvChaptersFile(
@@ -816,7 +812,7 @@ export class PersistentMpvSession {
       this.currentCycleOptions().onPlaybackEvent?.({ type: "opening-stream" });
 
       this.controlLink.use(openedIpcSession);
-      this.queueReadyWork(this.initialOptions, { armFallback: false });
+      this.queueReadyWork(this.initialOptions);
       const loadResult = await openedIpcSession.send(
         buildPersistentLoadfileCommand(
           initialUrl,
@@ -845,12 +841,7 @@ export class PersistentMpvSession {
         return;
       }
     }
-    if (this.pendingReadyWork) {
-      this.armReadyWorkFallback(
-        this.initialOptions,
-        PersistentMpvSession.loadfileReadyWorkFallbackMs,
-      );
-    }
+    if (this.pendingReadyWork) this.armReadyWorkFallback(this.initialOptions);
   }
 
   private handleFileLoaded(): void {
@@ -912,7 +903,7 @@ export class PersistentMpvSession {
       acceptPlaybackProperties: cycleOptions.acceptPlaybackProperties ?? true,
     };
     this.propertyRouter.resetSubtitleObservation();
-    this.subtitleManager.resetSelectionObservation();
+    this.subtitleManager.beginFile();
     this.activeCycle = cycle;
     this.currentOptions = options;
     return cycle;
@@ -1027,7 +1018,7 @@ export class PersistentMpvSession {
     this.pendingFileLoad = null;
   }
 
-  private queueReadyWork(options: PlayerCycleOptions, opts: { armFallback?: boolean } = {}): void {
+  private queueReadyWork(options: PlayerCycleOptions): void {
     const generation = this.cycleGeneration;
     this.pendingReadyWork = { options, generation };
     this.clearReadyWorkFallback();
@@ -1035,23 +1026,16 @@ export class PersistentMpvSession {
       this.pendingReadyWork = null;
       this.acceptPlaybackPropertiesForActiveCycle();
       void this.runReadyWork(options, generation);
-      return;
-    }
-    if (opts.armFallback !== false) {
-      this.armReadyWorkFallback(options);
     }
   }
 
-  private armReadyWorkFallback(
-    options: PlayerCycleOptions,
-    timeoutMs = PersistentMpvSession.readyWorkFallbackMs,
-  ): void {
+  private armReadyWorkFallback(options: PlayerCycleOptions): void {
     if (!this.ipcSession) return;
     this.clearReadyWorkFallback();
     this.readyWorkFallbackTimer = setTimeout(() => {
       this.readyWorkFallbackTimer = null;
       this.drainPendingReadyWork(options);
-    }, timeoutMs);
+    }, PersistentMpvSession.loadfileReadyWorkFallbackMs);
   }
 
   private drainPendingReadyWork(expected?: PlayerCycleOptions): void {
@@ -1116,23 +1100,6 @@ export class PersistentMpvSession {
     if (!this.readyWorkFallbackTimer) return;
     clearTimeout(this.readyWorkFallbackTimer);
     this.readyWorkFallbackTimer = null;
-  }
-
-  private async replaceSubtitleInventory(
-    primarySubtitle: string | null,
-    subtitleTracks?: readonly SubtitleTrack[],
-    onAttached?: (trackCount: number) => void,
-    primarySubtitleUrlKind?: MpvUrlKind,
-    isCurrent?: () => boolean,
-  ): Promise<void> {
-    await this.subtitleManager.replaceSubtitleInventory(
-      this.ipcSession,
-      primarySubtitle,
-      subtitleTracks,
-      onAttached,
-      primarySubtitleUrlKind,
-      isCurrent,
-    );
   }
 
   private async reloadSubtitles(): Promise<void> {
@@ -1629,11 +1596,7 @@ export class PersistentMpvSession {
     const active = this.activeCycle;
     if (!active) return;
 
-    // The watchdog replaces a still-loaded file. mpv emits that old file's
-    // end-file(stop) before the replacement's file-loaded, so it must not
-    // retire the new load or resolve the watch cycle. Error/EOF reconnects
-    // already ended their old file; genuine reload errors and user close
-    // still follow normal teardown.
+    // Only a watchdog replacement stops a still-playing file before file-loaded.
     if (
       reason === "stop" &&
       !this.retired &&
@@ -1696,7 +1659,12 @@ export class PersistentMpvSession {
       }
     }
 
-    this.quitting = result.endReason === "quit";
+    if (reason === "stop" && this.currentOptions.onMpvActionRequest) {
+      active.acceptPlaybackProperties = false;
+      await this.propertyRouter.finishNavigation(this.runtime.sleep ?? unrefSleep);
+      if (this.activeCycle !== active) return;
+    }
+    this.quitting = reason === "quit";
     this.activeCycle = null;
     active.resolve(result);
   }
@@ -1797,6 +1765,10 @@ export class PersistentMpvSession {
         nextAddonRelay = prepared.target;
       }
 
+      this.propertyRouter.resetSubtitleObservation();
+      this.currentOptions = this.subtitleManager.prepareForReload(this.currentOptions, (url) =>
+        this.ownedSubtitleFiles?.existingPath(url),
+      );
       const savedEndReason = active.stats.endReason;
       const savedMaxTrusted = active.stats.maxTrustedProgressSeconds;
       const savedLastReliable = active.stats.lastReliableProgressSeconds;
@@ -1914,7 +1886,8 @@ export class PersistentMpvSession {
         this.currentPositionSeconds = spec.seekSeconds;
         if (this.activeCycle) noteTrustedSeek(this.activeCycle.stats, spec.seekSeconds);
       }
-      await this.replaceSubtitleInventory(
+      await this.subtitleManager.replaceSubtitleInventory(
+        this.ipcSession,
         opts.primarySubtitle,
         opts.subtitleTracks,
         (trackCount) => {

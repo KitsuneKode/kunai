@@ -61,6 +61,7 @@ export type PlayerCycleOptions = {
 };
 
 export type PlayerCycleState = {
+  preparing?: AbortController;
   stats: PlayerStatsState;
   resolve: (result: PlaybackResult) => void;
   promise: Promise<PlaybackResult>;
@@ -73,3 +74,21 @@ export type PlayerCycleState = {
   onPlayerReady?: () => void;
   onPlaybackEvent?: (event: PlayerPlaybackEvent) => void;
 };
+
+/** No file reached mpv, so no previous position can belong to this attempt. */
+export function unopenedPlaybackResult(endReason: "quit" | "error"): PlaybackResult {
+  return {
+    watchedSeconds: 0,
+    duration: 0,
+    endReason,
+    resultSource: "ipc",
+    playerExitedCleanly: true,
+    playerExitCode: 0,
+    playerExitSignal: null,
+    socketPathCleanedUp: false,
+    lastNonZeroPositionSeconds: 0,
+    lastNonZeroDurationSeconds: 0,
+    lastTrustedProgressSeconds: 0,
+    lastReliableProgressSeconds: 0,
+  };
+}
