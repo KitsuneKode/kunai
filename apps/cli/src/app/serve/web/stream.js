@@ -317,7 +317,19 @@ export function measureVideo(video, signal, took) {
     () => {
       mark("seek-start");
       if (seekFrame >= 0) video.cancelVideoFrameCallback(seekFrame);
-      seekFrame = video.requestVideoFrameCallback(() => mark("seek-picture"));
+      const target = video.currentTime;
+      const until = performance.now() + 10_000;
+      const picture = (
+        /** @type {number} */ _,
+        /** @type {VideoFrameCallbackMetadata} */ metadata,
+      ) => {
+        // A compositor may present the previous frame once more after seeking.
+        if (performance.now() > until || signal.aborted) return;
+        if (metadata.mediaTime < target - 0.5 || metadata.mediaTime > target + 2)
+          seekFrame = video.requestVideoFrameCallback(picture);
+        else mark("seek-picture");
+      };
+      seekFrame = video.requestVideoFrameCallback(picture);
     },
     { signal },
   );

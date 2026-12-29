@@ -145,6 +145,7 @@ type Found = {
   readonly stream: StreamInfo;
   readonly providerId: string;
   readonly opened: OpenedStream;
+  readonly timing?: readonly [findMs: number, checkMs: number, prepared: boolean];
   /** Its own address, when the phone's player can open that without Kunai. */
   readonly direct?: string;
 };
@@ -215,6 +216,7 @@ export class PhonePlayback {
       opened.gateway.stop();
       return null;
     }
+    if (found.timing) this.options.onTiming?.(...found.timing);
     this.stop(device);
     const session: PlaybackSession = {
       ...createSessionState(this.container, { ...request, providerId: found.providerId }),
@@ -469,6 +471,9 @@ export class PhonePlayback {
     const [providerId] = this.raceOrder(request, direct.first);
     if (!providerId) return;
     const key = this.preparationKey(request, providerId);
+    // The title delay can finish after a quick tap has already started Play.
+    const active = this.newest.get(request.device);
+    if (active && !active.signal.aborted && this.preparationKey(active, providerId) === key) return;
     const previous = this.prepared;
     if (previous?.key === key && !previous.signal.aborted && previous.expires > Date.now()) return;
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(READY_MS)]);
@@ -571,9 +576,14 @@ export class PhonePlayback {
           return null;
         }
         const direct = alone ? stream.url : undefined;
-        this.options.onTiming?.(foundAt - start, performance.now() - foundAt, !!ready);
         return {
-          found: { stream, providerId: answer.providerId, opened, direct },
+          found: {
+            stream,
+            providerId: answer.providerId,
+            opened,
+            direct,
+            timing: [foundAt - start, performance.now() - foundAt, !!ready],
+          },
           best: alone?.quick === true,
           poor: alone?.quick === false,
         };

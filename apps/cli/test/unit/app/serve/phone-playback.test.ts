@@ -877,9 +877,21 @@ describe("on the phone itself", () => {
     expect(await play({ start: 73 })).toMatchObject({ start: 73, direct: B });
     expect(asked).toHaveLength(1);
     expect(hits).toBe(2);
-    await ready();
+    await ready({ episode: { season: 1, episode: 5 } });
     await play({ episode: { season: 1, episode: 4 } });
     expect(asked).toHaveLength(3);
+  });
+
+  test("a quick Play beats the delayed title preview without a second request", async () => {
+    const { play, ready, asked } = harness({
+      streams: [stream(B)],
+      files: {},
+      direct: { first: ["demo"], get: site({ [B]: MP4 }) },
+    });
+    const playing = play();
+    await ready();
+    await playing;
+    expect(asked).toHaveLength(1);
   });
 
   test("two direct sources get a head start before a timer fires", async () => {
