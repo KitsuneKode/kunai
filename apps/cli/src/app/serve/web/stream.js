@@ -145,7 +145,12 @@ export function releaseTracks() {
  * @param {string} address
  * @param {AbortSignal} signal
  */
-async function loadTrack(track, address, signal, eager = false) {
+export async function loadTrack(
+  track,
+  address,
+  signal = new AbortController().signal,
+  eager = false,
+) {
   if (!inside) {
     track.src = address;
     return;
