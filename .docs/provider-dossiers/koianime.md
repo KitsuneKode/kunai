@@ -39,6 +39,9 @@ Plain HTTP GET with no CAPTCHA, Turnstile, proof of work, or login on `koianime.
   - Round 2: **`12/12`**, median **`10.7 s`**.
 - **Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`):** **`4/4`** (`11.6–23.6 s`).
 - **Frame check:** `/var/tmp/kunai-anime-frames/koianime/00000001.png` (Jujutsu Kaisen E1) — crisp 1080p anime video, no watermark.
+- **Per-step timing (one source alone, 2026-12-29):**
+  - Frieren: `resolve=7862ms` (IPv6 master `1889ms` + IPv4 timeout `3391ms` + media `211ms` + seg `211ms`), `mat=527ms` (re-fetching master — `resolve-gate.ts` only caches verified playlist when `context.onStreamPace` is set), `mpv=3579ms` (ttff `2755ms`).
+  - Jujutsu Kaisen: `resolve=4769ms` (master `188ms` + media `201ms` + seg `222ms`), `mat=366ms`, `mpv=8037ms` (ttff `7370ms`). Wait is mostly upstream proxy + `mpv` startup.
 
 ## Live verification, 2026-12-26
 

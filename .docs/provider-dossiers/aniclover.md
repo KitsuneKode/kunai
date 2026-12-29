@@ -37,3 +37,9 @@ lastReviewed: "2026-12-29"
   - Round 2: **`12/12`**, median **`6.7 s`**.
 - **Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`):** **`4/4`** (`6.9–9.7 s`).
 - **Frame check:** `/var/tmp/kunai-frames-acl/00000001.png` (One Piece E1000, 1.64 MB) — crisp, clean 1440x1080 anime video, no watermark or placeholder.
+- **Round 2 subtitle, 5-minute seek, cookie-expiry & leak audit (2026-12-29):**
+  - `fetchRemoteSubtitle` (same-origin) downloaded VTT cleanly: **sub** 17,066 B (`mpv t=25s exit=0 4.3 s subLoaded=true`; `t=325s exit=0 4.3 s hasVideo=true hasAudio=true`); **dub** 3,954 B (`mpv t=25s exit=0 4.9 s subLoaded=true`; `t=325s exit=0 4.3 s hasVideo=true hasAudio=true`). Note: `t=325s` is a seek-and-decode check, not 5 real wall-clock minutes.
+  - Redirect check: HTTP 200, `location=none` (never leaves `aniclover.cc`).
+  - Cross-origin guard: `fetchRemoteSubtitle` sent only `["host"]` to `https://other-host.example/sub.vtt` — no `Cookie` or `Sec-Fetch-*` leaked.
+  - Expired/invalid cookie: `/api/hls` returns **HTTP 403 `Forbidden`**. Added a 4-hour expiry headroom (`COOKIE_FRESH_HEADROOM_MS`) using `Max-Age`/`Expires` from `Set-Cookie` so new plays start with a fresh 24-hour cookie instead of one about to expire mid-film.
+  - Redaction check: `redactDiagnosticValue` redacts `cookie` (`leaks=false`), while `redactBundleValue` in `apps/cli/src/services/diagnostics/bundle-redaction.ts` does **not** include `cookie`/`setcookie` in `SENSITIVE_CONTENT_KEYS` (`leaks=true` if called directly on raw unredacted objects — flagged for the shared diagnostics owner).

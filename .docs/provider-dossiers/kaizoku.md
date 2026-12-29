@@ -60,3 +60,4 @@ TLS handshake. Kaizoku played 8 of 12 until the shared transport learned to conn
   - Pass 1: **`11/12`**, median **`4.3 s`** (1× `read ECONNRESET` on Death Note).
   - Pass 2: **`11/12`**, median **`5.0 s`** (1× `read ECONNRESET` on A Silent Voice).
   - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`4/4`** (`4.0–5.6 s`).
+- **Round 2 re-sweep (`61371cd35`):** **`12/12`**, median **`8.8 s`**.

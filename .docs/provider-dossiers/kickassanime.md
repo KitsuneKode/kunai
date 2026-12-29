@@ -15,6 +15,9 @@ lastReviewed: "2026-12-29"
   - Pass 1: **`12/12`**, median **`10.7 s`** (baseline `10/12`, `9.3 s`).
   - Pass 2: **`12/12`**, median **`10.4 s`**.
   - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`4/4`** (`9.1–14.1 s`).
+- **Per-step timing (one source alone, 2026-12-29):**
+  - Frieren: `resolve=8906ms` (`master` 800ms + `media` 1646ms + `seg` 538ms + IPv4 aborted 139ms), `mat=1741ms` (re-fetching `master` 1034ms + `media` 523ms because `resolve-gate.ts` only calls `keepVerifiedPlaylist` when `context.onStreamPace` is set), `mpv=8716ms` (ttff `7867ms`).
+  - Jujutsu Kaisen: `resolve=5878ms` (`master` 470ms + `media` 513ms + `seg` 514ms), `mat=1242ms` (`master` 511ms + `media` 545ms), `mpv=6966ms` (ttff `5961ms`).
 
 ## Live verification & fixes (2026-12-22)
 

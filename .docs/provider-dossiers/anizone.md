@@ -31,6 +31,7 @@ lastReviewed: "2026-12-29"
   - Pass 1: **`10/12`**, median **`5.9 s`** (Mushi-Shi and A Silent Voice unmatched).
   - Pass 2: **`10/12`**, median **`5.5 s`** (Mushi-Shi and A Silent Voice unmatched).
   - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`4/4`** (`3.4–7.0 s`).
+- **Round 2 re-sweep (`61371cd35`):** **`10/12`**, median **`9.4 s`** (`Mushi-Shi` and `A Silent Voice` unmatched).
 
 ## Live Verification & Fixes (2026-12-22)
 

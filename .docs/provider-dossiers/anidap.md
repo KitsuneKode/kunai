@@ -17,6 +17,10 @@ lastReviewed: "2026-12-29"
   - `providers:sweep anidap` Round 2: **`12/12`**, median **`12.3 s`**.
   - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`4/4`** (`9.4–14.1 s`).
   - Frame check: `/var/tmp/kunai-anime-frames/anidap/00000001.png` (Jujutsu Kaisen E1) — real 1080p anime video (carries a subtle top-left `animepahe` encode mark on that episode).
+- **Round 2 per-step timing & default-slot-first fix (2026-12-29):**
+  - Before: Frieren `resolve=7445ms` (`master` 1418ms + `media` 412ms + `seg` 358ms + 4 parallel `/sources` slots where 3 return opaque `v1.` tokens), `mat=1104ms` (re-fetching `master` because `resolve-gate.ts` only calls `keepVerifiedPlaylist` when `context.onStreamPace` is set), `mpv=3381ms` (ttff 2524ms). JJK `resolve=5806ms`, `mat=768ms`, `mpv=3329ms`.
+  - Fix in `packages/providers/src/anidap/direct.ts`: automatic starts (`!complete`) now query only the default/first server slot first and fall back to the remaining slots only if empty, failed, or rejected at the resolve gate (cutting `/rest/api/sources` calls from 4 to 1 on healthy starts).
+  - After: Frieren `resolve=6798ms` (-647 ms), JJK `resolve=5542ms` (-264 ms).
 
 ## Identity and lane
 
