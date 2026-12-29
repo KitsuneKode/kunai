@@ -33,7 +33,13 @@ describe("agent driver · real mpv tier", () => {
       try {
         const s = rm.session;
         await s.waitFor(onBrowse, "browse shell");
-        await s.send("smoke", "\r");
+        await s.send("smoke");
+        // Keep the submit key out of the same terminal read as the pasted text.
+        await s.waitFor(
+          (f) => f.includes("❯ smoke") && keyRow(f).includes("Enter search"),
+          "search input ready to submit",
+        );
+        await s.send("\r");
         // The title shows as a suggestion first, while Enter still means "search".
         await s.waitFor(
           (f) => keyRow(f).includes("Enter play") && f.includes("Smoke Movie"),
