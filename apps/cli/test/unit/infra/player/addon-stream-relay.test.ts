@@ -488,17 +488,22 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
     });
 
     try {
-      // 1. Start: mpv argv carries only a loopback URL, never the addon URL or secret header.
+      // 1. Start: mpv argv carries no media URL, and the initial IPC loadfile
+      //    carries only the loopback URL — never the addon URL or secret header.
       const argv = h.spawnedArgs[0] ?? [];
-      const mediaArg = argv.find((arg) => LOOPBACK_MEDIA_RE.test(arg));
-      expect(mediaArg).toBeDefined();
+      expect(argv.join(" ")).not.toMatch(LOOPBACK_MEDIA_RE);
       expect(argv.join(" ")).not.toContain("addon-cdn.example");
       expect(argv.join(" ")).not.toContain("secret-addon-token");
+      const initialLoad = h.commands.find((cmd) => cmd[0] === "loadfile");
+      expect(initialLoad?.[1]).toMatch(LOOPBACK_MEDIA_RE);
+      expect(JSON.stringify(initialLoad)).not.toContain("addon-cdn.example");
+      expect(JSON.stringify(initialLoad)).not.toContain("secret-addon-token");
       expect(h.gateways).toHaveLength(1);
       expect(h.gateways[0]?.isStopped()).toBe(false);
 
       // 2. Reconnect: preflight checks the REAL upstream URL, opens a fresh
       //    relay, swaps cleanly, and stops the old relay.
+      h.commands.length = 0;
       h.callbacks().onFileLoaded?.({ observedAt: 1 });
       const ep1Playback = session.waitForCurrentPlayback();
       h.emitWatchdog({
@@ -554,7 +559,7 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
       await ep2Playback;
 
       // 4. Token never appears in any emitted playback event.
-      const tokens = [mediaArg, reconnectLoad?.[1], ep2Load?.[1]]
+      const tokens = [initialLoad?.[1], reconnectLoad?.[1], ep2Load?.[1]]
         .map((u) => (isJsonString(u) ? LOOPBACK_MEDIA_RE.exec(u)?.[1] : undefined))
         .filter((t): t is string => Boolean(t));
       const serializedEvents = JSON.stringify(h.events);

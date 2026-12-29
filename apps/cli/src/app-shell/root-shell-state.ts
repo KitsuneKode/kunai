@@ -82,9 +82,15 @@ export function resolveRootShellSurface(
 ): RootShellSurface {
   const rootOverlay = getRootOwnedOverlay(state);
   if (state.playbackStatus === "error") {
-    // Recovery must stay reachable while the phase waits for a retry. Closing
-    // the picker or Tracks without a choice returns to the original failure.
-    return rootOverlay?.type === "provider_picker" || rootOverlay?.type === "tracks_panel"
+    // Recovery pickers (such as /report-issue confirmation) and overlays must
+    // stay reachable while the phase waits on the failure panel. Closing them
+    // returns to the original failure without dismissing it.
+    if (hasRootContent && rootContentKind === "picker") {
+      return "root-content";
+    }
+    return rootOverlay?.type === "provider_picker" ||
+      rootOverlay?.type === "tracks_panel" ||
+      rootOverlay?.type === "settings"
       ? "root-overlay"
       : "error";
   }

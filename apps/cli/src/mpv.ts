@@ -1,9 +1,7 @@
 import { existsSync } from "node:fs";
-import { rm, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { unlink } from "node:fs/promises";
 
 import type { PlaybackResult, SubtitleTrack } from "@/domain/types";
-import { createPrivateTempDir } from "@/infra/fs/temp-dir";
 import { scrubbedChildEnv } from "@/infra/os/child-env";
 import {
   prepareAddonStreamTarget,
@@ -46,7 +44,6 @@ import {
   BALANCED_VOD_DEMUXER_LAVF_OPTIONS,
   FAST_VOD_DEMUXER_LAVF_OPTIONS,
   composeDemuxerLavfOptions,
-  guardedYtdlRawOptions,
   LIVE_DEMUXER_LAVF_OPTIONS,
   LIVE_DEMUXER_OPTIONS,
   LOCAL_HLS_DEMUXER_LAVF_OPTIONS,
@@ -54,6 +51,12 @@ import {
   shouldDisableMpvTlsVerify,
   toMpvLanguageToken,
 } from "@/infra/player/mpv-stream-http-headers";
+import {
+  attachOneShotLaunchSubtitles,
+  collectSensitiveMpvOptions,
+  loadOneShotStreamViaIpc,
+  writeMpvSensitiveConf,
+} from "@/mpv-ipc-launch";
 import {
   buildYoutubeMpvScriptOpts,
   isYoutubeWatchUrl,
@@ -198,10 +201,9 @@ export async function launchMpv(opts: {
       url: playbackUrl,
       headers: playbackHeaders,
     };
-    const sensitiveConf = await writeMpvSensitiveConf(launchOpts, ipcEndpoint);
     const args = buildMpvArgs({ ...launchOpts, chaptersFile }, ipcServerCliArg(ipcEndpoint), {
       mpv: effectiveMpv,
-      sensitiveOptionsPath: sensitiveConf?.path,
+      loadViaIpc: true,
     });
     const stats = createPlayerStatsState(ipcEndpoint.path);
     noteTrustedSeek(stats, opts.startAt ?? 0);
@@ -217,21 +219,15 @@ export async function launchMpv(opts: {
     };
 
     const stdio = opts.attach ? ("inherit" as const) : ("ignore" as const);
-    let mpv: ReturnType<typeof Bun.spawn>;
-    try {
-      mpv = Bun.spawn([...mpvInvocation.argv, ...args], {
-        stdin: stdio,
-        stdout: stdio,
-        stderr: stdio,
-        env: scrubbedChildEnv(),
-      });
-    } catch (error) {
-      await sensitiveConf?.cleanup();
-      throw error;
-    }
+    const mpv = Bun.spawn([...mpvInvocation.argv, ...args], {
+      stdin: stdio,
+      stdout: stdio,
+      stderr: stdio,
+      env: scrubbedChildEnv(),
+    });
     const unregisterMpv = registerMpvProcess(mpv);
     try {
-      const result = await launchMpvInner(
+      return await launchMpvInner(
         mpv,
         unregisterMpv,
         launchOpts,
@@ -240,16 +236,9 @@ export async function launchMpv(opts: {
         stats,
         emitPlaybackEvent,
         subtitleFiles,
+        chaptersFile,
+        effectiveMpv.networkBackend,
       );
-      // The conf file's only reader finished with it during startup — by the
-      // time the IPC endpoint is live, `--include` is long parsed.
-      await sensitiveConf?.cleanup();
-      return result;
-    } catch (error) {
-      // A failed launch still wrote the conf — mpv either died before parsing
-      // it or is gone; neither keeps the file alive.
-      await sensitiveConf?.cleanup();
-      throw error;
     } finally {
       unregisterMpv();
     }
@@ -265,21 +254,37 @@ export async function launchMpv(opts: {
 async function launchMpvInner(
   mpv: ReturnType<typeof Bun.spawn>,
   _unregisterMpv: () => void,
-  opts: Parameters<typeof launchMpv>[0],
+  opts: Parameters<typeof launchMpv>[0] & { readonly localSubtitlePaths?: ReadonlySet<string> },
   sessionId: string,
   ipcEndpoint: ReturnType<typeof createMpvIpcEndpoint>,
   stats: ReturnType<typeof createPlayerStatsState>,
   emitPlaybackEvent: (event: PlayerPlaybackEvent) => void,
   subtitleFiles: SubtitleFiles,
+  chaptersFile: string | null,
+  networkBackend?: import("@/infra/player/mpv-network-backend").MpvNetworkBackend,
 ): Promise<PlaybackResult> {
   const resolveSubtitle = (url: string) =>
     resolvePlayerSubtitle(url, "remote", subtitleFiles, opts.abortSignal);
   let ipcSession: MpvIpcSession | null = null;
-  let endFileResolve: ((reason: string | undefined) => void) | null = null;
+  let endFileResolve: (reason: string | undefined) => void = () => {};
   const endFileReceived = new Promise<string | undefined>((resolve) => {
     endFileResolve = resolve;
   });
   let stopRequested = false;
+  let quitSent = false;
+  let launchSubtitlesAttached = false;
+  const requestQuit = () => {
+    if (quitSent) return;
+    quitSent = true;
+    const session = ipcSession;
+    if (!session) {
+      mpv.kill("SIGTERM");
+      return;
+    }
+    void (async () => {
+      if (!(await session.send(["quit"], 1_000)).ok) mpv.kill("SIGTERM");
+    })();
+  };
   let playerReadyNotified = false;
   let currentPositionSeconds = 0;
   const playbackProgressThrottle = createPlaybackProgressThrottleState();
@@ -441,10 +446,23 @@ async function launchMpvInner(
           trySkipSegment(true);
         }
       },
+      onFileLoaded: () => {
+        if (launchSubtitlesAttached || !ipcSession) return;
+        const files = allowedLaunchSubtitleFiles(opts);
+        if (files.length === 0) return;
+        launchSubtitlesAttached = true;
+        void attachOneShotLaunchSubtitles(ipcSession, opts, files, (trackCount) => {
+          emitPlaybackEvent({ type: "subtitle-inventory-ready", trackCount });
+          emitPlaybackEvent({ type: "subtitle-attached", trackCount });
+        });
+      },
       onEndFile: ({ reason, fileError, observedAt }) => {
         outputEnded = true;
         applyEndFileEvent(stats, reason, observedAt, { fileError });
-        endFileResolve?.(reason);
+        endFileResolve(reason);
+        // One-shot runs with --idle=yes so the URL rides IPC instead of argv;
+        // quit as soon as this single file finishes unless mpv is already exiting.
+        if (reason !== "quit") requestQuit();
       },
       onCommandResult: (result) => {
         for (const event of mpvIpcFailureEvents(result)) emitPlaybackEvent(event);
@@ -460,12 +478,29 @@ async function launchMpvInner(
 
     emitPlaybackEvent({ type: "ipc-connected" });
     emitPlaybackEvent({ type: "opening-stream" });
-    notifyPlayerReady();
-    const trackCount = allowedLaunchSubtitleFiles(opts).length;
-    if (trackCount > 0) {
-      emitPlaybackEvent({ type: "subtitle-inventory-ready", trackCount });
-      emitPlaybackEvent({ type: "subtitle-attached", trackCount });
+    if (stopRequested) {
+      requestQuit();
+      return;
     }
+    const loadResult = await loadOneShotStreamViaIpc(
+      ipcSession,
+      opts,
+      chaptersFile,
+      networkBackend,
+    );
+    if (!loadResult.ok) {
+      emitPlaybackEvent({
+        type: "ipc-command-failed",
+        command: "loadfile",
+        error: loadResult.error,
+      });
+      outputEnded = true;
+      applyEndFileEvent(stats, "error", Date.now(), { fileError: loadResult.error });
+      endFileResolve("error");
+      requestQuit();
+      return;
+    }
+    notifyPlayerReady();
   })().catch(async (err) => {
     dbg("mpv-ipc", "ipc-bootstrap-failed", {
       endpoint: ipcServerCliArg(ipcEndpoint),
@@ -610,87 +645,7 @@ export async function cleanupAbortedMpvLaunch(options: {
   return socketPathCleanedUp;
 }
 
-/**
- * The options that can carry credentials: stream `http-header-fields` (e.g.
- * CloudFront signed cookies) and `ytdl-raw-options` (the yt-dlp extractor-args
- * block may embed a po_token). mpv's argv is world-readable on POSIX while it
- * runs, so when the caller supplies an owner-only conf path these go there via
- * `--include` and never touch argv.
- *
- * Both the argv and conf paths draw from this one collector so the sensitive
- * set cannot drift between them.
- */
-export function collectSensitiveMpvOptions(opts: {
-  readonly url: string;
-  readonly headers?: Record<string, string>;
-  readonly requiresYtdl?: boolean;
-  readonly ytdlRawOptions?: string;
-  readonly audioUrl?: string;
-}): string[] {
-  const lines: string[] = [];
-  const { origin, extraFields } = normalizeStreamHttpHeaders(opts.headers);
-  const headerFields = [...(origin ? [`Origin: ${origin}`] : []), ...extraFields];
-  if (headerFields.length > 0) {
-    lines.push(`http-header-fields=${headerFields.join(",")}`);
-  }
-  if (opts.audioUrl && isAllowedMpvUrl(opts.audioUrl, "remote")) {
-    lines.push(`audio-files-append=${opts.audioUrl}`);
-  }
-  if (isYoutubeWatchUrl(opts.url) || opts.requiresYtdl) {
-    lines.push(`ytdl-raw-options=${guardedYtdlRawOptions(opts.ytdlRawOptions)}`);
-  }
-  return lines;
-}
-
-/** mpv's length-quoting — `%<byteLen>%<value>` — keeps `#`, commas, and spaces intact in conf files. */
-function quoteMpvConfValue(value: string): string {
-  return `%${new TextEncoder().encode(value).length}%${value}`;
-}
-
-/**
- * Write credential-bearing options into an owner-only conf file next to the IPC
- * socket (or a private temp dir on Windows). One-shot mpv parses `--include` at
- * startup; persistent mpv reads it lazily when processing the initial file entry.
- */
-export async function writeMpvSensitiveConf(
-  opts: {
-    readonly url: string;
-    readonly headers?: Record<string, string>;
-    readonly requiresYtdl?: boolean;
-    readonly ytdlRawOptions?: string;
-    readonly audioUrl?: string;
-  },
-  ipcEndpoint: ReturnType<typeof createMpvIpcEndpoint>,
-): Promise<{ readonly path: string; readonly cleanup: () => Promise<void> } | null> {
-  const lines = collectSensitiveMpvOptions(opts);
-  if (lines.length === 0) return null;
-  const body = `${lines
-    .map((line) => {
-      const eq = line.indexOf("=");
-      return `${line.slice(0, eq)}=${quoteMpvConfValue(line.slice(eq + 1))}`;
-    })
-    .join("\n")}\n`;
-
-  if (ipcEndpoint.kind === "unix_socket") {
-    const path = `${ipcEndpoint.path}.conf`;
-    await writeFile(path, body, { mode: 0o600 });
-    return {
-      path,
-      cleanup: async () => {
-        await rm(path, { force: true }).catch(() => {});
-      },
-    };
-  }
-  const dir = await createPrivateTempDir("mpv-conf");
-  const path = join(dir, "kunai-mpv.conf");
-  await writeFile(path, body, { mode: 0o600 });
-  return {
-    path,
-    cleanup: async () => {
-      await rm(dir, { recursive: true, force: true }).catch(() => {});
-    },
-  };
-}
+export { collectSensitiveMpvOptions, writeMpvSensitiveConf };
 
 export function buildMpvArgs(
   opts: {
@@ -729,6 +684,11 @@ export function buildMpvArgs(
      * `--include=<path>` is emitted.
      */
     sensitiveOptionsPath?: string;
+    /**
+     * Omit the media URL and per-file request options from argv so the caller
+     * loads the initial file over IPC instead. Defaults to `Boolean(ipcPath)`.
+     */
+    loadViaIpc?: boolean;
   },
 ): string[] {
   if (!isAllowedMpvUrl(opts.url, opts.urlKind ?? "remote")) {
@@ -738,90 +698,101 @@ export function buildMpvArgs(
     );
   }
 
+  const loadViaIpc = config?.loadViaIpc ?? Boolean(ipcPath);
   const args: string[] = [];
 
   const isGatewayLoopbackUrl = /^http:\/\/127\.0\.0\.1:\d+\/g\/[0-9a-f]{32}\//i.test(
     opts.url.trim(),
   );
-  if (isYoutubeWatchUrl(opts.url) || opts.requiresYtdl) {
-    args.push("--ytdl=yes");
-    args.push(`--ytdl-format=${opts.ytdlFormat ?? DEFAULT_MPV_YTDL_FORMAT}`);
-    // `ytdl-raw-options` (may carry a po_token) is emitted through the
-    // sensitive sink below — it must not ride argv when a conf path exists.
-  } else if (
-    (opts.url.toLowerCase().includes(".m3u8") ||
-      isGatewayLoopbackUrl ||
-      isYoutubeDirectMediaUrl(opts.url)) &&
-    config?.persistent !== true
-  ) {
-    // One-shot only: `--ytdl=no` is process-wide and would prevent a persistent
-    // session from falling back to a YouTube watch URL over IPC.
-    args.push("--ytdl=no");
-  }
-
-  // Options that shape this file's request: referrer, user-agent and the
-  // credential-bearing set. A one-shot process may carry them on argv, but in a
-  // persistent session they must ride the file's `--{ ... --}` group instead —
-  // process-wide values would leak into later loadfiles that carry no headers.
   const requestOptions: string[] = [];
-  const { referer, userAgent } = normalizeStreamHttpHeaders(opts.headers);
-  if (referer) requestOptions.push(`--referrer=${referer}`);
-  if (userAgent) requestOptions.push(`--user-agent=${userAgent}`);
-  // argv is world-readable on POSIX (`/proc/<pid>/cmdline`), so
-  // credential-bearing options never ride it when a conf path was supplied —
-  // they land in the owner-only `--include` file the caller wrote instead.
-  const sensitive = collectSensitiveMpvOptions(opts);
-  if (sensitive.length > 0) {
-    if (config?.sensitiveOptionsPath) {
-      requestOptions.push(`--include=${config.sensitiveOptionsPath}`);
-    } else {
-      for (const line of sensitive) requestOptions.push(`--${line}`);
-    }
-  }
-  if (!config?.persistent) args.push(...requestOptions);
-  // ani-cli plays mp4upload with --tls-verify=no; without it mpv rejects some hosts.
-  const disableTlsVerify = shouldDisableMpvTlsVerify(opts.url, opts.headers);
-  if (disableTlsVerify && !config?.persistent) args.push("--tls-verify=no");
+  let disableTlsVerify = false;
 
-  for (const file of allowedLaunchSubtitleFiles(opts)) {
-    args.push(`--sub-file=${file}`);
-  }
-
-  const alang = toMpvLanguageToken(opts.audioPreference, {
-    forSubtitle: false,
-  });
-  if (alang) {
-    args.push(`--alang=${alang}`);
-  }
-  const slang = (() => {
+  if (!loadViaIpc) {
     if (isYoutubeWatchUrl(opts.url) || opts.requiresYtdl) {
-      return toYoutubeSubtitlePreferenceTokens(opts.subtitlePreference).mpvSlang;
+      args.push("--ytdl=yes");
+      args.push(`--ytdl-format=${opts.ytdlFormat ?? DEFAULT_MPV_YTDL_FORMAT}`);
+      // `ytdl-raw-options` (may carry a po_token) is emitted through the
+      // sensitive sink below — it must not ride argv when a conf path exists.
+    } else if (
+      (opts.url.toLowerCase().includes(".m3u8") ||
+        isGatewayLoopbackUrl ||
+        isYoutubeDirectMediaUrl(opts.url)) &&
+      config?.persistent !== true
+    ) {
+      // One-shot only: `--ytdl=no` is process-wide and would prevent a persistent
+      // session from falling back to a YouTube watch URL over IPC.
+      args.push("--ytdl=no");
     }
-    return toMpvLanguageToken(opts.subtitlePreference, { forSubtitle: true });
-  })();
-  if (slang) {
-    args.push(`--slang=${slang}`);
-    if (slang === "no") args.push("--sid=no");
-    if ((isYoutubeWatchUrl(opts.url) || opts.requiresYtdl) && slang !== "no" && slang !== "orig") {
-      args.push("--subs-fallback=default");
+
+    // Options that shape this file's request: referrer, user-agent and the
+    // credential-bearing set. A one-shot process may carry them on argv, but in a
+    // persistent session they must ride the file's `--{ ... --}` group instead —
+    // process-wide values would leak into later loadfiles that carry no headers.
+    const { referer, userAgent } = normalizeStreamHttpHeaders(opts.headers);
+    if (referer) requestOptions.push(`--referrer=${referer}`);
+    if (userAgent) requestOptions.push(`--user-agent=${userAgent}`);
+    // argv is world-readable on POSIX (`/proc/<pid>/cmdline`), so
+    // credential-bearing options never ride it when a conf path was supplied —
+    // they land in the owner-only `--include` file the caller wrote instead.
+    const sensitive = collectSensitiveMpvOptions(opts);
+    if (sensitive.length > 0) {
+      if (config?.sensitiveOptionsPath) {
+        requestOptions.push(`--include=${config.sensitiveOptionsPath}`);
+      } else {
+        for (const line of sensitive) requestOptions.push(`--${line}`);
+      }
+    }
+    if (!config?.persistent) args.push(...requestOptions);
+    // ani-cli plays mp4upload with --tls-verify=no; without it mpv rejects some hosts.
+    disableTlsVerify = shouldDisableMpvTlsVerify(opts.url, opts.headers);
+    if (disableTlsVerify && !config?.persistent) args.push("--tls-verify=no");
+
+    for (const file of allowedLaunchSubtitleFiles(opts)) {
+      args.push(`--sub-file=${file}`);
+    }
+
+    const alang = toMpvLanguageToken(opts.audioPreference, {
+      forSubtitle: false,
+    });
+    if (alang) {
+      args.push(`--alang=${alang}`);
+    }
+    const slang = (() => {
+      if (isYoutubeWatchUrl(opts.url) || opts.requiresYtdl) {
+        return toYoutubeSubtitlePreferenceTokens(opts.subtitlePreference).mpvSlang;
+      }
+      return toMpvLanguageToken(opts.subtitlePreference, { forSubtitle: true });
+    })();
+    if (slang) {
+      args.push(`--slang=${slang}`);
+      if (slang === "no") args.push("--sid=no");
+      if (
+        (isYoutubeWatchUrl(opts.url) || opts.requiresYtdl) &&
+        slang !== "no" &&
+        slang !== "orig"
+      ) {
+        args.push("--subs-fallback=default");
+      }
+    }
+
+    const includeStartArg =
+      (config?.includeStartArg ?? config?.persistent !== true) && !opts.isLive;
+    if (includeStartArg && shouldApplyStartAtSeek(opts.startAt)) {
+      args.push(`--start=${opts.startAt}`);
     }
   }
 
-  const includeStartArg = (config?.includeStartArg ?? config?.persistent !== true) && !opts.isLive;
-  if (includeStartArg && shouldApplyStartAtSeek(opts.startAt)) {
-    args.push(`--start=${opts.startAt}`);
-  }
   args.push(`--force-media-title=${opts.displayTitle}`);
-  if (opts.chaptersFile) {
+  if (!loadViaIpc && opts.chaptersFile) {
     args.push(`--chapters-file=${opts.chaptersFile}`);
   }
-  if (config?.persistent) {
+  if (loadViaIpc || config?.persistent) {
     // keep-open=no is intentional: with keep-open=yes, mpv silently pauses at the last
     // frame on natural EOF and never fires the end-file IPC event, so play() hangs and
     // auto-advance is unreachable. keep-open=no fires end-file with reason "eof" reliably.
     // Completion depends on that event: without it the result stays unknown and history
     // is never marked completed.
-    // idle=yes keeps the process alive between episodes.
+    // idle=yes keeps the process alive while waiting for IPC loadfile (and between episodes).
     args.push("--keep-open=no", "--idle=yes");
   } else {
     args.push("--keep-open=no", "--idle=no");
@@ -847,7 +818,7 @@ export function buildMpvArgs(
   const useCurlBackend = backend === "curl";
   const fastStart = config?.mpv?.startupPriority === "fast";
   let reconnectLavfOptions: string | undefined;
-  if (opts.isLive) {
+  if (!loadViaIpc && opts.isLive) {
     for (const [key, value] of Object.entries(LIVE_DEMUXER_OPTIONS)) {
       args.push(`--${key}=${value}`);
     }
@@ -866,9 +837,12 @@ export function buildMpvArgs(
   }
   // Materialized local HLS playlists reference remote HTTPS segments. libavformat defaults
   // to file,crypto,data only for local manifests, which makes every segment fail instantly.
+  // Under IPC loading, loadfile supplies LOCAL_HLS_DEMUXER_LAVF_OPTIONS per-file instead.
   const demuxerLavfOptions = composeDemuxerLavfOptions(
     reconnectLavfOptions,
-    isLocalHlsManifestPlaybackUrl(opts.url) ? LOCAL_HLS_DEMUXER_LAVF_OPTIONS : undefined,
+    !loadViaIpc && isLocalHlsManifestPlaybackUrl(opts.url)
+      ? LOCAL_HLS_DEMUXER_LAVF_OPTIONS
+      : undefined,
   );
   if (demuxerLavfOptions) {
     args.push(`--demuxer-lavf-o=${demuxerLavfOptions}`);
@@ -897,7 +871,10 @@ export function buildMpvArgs(
   // mpv-ytdlautoformat installed — a loadfile carrying `ytdl-format=…height<=144`
   // still played 720p unless the guard was present in the launch args.
   const needsYoutubeScriptOpts =
-    isYoutubeWatchUrl(opts.url) || opts.requiresYtdl || config?.persistent === true;
+    isYoutubeWatchUrl(opts.url) ||
+    opts.requiresYtdl ||
+    (loadViaIpc && isYoutubeDirectMediaUrl(opts.url)) ||
+    config?.persistent === true;
   if (config?.scriptOpts || needsYoutubeScriptOpts) {
     const scriptOpts = joinMpvScriptOpts(
       config?.scriptOpts,
@@ -906,25 +883,27 @@ export function buildMpvArgs(
     if (scriptOpts) args.push(`--script-opts=${scriptOpts}`);
   }
 
-  if (
-    config?.persistent &&
-    (disableTlsVerify || requestOptions.length > 0 || isGatewayLoopbackUrl)
-  ) {
-    // mpv restores the user's baseline after this file, just as loadfile's
-    // per-file options do for replacements and reconnects — so this file's
-    // request options (and the validated TLS exception, or per-file ytdl=no
-    // for loopback gateway URLs) ride inside the scope. The validated target
-    // cannot be parsed as a command-line option.
-    args.push(
-      "--{",
-      ...requestOptions,
-      ...(disableTlsVerify ? ["--tls-verify=no"] : []),
-      ...(isGatewayLoopbackUrl ? ["--ytdl=no"] : []),
-      opts.url,
-      "--}",
-    );
-  } else {
-    args.push("--", opts.url);
+  if (!loadViaIpc) {
+    if (
+      config?.persistent &&
+      (disableTlsVerify || requestOptions.length > 0 || isGatewayLoopbackUrl)
+    ) {
+      // mpv restores the user's baseline after this file, just as loadfile's
+      // per-file options do for replacements and reconnects — so this file's
+      // request options (and the validated TLS exception, or per-file ytdl=no
+      // for loopback gateway URLs) ride inside the scope. The validated target
+      // cannot be parsed as a command-line option.
+      args.push(
+        "--{",
+        ...requestOptions,
+        ...(disableTlsVerify ? ["--tls-verify=no"] : []),
+        ...(isGatewayLoopbackUrl ? ["--ytdl=no"] : []),
+        opts.url,
+        "--}",
+      );
+    } else {
+      args.push("--", opts.url);
+    }
   }
 
   return args;

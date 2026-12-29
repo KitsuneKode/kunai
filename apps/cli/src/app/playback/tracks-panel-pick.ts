@@ -8,6 +8,7 @@ import {
   type StreamSelectionIntent,
 } from "@/app/playback/source-quality";
 import type { Container } from "@/container";
+import { audioPreferenceFromStreamCandidate } from "@/domain/media/audio-track-preference";
 import type { DecodedTrackSelection } from "@/domain/playback/track-capabilities";
 import type { EpisodeInfo, TitleInfo } from "@/domain/types";
 import { mergeSubtitleTracks } from "@/subtitle";
@@ -160,17 +161,10 @@ export async function resolveTracksPanelPick(
 
   if (picked.section === "audio" && selection?.audioMode) {
     const state = container.stateManager.getState();
-    const nextProfile = {
-      ...state.animeLanguageProfile,
-      audio: selection.audioMode,
-    };
     container.stateManager.dispatch({
-      type: "UPDATE_LANGUAGE_PROFILE",
-      kind: "anime",
-      profile: nextProfile,
+      type: "SET_SESSION_TRACK_PREFERENCES",
+      preferences: { audio: selection.audioMode },
     });
-    await container.config.update({ animeLanguageProfile: nextProfile });
-    await container.config.save();
     await invalidateTitlePlaybackCaches({
       cacheStore: container.cacheStore,
       sourceInventory: container.sourceInventory,
@@ -179,6 +173,7 @@ export async function resolveTracksPanelPick(
       title,
       mode: state.mode,
       config: container.config.getRaw(),
+      overrides: container.stateManager.getState().playbackTrackPreferences,
       episodes: [episode],
       cancelReason: "audio-mode-switch",
     });
@@ -255,6 +250,21 @@ export async function resolveTracksPanelPick(
         type: "SET_SESSION_TRACK_PREFERENCES",
         preferences: { quality: candidate.qualityLabel },
       });
+  }
+  if (picked.section === "audio" && selection.streamId) {
+    const streamId = selection.streamId;
+    const stream = container.stateManager.getState().stream;
+    const candidate = stream?.providerResolveResult?.streams.find((row) => row.id === streamId);
+    const option = buildStreamInventoryView(stream)?.languageOptions.find(
+      (row) => row.role === "audio" && row.streamIds.includes(streamId),
+    );
+    const audio = audioPreferenceFromStreamCandidate(candidate, option?.language);
+    if (audio) {
+      container.stateManager.dispatch({
+        type: "SET_SESSION_TRACK_PREFERENCES",
+        preferences: { audio },
+      });
+    }
   }
   return {
     kind: "stream-selection",

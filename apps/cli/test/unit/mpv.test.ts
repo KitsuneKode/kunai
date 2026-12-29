@@ -16,7 +16,7 @@ test("isLocalHlsManifestPlaybackUrl detects materialized playlists", () => {
   expect(isLocalHlsManifestPlaybackUrl("https://cdn.example/master.m3u8")).toBe(false);
 });
 
-test("buildMpvArgs whitelists HTTPS for local materialized HLS playlists", () => {
+test("buildMpvArgs whitelists HTTPS for local materialized HLS playlists when argv-loaded", () => {
   const args = buildMpvArgs(
     {
       url: "/tmp/kunai-hls/playlist.m3u8",
@@ -25,7 +25,7 @@ test("buildMpvArgs whitelists HTTPS for local materialized HLS playlists", () =>
       subtitle: null,
       displayTitle: "Study Group",
     },
-    "/tmp/kunai-test.sock",
+    null,
   );
 
   // `--demuxer-lavf-o` is single-valued, so the whitelist has to share one value
@@ -37,7 +37,7 @@ test("buildMpvArgs whitelists HTTPS for local materialized HLS playlists", () =>
   expect(lavf[0]).toContain("reconnect=1");
 });
 
-test("buildMpvArgs attaches full subtitle inventory during initial launch", () => {
+test("buildMpvArgs attaches full subtitle inventory during argv-loaded launch", () => {
   const args = buildMpvArgs(
     {
       url: "https://cdn.example/master.m3u8",
@@ -51,7 +51,7 @@ test("buildMpvArgs attaches full subtitle inventory during initial launch", () =
       ],
       displayTitle: "Friends - S01E03",
     },
-    "/tmp/kunai-test.sock",
+    null,
   );
 
   expect(args).toContain("--ytdl=no");
@@ -65,7 +65,6 @@ test("buildMpvArgs attaches full subtitle inventory during initial launch", () =
   expect(args).toContain("--cache-pause-wait=2");
   expect(args).toContain("--demuxer-readahead-secs=60");
   expect(args).toContain("--demuxer-max-bytes=200MiB");
-  expect(args).toContain("--input-ipc-server=/tmp/kunai-test.sock");
   expect(args.filter((arg) => arg.startsWith("--sub-file="))).toEqual([
     "--sub-file=/owned/en.srt",
     "--sub-file=/owned/ar.srt",
@@ -143,7 +142,7 @@ test("shouldApplyStartAtSeek is true for small resume offsets", () => {
   expect(shouldApplyStartAtSeek(0)).toBe(false);
 });
 
-test("buildMpvArgs passes --start for small offsets when includeStartArg is true", () => {
+test("buildMpvArgs passes --start for small offsets when includeStartArg is true without IPC", () => {
   const args = buildMpvArgs(
     {
       url: "https://cdn.example/master.m3u8",
@@ -152,7 +151,7 @@ test("buildMpvArgs passes --start for small offsets when includeStartArg is true
       displayTitle: "Test",
       startAt: 4,
     },
-    "/tmp/kunai-test.sock",
+    null,
     { includeStartArg: true },
   );
   expect(args).toContain("--start=4");
@@ -234,7 +233,7 @@ test("shouldAbortLaunchForDefinitivePreflight aborts only before IPC takes over"
   expect(shouldAbortLaunchForDefinitivePreflight({ status: "reachable" }, false)).toBe(false);
 });
 
-test("buildMpvArgs maps language preferences to mpv alang/slang", () => {
+test("buildMpvArgs maps language preferences to mpv alang/slang when argv-loaded", () => {
   const args = buildMpvArgs(
     {
       url: "https://cdn.example/master.m3u8",
@@ -244,7 +243,7 @@ test("buildMpvArgs maps language preferences to mpv alang/slang", () => {
       subtitlePreference: "none",
       displayTitle: "Language wiring",
     },
-    "/tmp/kunai-test.sock",
+    null,
   );
 
   expect(args).toContain("--alang=orig");
@@ -266,7 +265,7 @@ test("buildMpvArgs turns Kunai's sub/dub audio modes into tracks mpv can match",
         subtitlePreference: "en",
         displayTitle: "Audio mode",
       },
-      "/tmp/kunai-test.sock",
+      null,
     );
 
   expect(argsFor("dub")).toContain("--alang=en");
@@ -285,7 +284,7 @@ test("buildMpvArgs skips slang for interactive subtitle mode", () => {
       subtitlePreference: "interactive",
       displayTitle: "Interactive subtitle picker",
     },
-    "/tmp/kunai-test.sock",
+    null,
   );
 
   expect(args).toContain("--alang=ja");
@@ -388,13 +387,22 @@ test("a persistent HLS launch does not disable ytdl process-wide", () => {
   expect(args).not.toContain("--ytdl=no");
 });
 
-test("a one-shot HLS launch still disables ytdl", () => {
-  const args = buildMpvArgs(
+test("a one-shot HLS launch disables ytdl when argv-loaded and stays idle over IPC", () => {
+  const argvOnly = buildMpvArgs(
+    { url: "https://cdn.example/episode.m3u8", headers: {}, subtitle: null, displayTitle: "Ep 1" },
+    null,
+    {},
+  );
+  expect(argvOnly).toContain("--ytdl=no");
+
+  const ipcLoaded = buildMpvArgs(
     { url: "https://cdn.example/episode.m3u8", headers: {}, subtitle: null, displayTitle: "Ep 1" },
     "/tmp/kunai-test.sock",
     {},
   );
-  expect(args).toContain("--ytdl=no");
+  expect(ipcLoaded).toContain("--idle=yes");
+  expect(ipcLoaded).toContain("--input-ipc-server=/tmp/kunai-test.sock");
+  expect(ipcLoaded.some((arg) => arg.includes("cdn.example"))).toBe(false);
 });
 
 test("a persistent session carries the ytdl guard even when it launches on a direct stream", () => {
@@ -411,56 +419,61 @@ test("a persistent session carries the ytdl guard even when it launches on a dir
   );
 });
 
-test("a persistent launch scopes request options to the initial file", () => {
-  // Process-wide --referrer/--user-agent/--http-header-fields would leak into
-  // every later IPC loadfile that carries no headers of its own; mpv restores
-  // the baseline only when they ride the file's `--{ ... --}` group.
-  const args = buildMpvArgs(
-    {
-      url: "https://cdn.example/episode.mp4",
-      headers: {
-        Referer: "https://provider.example/",
-        "User-Agent": "FixtureUA/1.0",
-        Origin: "https://provider.example",
+test("an IPC launch keeps the media URL, headers, TLS exception, and subtitles off argv", () => {
+  const url = "https://www6.mp4upload.com/d/SECRET_TOKEN/episode.mp4";
+  for (const persistent of [true, false]) {
+    const args = buildMpvArgs(
+      {
+        url,
+        headers: {
+          Referer: "https://provider.example/",
+          "User-Agent": "FixtureUA/1.0",
+          Origin: "https://provider.example",
+          Cookie: "session=secret",
+        },
+        subtitle: "/owned/en.srt",
+        localSubtitlePaths: new Set(["/owned/en.srt"]),
+        startAt: 42,
+        displayTitle: "Ep 1",
       },
-      subtitle: null,
-      displayTitle: "Ep 1",
-    },
-    "/tmp/kunai-test.sock",
-    { persistent: true, sensitiveOptionsPath: "/tmp/kunai-secret.conf" },
-  );
+      "/tmp/kunai-test.sock",
+      { persistent, sensitiveOptionsPath: "/tmp/kunai-secret.conf" },
+    );
 
-  expect(args.slice(-6)).toEqual([
-    "--{",
-    "--referrer=https://provider.example/",
-    "--user-agent=FixtureUA/1.0",
-    "--include=/tmp/kunai-secret.conf",
-    "https://cdn.example/episode.mp4",
-    "--}",
-  ]);
-  // Nothing request-scoped also rides argv as a process option.
-  const processWide = args.slice(0, -6);
-  expect(
-    processWide.some(
-      (arg) =>
-        arg.startsWith("--referrer=") ||
-        arg.startsWith("--user-agent=") ||
-        arg.startsWith("--include=") ||
-        arg.startsWith("--http-header-fields="),
-    ),
-  ).toBe(false);
+    expect(args).toContain("--idle=yes");
+    expect(args).toContain("--input-ipc-server=/tmp/kunai-test.sock");
+    expect(args.some((arg) => arg.includes("SECRET_TOKEN"))).toBe(false);
+    expect(args.some((arg) => arg.includes("mp4upload"))).toBe(false);
+    expect(
+      args.some(
+        (arg) =>
+          arg.startsWith("--referrer=") ||
+          arg.startsWith("--user-agent=") ||
+          arg.startsWith("--include=") ||
+          arg.startsWith("--http-header-fields=") ||
+          arg.startsWith("--tls-verify=") ||
+          arg.startsWith("--sub-file=") ||
+          arg.startsWith("--start=") ||
+          arg === "--" ||
+          arg === "--{",
+      ),
+    ).toBe(false);
+  }
 });
 
-test("a persistent loopback gateway launch confines --ytdl=no to its file group", () => {
+test("a persistent argv-only launch (no IPC) still scopes request options and gateway ytdl=no", () => {
   const gatewayUrl = "http://127.0.0.1:43210/g/0123456789abcdef0123456789abcdef/media";
   const args = buildMpvArgs(
     {
       url: gatewayUrl,
-      headers: {},
+      headers: {
+        Referer: "https://provider.example/",
+        "User-Agent": "FixtureUA/1.0",
+      },
       subtitle: null,
       displayTitle: "Ep 1",
     },
-    "/tmp/kunai-test.sock",
+    null,
     { persistent: true },
   );
 
@@ -469,8 +482,6 @@ test("a persistent loopback gateway launch confines --ytdl=no to its file group"
   expect(open).toBeGreaterThanOrEqual(0);
   expect(close).toBeGreaterThan(open);
   const ytdlOff = args.indexOf("--ytdl=no");
-  // One occurrence, inside the file-local group — a persistent session must
-  // keep process-wide ytdl available for later YouTube loadfiles.
   expect(args.filter((arg) => arg === "--ytdl=no")).toHaveLength(1);
   expect(ytdlOff).toBeGreaterThan(open);
   expect(ytdlOff).toBeLessThan(close);

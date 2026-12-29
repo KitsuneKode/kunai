@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { FileStorage } from "@/infra/storage/FileStorage";
+import { VAULTED_CONFIG_FIELDS } from "@/services/persistence/config-vault-fields";
 import { ConfigServiceImpl } from "@/services/persistence/ConfigServiceImpl";
 import { DEFAULT_CONFIG, type KitsuneConfig } from "@/services/persistence/ConfigStore";
 import { ConfigStoreImpl } from "@/services/persistence/ConfigStoreImpl";
@@ -110,7 +111,7 @@ describe("nested secrets (youtubeMetadata.poToken and providerRelay.token) in th
       backend: "secret-service",
       get: async (key) => {
         keysSeen.push(key);
-        if (keysSeen.length === 5) gate.resolve();
+        if (keysSeen.length === VAULTED_CONFIG_FIELDS.length) gate.resolve();
         await gate.promise;
         return undefined;
       },
@@ -121,7 +122,8 @@ describe("nested secrets (youtubeMetadata.poToken and providerRelay.token) in th
     await ConfigServiceImpl.load(store, vault);
     expect(keysSeen).toContain(CREDENTIAL_KEYS.youtubePoToken);
     expect(keysSeen).toContain(CREDENTIAL_KEYS.providerRelayToken);
-    expect(keysSeen).toHaveLength(5);
+    expect(keysSeen).toContain(CREDENTIAL_KEYS.stremioAddons);
+    expect(keysSeen).toHaveLength(VAULTED_CONFIG_FIELDS.length);
   });
 
   test("unverified vault write retains plaintext on disk instead of scrubbing", async () => {

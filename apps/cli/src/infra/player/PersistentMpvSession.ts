@@ -15,15 +15,11 @@ import type {
 import { scrubbedChildEnv } from "@/infra/os/child-env";
 import { registerMpvProcess, terminateMpvProcess } from "@/infra/player/mpv-process-registry";
 import { isSubtitleIpcCommand } from "@/infra/player/mpv-subtitle-tracks";
-import {
-  SubtitleFiles,
-  openWithSubtitlesOnDisk,
-  resolvePlayerSubtitle,
-} from "@/infra/player/subtitle-files";
+import { SubtitleFiles, resolvePlayerSubtitle } from "@/infra/player/subtitle-files";
 import { copyShareLinkForContext } from "@/infra/share/copy-share-link";
 import { removeMpvChaptersFile, writeMpvChaptersFile } from "@/infra/timing";
 import { dbg } from "@/logger";
-import { buildMpvArgs, shouldApplyStartAtSeek, writeMpvSensitiveConf } from "@/mpv";
+import { buildMpvArgs, shouldApplyStartAtSeek } from "@/mpv";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import { resolveTuning } from "@/services/persistence/tuning";
 import { checkStreamPreflight, isStremioPlayback } from "@/services/playback/stream-health-check";
@@ -200,14 +196,6 @@ export class PersistentMpvSession {
   private mpvNetworkBackend: MpvNetworkBackend = "lavf";
   private currentControl: ActivePlayerControl;
   private initialPlayback: Promise<PlaybackResult> | null = null;
-  /**
-   * Deferred sensitive-conf cleanup. In a persistent session `--include` rides
-   * inside the initial file's `--{ ... --}` group and mpv reads it lazily at
-   * file-entry processing, so deleting it at IPC-ready would silently drop the
-   * sensitive options. Released at the first file-loaded/end-file (the include
-   * is consumed by then) or on process termination.
-   */
-  private initialConfCleanup: (() => Promise<void>) | null = null;
   private readonly addonRelay = new AddonRelaySlot(() => this.runtime);
   private currentPositionSeconds = 0;
   private skippedSegments = new Set<string>();
@@ -409,9 +397,7 @@ export class PersistentMpvSession {
     try {
       await session.spawn(opts.mpv);
     } catch (error) {
-      // A failed startup must not strand localized subtitle files or the
-      // sensitive conf (args/prep/spawn errors happen before mpv could read it).
-      await session.releaseInitialConf();
+      // A failed startup must not strand localized subtitle files.
       await session.ownedSubtitleFiles?.close().catch(() => {});
       session.ownedSubtitleFiles = undefined;
       throw error;
@@ -671,10 +657,6 @@ export class PersistentMpvSession {
       : null;
     const effectiveMpvOptions = await resolveMpvRuntimeOptions(mpvOptions, mpvProbeInvocation);
     this.mpvNetworkBackend = effectiveMpvOptions.networkBackend;
-    const launchSubs = await openWithSubtitlesOnDisk(
-      { ...this.initialOptions, subtitle: this.initialOptions.primarySubtitle },
-      this.subtitleFiles(),
-    );
     if (this.initialOptions.abortSignal?.aborted || this.retired) {
       return this.handleProcessTermination({ code: 1, signal: null });
     }
@@ -701,19 +683,6 @@ export class PersistentMpvSession {
       ({ url: initialUrl, headers: initialHeaders } = prepared.target);
     }
 
-    const sensitiveConf = await writeMpvSensitiveConf(
-      {
-        url: initialUrl,
-        headers: initialHeaders,
-        requiresYtdl: this.initialStream.requiresYtdl,
-        ytdlRawOptions: this.initialStream.ytdlRawOptions,
-        audioUrl: this.initialStream.audioUrl,
-      },
-      this.ipcEndpoint,
-    );
-    // Registered before any handler: mpv reads the scoped `--include` lazily, so
-    // deletion waits for file-loaded/end-file/exit (create()'s catch covers pre-spawn).
-    this.initialConfCleanup = sensitiveConf?.cleanup ?? null;
     const args = buildMpvArgs(
       {
         url: initialUrl,
@@ -721,7 +690,7 @@ export class PersistentMpvSession {
         headers: initialHeaders,
         audioPreference: this.initialOptions.audioPreference,
         subtitlePreference: this.initialOptions.subtitlePreference,
-        ...launchSubs,
+        subtitle: null,
         displayTitle: this.initialOptions.displayTitle,
         startAt: this.initialStream.isLive ? undefined : this.initialOptions.startAt,
         ...streamLoadOptions(this.initialStream),
@@ -730,25 +699,29 @@ export class PersistentMpvSession {
       ipcServerCliArg(this.ipcEndpoint),
       {
         persistent: true,
+        loadViaIpc: true,
         mpv: effectiveMpvOptions,
         includeStartArg,
         scriptPath: this.luaScriptPath ?? undefined,
         scriptOpts: this.scriptOptsArg,
-        sensitiveOptionsPath: sensitiveConf?.path,
       },
     );
     this.loadStartAt =
-      includeStartArg && this.initialOptions.startAt ? this.initialOptions.startAt : 0;
-    this.subtitlesAttachedAtSpawn = Boolean(launchSubs.subtitle);
+      !this.initialStream.isLive && includeStartArg && this.initialOptions.startAt
+        ? this.initialOptions.startAt
+        : 0;
+    this.subtitlesAttachedAtSpawn = false;
     this.titleAppliedViaArgs = true;
 
-    await this.spawnProcessAndConnect(mpvOptions, args);
+    await this.spawnProcessAndConnect(mpvOptions, args, initialUrl, initialHeaders);
   }
 
-  /** The spawn→IPC-connect tail of {@link spawn}. */
+  /** The spawn→IPC-connect→initial-loadfile tail of {@link spawn}. */
   private async spawnProcessAndConnect(
     mpvOptions: MpvRuntimeOptions | undefined,
     args: string[],
+    initialUrl: string,
+    initialHeaders: Record<string, string>,
   ): Promise<void> {
     const emitPlaybackEvent = (event: PlayerPlaybackEvent) => {
       const active = this.activeCycle;
@@ -785,8 +758,8 @@ export class PersistentMpvSession {
     this.mpv = proc;
     this.mpvUnregister = registerMpvProcess(proc);
     this.alive = true;
-    // The first file is loaded from argv and never passes through IPC loadfile,
-    // so it needs its owner seeded here or its file-loaded would be unowned.
+    // Seed the first cycle's load owner before IPC connects so the initial
+    // loadfile and its file-loaded event share the same ownership contract as replacements.
     this.cycleGeneration = { process: this.cycleGeneration.process, cycle: 1 };
     const firstLoad = this.installPendingFileLoad(this.cycleGeneration);
     this.initialOptions.onPlaybackEvent?.({ type: "mpv-process-started" });
@@ -843,20 +816,44 @@ export class PersistentMpvSession {
       this.currentCycleOptions().onPlaybackEvent?.({ type: "opening-stream" });
 
       this.controlLink.use(openedIpcSession);
-      void this.controlLink.recoverOpenError(openedIpcSession, (error) => {
-        if (!this.retired && this.pendingFileLoad?.id === firstLoad)
-          void this.handlePlaybackEnded("error", Date.now(), error);
-      });
+      this.queueReadyWork(this.initialOptions, { armFallback: false });
+      const loadResult = await openedIpcSession.send(
+        buildPersistentLoadfileCommand(
+          initialUrl,
+          this.initialStream.isLive ? undefined : this.initialOptions.startAt,
+          initialHeaders,
+          {
+            ...streamLoadOptions(this.initialStream),
+            urlKind: this.initialOptions.urlKind,
+            audioPreference: this.initialOptions.audioPreference,
+            subtitlePreference: this.initialOptions.subtitlePreference,
+            chaptersFile: this.currentChaptersFilePath,
+            networkBackend: this.mpvNetworkBackend,
+          },
+        ),
+        3_000,
+      );
+      if (this.retired || !this.isGenerationCurrent(this.cycleGeneration)) return;
+      if (!loadResult.ok) {
+        this.clearPendingFileLoadIf(firstLoad, this.cycleGeneration);
+        this.currentCycleOptions().onPlaybackEvent?.({
+          type: "ipc-command-failed",
+          command: "loadfile",
+          error: loadResult.error,
+        });
+        void this.handlePlaybackEnded("error", Date.now(), loadResult.error);
+        return;
+      }
     }
-    this.queueReadyWork(this.initialOptions, { armFallback: false });
-    this.armReadyWorkFallback(
-      this.initialOptions,
-      PersistentMpvSession.loadfileReadyWorkFallbackMs,
-    );
+    if (this.pendingReadyWork) {
+      this.armReadyWorkFallback(
+        this.initialOptions,
+        PersistentMpvSession.loadfileReadyWorkFallbackMs,
+      );
+    }
   }
 
   private handleFileLoaded(): void {
-    void this.releaseInitialConf();
     const pending = this.pendingFileLoad;
     // mpv's file-loaded carries no identity. Without a pending owner it
     // belongs to a load nobody is waiting for, so it must do nothing.
@@ -1019,17 +1016,6 @@ export class PersistentMpvSession {
 
   private retirePendingFileLoad(): void {
     this.pendingFileLoad = null;
-  }
-
-  /**
-   * The scoped `--include` is consumed when mpv processes the file entry;
-   * file-loaded, end-file and process exit are all after that point, so each
-   * can release the deferred conf cleanup idempotently.
-   */
-  private async releaseInitialConf(): Promise<void> {
-    const cleanup = this.initialConfCleanup;
-    this.initialConfCleanup = null;
-    await cleanup?.();
   }
 
   /** Clears the pending owner only when it is exactly the one that failed. */
@@ -1580,7 +1566,6 @@ export class PersistentMpvSession {
       this.activeCycle = null;
 
       this.addonRelay.replace(null);
-      await this.releaseInitialConf();
       await this.closeIpcSession();
       if (this.ownedSubtitleFiles) {
         const scope = this.ownedSubtitleFiles;
@@ -1641,7 +1626,6 @@ export class PersistentMpvSession {
     observedAt: number,
     fileError?: string,
   ): Promise<void> {
-    void this.releaseInitialConf();
     const active = this.activeCycle;
     if (!active) return;
 

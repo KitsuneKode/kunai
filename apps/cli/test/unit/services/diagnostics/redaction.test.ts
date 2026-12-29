@@ -242,3 +242,20 @@ test("an address and a signature written into the path are hidden", () => {
     String(redactDiagnosticValue("https://manifest.example.com/ip/2001%3Adb8%3A%3A1/id/a")),
   ).not.toContain("2001");
 });
+
+test("redacts Stremio addon URLs and config keys carrying private tokens", () => {
+  const secretToken = "REALDEBRID_SECRET_KEY_999";
+  const redacted = redactDiagnosticValue({
+    stremioAddons: [{ url: `https://addon.example/${secretToken}/manifest.json` }],
+    note: `Failed to reach https://addon.example/realdebrid=${secretToken}/manifest.json`,
+    stremioScheme: `stremio://addon.example/${secretToken}/manifest.json`,
+    streamCall: `https://addon.example/realdebrid=${secretToken}/stream/movie/tt1234567.json`,
+  });
+  const serialized = JSON.stringify(redacted);
+  expect(serialized).not.toContain(secretToken);
+  expect(redacted).toMatchObject({
+    stremioAddons: "[redacted]",
+    note: "Failed to reach https://addon.example/[redacted]/manifest.json",
+    stremioScheme: "stremio://addon.example/[redacted]/manifest.json",
+  });
+});

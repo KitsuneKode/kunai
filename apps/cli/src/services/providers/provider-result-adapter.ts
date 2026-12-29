@@ -1,3 +1,4 @@
+import { filterStreamsByAudioPreference } from "@/domain/media/audio-track-preference";
 import type { StreamInfo, SubtitleTrack } from "@/domain/types";
 import { selectAutomaticSubtitle } from "@/subtitle";
 import {
@@ -17,6 +18,7 @@ export interface ProviderResultAdapterInput {
   readonly result: ProviderResolveResult;
   readonly title: string;
   readonly subtitlePreference: string;
+  readonly audioPreference?: string;
   readonly selectedSourceId?: string;
   readonly selectedStreamId?: string;
   readonly blockedStreamUrls?: readonly string[];
@@ -48,6 +50,7 @@ export function providerResolveResultToStreamInfo(
   }
 
   const selected = selectPreferredStream(result, {
+    audioPreference: input.audioPreference,
     selectedSourceId: input.selectedSourceId,
     selectedStreamId: input.selectedStreamId,
     blockedStreamUrls: input.blockedStreamUrls,
@@ -109,6 +112,7 @@ export function providerResolveResultToStreamInfo(
 function selectPreferredStream(
   result: ProviderResolveResult,
   selection: {
+    readonly audioPreference?: string;
     readonly selectedSourceId?: string;
     readonly selectedStreamId?: string;
     readonly blockedStreamUrls?: readonly string[];
@@ -126,13 +130,22 @@ function selectPreferredStream(
   if (exact) return exact;
 
   const fromSource = selection.selectedSourceId
-    ? [...streams]
-        .filter((stream) => stream.sourceId === selection.selectedSourceId)
-        .sort((left, right) => (right.qualityRank ?? 0) - (left.qualityRank ?? 0))[0]
+    ? [
+        ...filterStreamsByAudioPreference(
+          streams.filter((stream) => stream.sourceId === selection.selectedSourceId),
+          selection.audioPreference,
+        ),
+      ].sort((left, right) => (right.qualityRank ?? 0) - (left.qualityRank ?? 0))[0]
     : undefined;
   if (fromSource) return fromSource;
 
-  return streams.find((stream) => stream.id === result.selectedStreamId) ?? streams[0];
+  const audioPool = filterStreamsByAudioPreference(streams, selection.audioPreference);
+  return (
+    audioPool.find((stream) => stream.id === result.selectedStreamId) ??
+    audioPool[0] ??
+    streams.find((stream) => stream.id === result.selectedStreamId) ??
+    streams[0]
+  );
 }
 
 export function subtitleCandidateToTrack(candidate: SubtitleCandidate): SubtitleTrack {

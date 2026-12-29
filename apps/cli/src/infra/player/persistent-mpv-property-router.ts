@@ -1,3 +1,4 @@
+import { normalizeAudioPreferenceLanguage } from "@/domain/media/audio-track-preference";
 import type {
   PlaybackSubtitleObservation,
   PlaybackTimingMetadata,
@@ -234,16 +235,34 @@ export class PersistentMpvPropertyRouter {
     if (trackMatch) {
       const id = Number.parseInt(trackMatch[2] ?? "", 10);
       if (id >= 0) {
+        // SAFETY: the trackMatch regex alternation only captures "audio" or "sub".
+        const trackType = trackMatch[1] as "audio" | "sub";
+        const audioLanguage =
+          trackType === "audio" && id > 0 ? this.audioLanguageForTrackId(id) : undefined;
         this.deps.getCurrentOptions().onPlaybackEvent?.({
           type: "track-changed",
-          // SAFETY: the trackMatch regex alternation only captures "audio" or "sub".
-          trackType: trackMatch[1] as "audio" | "sub",
+          trackType,
           id,
+          ...(audioLanguage ? { audioLanguage } : null),
         });
       }
     }
     void this.deps
       .getIpcSession()
       ?.send(["set_property", "user-data/kunai-track-changed", ""], 500);
+  }
+
+  private audioLanguageForTrackId(id: number): string | undefined {
+    const tracks = this.deps.subtitleManager.currentTrackList();
+    if (!Array.isArray(tracks)) return undefined;
+    const track = tracks.find(
+      (value) =>
+        isJsonObject(value) &&
+        "id" in value &&
+        value.id === id &&
+        "type" in value &&
+        value.type === "audio",
+    );
+    return isJsonString(track?.lang) ? normalizeAudioPreferenceLanguage(track.lang) : undefined;
   }
 }

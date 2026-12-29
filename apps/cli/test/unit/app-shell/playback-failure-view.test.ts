@@ -98,6 +98,42 @@ describe("the failed screen", () => {
     expect(offline.actions).toEqual(["retry", "back"]);
   });
 
+  test("offers report-issue and export-diagnostics with a plain hint on source/stream failures, not local ones", () => {
+    const can = { ...ALL, "report-issue": true, "export-diagnostics": true };
+    const noStream = view("no-stream", { can });
+    expect(noStream.actions).toEqual([
+      "source",
+      "retry",
+      "tracks",
+      "report-issue",
+      "export-diagnostics",
+      "back",
+    ]);
+    expect(noStream.hint).toContain("/report-issue");
+    expect(noStream.hint).toContain("/export-diagnostics");
+
+    const stopped = buildFailureView({
+      problem: buildPlayerFailureProblem("player-exited"),
+      can,
+    });
+    expect(stopped.actions).toContain("report-issue");
+    expect(stopped.actions).toContain("export-diagnostics");
+    expect(stopped.hint).toContain("/report-issue");
+
+    const offline = buildFailureView({
+      problem: buildProviderResolveProblem({
+        attempts: [{ failure: { message: "getaddrinfo ENOTFOUND api.example.test" } }],
+      }),
+      can,
+    });
+    expect(offline.actions).toEqual(["retry", "back"]);
+    expect(offline.hint).toBeUndefined();
+
+    const missingMpv = view("mpv-missing", { can });
+    expect(missingMpv.actions).toEqual(["retry", "back"]);
+    expect(missingMpv.hint).toBeUndefined();
+  });
+
   test("an unknown failure says what was reported, without terminal escapes", () => {
     const said = buildFailureView({ problem: null, message: "\u001b[31mboom\u001b[0m", can: ALL });
     expect(said.headline).toBe("It did not start");

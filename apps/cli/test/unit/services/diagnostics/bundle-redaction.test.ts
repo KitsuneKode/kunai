@@ -267,4 +267,27 @@ describe("support-bundle privacy acceptance", () => {
     expect(serialized).not.toContain("token=secret");
     expect(serialized).not.toContain(`/home/${USER}`);
   });
+
+  test("redacts Stremio addon manifest URLs and stremioAddons keys in support bundles", () => {
+    const SECRET = "PRIV_ADDON_TOKEN_XYZ987";
+    const bundle = buildDiagnosticsSupportBundle({
+      appVersion: "0.3.0",
+      debug: false,
+      events: [
+        {
+          timestamp: 1,
+          category: "provider",
+          level: "warn",
+          operation: "provider.addon.error",
+          message: `Could not reach https://addon.example/${SECRET}/manifest.json or stremio://addon.example/${SECRET}/manifest.json`,
+          context: {
+            stremioAddons: [{ url: `https://addon.example/${SECRET}/manifest.json` }],
+          },
+        },
+      ],
+    });
+    const serialized = JSON.stringify(bundle);
+    expect(serialized).not.toContain(SECRET);
+    expect(serialized).toContain("https://addon.example/[redacted]/manifest.json");
+  });
 });

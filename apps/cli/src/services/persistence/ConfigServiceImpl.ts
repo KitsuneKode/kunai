@@ -56,6 +56,7 @@ import {
   preserveUnchangedNestedDiskSecrets,
   readVaultedField,
   scrubVaultedFields,
+  updatePersistedStremioAddonName,
   VAULT_KEY_BY_FIELD,
   VAULTED_CONFIG_FIELDS,
   writeVaultedField,
@@ -485,15 +486,14 @@ export class ConfigServiceImpl implements ConfigService {
 
   recordStremioAddonName(manifestUrl: string, name: string): Promise<void> {
     return this.lockedWrite(async () => {
-      const onDisk = await this.store.load();
-      // One entry's name, in place: a name refresh must not normalize or
-      // re-add entries another process (or a hand edit) put in the file.
-      const entries = withStremioAddonName(onDisk.stremioAddons, manifestUrl, name);
-      if (!entries) return;
-      await this.store.save({ ...DEFAULT_CONFIG, ...onDisk, stremioAddons: entries });
-      // A local stremioAddons change may be awaiting its save; refreshing
-      // the snapshot with the old list would lose it on the next merge.
-      if (this.dirtyKeys.has("stremioAddons")) return;
+      const ok = await updatePersistedStremioAddonName(
+        this.store,
+        this.vault,
+        DEFAULT_CONFIG,
+        manifestUrl,
+        name,
+      );
+      if (!ok || this.dirtyKeys.has("stremioAddons")) return;
       const local = withStremioAddonName(this.config.stremioAddons, manifestUrl, name);
       if (local) this.config.stremioAddons = local;
     });
