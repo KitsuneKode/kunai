@@ -65,12 +65,14 @@ export function browseEmptyDetail(message: string): string | undefined {
 
 export const NO_FILTER_MATCH = "No results matched those filters.";
 
+export type NoMatchCopy = { readonly title: string; readonly detail?: string };
+
 /** One statement of the miss: with no words typed, the title already names the filters. */
 export function noMatchCopy(
   query: string,
   mode: keyof typeof LANE_NOUN,
   message: string,
-): { readonly title: string; readonly detail?: string } {
+): NoMatchCopy {
   if (query) return { title: noResultsTitle(query, mode), detail: message };
   return {
     title: "No titles match these filters",

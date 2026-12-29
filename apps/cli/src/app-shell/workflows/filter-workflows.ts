@@ -69,15 +69,17 @@ export async function runSaveFilterPhaseAction(
   return { text: note, tone: saved ? "ok" : "warn" };
 }
 
+export type LaneSwitchCarryResult = {
+  readonly searchOnOpen: boolean;
+  readonly notice: BrowseNotice | null;
+};
+
 export function applyLaneSwitchCarry(input: {
   readonly container: Container;
   readonly carry: BrowseLaneCarry;
   readonly targetMode: ShellMode;
   readonly browseQueryDraft: BrowseQueryDraft;
-}): {
-  readonly searchOnOpen: boolean;
-  readonly notice: BrowseNotice | null;
-} {
+}): LaneSwitchCarryResult {
   const { container, carry, targetMode, browseQueryDraft } = input;
   const adapted = adaptFiltersForLane(carry.query, targetMode, {
     downloads: container.config.downloadsEnabled,

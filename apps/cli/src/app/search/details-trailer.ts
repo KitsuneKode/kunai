@@ -25,12 +25,14 @@ export async function playTrailer(
   if (!played) await port.openInBrowser(url);
 }
 
-export function createBrowseExternalHandlers(
-  onFailure: (result: Extract<ExternalOpenResult, { ok: false }>) => void,
-): {
+export type BrowseExternalHandlers = {
   readonly onPlayTrailer: (url: string) => void;
   readonly onOpenLink: (url: string) => void;
-} {
+};
+
+export function createBrowseExternalHandlers(
+  onFailure: (result: Extract<ExternalOpenResult, { ok: false }>) => void,
+): BrowseExternalHandlers {
   const openInBrowser = async (target: string) => {
     const opened = await openExternalUrl(target);
     if (!opened.ok) onFailure(opened);

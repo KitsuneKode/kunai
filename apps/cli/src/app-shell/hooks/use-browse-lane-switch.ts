@@ -106,7 +106,8 @@ export function useBrowseLaneSwitch(input: {
       return;
     }
 
-    const nextMode = typeof target === "number" ? nextBrowseLane(modeRef.current, target) : target;
+    const nextMode =
+      target === 1 || target === -1 ? nextBrowseLane(modeRef.current, target) : target;
     if (nextMode === modeRef.current) return;
 
     if (timerRef.current !== null) {

@@ -1,7 +1,13 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 
 import type { BrowseShellOption } from "@/app-shell/types";
 import { buildBrowseInitialResults } from "@/app/search/browse-initial-results";
+
+import { createTempStoreRegistry } from "../../../helpers/temp-store";
+import { createBrowseSearchContainer } from "../../../support/search-container-fixture";
+
+const stores = createTempStoreRegistry();
+afterEach(() => stores.cleanup());
 
 const OPTIONS: readonly BrowseShellOption<string>[] = [
   {
@@ -69,17 +75,12 @@ test("a numbered pick sees only the downloaded rows even when preview facts are 
     },
     signal: new AbortController().signal,
     launch: () => {},
-    container: {
-      config: { youtubeMetadata: {} },
-      stateManager: { getState: () => ({ mode: "series", provider: "tmdb" }) },
-      queueService: { getAll: () => [] },
-      historyRepository: { listLatestByTitle: () => [] },
-      followedTitleRepository: { get: () => null },
-      resultEnrichmentService: {
-        enrichResults: async () =>
-          new Map([["movie:b", { badges: [{ label: "downloaded", tone: "success" }] }]]),
-      },
-    } as unknown as Parameters<typeof runBrowseSearch>[0]["container"],
+    container: createBrowseSearchContainer({
+      db: stores.db(stores.dir("browse-initial-results")),
+      mode: "series",
+      providerId: "tmdb",
+      downloadedTitleIds: ["b"],
+    }),
     searchTitles: async () => ({
       results,
       resolvedLane: "series",

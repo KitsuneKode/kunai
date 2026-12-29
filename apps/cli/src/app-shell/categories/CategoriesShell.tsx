@@ -106,10 +106,12 @@ export function CategoriesShell({
   const [findQuery, setFindQuery] = useState("");
   const [selectedIndex, setSelectedIndexRaw] = useState(0);
   const selectedIndexRef = useRef(0);
-  const setSelectedIndex = (updater: number | ((current: number) => number)) => {
-    const next = typeof updater === "function" ? updater(selectedIndexRef.current) : updater;
+  const setSelectedIndex = (next: number) => {
     selectedIndexRef.current = next;
     setSelectedIndexRaw(next);
+  };
+  const updateSelectedIndex = (updater: (current: number) => number) => {
+    setSelectedIndex(updater(selectedIndexRef.current));
   };
   const [notice, flashNotice] = useFlashMessage();
   const lastRemovedRef = useRef<{ readonly entry: SavedFilter; readonly index: number } | null>(
@@ -181,7 +183,7 @@ export function CategoriesShell({
     const removed = onRemoveSavedFilter(cell.category.savedId);
     if (!removed) return;
     lastRemovedRef.current = { entry: removed.removed, index: removed.index };
-    setSelectedIndex((current) => Math.max(0, Math.min(current, count - 2)));
+    updateSelectedIndex((current) => Math.max(0, Math.min(current, count - 2)));
     // When `onUndo` is wired, SessionUndoService owns the root transient notice.
     if (!onUndo) {
       flashNotice(`Removed "${sanitizeTerminalText(removed.removed.name)}". Ctrl+Z undoes it.`);
@@ -238,19 +240,19 @@ export function CategoriesShell({
       }
 
       if (key.upArrow) {
-        setSelectedIndex((current) => moveCategorySelection(grid, current, "up"));
+        updateSelectedIndex((current) => moveCategorySelection(grid, current, "up"));
         return;
       }
       if (key.downArrow) {
-        setSelectedIndex((current) => moveCategorySelection(grid, current, "down"));
+        updateSelectedIndex((current) => moveCategorySelection(grid, current, "down"));
         return;
       }
       if (key.leftArrow && liveFind.length === 0) {
-        setSelectedIndex((current) => moveCategorySelection(grid, current, "left"));
+        updateSelectedIndex((current) => moveCategorySelection(grid, current, "left"));
         return;
       }
       if (key.rightArrow && liveFind.length === 0) {
-        setSelectedIndex((current) => moveCategorySelection(grid, current, "right"));
+        updateSelectedIndex((current) => moveCategorySelection(grid, current, "right"));
         return;
       }
 
@@ -311,7 +313,7 @@ export function CategoriesShell({
 
   const handleWheel = (direction: "up" | "down") => {
     if (count === 0) return;
-    setSelectedIndex((current) =>
+    updateSelectedIndex((current) =>
       Math.max(0, Math.min(count - 1, current + (direction === "up" ? -1 : 1))),
     );
   };
@@ -327,7 +329,10 @@ export function CategoriesShell({
       }}
       tabs={LANES}
       tab={mode}
-      onTab={(id) => switchMode(id as ShellMode)}
+      onTab={(id) => {
+        const nextMode = LANE_MODES.find((candidate) => candidate === id);
+        if (nextMode) switchMode(nextMode);
+      }}
       space={space}
       notice={notice ?? defaultNotice}
       noticeColor={notice ? palette.accent : undefined}

@@ -51,17 +51,19 @@ export function cellWidthFor(width: number, columns: number): number {
   return Math.max(12, Math.floor((width - COLUMN_GAP * (columns - 1)) / columns));
 }
 
+export type CategoryGrid = {
+  readonly lines: readonly CategoryGridLine[];
+  readonly items: readonly CategoryCell[];
+  readonly itemLineIndex: readonly number[];
+  readonly itemCoords: readonly { readonly line: number; readonly col: number }[];
+};
+
 export function buildCategoryGrid(input: {
   readonly sections: readonly CategorySection[];
   readonly width: number;
   readonly plain: boolean;
   readonly includeSurprise: boolean;
-}): {
-  readonly lines: readonly CategoryGridLine[];
-  readonly items: readonly CategoryCell[];
-  readonly itemLineIndex: readonly number[];
-  readonly itemCoords: readonly { readonly line: number; readonly col: number }[];
-} {
+}): CategoryGrid {
   const { sections, width, plain, includeSurprise } = input;
   const lines: CategoryGridLine[] = [];
   const items: CategoryCell[] = [];

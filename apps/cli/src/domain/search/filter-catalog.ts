@@ -1,3 +1,5 @@
+import { isJsonNumber } from "@kunai/types";
+
 import { clearFilterStateKey, normalizeFilterState } from "./SearchIntent";
 import type { FilterState, FilterStateKey, SearchIntentTypeFilter } from "./SearchIntent";
 
@@ -327,7 +329,7 @@ export function parseYearToken(value: string): FilterState["year"] | null {
 
 export function yearToken(year: FilterState["year"]): string | null {
   if (year === undefined) return null;
-  return typeof year === "number" ? String(year) : `${year.from ?? ""}..${year.to ?? ""}`;
+  return isJsonNumber(year) ? String(year) : `${year.from ?? ""}..${year.to ?? ""}`;
 }
 
 /** The filters in force, in the words the panel uses. */
@@ -382,7 +384,8 @@ const RELEASE_WORDS = {
 } as const;
 
 function yearWords(year: FilterState["year"]): string | undefined {
-  if (year === undefined || typeof year === "number") return year?.toString();
+  if (year === undefined) return undefined;
+  if (isJsonNumber(year)) return year.toString();
   const { from, to } = year;
   if (from !== undefined && to !== undefined) {
     return from % 10 === 0 && to === from + 9 ? `${from}s` : `${from} to ${to}`;

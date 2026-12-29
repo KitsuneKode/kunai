@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -375,25 +375,46 @@ describe("BrowseShell filter panel and active filter line", () => {
     let scheduledSearch: (() => void) | undefined;
     const origSetTimeout = globalThis.setTimeout;
     const origClearTimeout = globalThis.clearTimeout;
-    const scheduled = new Map<number, () => void>();
-    let nextId = 900_000;
+    const scheduled: {
+      readonly handle: ReturnType<typeof setTimeout>;
+      readonly run: () => void;
+    }[] = [];
+    const realHandles = new Set<ReturnType<typeof setTimeout>>();
     // Intercept only the 60ms lane-switch debounce so the test stays deterministic with zero sleep.
-    globalThis.setTimeout = ((fn: () => void, ms?: number, ...rest: unknown[]) => {
-      if (ms === 60) {
-        const id = ++nextId;
-        scheduled.set(id, fn);
-        scheduledSearch = fn;
-        return id as unknown as ReturnType<typeof setTimeout>;
-      }
-      return origSetTimeout(fn, ms, ...rest);
-    }) as typeof setTimeout;
-    globalThis.clearTimeout = ((id?: ReturnType<typeof setTimeout>) => {
-      if (typeof id === "number" && scheduled.has(id)) {
-        scheduled.delete(id);
+    // SAFETY: setTimeout's overloads cannot be written as one arrow; this wrapper preserves both call shapes.
+    const setSpy = spyOn(globalThis, "setTimeout").mockImplementation(
+      Object.assign(
+        (fn: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => {
+          if (ms === 60) {
+            // A real handle, cleared immediately: identity is all the fake queue needs.
+            const handle = origSetTimeout(() => {}, 0);
+            origClearTimeout(handle);
+            const run = () => fn(...rest);
+            scheduled.push({ handle, run });
+            scheduledSearch = run;
+            return handle;
+          }
+          const real = origSetTimeout(fn, ms, ...rest);
+          realHandles.add(real);
+          return real;
+        },
+        { __promisify__: origSetTimeout.__promisify__ },
+      ) as typeof setTimeout,
+    );
+    const clearSpy = spyOn(globalThis, "clearTimeout").mockImplementation((id) => {
+      const index = scheduled.findIndex((item) => item.handle === id);
+      if (index >= 0) {
+        scheduled.splice(index, 1);
         return;
       }
-      return origClearTimeout(id);
-    }) as typeof clearTimeout;
+      for (const real of realHandles) {
+        if (real === id) {
+          realHandles.delete(real);
+          origClearTimeout(real);
+          return;
+        }
+      }
+    });
 
     const { handle, flush, frame } = mountBrowse({
       mode: "series",
@@ -429,7 +450,7 @@ describe("BrowseShell filter panel and active filter line", () => {
 
       expect(switchedTo).toEqual(["anime", "youtube", "series", "anime", "youtube", "series"]);
       expect(searched).toEqual([]);
-      expect(scheduled.size).toBe(1);
+      expect(scheduled.length).toBe(1);
 
       await act(async () => {
         scheduledSearch?.();
@@ -441,8 +462,8 @@ describe("BrowseShell filter panel and active filter line", () => {
       expect(searched).toEqual([{ mode: "series", query: "dune" }]);
       expect(frame()).toContain("Dune");
     } finally {
-      globalThis.setTimeout = origSetTimeout;
-      globalThis.clearTimeout = origClearTimeout;
+      setSpy.mockRestore();
+      clearSpy.mockRestore();
       handle.unmount();
     }
   });

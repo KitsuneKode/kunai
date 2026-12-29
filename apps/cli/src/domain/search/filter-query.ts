@@ -12,8 +12,8 @@ export function filterStateToQueryTokens(state: FilterState): string[] {
   if (state.origin) tokens.push(`origin:${state.origin}`);
   if (state.maxMinutes) tokens.push(`length:${state.maxMinutes}`);
   if (state.status) tokens.push(`status:${state.status}`);
-  if (typeof state.minRating === "number") tokens.push(`rating:${state.minRating}`);
-  if (typeof state.downloaded === "boolean") tokens.push(`downloaded:${state.downloaded}`);
+  if (state.minRating !== undefined) tokens.push(`rating:${state.minRating}`);
+  if (state.downloaded !== undefined) tokens.push(`downloaded:${state.downloaded}`);
   if (state.watched) tokens.push(`watched:${state.watched}`);
   if (state.release) tokens.push(`release:${state.release}`);
   if (state.audio) tokens.push(`audio:${state.audio}`);

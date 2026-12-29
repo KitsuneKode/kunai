@@ -29,7 +29,7 @@ import {
   type SearchPage,
 } from "@/services/search/search-pages";
 import { BoundedTtlCache } from "@kunai/core";
-import type { ProviderArtworkInfo } from "@kunai/types";
+import { isJsonNumber, type ProviderArtworkInfo } from "@kunai/types";
 
 export type SearchResult = {
   id: string;
@@ -118,9 +118,7 @@ function tmdbRecordToSearchResult(
     overview: clipProse(readString(r.overview)),
     posterPath: readString(r.poster_path) || null,
     artwork: catalogBackdropArtwork(readString(r.backdrop_path)),
-    tmdbGenreIds: Array.isArray(r.genre_ids)
-      ? r.genre_ids.filter((id): id is number => typeof id === "number")
-      : undefined,
+    tmdbGenreIds: Array.isArray(r.genre_ids) ? r.genre_ids.filter(isJsonNumber) : undefined,
     originalLanguage: readString(r.original_language) || undefined,
     rating: typeof r.vote_average === "number" ? r.vote_average : null,
     popularity: typeof r.popularity === "number" ? r.popularity : null,
@@ -206,7 +204,7 @@ export async function discoverTmdbCatalog(
         await fetchTmdbSearchJson(`/movie/${encodeURIComponent(row.id)}?language=en-US`, signal),
       );
       const minutes = detail.runtime;
-      return typeof minutes === "number" && minutes > 0 && minutes <= limit;
+      return isJsonNumber(minutes) && minutes > 0 && minutes <= limit;
     });
   }
   const rows = await collectSearchPages(sources, signal, policy?.narrow);
@@ -327,12 +325,12 @@ export function buildTmdbDiscoverPlan(intent: SearchIntent): TmdbDiscoverPlan {
 function voteFloor(type: TmdbType, { filters, sort }: SearchIntent): number {
   if (sort !== "rating" && filters.minRating === undefined) return 20;
   const { year } = filters;
-  const end = typeof year === "number" ? year : year?.to;
+  const end = isJsonNumber(year) ? year : year?.to;
   const old = end !== undefined && end < 1990;
   const nonEnglish = filters.origin !== undefined && filters.origin !== "en";
   const step =
     2 * Number(sort !== "rating") +
-    (old ? 2 : Number(typeof year === "number")) +
+    (old ? 2 : Number(isJsonNumber(year))) +
     Math.min(filters.genres?.length ?? 0, 2) +
     2 * Number(filters.maxMinutes !== undefined) +
     3 * Number(nonEnglish);

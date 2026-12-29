@@ -14,6 +14,7 @@ import { clearTmdbSessionCache } from "@/services/catalog/tmdb-proxy";
 import { Connectivity } from "@/services/network/Connectivity";
 import { flushSearchHistory, getSearchHistory } from "@/services/persistence/search-history";
 import type { searchTitles } from "@/services/search/SearchRoutingService";
+import { isJsonString } from "@kunai/types";
 
 import { applyStorageRootEnv } from "../../../helpers/storage-env";
 
@@ -92,7 +93,7 @@ function session(offline = false) {
   } as unknown as Container;
   const queries: string[] = [];
   const answer: typeof searchTitles = async (input) => {
-    if (typeof input === "string") throw new Error("expected a parsed search");
+    if (isJsonString(input)) throw new Error("expected a parsed search");
     queries.push(input.query);
     return {
       results:
@@ -143,7 +144,7 @@ test("late answers cannot replace the next filtered search or its history", asyn
       return { type: "cancelled" };
     },
     async (q, ctx) => {
-      if (typeof q !== "string" && q.query === "old") {
+      if (!isJsonString(q) && q.query === "old") {
         first = ctx.signal;
         await old.promise;
       }

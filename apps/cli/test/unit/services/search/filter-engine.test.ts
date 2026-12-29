@@ -14,46 +14,69 @@ import {
 } from "@/domain/search/SearchIntent";
 import { buildTmdbDiscoverPlan, discoverTmdbCatalog } from "@/search";
 import { clearTmdbSessionCache } from "@/services/catalog/tmdb-proxy";
+import type { Provider } from "@/services/providers/Provider";
 import {
   AniListSearchService,
   buildAniListSearchRequest,
 } from "@/services/search/definitions/anilist";
 import { TMDBSearchService } from "@/services/search/definitions/tmdb";
 import { searchTitles, type SearchRoutingContext } from "@/services/search/SearchRoutingService";
-import type { SearchDeps } from "@/services/search/SearchService";
+import type { LooseJsonValue } from "@kunai/types";
 
+import { createTempStoreRegistry } from "../../../helpers/temp-store";
+import {
+  createBrowseSearchContainer,
+  createSingleProviderRegistry,
+  createSingleSearchRegistry,
+  createTestSearchDeps,
+} from "../../../support/search-container-fixture";
+
+const stores = createTempStoreRegistry();
 const originalFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = originalFetch;
   clearTmdbSessionCache();
+  stores.cleanup();
 });
-function respond(answer: (url: URL, init?: RequestInit) => unknown) {
-  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
-    Response.json(
-      answer(new URL(input instanceof Request ? input.url : input), init),
-    )) as typeof fetch;
+function respond(answer: (url: URL, init?: RequestInit) => LooseJsonValue) {
+  globalThis.fetch = Object.assign(
+    async (input: string | URL | Request, init?: RequestInit) =>
+      Response.json(answer(new URL(input instanceof Request ? input.url : input), init)),
+    { preconnect: originalFetch.preconnect },
+  );
 }
-const deps = { logger: { debug() {}, info() {}, error() {} } } as unknown as SearchDeps;
+const deps = createTestSearchDeps();
 function context(mode: SearchRoutingContext["mode"]): SearchRoutingContext {
   const service = mode === "anime" ? new AniListSearchService(deps) : new TMDBSearchService(deps);
-  const provider = {
+  const provider: Provider = {
     metadata: {
       id: mode,
-      providerLane: mode === "series" ? "movie-series" : mode,
+      name: mode,
+      description: "",
+      providerLane: mode,
       isAnimeProvider: mode === "anime",
       isYoutubeProvider: mode === "youtube",
+      domain: `${mode}.example`,
     },
-    search: async () => [{ id: "1", title: "video", type: "movie", resultKind: "video" }],
+    canHandle: () => true,
+    search: async () => [
+      {
+        id: "1",
+        title: "video",
+        type: "movie",
+        year: "",
+        overview: "",
+        posterPath: null,
+        resultKind: "video",
+      },
+    ],
   };
   return {
     mode,
     providerId: mode,
     animeLanguageProfile: { audio: "original", subtitle: "en" },
-    providerRegistry: {
-      get: () => provider,
-      getAll: () => [provider],
-    } as unknown as SearchRoutingContext["providerRegistry"],
-    searchRegistry: { getForProvider: () => service, getDefault: () => service },
+    providerRegistry: createSingleProviderRegistry(provider),
+    searchRegistry: createSingleSearchRegistry(service),
   };
 }
 function plan(text: string) {
@@ -487,18 +510,14 @@ test("library matches come before runtime reads, including matches beyond the se
       query: "",
       filters: { type: "movie", maxMinutes: 90, downloaded: true },
     }),
-    container: {
-      ...routing,
-      config: { youtubeMetadata: {} },
-      stateManager: { getState: () => ({ provider: "series", mode: "series" }) },
-      queueService: { getAll: () => [] },
-      historyRepository: { listLatestByTitle: () => [] },
-      followedTitleRepository: { get: () => null },
-      resultEnrichmentService: {
-        enrichResults: async () =>
-          new Map([["series:movie:60", { badges: [{ label: "downloaded", tone: "success" }] }]]),
-      },
-    } as unknown as Parameters<typeof runBrowseSearch>[0]["container"],
+    container: createBrowseSearchContainer({
+      db: stores.db(stores.dir("filter-engine")),
+      mode: "series",
+      providerId: "series",
+      providerRegistry: routing.providerRegistry,
+      searchRegistry: createSingleSearchRegistry(routing.searchRegistry.getDefault()),
+      downloadedTitleIds: ["60"],
+    }),
   });
   expect(result.results.map((row) => row.id)).toEqual(["60"]);
   expect(result.evidence.local).toContain("downloaded");

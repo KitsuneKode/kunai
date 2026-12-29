@@ -89,6 +89,11 @@ export function normalizeSearchIntent(input: {
   };
 }
 
+type MutableFilterState = { -readonly [K in keyof FilterState]: FilterState[K] };
+type MutableSearchIntentFilters = {
+  -readonly [K in keyof SearchIntentFilters]: SearchIntentFilters[K];
+};
+
 export function normalizeFilterState(input: Partial<FilterState>): FilterState {
   const normalizedGenres = input.genres?.map((genre) => genre.trim()).filter(Boolean) ?? [];
   const normalizedFilters = normalizeFilters({
@@ -108,31 +113,28 @@ export function normalizeFilterState(input: Partial<FilterState>): FilterState {
     subtitles: input.subtitles,
   });
 
-  return {
+  const state: MutableFilterState = {
     query: input.query?.trim() ?? "",
-    ...(input.mode ? { mode: input.mode } : {}),
-    ...(normalizedFilters.type ? { type: normalizedFilters.type } : {}),
     genres: normalizedFilters.genres ?? [],
-    ...(normalizedFilters.withoutGenres?.length
-      ? { withoutGenres: normalizedFilters.withoutGenres }
-      : {}),
-    ...(normalizedFilters.origin ? { origin: normalizedFilters.origin } : {}),
-    ...(normalizedFilters.maxMinutes ? { maxMinutes: normalizedFilters.maxMinutes } : {}),
-    ...(normalizedFilters.status ? { status: normalizedFilters.status } : {}),
-    ...(normalizedFilters.year ? { year: normalizedFilters.year } : {}),
-    ...(typeof normalizedFilters.minRating === "number"
-      ? { minRating: normalizedFilters.minRating }
-      : {}),
-    ...(normalizedFilters.watched ? { watched: normalizedFilters.watched } : {}),
-    ...(typeof normalizedFilters.downloaded === "boolean"
-      ? { downloaded: normalizedFilters.downloaded }
-      : {}),
-    ...(normalizedFilters.release ? { release: normalizedFilters.release } : {}),
-    ...(normalizedFilters.audio ? { audio: normalizedFilters.audio } : {}),
-    ...(normalizedFilters.subtitles ? { subtitles: normalizedFilters.subtitles } : {}),
-    ...(normalizedFilters.provider ? { provider: normalizedFilters.provider } : {}),
-    ...(input.sort ? { sort: input.sort } : {}),
   };
+  if (input.mode) state.mode = input.mode;
+  if (normalizedFilters.type) state.type = normalizedFilters.type;
+  if (normalizedFilters.withoutGenres?.length) {
+    state.withoutGenres = normalizedFilters.withoutGenres;
+  }
+  if (normalizedFilters.origin) state.origin = normalizedFilters.origin;
+  if (normalizedFilters.maxMinutes) state.maxMinutes = normalizedFilters.maxMinutes;
+  if (normalizedFilters.status) state.status = normalizedFilters.status;
+  if (normalizedFilters.year) state.year = normalizedFilters.year;
+  if (normalizedFilters.minRating !== undefined) state.minRating = normalizedFilters.minRating;
+  if (normalizedFilters.watched) state.watched = normalizedFilters.watched;
+  if (normalizedFilters.downloaded !== undefined) state.downloaded = normalizedFilters.downloaded;
+  if (normalizedFilters.release) state.release = normalizedFilters.release;
+  if (normalizedFilters.audio) state.audio = normalizedFilters.audio;
+  if (normalizedFilters.subtitles) state.subtitles = normalizedFilters.subtitles;
+  if (normalizedFilters.provider) state.provider = normalizedFilters.provider;
+  if (input.sort) state.sort = input.sort;
+  return state;
 }
 
 export function filterStateToSearchIntent(
@@ -204,15 +206,16 @@ function normalizeFilters(filters: SearchIntentFilters): SearchIntentFilters {
   const normalizedAudio = filters.audio?.trim().toLowerCase() || undefined;
   const normalizedSubtitles = filters.subtitles?.trim().toLowerCase() || undefined;
 
-  return {
+  const next: MutableSearchIntentFilters = {
     ...filters,
-    ...(normalizedGenres && normalizedGenres.length > 0 ? { genres: normalizedGenres } : {}),
-    ...(withoutGenres ? { withoutGenres } : {}),
-    ...(normalizedMinRating === undefined ? null : { minRating: normalizedMinRating }),
-    ...(normalizedYear === undefined ? null : { year: normalizedYear }),
-    ...(normalizedAudio ? { audio: normalizedAudio } : {}),
-    ...(normalizedSubtitles ? { subtitles: normalizedSubtitles } : {}),
   };
+  if (normalizedGenres && normalizedGenres.length > 0) next.genres = normalizedGenres;
+  if (withoutGenres) next.withoutGenres = withoutGenres;
+  if (normalizedMinRating !== undefined) next.minRating = normalizedMinRating;
+  if (normalizedYear !== undefined) next.year = normalizedYear;
+  if (normalizedAudio) next.audio = normalizedAudio;
+  if (normalizedSubtitles) next.subtitles = normalizedSubtitles;
+  return next;
 }
 
 function formatYear(year: SearchIntentFilters["year"]): string {

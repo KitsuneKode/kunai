@@ -169,15 +169,15 @@ export async function searchTitles(
         compatibleSearch.metadata.name,
         false,
       );
-      return {
+      const base = {
         results: withResolvedSearchLane(results, resolvedLane),
         resolvedLane,
         sourceId: compatibleSearch.metadata.id,
         sourceName: compatibleSearch.metadata.name,
-        ...(warnings.length ? { warnings } : {}),
-        strategy: "registry",
+        strategy: "registry" as const,
         evidence,
       };
+      return warnings.length ? { ...base, warnings } : base;
     }
 
     // No declared compatible catalog. A provider-native search keeps the

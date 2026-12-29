@@ -1,4 +1,5 @@
 import type { ShellMode } from "@/domain/types";
+import { isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
 
 import {
   canonicalGenre,
@@ -49,7 +50,9 @@ type StarterDef = {
   readonly aliases?: readonly string[];
 };
 
-const VALID_LANES = new Set<FilterLane>(["screen", "anime", "youtube"]);
+type MutableCategory = { -readonly [K in keyof Category]: Category[K] };
+
+const VALID_LANES: readonly FilterLane[] = ["screen", "anime", "youtube"];
 const MAX_SAVED_FILTERS = 100;
 
 export function laneForMode(mode: ShellMode): FilterLane {
@@ -192,17 +195,18 @@ function categoryFromQuery(input: {
 }): Category {
   const parsed = parseSearchIntentText(input.query);
   const state = normalizeFilterState(parsed.filterState);
-  return {
+  const category: MutableCategory = {
     id: input.id,
     name: input.name,
     query: input.query.trim(),
     state,
     lane: input.lane,
     section: input.section,
-    ...(input.includeDetail === false ? {} : { detail: wordsSummary(state) }),
-    ...(input.aliases?.length ? { aliases: input.aliases } : {}),
-    ...(input.savedId ? { savedId: input.savedId } : {}),
   };
+  if (input.includeDetail !== false) category.detail = wordsSummary(state);
+  if (input.aliases?.length) category.aliases = input.aliases;
+  if (input.savedId) category.savedId = input.savedId;
+  return category;
 }
 
 function choiceCategory(
@@ -357,29 +361,27 @@ export function savedFilterDefaultName(query: string): string {
   return parts.join(", ");
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isValidLane(value: unknown): value is FilterLane {
-  return typeof value === "string" && VALID_LANES.has(value as FilterLane);
+function findValidLane(value: JsonValue | undefined): FilterLane | undefined {
+  if (!isJsonString(value)) return undefined;
+  return VALID_LANES.find((candidate) => candidate === value);
 }
 
 /**
  * Validate saved filters loaded from disk. Broken entries are skipped quietly
  * so a damaged or hand-edited file never crashes the app.
  */
-export function parseSavedFilters(raw: unknown): readonly SavedFilter[] {
+export function parseSavedFilters(raw: JsonValue): readonly SavedFilter[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const valid: SavedFilter[] = [];
   for (const item of raw) {
-    if (!isPlainRecord(item)) continue;
+    if (!isJsonObject(item)) continue;
     const { id, name, query, lane, createdAt } = item;
-    if (typeof id !== "string" || !id.trim() || seen.has(id)) continue;
-    if (typeof name !== "string" || !name.trim()) continue;
-    if (typeof query !== "string" || !query.trim()) continue;
-    if (!isValidLane(lane)) continue;
+    if (!isJsonString(id) || !id.trim() || seen.has(id)) continue;
+    if (!isJsonString(name) || !name.trim()) continue;
+    if (!isJsonString(query) || !query.trim()) continue;
+    const validLane = findValidLane(lane);
+    if (!validLane) continue;
     const parsed = parseSearchIntentText(query);
     if (parsed.errors.length > 0 || filterWordsFor(parsed.filterState).length === 0) continue;
     seen.add(id);
@@ -387,9 +389,9 @@ export function parseSavedFilters(raw: unknown): readonly SavedFilter[] {
       id: id.trim(),
       name: name.trim(),
       query: query.trim(),
-      lane,
+      lane: validLane,
       createdAt:
-        typeof createdAt === "string" && createdAt.trim() ? createdAt : new Date(0).toISOString(),
+        isJsonString(createdAt) && createdAt.trim() ? createdAt : new Date(0).toISOString(),
     });
     if (valid.length >= MAX_SAVED_FILTERS) break;
   }

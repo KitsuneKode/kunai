@@ -2,7 +2,54 @@ import { describe, expect, test } from "bun:test";
 
 import { searchWithRescue } from "@/app/search/search-with-rescue";
 import type { SearchResult, ShellMode } from "@/domain/types";
-import type { SearchRoutingResult } from "@/services/search/SearchRoutingService";
+import type { Provider } from "@/services/providers/Provider";
+import type {
+  SearchRoutingContext,
+  SearchRoutingResult,
+} from "@/services/search/SearchRoutingService";
+import { isJsonString } from "@kunai/types";
+
+const STUB_PROVIDER: Provider = {
+  metadata: {
+    id: "tmdb",
+    name: "TMDB",
+    description: "",
+    isAnimeProvider: false,
+    isYoutubeProvider: false,
+    providerLane: "series",
+    domain: "tmdb.org",
+  },
+  canHandle: () => true,
+  search: async () => [],
+};
+
+const STUB_CONTEXT: SearchRoutingContext = {
+  mode: "series",
+  providerId: "tmdb",
+  animeLanguageProfile: { audio: "original", subtitle: "en" },
+  providerRegistry: {
+    get: () => STUB_PROVIDER,
+    getManifest: () => undefined,
+    getAll: () => [STUB_PROVIDER],
+    getAllRegistered: () => [STUB_PROVIDER],
+    getAllIds: () => ["tmdb"],
+    getCompatible: () => [STUB_PROVIDER],
+    getDefault: () => STUB_PROVIDER,
+    getDefaultForMode: () => STUB_PROVIDER,
+    getMetadata: () => STUB_PROVIDER.metadata,
+    setPriority: () => {},
+    syncModules: () => {},
+  },
+  searchRegistry: {
+    getDefault: () => ({
+      metadata: { id: "tmdb", name: "TMDB", description: "" },
+      compatibleProviders: [],
+      search: async () => [],
+      getTitleDetails: async () => null,
+    }),
+    getForProvider: () => undefined,
+  },
+};
 
 const severance: SearchResult = {
   id: "95396",
@@ -27,8 +74,7 @@ function rescue(input: {
   const mode = input.mode ?? "series";
   const answer = searchWithRescue({
     intent: { query: input.query, mode: "all", filters: {}, sort: "relevance" },
-    // SAFETY: only `signal` is read by the code under test; the search is a double.
-    context: {} as Parameters<typeof searchWithRescue>[0]["context"],
+    context: STUB_CONTEXT,
     knownTitles: () => (input.known ?? []).map((title) => ({ title })),
     findSimilar: async (_query, lane) => {
       lanes.push(lane);
@@ -36,7 +82,7 @@ function rescue(input: {
       return [...(input.similar ?? [])];
     },
     searchTitles: async (intent) => {
-      const query = typeof intent === "string" ? intent : intent.query;
+      const query = isJsonString(intent) ? intent : intent.query;
       asked.push(query);
       return {
         results: query === "Severance" ? [severance] : [...(input.catalog?.[query] ?? [])],
@@ -118,7 +164,7 @@ test("an exact title never displaces a higher rated result when the user asks fo
   const answer = await searchWithRescue({
     intent: { query: "Other Title", mode: "series", filters: {}, sort: "rating" },
     knownTitles: () => [],
-    context: {} as Parameters<typeof searchWithRescue>[0]["context"],
+    context: STUB_CONTEXT,
     searchTitles: async () => ({
       results: [higher, exact],
       resolvedLane: "series",

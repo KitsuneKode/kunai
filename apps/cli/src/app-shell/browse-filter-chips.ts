@@ -78,11 +78,13 @@ export function getLastFilterStateKey(state: FilterState): FilterStateKey | null
   return filterWordsFor(state).at(-1)?.key ?? null;
 }
 
-/** Split a full session query into the plain text for the box and the structured filters. */
-export function splitBrowseQuery(fullQuery: string): {
+export type SplitBrowseQueryResult = {
   readonly text: string;
   readonly filters: FilterState;
-} {
+};
+
+/** Split a full session query into the plain text for the box and the structured filters. */
+export function splitBrowseQuery(fullQuery: string): SplitBrowseQueryResult {
   const parsed = parseSearchIntentText(fullQuery);
   return {
     text: parsed.filterState.query,
@@ -90,16 +92,15 @@ export function splitBrowseQuery(fullQuery: string): {
   };
 }
 
-/** Join the text box draft (which may itself contain typed tokens) with the active filters. */
-export function mergeBrowseQuery(
-  textDraft: string,
-  activeFilters: FilterState,
-): {
+export type MergedBrowseQuery = {
   readonly state: FilterState;
   readonly fullQuery: string;
   readonly hasTypedTokens: boolean;
   readonly warnings: readonly string[];
-} {
+};
+
+/** Join the text box draft (which may itself contain typed tokens) with the active filters. */
+export function mergeBrowseQuery(textDraft: string, activeFilters: FilterState): MergedBrowseQuery {
   const typed = parseSearchIntentText(textDraft);
   const typedFilters = typed.filterState;
   const typedExcluded = new Set((typedFilters.withoutGenres ?? []).map(canonicalGenre));

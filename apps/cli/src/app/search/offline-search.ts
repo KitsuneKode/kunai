@@ -80,10 +80,14 @@ export async function searchOfflineLibrary(
   return results.map((result) => {
     const ready = downloaded.has(result.id);
     const option = mapBrowseResultOption(container, display, result);
+    const localFilterFacts = { ...option.localFilterFacts, downloaded: ready };
+    if (!ready) {
+      return { ...option, localFilterFacts };
+    }
     return {
       ...option,
-      ...(ready ? { detail: ["On this device", option.detail].filter(Boolean).join(", ") } : {}),
-      localFilterFacts: { ...option.localFilterFacts, downloaded: ready },
+      detail: ["On this device", option.detail].filter(Boolean).join(", "),
+      localFilterFacts,
     };
   });
 }

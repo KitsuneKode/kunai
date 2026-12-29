@@ -15,10 +15,9 @@ import { StageMore, StageRow } from "../stage/stage-row";
 import { stageWindow } from "../stage/stage-window";
 import { choiceDisplayLabel, type FilterPanelMatch } from "./filter-panel-state";
 
-function choiceMark(
-  state: FilterChoiceState,
-  plain: boolean,
-): { readonly glyph: string; readonly color?: string } {
+type ChoiceMark = { readonly glyph: string; readonly color?: string };
+
+function choiceMark(state: FilterChoiceState, plain: boolean): ChoiceMark {
   if (plain) return { glyph: "" };
   if (state === "on") return { glyph: "✓ ", color: palette.ok };
   if (state === "not") return { glyph: "✕ ", color: palette.dangerText };

@@ -32,6 +32,7 @@ import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
 import { searchTitles } from "@/services/search/SearchRoutingService";
 import { DEFAULT_CONFIG } from "@kunai/config";
 import { createProviderEngine } from "@kunai/core";
+import { isJsonNumber, isJsonObject, isJsonString, type JsonObject } from "@kunai/types";
 
 import { storageRootEnv } from "../helpers/storage-env";
 import {
@@ -109,6 +110,7 @@ function readCached<T>(key: string): T | null {
   const path = join(CACHE_DIR, `${key}.json`);
   if (!existsSync(path)) return null;
   try {
+    // SAFETY: cache files in CACHE_DIR are written exclusively by writeCached<T> with { savedAt, value }.
     const raw = JSON.parse(readFileSync(path, "utf8")) as { savedAt: number; value: T };
     if (Date.now() - raw.savedAt > CACHE_TTL_MS) return null;
     return raw.value;
@@ -137,11 +139,13 @@ function installProfileEnv(rootDir: string): () => void {
   };
 }
 
-function installPoliteFetchGate(): {
+type PoliteFetchGate = {
   readonly getRequestCount: () => number;
   readonly getHostCounts: () => Readonly<Record<string, number>>;
   readonly restore: () => void;
-} {
+};
+
+function installPoliteFetchGate(): PoliteFetchGate {
   const realFetch = globalThis.fetch;
   let requestCount = 0;
   const hostCounts = new Map<string, number>();
@@ -164,7 +168,7 @@ function installPoliteFetchGate(): {
     input: string | URL | Request,
     init?: RequestInit,
   ): Promise<Response> => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const url = isJsonString(input) ? input : input instanceof URL ? input.href : input.url;
     const host = new URL(url).host;
 
     let release!: () => void;
@@ -191,7 +195,7 @@ function installPoliteFetchGate(): {
     }
   };
 
-  globalThis.fetch = gatedFetch as typeof fetch;
+  globalThis.fetch = Object.assign(gatedFetch, { preconnect: realFetch.preconnect });
   return {
     getRequestCount: () => requestCount,
     getHostCounts: () => Object.fromEntries(hostCounts),
@@ -201,7 +205,7 @@ function installPoliteFetchGate(): {
   };
 }
 
-async function fetchTmdbRawJson(path: string): Promise<Record<string, unknown>> {
+async function fetchTmdbRawJson(path: string): Promise<JsonObject> {
   const credential = resolveTmdbApiKey();
   const base = credential.key ? TMDB_DIRECT_BASE : TMDB_PROXY_BASE;
   const separator = path.includes("?") ? "&" : "?";
@@ -209,21 +213,22 @@ async function fetchTmdbRawJson(path: string): Promise<Record<string, unknown>> 
     credential.key && credential.kind === "api-key"
       ? `${base}${path}${separator}api_key=${encodeURIComponent(credential.key)}`
       : `${base}${path}`;
-  const headers: Record<string, string> = { accept: "application/json" };
+  const headers = new Headers({ accept: "application/json" });
   if (credential.key && credential.kind === "bearer") {
-    headers.authorization = `Bearer ${credential.key}`;
+    headers.set("authorization", `Bearer ${credential.key}`);
   }
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
   if (!response.ok) {
     throw new Error(`TMDB ${path} returned HTTP ${response.status}`);
   }
-  return (await response.json()) as Record<string, unknown>;
+  const parsed = await response.json();
+  if (!isJsonObject(parsed)) {
+    throw new Error(`TMDB ${path} returned non-object JSON`);
+  }
+  return parsed;
 }
 
-async function fetchAniListRawJson(
-  query: string,
-  variables?: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
+async function fetchAniListRawJson(query: string, variables?: JsonObject): Promise<JsonObject> {
   const response = await fetch(ANILIST_GRAPHQL_URL, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
@@ -233,7 +238,11 @@ async function fetchAniListRawJson(
   if (!response.ok) {
     throw new Error(`AniList returned HTTP ${response.status}`);
   }
-  return (await response.json()) as Record<string, unknown>;
+  const parsed = await response.json();
+  if (!isJsonObject(parsed)) {
+    throw new Error("AniList returned non-object JSON");
+  }
+  return parsed;
 }
 
 async function fetchTmdbDetail(
@@ -251,18 +260,13 @@ async function fetchTmdbDetail(
   const genres = [
     ...new Set(
       rawGenres.flatMap((entry) => {
-        const name =
-          entry &&
-          typeof entry === "object" &&
-          typeof (entry as { name?: unknown }).name === "string"
-            ? (entry as { name: string }).name
-            : "";
+        const name = isJsonObject(entry) && isJsonString(entry.name) ? entry.name : "";
         return name ? mapTmdbGenreNameToCatalogIds(name, mediaType) : [];
       }),
     ),
   ];
   const dateField = mediaType === "movie" ? raw.release_date : raw.first_air_date;
-  const releaseDate = typeof dateField === "string" && dateField.length >= 4 ? dateField : null;
+  const releaseDate = isJsonString(dateField) && dateField.length >= 4 ? dateField : null;
   const year = releaseDate ? Number.parseInt(releaseDate.slice(0, 4), 10) : null;
   const record: CatalogDetailRecord = {
     catalog: "tmdb",
@@ -272,11 +276,11 @@ async function fetchTmdbDetail(
     genres,
     year: Number.isFinite(year) ? year : null,
     releaseDate,
-    rating: typeof raw.vote_average === "number" ? raw.vote_average : null,
-    popularity: typeof raw.popularity === "number" ? raw.popularity : null,
-    origin: typeof raw.original_language === "string" ? raw.original_language : null,
-    runtimeMinutes: typeof raw.runtime === "number" ? raw.runtime : null,
-    status: typeof raw.status === "string" ? raw.status : null,
+    rating: isJsonNumber(raw.vote_average) ? raw.vote_average : null,
+    popularity: isJsonNumber(raw.popularity) ? raw.popularity : null,
+    origin: isJsonString(raw.original_language) ? raw.original_language : null,
+    runtimeMinutes: isJsonNumber(raw.runtime) ? raw.runtime : null,
+    status: isJsonString(raw.status) ? raw.status : null,
     fetchedAt: new Date().toISOString(),
   };
   writeCached(cacheKey, record);
@@ -318,45 +322,41 @@ async function fetchAniListDetailsBatch(
       }`,
       { ids: chunk },
     );
-    const page = (
-      data.data as {
-        Page?: {
-          media?: Array<{
-            id: number;
-            title?: { english?: string | null; romaji?: string | null; native?: string | null };
-            genres?: string[];
-            averageScore?: number | null;
-            popularity?: number | null;
-            startDate?: { year?: number | null; month?: number | null; day?: number | null };
-            status?: string | null;
-            duration?: number | null;
-          }>;
-        };
-      }
-    )?.Page;
+    const dataObj = isJsonObject(data.data) ? data.data : null;
+    const pageObj = dataObj && isJsonObject(dataObj.Page) ? dataObj.Page : null;
+    const mediaList = pageObj && Array.isArray(pageObj.media) ? pageObj.media : [];
 
-    for (const media of page?.media ?? []) {
+    for (const media of mediaList) {
+      if (!isJsonObject(media) || !isJsonNumber(media.id)) continue;
       const id = String(media.id);
-      const y = media.startDate?.year ?? null;
-      const m = media.startDate?.month ?? null;
-      const d = media.startDate?.day ?? null;
+      const startDate = isJsonObject(media.startDate) ? media.startDate : null;
+      const y = startDate && isJsonNumber(startDate.year) ? startDate.year : null;
+      const m = startDate && isJsonNumber(startDate.month) ? startDate.month : null;
+      const d = startDate && isJsonNumber(startDate.day) ? startDate.day : null;
       const releaseDate =
         y !== null
           ? `${String(y).padStart(4, "0")}-${String(m ?? 1).padStart(2, "0")}-${String(d ?? 1).padStart(2, "0")}`
           : null;
+      const titleObj = isJsonObject(media.title) ? media.title : null;
+      const title =
+        (titleObj && isJsonString(titleObj.english) && titleObj.english) ||
+        (titleObj && isJsonString(titleObj.romaji) && titleObj.romaji) ||
+        (titleObj && isJsonString(titleObj.native) && titleObj.native) ||
+        id;
+      const rawMediaGenres = Array.isArray(media.genres) ? media.genres : [];
       const record: CatalogDetailRecord = {
         catalog: "anilist",
         id,
         mediaType: "anime",
-        title: media.title?.english || media.title?.romaji || media.title?.native || id,
-        genres: (media.genres ?? []).map(mapAniListGenreToCatalogId),
+        title,
+        genres: rawMediaGenres.filter(isJsonString).map(mapAniListGenreToCatalogId),
         year: y,
         releaseDate,
-        rating: typeof media.averageScore === "number" ? media.averageScore / 10 : null,
-        popularity: typeof media.popularity === "number" ? media.popularity : null,
+        rating: isJsonNumber(media.averageScore) ? media.averageScore / 10 : null,
+        popularity: isJsonNumber(media.popularity) ? media.popularity : null,
         origin: null,
-        runtimeMinutes: typeof media.duration === "number" ? media.duration : null,
-        status: media.status ?? null,
+        runtimeMinutes: isJsonNumber(media.duration) ? media.duration : null,
+        status: isJsonString(media.status) ? media.status : null,
         fetchedAt: new Date().toISOString(),
       };
       writeCached(`anilist-${id}`, record);
@@ -380,12 +380,12 @@ async function checkCatalogGenres(): Promise<GenreCheckSummary> {
 
   const movieGenreList = await fetchTmdbRawJson("/genre/movie/list?language=en-US");
   const tvGenreList = await fetchTmdbRawJson("/genre/tv/list?language=en-US");
-  const parseGenres = (raw: Record<string, unknown>) =>
-    (Array.isArray(raw.genres) ? raw.genres : [])
-      .map((entry) => entry as { id?: number; name?: string })
-      .filter((entry): entry is { id: number; name: string } =>
-        Boolean(typeof entry.id === "number" && typeof entry.name === "string"),
-      );
+  const parseGenres = (raw: JsonObject) =>
+    (Array.isArray(raw.genres) ? raw.genres : []).flatMap((entry) =>
+      isJsonObject(entry) && isJsonNumber(entry.id) && isJsonString(entry.name)
+        ? [{ id: entry.id, name: entry.name }]
+        : [],
+    );
   const tmdbMovies = parseGenres(movieGenreList);
   const tmdbTv = parseGenres(tvGenreList);
 
@@ -430,9 +430,9 @@ async function checkCatalogGenres(): Promise<GenreCheckSummary> {
     return `g${index}: Page(page: 1, perPage: 1) { pageInfo { total } media(type: ANIME, isAdult: false, status_not: NOT_YET_RELEASED, genre_in: [${JSON.stringify(aniName)}]) { id } }`;
   });
   const aniData = await fetchAniListRawJson(`query { GenreCollection ${aliasParts.join(" ")} }`);
-  const payload = (aniData.data ?? {}) as Record<string, unknown>;
+  const payload = isJsonObject(aniData.data) ? aniData.data : {};
   const anilistGenres = Array.isArray(payload.GenreCollection)
-    ? payload.GenreCollection.filter((x): x is string => typeof x === "string")
+    ? payload.GenreCollection.filter(isJsonString)
     : [];
   const anilistSet = new Set(anilistGenres);
 
@@ -443,10 +443,9 @@ async function checkCatalogGenres(): Promise<GenreCheckSummary> {
         `anime genre "${genre.id}" (${genre.label}) -> "${aniName}" not in AniList GenreCollection`,
       );
     }
-    const page = payload[`g${index}`] as
-      | { media?: unknown[]; pageInfo?: { total?: number } }
-      | undefined;
-    if (!page?.media?.length) {
+    const page = payload[`g${index}`];
+    const pageMedia = isJsonObject(page) && Array.isArray(page.media) ? page.media : [];
+    if (!pageMedia.length) {
       issues.push(`anime genre "${genre.id}" (${genre.label}) returned 0 titles on AniList`);
     }
   }
