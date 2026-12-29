@@ -1688,7 +1688,7 @@ export class PersistentMpvSession {
       }
     }
 
-    this.quitting = result.endReason === "quit";
+    this.quitting = reason === "quit";
     this.activeCycle = null;
     active.resolve(result);
   }

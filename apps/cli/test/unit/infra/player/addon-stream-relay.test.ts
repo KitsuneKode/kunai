@@ -508,6 +508,23 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
     }
   });
 
+  test("a file stop retains the idle mpv window and the old episode's position", async () => {
+    const h = createMockSessionHarness();
+    const session = await h.start();
+    try {
+      const first = session.waitForCurrentPlayback();
+      h.callbacks().onFileLoaded?.({ observedAt: 1 });
+      h.callbacks().onPropertyUpdate({ name: "time-pos", value: 17, observedAt: 2 });
+      await session.getControl().stopCurrentFile?.();
+      h.callbacks().onEndFile({ reason: "stop", observedAt: 3 });
+      expect(await first).toMatchObject({ endReason: "quit", watchedSeconds: 17 });
+      expect(session.isReusable()).toBe(true);
+    } finally {
+      h.endProcess();
+      await session.close();
+    }
+  });
+
   test("start, next episode, reconnect, and stop only ever pass loopback URLs and clean up every relay", async () => {
     const h = createMockSessionHarness();
     const preflightUrls: string[] = [];
