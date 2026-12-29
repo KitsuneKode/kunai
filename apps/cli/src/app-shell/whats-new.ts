@@ -7,36 +7,36 @@ import { GUIDE_SECTIONS, type GuideSection } from "./guide-model";
  * here falls behind the one in package.json.
  */
 export const WHATS_NEW: { readonly version: string; readonly sections: readonly GuideSection[] } = {
-  version: "0.7.1",
+  version: "0.7.2",
   sections: [
     {
-      title: "Queue and playback",
+      title: "YouTube",
       entries: [
+        { command: "youtube-mode", says: "Press Ctrl+Y on a video to browse its channel" },
         {
           command: "up-next",
-          says: "Use Ctrl+N to add or remove a title and Ctrl+E to expand Queue",
+          says: "Press Ctrl+N to add or remove a video without leaving the list",
         },
-        { command: "notifications", says: "See when Kunai installed source fixes" },
       ],
     },
     {
-      title: "Watch together",
+      title: "Updates and playback",
       entries: [
-        { command: "together", says: "Share a room link to keep playback in sync with friends" },
+        { command: "notifications", says: "See when an update is ready to restart" },
+        {
+          command: "providers",
+          says: "Check for source fixes now or let Kunai check every six hours",
+        },
+        { command: "diagnostics", says: "See when playback ran out of time waiting for sources" },
       ],
     },
     {
-      title: "Anime episodes",
+      title: "Phone",
       entries: [
-        { command: "settings", says: "Skip filler episodes, recaps or both when you continue" },
-        { command: "play-skipped", says: "Play a skipped episode without changing your settings" },
-      ],
-    },
-    {
-      title: "More ways to watch",
-      entries: [
-        { command: "providers", says: "Try iMovies for films and series or KOIanime for anime" },
-        { command: "docs", says: "Learn how to watch on Android without installing an APK" },
+        {
+          command: "docs",
+          says: "Choose Series, Movies or Anime in Search and switch quality while watching",
+        },
       ],
     },
   ],

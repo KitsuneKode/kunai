@@ -18,7 +18,8 @@ To find the files behind a feature, search [.docs/feature-map.md](.docs/feature-
 - Run raw `bun test`. `bun run test` isolates the profile.
 - Turn analytics on without an explicit keystroke from the user. A skip or default must not create an `installId`.
 - Report a stream you did not probe with `verifyCandidateStream`.
-- Delete a branch, worktree or stash before `bun run wip:audit` and `bun run wip:backup`.
+- Delete a branch, worktree or stash without running `bun run wip:audit` first. If any work exists only locally, ask its owner before deleting it.
+- Make extra backup copies of the repo or its files. The maintainer’s workstation backs up unfinished work nightly.
 
 <important if="you need to run, build, test, lint or format">
 
@@ -26,13 +27,14 @@ To find the files behind a feature, search [.docs/feature-map.md](.docs/feature-
 bun run dev              # run the app (-S "Dune", -i 438631 -t movie, -a for anime, --debug)
 bun run dev:relay        # local relay server
 bun run typecheck        # also: lint, fmt
-bun run test             # everything; test:cli:file <paths> for chosen CLI tests
+bun run test             # workspace suites, or test:cli:file <paths> for specific CLI tests
+bun run test:agent       # real CLI sessions, including onboarding and --setup with tmux
 bun run build            # finds errors the typecheck misses
 bun run verify:doc-paths # after editing this file or .docs/
-bun run wip:audit        # work that exists only here; wip:backup saves it
+bun run wip:audit        # work that exists only here
 ```
 
-Results are cached. Before calling a release green, run `bunx turbo run typecheck lint test --force`.
+Before calling a release green, run `bunx turbo run typecheck lint test --force` and `bun run test:agent`. Check the output for skipped tests.
 </important>
 
 <important if="you are adding a flag, setting or capability">
