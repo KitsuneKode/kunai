@@ -543,20 +543,21 @@ final class Updater {
 
   private void doCheck(boolean manual, int runId) {
     if (isOffline()) {
-      setState("offline", "", "Turn off offline mode to check for updates.", -1);
+      setStateIfCurrent(runId, "offline", "", "Turn off offline mode to check for updates.", -1);
       return;
     }
     if (!manual && MODE_OFF.equals(mode())) return;
-    setState("checking", "", "", -1);
+    if (!setStateIfCurrent(runId, "checking", "", "", -1)) return;
     String override = debugOverrideUrl();
     boolean allowLocal = override != null;
     UpdateFile found;
     try {
       found = fetchManifest(override, allowLocal);
     } catch (IOException error) {
+      if (generation.get() != runId) return;
       Log.w(Engine.TAG, "Update check failed: " + error.getMessage());
       if (manual) {
-        setState("failed", "", plainError(error, "Could not check for updates."), -1);
+        setStateIfCurrent(runId, "failed", "", plainError(error, "Could not check for updates."), -1);
       } else {
         boolean hasReady;
         String readyVersion;
@@ -564,22 +565,24 @@ final class Updater {
           hasReady = readyApk != null && readyApk.isFile() && pendingUpdate != null;
           readyVersion = hasReady ? pendingUpdate.version : "";
         }
-        setState(hasReady ? "ready" : "idle", readyVersion, "", -1);
+        setStateIfCurrent(runId, hasReady ? "ready" : "idle", readyVersion, "", -1);
       }
       return;
     }
     if (generation.get() != runId) return;
     if (found == null || found.versionCode <= ownVersionCode()) {
       synchronized (this) {
+        if (generation.get() != runId) return;
         pendingUpdate = null;
         readyApk = null;
         autoInstallPending = false;
       }
       cleanUpdatesDir(-2);
-      setState("up-to-date", "", "", -1);
+      setStateIfCurrent(runId, "up-to-date", "", "", -1);
       return;
     }
     synchronized (this) {
+      if (generation.get() != runId) return;
       pendingUpdate = found;
     }
     File existing = apkFileFor(found.versionCode);
@@ -588,6 +591,7 @@ final class Updater {
         found.verifyFile(existing);
         verifyArchive(existing, found);
         synchronized (this) {
+          if (generation.get() != runId) return;
           readyApk = existing;
         }
         maybeAutoInstall(existing, found, manual);
@@ -598,7 +602,8 @@ final class Updater {
     }
     if (MODE_AUTO.equals(mode())) {
       if (!canInstall()) {
-        setState(
+        setStateIfCurrent(
+            runId,
             "needs-permission",
             found.version,
             "Allow Kunai to install updates so new versions arrive automatically.",
@@ -606,7 +611,7 @@ final class Updater {
         return;
       }
       if (!manual && isMetered()) {
-        setState("waiting-wifi", found.version, "Will download on Wi-Fi.", -1);
+        setStateIfCurrent(runId, "waiting-wifi", found.version, "Will download on Wi-Fi.", -1);
         return;
       }
       downloadAndMaybeInstall(found, manual, runId);
@@ -614,7 +619,8 @@ final class Updater {
     }
     if (manual) {
       if (!canInstall()) {
-        setState(
+        setStateIfCurrent(
+            runId,
             "needs-permission",
             found.version,
             "Allow Kunai to install updates to install version " + found.version + ".",
@@ -623,28 +629,30 @@ final class Updater {
       }
       downloadAndMaybeInstall(found, true, runId);
     } else {
-      setState("available", found.version, "", -1);
+      setStateIfCurrent(runId, "available", found.version, "", -1);
     }
   }
 
   private void downloadAndMaybeInstall(UpdateFile update, boolean manual, int runId) {
     if (isOffline()) {
-      setState("offline", update.version, "Turn off offline mode to download updates.", -1);
+      setStateIfCurrent(
+          runId, "offline", update.version, "Turn off offline mode to download updates.", -1);
       return;
     }
     if (!manual && isMetered()) {
-      setState("waiting-wifi", update.version, "Will download on Wi-Fi.", -1);
+      setStateIfCurrent(runId, "waiting-wifi", update.version, "Will download on Wi-Fi.", -1);
       return;
     }
     if (!updatesDir.isDirectory() && !updatesDir.mkdirs()) {
-      setState("failed", update.version, "Could not create space for the update.", -1);
+      setStateIfCurrent(
+          runId, "failed", update.version, "Could not create space for the update.", -1);
       return;
     }
     cleanUpdatesDir(update.versionCode);
     File part = new File(updatesDir, "update-" + update.versionCode + ".part");
     File target = apkFileFor(update.versionCode);
     if (part.exists()) part.delete();
-    setState("downloading", update.version, "", 0);
+    if (!setStateIfCurrent(runId, "downloading", update.version, "", 0)) return;
     try {
       HttpURLConnection connection = openFollowingRedirects(update.url, update.allowLocal);
       try {
@@ -679,7 +687,7 @@ final class Updater {
                   if (percent >= lastPercent + 2 || now - lastNotify >= 250 || percent == 100) {
                     lastPercent = percent;
                     lastNotify = now;
-                    setState("downloading", update.version, "", percent);
+                    setStateIfCurrent(runId, "downloading", update.version, "", percent);
                   }
                 }
               };
@@ -701,7 +709,8 @@ final class Updater {
       part.delete();
       if (generation.get() != runId) return;
       Log.w(Engine.TAG, "Update download failed: " + error.getMessage());
-      setState("failed", update.version, plainError(error, "Could not download the update."), -1);
+      setStateIfCurrent(
+          runId, "failed", update.version, plainError(error, "Could not download the update."), -1);
       return;
     }
     synchronized (this) {
@@ -1064,6 +1073,19 @@ final class Updater {
       setLocked(nextState, version, nextDetail, nextProgress);
     }
     notifyChanged();
+  }
+
+  private boolean setStateIfCurrent(
+      int runId, String nextState, String version, String nextDetail, int nextProgress) {
+    boolean updated = false;
+    synchronized (this) {
+      if (generation.get() == runId) {
+        setLocked(nextState, version, nextDetail, nextProgress);
+        updated = true;
+      }
+    }
+    if (updated) notifyChanged();
+    return updated;
   }
 
   private void setLocked(String nextState, String version, String nextDetail, int nextProgress) {

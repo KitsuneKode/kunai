@@ -45,6 +45,7 @@ public final class DownloadNoticeService extends Service {
 
   static void stop(Context context) {
     DownloadNoticeService current = running;
+    running = null;
     if (current != null) {
       current.stopForeground(STOP_FOREGROUND_REMOVE);
       current.stopSelf();
