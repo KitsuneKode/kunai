@@ -68,10 +68,14 @@ public final class DownloadNoticeService extends Service {
     int progress = intent != null ? intent.getIntExtra("progress", 0) : 0;
     int count = intent != null ? intent.getIntExtra("count", 1) : 1;
     Notification notice = buildNotice(title, progress, count);
-    if (Build.VERSION.SDK_INT >= 29) {
-      startForeground(NOTICE_ID, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-    } else {
-      startForeground(NOTICE_ID, notice);
+    try {
+      if (Build.VERSION.SDK_INT >= 29) {
+        startForeground(NOTICE_ID, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+      } else {
+        startForeground(NOTICE_ID, notice);
+      }
+    } catch (SecurityException denied) {
+      Log.w(Engine.TAG, "Could not show download notification: " + denied.getMessage());
     }
     return START_NOT_STICKY;
   }
@@ -89,7 +93,12 @@ public final class DownloadNoticeService extends Service {
   }
 
   private void post(String title, int progress, int count) {
-    getSystemService(NotificationManager.class).notify(NOTICE_ID, buildNotice(title, progress, count));
+    try {
+      getSystemService(NotificationManager.class)
+          .notify(NOTICE_ID, buildNotice(title, progress, count));
+    } catch (SecurityException ignored) {
+      // Notifications denied; keep downloading without crashing.
+    }
   }
 
   private Notification buildNotice(String title, int progress, int count) {
