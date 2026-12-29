@@ -30,6 +30,7 @@ const manager = {
   readString: (path) => __text(__read(path)),
   write: (path, data) => __write(path, data.held),
   writeString: (path, text) => __write(path, __encode(text)),
+  remove: (path) => __remove(path),
   move: (from, to) => __move(from, to),
 };
 const FileManager = { local: () => manager, iCloud: () => manager };

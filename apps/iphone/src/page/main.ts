@@ -5,9 +5,25 @@ import { openDisk } from "./disk";
 import { answerWith } from "./globals";
 import { openSqlite } from "./stand-ins/sqlite";
 
+// The two fallback players are never needed for a native stream. Keep
+// their signed source compressed until requested, even on a cold launch.
+function lazy<T>(id: string) {
+  let loaded: Promise<T> | undefined;
+  async function load(): Promise<T> {
+    const source = await unpack(id);
+    const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    try {
+      return await import(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  return () => (loaded ??= load());
+}
+const file = lazy<typeof import("./plain-file")>("file-player");
 const inside: PhoneInside = {
-  player: () => import("hls.js"),
-  playFile: async (...given) => (await import("./plain-file")).playFile(...given),
+  player: lazy<typeof import("hls.js")>("hls-player"),
+  playFile: async (...given) => (await file()).playFile(...given),
   openOutside: (address) => ask({ open: address }).then(() => undefined),
   exportFile: (filename, content) =>
     ask({ exportFile: { filename, content } }).then((answer) => answer.status === 200),
@@ -18,10 +34,11 @@ const inside: PhoneInside = {
 };
 
 /** The script around the page calls these by name. */
-Object.assign(window, { kunai: scriptSide, KunaiInside: inside });
+Object.assign(window, { kunai: scriptSide });
+Object.assign(window.KunaiInside, inside);
 
-async function wasm(): Promise<Uint8Array<ArrayBuffer>> {
-  const held = document.getElementById("sqlite");
+async function unpack(id: string): Promise<Uint8Array<ArrayBuffer>> {
+  const held = document.getElementById(id);
   const bytes = fromBase64(held?.textContent ?? "");
   held?.remove();
   // Keep SQLite compressed in the single-file page, inflate alongside the disk reads.
@@ -30,7 +47,7 @@ async function wasm(): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 async function boot() {
-  await Promise.all([openDisk(), wasm().then(openSqlite)]);
+  await Promise.all([openDisk(), unpack("sqlite").then(openSqlite)]);
   performance.mark("files");
   const { startKunai } = await import("./kunai");
   performance.mark("code");
@@ -48,7 +65,8 @@ try {
     request.signal.throwIfAborted();
     return answer(request);
   });
-  await Promise.all([ready, import("@/app/serve/web/app.js")]);
+  dispatchEvent(new Event("kunai:attached"));
+  await ready;
 } catch (error) {
   console.error(error instanceof Error ? error.stack : String(error));
   const tabs = document.getElementById("tabs");

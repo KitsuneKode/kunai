@@ -537,7 +537,7 @@ async function playerEdges(page, width, height) {
   await page.waitForFunction(() => window.rangeStarted);
   await page.evaluate(() => (window.waiting = true));
   await click(".options-button");
-  await click(".choices button");
+  await page.getByRole("button", { name: "Try another version", exact: true }).click();
   await page.waitForFunction(() => window.plays.length === 2);
   checks.abortedPendingRange = await page.evaluate(
     () => !!window.rangeStopped && window.plays[1].failed === "spring-1-1",
@@ -912,6 +912,9 @@ async function main() {
         return route.abort();
       });
       await measureStart(page, width);
+      if (width === 390) await require("./stalled.cjs")(page);
+      if (width === 390) await require("./player.cjs")(page);
+      if (width === 390) await require("./subtitles.cjs")(page);
       await recoveryChecks(page);
       await exercise(page, width, height);
       await regressions(page, clip, width, height);

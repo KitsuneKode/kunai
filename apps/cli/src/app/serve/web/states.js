@@ -6,7 +6,7 @@
 
 import { dismiss } from "./layers.js";
 import { code, h, icon, keepFocus } from "./parts.js";
-import { app, cards, report } from "./talk.js";
+import { app, ask, cards, report, took } from "./talk.js";
 
 const bone = (/** @type {string} */ name) => h("span", { class: `bone ${name}` });
 
@@ -151,20 +151,37 @@ export function playbackPanel(
   const { before, after } = near;
   const title = play?.title ?? cards.get(key)?.title ?? "";
   const from = outside ? new URL(outside.address).host : play?.source;
-  const detail = [play?.detail ?? (ref && code(ref)), from && `from ${from}`];
+  const detail = [play?.detail || (ref && code(ref)) || cards.get(key)?.year, from];
   const list = (play || outside) && !trouble ? [] : [...asked.values()];
   // The Android app lends its page a bridge, which every frame in it could call.
   const pending = !play && !outside && !trouble;
-  const mayLeave = !app && (!play || Boolean(trouble)) && !outside;
+  const mayLeave = !app && !key.startsWith("offline:") && (!play || Boolean(trouble)) && !outside;
   const expanded = playing.querySelector("details")?.open;
   playing.classList.toggle("recovery", Boolean(trouble));
   keepFocus(playing, () => {
     playing.replaceChildren(
       h(
         "div",
-        {},
-        h("h2", {}, title),
-        h("p", { class: "small dim" }, detail.filter(Boolean).join(", ")),
+        { class: "now-title" },
+        h(
+          "div",
+          {},
+          h("h2", {}, title),
+          h("p", { class: "small dim" }, detail.filter(Boolean).join(" · ")),
+        ),
+        play &&
+          !trouble &&
+          h(
+            "button",
+            {
+              class: "step options-button",
+              type: "button",
+              "data-focus-key": "play:options",
+              "aria-label": "Audio, subtitles and playback options",
+              click: options,
+            },
+            icon("settings"),
+          ),
       ),
       trouble ? h("p", { class: "bad", role: "alert" }, trouble) : "",
       h(
@@ -200,49 +217,39 @@ export function playbackPanel(
           h(
             "button",
             {
-              class: "quiet",
+              class: "quiet previous",
               type: "button",
+              "aria-label": "Previous episode, " + code(before),
               "data-focus-key": "play:before",
               click: () => void start(key, before),
             },
             icon("before"),
-            code(before),
           ),
         !trouble &&
           after &&
           h(
             "button",
             {
-              class: "quiet",
+              class: "quiet next",
               type: "button",
               "data-focus-key": "play:after",
               click: () => void start(key, after),
             },
-            code(after),
             icon("after"),
+            "Next episode",
+            h("span", {}, code(after)),
           ),
 
-        h(
-          "button",
-          { class: "quiet", type: "button", "data-focus-key": "play:close", click: dismiss },
-          play || outside || trouble ? "Close" : "Cancel",
-        ),
+        !play &&
+          h(
+            "button",
+            { class: "quiet", type: "button", "data-focus-key": "play:close", click: dismiss },
+            outside || trouble ? "Close" : "Cancel",
+          ),
       ),
       ...notes,
       play && !trouble && audio === "dub" && play.audio === "original"
         ? h("p", { class: "small" }, "No dub found here, so this is the original.")
-        : "",
-      play && !trouble
-        ? h(
-            "button",
-            {
-              class: "quiet options-button",
-              "data-focus-key": "play:options",
-              click: options,
-            },
-            icon("settings"),
-            "Playback options",
-          )
         : "",
       pending || list.length > 0 || trouble
         ? h(
@@ -257,7 +264,7 @@ export function playbackPanel(
         ? h(
             "p",
             { class: "small dim", hidden: pending, "data-wait": pending },
-            "The web player is a page from vidora.ac. Its picture and subtitle settings are its own.",
+            "The web player uses vidora.ac and its own subtitle settings.",
           )
         : "",
       pending
@@ -269,4 +276,43 @@ export function playbackPanel(
         : "",
     );
   }, ["play:options", "play:close"]);
+}
+
+/** @param {HTMLElement} playing
+ * @param {Map<string, PhoneAsked>} askedBySource
+ * @param {AbortSignal} signal
+ */
+export function watchSources(playing, askedBySource, signal) {
+  let finished = false;
+  const LOOK_EVERY_MS = 600;
+  const SLOW_AFTER_MS = 4_000;
+  // A slow status endpoint must not suppress the fallback. Leave focused controls mounted.
+  const slow = setTimeout(() => {
+    if (signal.aborted || finished) return;
+    for (const item of playing.querySelectorAll("[data-wait]")) item.removeAttribute("hidden");
+  }, SLOW_AFTER_MS);
+  const look = async () => {
+    const found = await ask("/api/asked", undefined, signal).catch(() => null);
+    if (signal.aborted || finished) return;
+    /** @type {readonly PhoneAsked[]} */
+    const asked = found?.asked ?? [];
+    for (const one of asked) {
+      if (askedBySource.get(one.source)?.state !== one.state) took(`${one.source}: ${one.state}`);
+      askedBySource.set(one.source, one);
+    }
+    const details = playing.querySelector("details");
+    if (details && askedBySource.size) {
+      details.hidden = false;
+      details.querySelector(".asked")?.replaceWith(askedList([...askedBySource.values()]));
+    }
+    looking = setTimeout(look, LOOK_EVERY_MS);
+  };
+  let looking = setTimeout(look, LOOK_EVERY_MS / 2);
+  const stop = () => {
+    finished = true;
+    clearTimeout(slow);
+    clearTimeout(looking);
+  };
+  signal.addEventListener("abort", stop, { once: true });
+  return stop;
 }

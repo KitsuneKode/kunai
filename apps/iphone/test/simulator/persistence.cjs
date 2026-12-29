@@ -90,12 +90,17 @@ module.exports = async function persistence(browser, html, clip) {
   refuse = false;
   assert.equal((await ask(page, "save", { key, on: true })).done, true);
   assert.ok(disk.has("library.sqlite"));
+  assert.equal((await ask(page, "not-interested", { key, hidden: true })).hidden, true);
+  assert.ok(disk.has("hidden-titles.json"));
+  await ask(page, "not-interested", { key, hidden: false });
   // Use progress reports without navigating to any external player.
   const { session } = await ask(page, "elsewhere", { key });
   assert.ok(session);
   const state = { session, duration: 3000 };
+  const beforeProgress = disk.get("library.sqlite");
   await ask(page, "progress", { ...state, position: 0, state: "playing", order: 1 });
-  await ask(page, "progress", { ...state, position: 900, state: "paused", order: 2 });
+  await ask(page, "progress", { ...state, position: 900, state: "playing", order: 2 });
+  assert.ok(disk.get("library.sqlite") !== beforeProgress, "progress committed before crash");
   await page.close();
   const reopened = await open();
   const shelf = await ask(reopened, "shelf");
@@ -104,6 +109,13 @@ module.exports = async function persistence(browser, html, clip) {
   assert.ok(Math.abs(shelf.watched[0].progress - 0.3) < 0.001);
   const local = await ask(reopened, "local-home");
   assert.equal(local.rows[0].label, "Continue watching");
+  const hlsReady = await reopened.evaluate(async () => {
+    const { default: Hls, FetchLoader } = await window.KunaiInside.player();
+    const player = new Hls({ loader: FetchLoader, enableWorker: false });
+    player.destroy();
+    return typeof FetchLoader === "function";
+  });
+  assert.ok(hlsReady);
   const switched = await reopened.evaluate(async (encoded) => {
     const bytes = Uint8Array.from(atob(encoded), (ch) => ch.charCodeAt(0));
     const fetch = window.fetch;

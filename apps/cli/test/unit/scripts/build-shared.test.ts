@@ -105,13 +105,14 @@ test("the program carries a small phone page that stands on its own", async () =
     plugins: [phonePagePlugin(cli)],
   });
   const program = (await built.outputs[0]?.text()) ?? "";
-  const packed = program.match(/gzip:[\w+/=]+/g) ?? [];
+  const packed = program.match(/br:[\w+/=]+/g) ?? [];
   expect(packed).toHaveLength(2);
   const unpacked = packed.map(unpackPage);
   const script = unpacked.find((value) => value.includes("/api/progress"));
   expect(script).toBeDefined();
   expect(script).not.toMatch(/from\s*"\.\//);
   expect(unpacked.some((value) => value.includes("#player{"))).toBe(true);
+  expect(unpacked.some((value) => value.includes(".transport-center"))).toBe(true);
   expect(unpackPage("plain text")).toBe("plain text");
   const written = await Array.fromAsync(new Bun.Glob("*.js").scan({ cwd: page, absolute: true }));
   const sizes = await Promise.all(written.map((path) => Bun.file(path).text()));

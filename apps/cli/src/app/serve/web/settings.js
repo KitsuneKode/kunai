@@ -11,7 +11,7 @@ import { drawing, settle } from "./places.js";
 import { SLEEP_OPTIONS } from "./sleep.js";
 import { openSources } from "./sources.js";
 import { problem } from "./states.js";
-import { quality, soundtrack } from "./stream.js";
+import { quality, soundtrack, subtitleMenus } from "./stream.js";
 import { syncSection } from "./sync.js";
 import { app, ask, inside } from "./talk.js";
 import { updateSection } from "./updates.js";
@@ -337,31 +337,10 @@ export async function showSettings(view, signal) {
 export function playbackChoices(play, video, played, pick, swap, sleep) {
   const sound = soundtrack(video);
   const picture = quality(video);
-  const tracks = [...video.textTracks];
-  const shown = tracks.findIndex(({ mode }) => mode === "showing");
-  const chosen = video.readyState > 0 ? shown : play.showSubtitles ? 0 : -1;
-  // After the ones Kunai found come those the film brings itself.
-  const subtitleNames = tracks.flatMap(({ kind, label, language }, index) =>
-    kind === "metadata" || kind === "chapters"
-      ? []
-      : [
-          /** @type {const} */ ([
-            String(index),
-            play.subtitles[index]?.label || label || language || "In the video",
-          ]),
-        ],
-  );
   return h(
     "div",
     { class: "choices" },
-    subtitleNames.length > 0
-      ? choice("Subtitles", String(chosen), [["-1", "Off"], ...subtitleNames], (value) => {
-          for (const [index, track] of [...video.textTracks].entries()) {
-            if (track.kind !== "metadata")
-              track.mode = index === Number(value) ? "showing" : "disabled";
-          }
-        })
-      : null,
+    subtitleMenu(video),
     picture.levels.length > 1
       ? choice(
           "Quality",
@@ -463,5 +442,102 @@ export function playbackChoices(play, video, played, pick, swap, sleep) {
       },
       "Try another version",
     ),
+  );
+}
+
+let offeredAutomatic = false;
+
+/** @param {HTMLVideoElement} video */
+function subtitleMenu(video) {
+  const menu = subtitleMenus.get(video);
+  const picker = h("div");
+  const status = h("p", { class: "small dim", role: "status" });
+  const button = h("button", { class: "quiet find-subtitles", type: "button" }, "Find subtitles");
+  const refresh = () => {
+    const tracks = [...video.textTracks];
+    const options = tracks.flatMap(({ kind, label, language }, index) =>
+      kind === "metadata" || kind === "chapters"
+        ? []
+        : [/** @type {const} */ ([String(index), label || language || "In the video"])],
+    );
+    const selected = tracks.findIndex((track) => track.mode === "showing");
+    picker.replaceChildren(
+      ...(options.length
+        ? [
+            choice("Subtitles", String(selected), [["-1", "Off"], ...options], (value) => {
+              menu?.pick(Number(value));
+              status.textContent = "";
+            }),
+          ]
+        : []),
+    );
+  };
+  if (menu) menu.refresh = refresh;
+  refresh();
+  let language = "";
+  const languageRow = choice(
+    "Subtitle language",
+    "",
+    [
+      ["", "Choose a language"],
+      ...LANGUAGES.map((code) => /** @type {const} */ ([code, languageName(code)])),
+    ],
+    async (code) => {
+      language = code;
+      if (code) await find();
+    },
+  );
+  languageRow.hidden = true;
+  const offer = h("div", { class: "subtitle-offer" });
+  async function find() {
+    if (button.disabled) return;
+    button.disabled = true;
+    status.textContent = "Looking for subtitles…";
+    try {
+      const result = await menu?.search(language);
+      if (!result || !button.isConnected) return;
+      status.textContent = result.message;
+      if (result.needsLanguage) {
+        languageRow.hidden = false;
+        languageRow.querySelector("select")?.focus();
+      }
+      if (result.offerAutomatic && !offeredAutomatic) {
+        offeredAutomatic = true;
+        offerAutomaticSearch(offer, status);
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
+  button.addEventListener("click", () => void find());
+  return h("div", { class: "subtitle-menu" }, picker, languageRow, button, status, offer);
+}
+
+/** @param {HTMLElement} offer @param {HTMLElement} status */
+function offerAutomaticSearch(offer, status) {
+  const decline = h(
+    "button",
+    { class: "quiet", type: "button", click: () => offer.remove() },
+    "Not now",
+  );
+  const accept = h("button", { class: "go", type: "button" }, "Always search");
+  accept.addEventListener("click", async () => {
+    accept.disabled = decline.disabled = true;
+    const saved = await ask("/api/settings", { subtitleAddon: true }).catch(() => null);
+    if (saved?.subtitleAddon === true) {
+      status.textContent = "Automatic subtitle search is on.";
+      offer.remove();
+    } else {
+      status.textContent = "Couldn’t save this setting. Try again.";
+      accept.disabled = decline.disabled = false;
+    }
+  });
+  offer.append(
+    h(
+      "p",
+      { class: "small" },
+      "Always look for missing subtitles? Kunai will send the title’s IMDb ID, episode, language and release tags to TheSubtitleDB.",
+    ),
+    h("div", { class: "actions" }, decline, accept),
   );
 }

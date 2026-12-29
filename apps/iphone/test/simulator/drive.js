@@ -22,6 +22,11 @@
     dispatchEvent(new PopStateEvent("popstate"));
   };
   const video = find("#video");
+  const mark = (name) => performance.getEntriesByName(name, "mark").at(-1);
+  const elapsed = (name, start) => {
+    const value = mark(name)?.startTime;
+    return value >= start ? Math.round(value - start) : null;
+  };
   const state = () =>
     [
       `at ${video.currentTime.toFixed(1)}`,
@@ -101,6 +106,17 @@
         state(),
         `${video.videoWidth}x${video.videoHeight}`,
       );
+      const from = mark("play-tap")?.startTime ?? start;
+      const source = mark("source-ready");
+      tell(
+        "timings ms",
+        JSON.stringify({
+          ...(source?.startTime >= from ? source.detail : {}),
+          sourceReady: elapsed("source-ready", from),
+          metadata: elapsed("media-metadata", from),
+          firstPicture: elapsed("first-picture", from),
+        }),
+      );
       tell("SHOT playing", index);
       await wait(800);
       const choices = [...document.querySelectorAll("#player select")];
@@ -114,9 +130,10 @@
       await wait(300);
       tell("SHOT below", index);
       await wait(800);
-      video.currentTime = 600;
       const before = performance.now();
+      video.currentTime = 600;
       await until(() => video.currentTime > 603, 40);
+      tell("seek picture ms", elapsed("seek-picture", before));
       tell(
         "jump",
         video.currentTime > 603,

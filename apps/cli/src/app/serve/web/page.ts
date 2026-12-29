@@ -1,5 +1,7 @@
 import { THEMES } from "@kunai/design";
 
+import playerStyle from "./player-controls.css" with { type: "text" };
+
 const palette = THEMES["sumi-sakura"].palette;
 
 /** Both the bundled phone and the dev server get the same semantic palette. */
@@ -25,7 +27,8 @@ export function phoneStyle(css: string): string {
       .map(([name, value]) => "--" + name + ":" + value)
       .join(";") +
     "}" +
-    css
+    css +
+    playerStyle
   );
 }
 
@@ -47,8 +50,7 @@ export const pageHtml = `<!doctype html>
 <nav id="tabs" aria-label="Kunai" hidden></nav>
 <section id="player" hidden aria-label="Player">
 <div id="screen"><video id="video" controls playsinline preload="metadata"></video><div id="cover" role="status"></div><div id="skip"></div></div>
-<div id="playing"></div>
-<div id="episodes"></div>
+<div class="player-body"><div id="playing"></div><div id="episodes"></div></div>
 </section>
 <noscript>Kunai needs JavaScript turned on in this browser.</noscript>
 <script src="/app.js" type="module"></script>

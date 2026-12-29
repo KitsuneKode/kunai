@@ -238,7 +238,7 @@
           title: card.title,
           session,
           start: 12,
-          autoNext: false,
+          autoNext: Boolean(window.autoplay),
         });
       case "/pending.mp4":
         window.rangeStarted = true;
@@ -278,7 +278,7 @@
           sourceId: b.source || "Studio",
           sources: ["Studio", "Archive"].map((id) => ({ id, name: id })),
           subtitles: [],
-          autoNext: false,
+          autoNext: Boolean(window.autoplay),
           audio: card.kind === "anime" ? "original" : undefined,
         });
       case "/api/progress":

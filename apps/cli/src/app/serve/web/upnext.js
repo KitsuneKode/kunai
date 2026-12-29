@@ -114,6 +114,7 @@ export async function loadEpisodeRail(input) {
   );
   if (!title || !isCurrent() || episodesEl.firstChild) return;
   episodesEl.replaceChildren(
+    h("h3", {}, "Episodes"),
     episodeList({
       key,
       seasons: title.seasons,
@@ -146,37 +147,56 @@ export async function loadEpisodeRail(input) {
  *   key: string,
  *   next: PhoneEpisodeRef,
  *   playingEl: HTMLElement,
+ *   screen: HTMLElement,
  *   stopAfter: boolean,
  *   autoNext: boolean,
  *   onStart: (key: string, ref: PhoneEpisodeRef) => void,
  * }} input
  * @returns {(() => void) | undefined}
  */
-export function startNextCountdown({ key, next, playingEl, stopAfter, autoNext, onStart }) {
+export function startNextCountdown({ key, next, playingEl, screen, stopAfter, autoNext, onStart }) {
+  if (stopAfter) {
+    playingEl.prepend(
+      h("p", { class: "small dim", role: "status" }, "Stopped after this episode."),
+    );
+    return;
+  }
+  if (!autoNext) return;
   let left = NEXT_IN_SECONDS;
   const button = h("button", {
     class: "go",
     type: "button",
     click: () => onStart(key, next),
   });
-  const shouldAutoNext = !stopAfter && autoNext;
+  const cancel = h(
+    "button",
+    {
+      class: "quiet",
+      type: "button",
+      "aria-label": "Cancel autoplay",
+      click: () => stop(),
+    },
+    "Cancel",
+  );
+  const panel = h("div", { class: "countdown" }, button, cancel);
   const label = () => {
-    button.textContent = shouldAutoNext ? `Play ${code(next)} (${left})` : `Play ${code(next)}`;
+    button.textContent = `Play ${code(next)} (${left})`;
   };
   label();
-  playingEl.prepend(button);
-  if (stopAfter) {
-    playingEl.prepend(
-      h("p", { class: "small dim", role: "status" }, "Stopped after this episode."),
-    );
-  }
-  if (!shouldAutoNext) return undefined;
+  screen.classList.add("counting");
+  screen.append(panel);
   const timer = setInterval(() => {
+    if (document.hidden) return;
     left -= 1;
     label();
     if (left > 0) return;
-    clearInterval(timer);
+    stop();
     onStart(key, next);
   }, 1_000);
-  return () => clearInterval(timer);
+  function stop() {
+    clearInterval(timer);
+    panel.remove();
+    screen.classList.remove("counting");
+  }
+  return stop;
 }

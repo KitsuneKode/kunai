@@ -1,33 +1,84 @@
-// Notices a video that stopped by itself. Browsers only say that they are waiting,
-// and some say nothing, so what counts is whether the clock of the video moves.
-
-/** A short wait is not worth words. */
-const SAY_AFTER = 3;
-/** Longer than a jump into a big piece takes on a slow line. */
-const HELP_AFTER = 20;
+// WebKit can report playing without advancing past the very first frame.
+// A suspended page also misses whole runs of ticks. Check elapsed wall time
+// on return and keep the original deadline through every attempted repair.
+const SAY_AFTER = 2_000;
+const HELP_AFTER = 8_000;
+const LIMIT = 30_000;
 
 /**
- * Call it about once a second. It counts calls and not time, because a phone
- * stops the page while it is asleep.
- *
- * @param {Pick<HTMLVideoElement, "currentTime" | "readyState">} video
- * @param {{ waiting: () => void, moving: () => void, stuck: () => void }} tell
+ * @param {Pick<HTMLVideoElement, "currentTime" | "readyState"> & {seeking?:boolean}} video
+ * @param {{ waiting: () => void, moving: () => void, stuck: () => void, expired?:()=>void }} tell
+ * @param {()=>number} clock
  */
-export function steady(video, { waiting, moving, stuck }) {
+export function steady(video, { waiting, moving, stuck, expired }, clock = () => Date.now()) {
   let last = -1;
-  let still = 0;
-  return (/** @type {boolean} */ shouldPlay) => {
-    const moved = video.readyState > 0 && video.currentTime !== last;
+  let changed = 0;
+  let since = 0;
+  let loading = false;
+  let until = Infinity;
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  function clear() {
+    clearTimeout(timer);
+    until = Infinity;
+  }
+  function expire() {
+    clear();
+    expired?.();
+  }
+  function begin(start = clock(), delay = LIMIT) {
+    if (until !== Infinity) return;
+    until = start + LIMIT;
+    timer = setTimeout(expire, delay);
+  }
+  function reset() {
+    last = -1;
+    loading = false;
+    since = changed = 0;
+  }
+  function stop() {
+    reset();
+    clear();
+  }
+  function check() {
+    if (clock() < until) return false;
+    expire();
+    return true;
+  }
+  function seek() {
+    // A time jump isn't watched video. Start checking from the new target.
     last = video.currentTime;
-    if (moved || !shouldPlay) {
-      if (still >= SAY_AFTER) moving();
-      still = 0;
+    since = changed = clock();
+  }
+  const look = (/** @type {boolean} */ shouldPlay) => {
+    if (!shouldPlay) {
+      reset();
+      check();
       return;
     }
-    still += 1;
-    if (still === SAY_AFTER) waiting();
-    if (still < HELP_AFTER) return;
-    still = 0;
-    stuck();
+    const now = clock();
+    if (last < 0) seek();
+    if (video.readyState > 0 && !video.seeking && video.currentTime !== last) {
+      if (loading) moving();
+      loading = false;
+      // Require sustained playback. A second 'playing' event, another
+      // first frame or a seek must not grant another 30 seconds.
+      if (video.currentTime < last || now - changed >= SAY_AFTER) since = now;
+      else if (now - since >= 1_000) clear();
+      last = video.currentTime;
+      changed = now;
+      return;
+    }
+    if (check()) return;
+    if (now - changed < SAY_AFTER) return;
+    if (!loading) {
+      loading = true;
+      waiting();
+    }
+    if (now - changed < HELP_AFTER) return;
+    begin(changed, Math.max(0, LIMIT - (now - changed)));
+    reset();
+    if (!check()) stuck();
   };
+  return Object.assign(look, { begin, stop, seek, check, reset });
 }

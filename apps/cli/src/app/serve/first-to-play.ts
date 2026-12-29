@@ -13,6 +13,8 @@ export type Pace = {
   readonly patienceMs: number;
   /** Asked together. As many again join them when these say nothing. */
   readonly atOnce: number;
+  /** Initial parallel requests, before the first stagger timer. */
+  readonly immediate?: number;
   /** Bound each attempt, including the final batch when every source stalls. */
   readonly attemptMs?: number;
 };
@@ -27,7 +29,7 @@ export function firstToPlay<P, T>(
   look: (place: P, signal: AbortSignal) => Promise<Look<T> | null>,
   drop: (unused: T) => void,
   signal: AbortSignal,
-  { nextAfterMs, patienceMs, atOnce, attemptMs = 12_000 }: Pace,
+  { nextAfterMs, patienceMs, atOnce, immediate = 1, attemptMs = 12_000 }: Pace,
 ): Promise<T | null> {
   const left = [...places];
   const stop = new AbortController();
@@ -115,6 +117,6 @@ export function firstToPlay<P, T>(
     if (signal.aborted) return leave();
     signal.addEventListener("abort", leave, { once: true });
     if (left.length === 0) return take(null);
-    ask();
+    for (let i = 0; i < Math.min(immediate, atOnce) && left.length; i++) ask();
   });
 }

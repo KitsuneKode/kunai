@@ -17,6 +17,7 @@ import { createEpisodeMarksService } from "@/services/catalog/create-episode-mar
 import { TimelineService } from "@/services/catalog/TimelineService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
 import { NotificationService } from "@/services/notifications/NotificationService";
+import { hiddenTitles } from "@/services/persistence/hidden-titles";
 import { savedFilters } from "@/services/persistence/saved-filters";
 import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
@@ -24,7 +25,7 @@ import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
 import { reconcileSyncMutations } from "@/services/sync/reconcile-sync-mutations";
 
 import { ask, scriptSide, scriptStopped, toBase64 } from "./bridge";
-import { written, librarySaved, retryWrites } from "./disk";
+import { hiddenSaved, written, librarySaved, retryWrites } from "./disk";
 import { settleAll, settleLibrary } from "./stand-ins/sqlite";
 
 const PHONE = "phone";
@@ -105,6 +106,10 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
   };
   const playback = new PhonePlayback(container, {
     direct: { first: OPENS_ALONE },
+    onTiming: (findMs, checkMs, prepared) => {
+      performance.clearMarks("source-ready");
+      performance.mark("source-ready", { detail: { findMs, checkMs, prepared } });
+    },
     onSaved: mirror,
   });
   const library = new PhoneLibrary(container);
@@ -177,13 +182,20 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
   });
   window.addEventListener("pagehide", settleLibrary);
   // The page is about to go: stop what plays, then write everything down.
-  scriptSide.close = () => {
+  scriptSide.close = async () => {
+    const pending: Promise<unknown>[] = [];
+    dispatchEvent(new CustomEvent("kunai:closing", { detail: pending }));
+    await Promise.allSettled(pending);
+    await hiddenTitles.flush();
     playback.close();
     retryWrites();
     settleAll();
     void Promise.allSettled([tellWidget(library), written()]).then(() => ask({ closed: true }));
   };
 
+  // Taps on a known title don't depend on the popular titles request.
+  // A title from yesterday's Home may still need to be registered.
+  let refreshing: Promise<unknown> | undefined;
   return async (request) => {
     const stopped = scriptStopped();
     const signal = AbortSignal.any([request.signal, stopped]);
@@ -201,8 +213,19 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       if (pathname.startsWith("/g/")) return await playback.media(request);
       const body = await bodyOf(request);
       if (!body) return refuse("The page sent something Kunai could not read.", 400);
-      const answer = await answers(request, body, PHONE, signal);
+      if (pathname === "/api/play" && typeof body.key === "string" && !library.known(body.key)) {
+        await refreshing;
+        signal.throwIfAborted();
+      }
+      const pending = answers(request, body, PHONE, signal);
+      if (pathname === "/api/home") refreshing = pending.catch(() => undefined);
+      const answer = await pending;
       if (answer.ok && request.method === "POST") {
+        if (pathname === "/api/not-interested") {
+          await hiddenTitles.flush();
+          retryWrites();
+          if (!(await hiddenSaved())) return refuse("Couldn’t save that choice. Try again.", 503);
+        }
         if (
           pathname === "/api/save" ||
           pathname === "/api/favorite" ||
@@ -219,8 +242,11 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
           retryWrites();
           if (!(await librarySaved()))
             return refuse("Couldn’t save to Scriptable. Keep Kunai open and try again.", 503);
-        } else if (pathname === "/api/progress" && (body.state !== "playing" || document.hidden)) {
+        } else if (pathname === "/api/progress") {
           settleLibrary();
+          retryWrites();
+          if (!(await librarySaved()))
+            return refuse("Couldn’t save your place. Reopen Kunai.", 503);
         }
       }
       // The home screen answers with what it has, and says so when the rest failed.
