@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { addonFile, downloadAddonFile } from "@/services/playback/subtitle-addon";
 import { fetchGuardedStreamTarget, type StreamReachabilityFetch } from "@kunai/core";
 import type { DownloadJobRecord } from "@kunai/storage";
 
@@ -632,18 +633,24 @@ export async function saveDownloadSubtitle(input: {
   readonly signal: AbortSignal;
   readonly resolvesLocally?: (url: string) => boolean;
 }): Promise<void> {
-  const fetched = await fetchDownloadText({
-    fetchImpl: input.fetchImpl,
-    sourceUrl: input.sourceUrl,
-    url: input.subUrl,
-    headers: input.headers,
-    maxBytes: MAX_SUBTITLE_BYTES,
-    signal: input.signal,
-    resolvesLocally: input.resolvesLocally,
-  });
-  const converted = fetched.text.trimStart().startsWith("WEBVTT")
-    ? fetched.text
-    : toWebVtt(fetched.text);
+  let converted: string | null;
+  if (addonFile(input.subUrl)) {
+    const file = await downloadAddonFile(input.subUrl, input.signal);
+    converted = file ? new TextDecoder().decode(file.bytes) : null;
+  } else {
+    const fetched = await fetchDownloadText({
+      fetchImpl: input.fetchImpl,
+      sourceUrl: input.sourceUrl,
+      url: input.subUrl,
+      headers: input.headers,
+      maxBytes: MAX_SUBTITLE_BYTES,
+      signal: input.signal,
+      resolvesLocally: input.resolvesLocally,
+    });
+    converted = fetched.text.trimStart().startsWith("WEBVTT")
+      ? fetched.text
+      : toWebVtt(fetched.text);
+  }
   if (!converted) return;
   const subtitleFile = "sub-0.vtt";
   await mkdir(input.folder, { recursive: true });

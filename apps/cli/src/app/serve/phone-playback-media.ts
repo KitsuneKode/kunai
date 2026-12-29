@@ -3,6 +3,7 @@ import {
   playbackSubtitlePreference,
   type PlaybackProfileContextInput,
 } from "@/app/playback/playback-profile-context";
+import { searchPlaybackSubtitles, UNKNOWN_EPISODE } from "@/app/playback/subtitle-search";
 import { shouldAttemptLateSubtitleLookup } from "@/app/playback/subtitle-selection";
 import type { Container } from "@/container";
 import { resolveProvenNumericTmdbId } from "@/domain/catalog/tmdb-identity";
@@ -20,20 +21,15 @@ import { createStreamGateway, type StreamGateway } from "@/infra/player/stream-g
 import { PlaybackHistoryLedger } from "@/services/continuation/playback-history-ledger";
 import { readBoundedBody } from "@/services/network/bounded-body";
 import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
-import {
-  mergeSubtitleTracks,
-  resolveSubtitlesByTmdbId,
-  resolveWyzieApiKey,
-  selectAutomaticSubtitle,
-} from "@/subtitle";
+import { addonFile, downloadAddonFile } from "@/services/playback/subtitle-addon";
+import { mergeSubtitleTracks, resolveSubtitlesByTmdbId } from "@/subtitle";
 import type { HistoryProgress } from "@kunai/storage";
 
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia } from "./phone-opens";
 import type { PhoneRequest } from "./phone-playback";
-import { linkedSeason } from "./phone-sources";
 import { phoneSubtitles, toWebVtt } from "./phone-subtitles";
-import type { PhoneProgress } from "./phone-types";
+import type { PhoneProgress, PhoneSubtitle } from "./phone-types";
 
 /** Enough to tell a playlist, an MP4 and a Matroska file apart. */
 const PROBE_BYTES = 1_024;
@@ -62,6 +58,8 @@ export type PlaybackSession = {
   readonly gateway: Pick<StreamGateway, "respond" | "stop">;
   readonly token: string;
   readonly subtitleUrls: readonly string[];
+  readonly stream?: StreamInfo;
+  late?: { track: PhoneSubtitle; text: string }[];
   readonly blocked: readonly string[];
   /** Sources asked so far. Another version comes from the rest first. */
   readonly askedSources: readonly string[];
@@ -88,45 +86,53 @@ type LedgerContainer = Pick<Container, "historyRepository" | "playbackEventRepos
   readonly providerHealth?: Container["providerHealth"];
 };
 
-/**
- * The subtitles the settings ask for, searched with the person's own Wyzie
- * key when the source has none. A page cannot add them once it is playing, so
- * this waits for them, but not for long.
- */
 export async function attachLateSubtitles(
   container: SubtitleLookupContainer,
   stream: StreamInfo,
   request: PhoneRequest,
   searchSubtitles: typeof resolveSubtitlesByTmdbId = resolveSubtitlesByTmdbId,
-): Promise<StreamInfo> {
+  more = false,
+  requested?: string,
+): Promise<{ stream: StreamInfo; message?: string }> {
   const { title, episode, known, signal } = request;
   const { config } = container;
   const mode = modeOf(known.lane);
-  const language = playbackSubtitlePreference({ mode, title, config });
+  const language = requested ?? playbackSubtitlePreference({ mode, title, config });
   const tmdbId = resolveProvenNumericTmdbId(title, mode);
-  const apiKey = resolveWyzieApiKey(config.getRaw().wyzieApiKey);
   const wanted = shouldAttemptLateSubtitleLookup({
     stream,
     requestedSubLang: language,
-    hasTmdbId: tmdbId !== null,
+    hasTmdbId: !!tmdbId || !!title.externalIds?.imdbId,
   });
-  if (!wanted.attempt || !tmdbId || !apiKey) return stream;
-  const series = title.type === "series";
-  const found = await searchSubtitles({
-    tmdbId,
-    type: title.type,
-    season: series
-      ? (linkedSeason(request, container.catalogIdentityService) ?? episode.season)
-      : undefined,
-    episode: series ? episode.episode : undefined,
-    preferredLang: language,
-    apiKey,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(SUBTITLE_SEARCH_MS)]),
-  }).catch(() => null);
-  if (!found || found.list.length === 0) return stream;
-  const subtitleList = mergeSubtitleTracks(stream.subtitleList, found.list);
-  const chosen = selectAutomaticSubtitle(subtitleList, language)?.url ?? found.selected;
-  return { ...stream, subtitleList, subtitle: chosen ?? stream.subtitle };
+  if (!more && !wanted.attempt) return { stream };
+  if (
+    mode === "anime" &&
+    ((known.title.externalIds?.anilistId &&
+      known.title.externalIds.anilistId !== title.externalIds?.anilistId) ||
+      (known.title.externalIds?.tmdbId && known.title.externalIds.tmdbId !== tmdbId))
+  )
+    return { stream, message: UNKNOWN_EPISODE };
+  const found = await searchPlaybackSubtitles(
+    container,
+    {
+      mode,
+      title,
+      episode,
+      stream,
+      language,
+      manual: more,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(SUBTITLE_SEARCH_MS)]),
+    },
+    searchSubtitles,
+  );
+  if (!found.selected || signal.aborted) return { stream, message: found.message };
+  return {
+    stream: {
+      ...stream,
+      subtitleList: mergeSubtitleTracks(stream.subtitleList, found.list),
+      subtitle: found.selected,
+    },
+  };
 }
 
 function mountStream(stream: StreamInfo, openGateway?: () => StreamGateway) {
@@ -137,6 +143,32 @@ function mountStream(stream: StreamInfo, openGateway?: () => StreamGateway) {
     subtitles: phoneSubtitles(stream).map(({ url }) => url),
   });
   return { gateway, ...session };
+}
+
+/** Resolve a single late file without handing an external URL to the page. */
+export async function lateTrackText(
+  stream: StreamInfo,
+  signal: AbortSignal,
+  openGateway?: () => StreamGateway,
+) {
+  const url = stream.subtitle;
+  if (!url) return null;
+  if (addonFile(url)) {
+    const file = await downloadAddonFile(url, signal);
+    return file ? new TextDecoder().decode(file.bytes) : null;
+  }
+  const { gateway, subtitleUrls } = mountStream(
+    { ...stream, subtitleList: [], headers: {} },
+    openGateway,
+  );
+  try {
+    const path = subtitleUrls[0];
+    if (!path) return null;
+    const response = await readSubtitleVtt({ gateway }, path, signal);
+    return response.ok ? await response.text() : null;
+  } finally {
+    gateway.stop();
+  }
 }
 
 export function registerStream(
@@ -201,10 +233,16 @@ async function probeBrowserMedia(
 }
 
 /** Reads a mounted subtitle track and converts it into WebVTT for `<track>`. */
-export async function readSubtitleVtt(session: PlaybackSession, path: string): Promise<Response> {
-  const answer = await session.gateway.respond(new Request(`http://phone.local${path}`));
+export async function readSubtitleVtt(
+  session: Pick<PlaybackSession, "gateway">,
+  path: string,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const answer = await session.gateway.respond(
+    new Request(`http://phone.local${path}`, { signal }),
+  );
   if (!answer.ok || !answer.body) return new Response("subtitle unavailable", { status: 502 });
-  const bytes = await readBoundedBody(answer.body, MAX_SUBTITLE_BYTES);
+  const bytes = await readBoundedBody(answer.body, MAX_SUBTITLE_BYTES, signal);
   const vtt = bytes && toWebVtt(new TextDecoder().decode(bytes));
   if (!vtt) return new Response("subtitle unavailable", { status: 415 });
   return new Response(vtt, { headers: { "content-type": "text/vtt; charset=utf-8" } });

@@ -193,6 +193,7 @@ export type PhoneSettings = {
   readonly seriesQuality: PhoneQuality;
   readonly animeQuality: PhoneQuality;
   readonly animeTitlePreference: PhoneAnimeTitle;
+  readonly subtitleAddon: boolean;
   readonly autoNext: boolean;
   readonly skipIntro: boolean;
   readonly skipRecap: boolean;
@@ -232,6 +233,13 @@ export type PhoneAround = {
   readonly note?: string;
   /** The first episode Next goes past. */
   readonly skipped?: PhoneEpisodeRef;
+};
+
+export type PhoneSubtitleSearch = {
+  readonly subtitles: readonly PhoneSubtitle[];
+  readonly message?: string;
+  readonly needsLanguage?: boolean;
+  readonly offerAutomatic?: boolean;
 };
 
 export type PhoneSubtitle = {

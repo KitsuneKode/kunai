@@ -1,3 +1,4 @@
+import { animeSeason } from "@/app/playback/subtitle-search";
 import type { Container } from "@/container";
 import { providerMetadataMatchesLane } from "@/domain/provider-lane";
 import { isProviderEnabled, setProviderEnabled } from "@/domain/provider/provider-switches";
@@ -50,18 +51,7 @@ export function linkedSeason(
     return undefined;
   if (known.title.externalIds?.tmdbId && known.title.externalIds.tmdbId !== tmdbId)
     return undefined;
-  const map = catalog?.cachedAnime(anilistId);
-  if (
-    map?.confidence !== "high" ||
-    map.anilistId !== anilistId ||
-    map.tmdbId !== tmdbId ||
-    map.tmdbMedia === "movie" ||
-    !map.tmdbSeason ||
-    !Number.isSafeInteger(map.tmdbSeason) ||
-    map.tmdbSeason < 1
-  )
-    return undefined;
-  return map.tmdbSeason;
+  return animeSeason(title, episode, catalog?.cachedAnime(anilistId));
 }
 
 /** Give dedicated anime providers the first slots, then alternate independent catalogs. */
