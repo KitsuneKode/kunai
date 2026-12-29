@@ -48,6 +48,23 @@ export class Refused extends Error {
 export const message = (error) =>
   error instanceof Error ? error.message : "That did not work. Try again.";
 
+let lastTapToken = "";
+let lastTapAt = 0;
+const clearTapGuard = () => {
+  lastTapToken = "";
+};
+addEventListener("layersclosed", clearTapGuard);
+addEventListener("popstate", clearTapGuard);
+
+/** Prevents accidental double-taps on the same control without delaying taps after dismissal. @param {string} token @param {number} [ms] */
+export function guardTap(token, ms = 260) {
+  const now = performance.now();
+  if (token === lastTapToken && now - lastTapAt < ms) return false;
+  lastTapToken = token;
+  lastTapAt = now;
+  return true;
+}
+
 /** @param {PhoneEpisodeRef} ref */
 export const code = ({ season, episode }) => `S${season} E${episode}`;
 

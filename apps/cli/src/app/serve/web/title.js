@@ -4,11 +4,11 @@
  * @import { PhoneCard, PhonePerson, PhoneTitle } from "../phone-types"
  */
 
-import { factsOf, KINDS, row } from "./cards.js";
+import { factsOf, KINDS, row, wideArtwork } from "./cards.js";
 import { downloadsSupported, queueDownload } from "./downloads.js";
 import { episodeList } from "./episodes.js";
 import { dismiss, focusLayer, sheet } from "./layers.js";
-import { clock, code, flips, h, icon, message, picture } from "./parts.js";
+import { clock, code, flips, guardTap, h, icon, message, picture } from "./parts.js";
 import { start } from "./player.js";
 import { problem, titleBones } from "./states.js";
 import { art, ask, askKnown, cards, openOutside } from "./talk.js";
@@ -22,14 +22,44 @@ const STAYS_MS = 400;
  * @param {AbortSignal} signal
  */
 export async function showTitle(view, key, signal) {
+  const card = cards.get(key);
+  const cachedWide = art.get(key) ?? card?.backdrop;
   const top = h(
     "div",
-    { class: "backdrop" },
-    picture(art.get(key) ?? cards.get(key)?.poster, true),
+    { class: cachedWide ? "backdrop" : "backdrop no-wide" },
+    ...(cachedWide
+      ? [picture(cachedWide, true)]
+      : card
+        ? wideArtwork(card, true)
+        : [
+            h(
+              "span",
+              { class: "art-fallback", "aria-hidden": "true" },
+              h("span", { class: "art-kind" }, "Kunai"),
+            ),
+          ]),
   );
+
+  // Sync the sticky sheet header title and show it cleanly once the heading scrolls out of view.
+  const sheetRoot = view.closest(".sheet");
+  const panel = view.closest(".panel");
+  const headerTitle = sheetRoot?.querySelector(".handle h2");
+  if (headerTitle && card) headerTitle.textContent = card.title;
+  if (panel instanceof HTMLElement && sheetRoot instanceof HTMLElement) {
+    const syncHeader = () => sheetRoot.classList.toggle("scrolled", panel.scrollTop > 160);
+    panel.addEventListener("scroll", syncHeader, { passive: true, signal });
+    syncHeader();
+  }
+
   const rest = h("div", {}, titleBones());
-  // What the list already said is drawn at once.
-  const card = cards.get(key);
+  // What the card already knows is drawn at once, including Play / Resume.
+  const quickLabel = card
+    ? card.episode
+      ? (card.progress ? "Resume " : "Play ") + code(card.episode)
+      : card.progress
+        ? "Resume"
+        : "Play"
+    : "Play";
   view.replaceChildren(
     top,
     ...(card
@@ -39,6 +69,27 @@ export async function showTitle(view, key, signal) {
             { class: "title" },
             h("h1", {}, card.title),
             h("p", { class: "small dim" }, ...factsOf(card)),
+            h(
+              "div",
+              { class: "title-controls" },
+              h(
+                "button",
+                {
+                  class: "go",
+                  type: "button",
+                  click: () => {
+                    if (!guardTap(`play:${key}`)) return;
+                    void start(
+                      key,
+                      card.episode ??
+                        (card.kind === "film" ? undefined : { season: 1, episode: 1 }),
+                    );
+                  },
+                },
+                icon("play"),
+                quickLabel,
+              ),
+            ),
           ),
         ]
       : []),
@@ -50,6 +101,7 @@ export async function showTitle(view, key, signal) {
     /** @type {PhoneTitle} */
     const title = await askKnown(`/api/title?${new URLSearchParams({ key })}`, signal);
     if (signal.aborted) return;
+    if (headerTitle) headerTitle.textContent = title.card.title;
     draw(view, key, title, top, signal);
   } catch (error) {
     if (!signal.aborted)
@@ -104,28 +156,34 @@ function draw(view, key, title, top, signal) {
   let followState = title.following ?? "implicit";
   let hidden = title.hidden === true;
   document.title = `${card.title} | Kunai`;
-  cards.set(key, card);
-  if (title.backdrop && !art.has(key)) {
+  cards.set(key, title.backdrop ? { ...card, backdrop: title.backdrop } : card);
+  if (title.backdrop && art.get(key) !== title.backdrop) {
     const backdrop = title.backdrop;
     const wide = picture(backdrop, true);
-    // Keep the poster until the backdrop is usable. A failed image must not
-    // leave an empty rectangle above the title or poison the player artwork.
+    // Keep the existing art until the backdrop is usable.
     wide?.addEventListener(
       "load",
       () => {
         if (signal.aborted) return;
         art.set(key, backdrop);
+        top.classList.remove("no-wide");
         top.replaceChildren(wide);
       },
       { once: true },
     );
+  } else if (!title.backdrop && !art.has(key)) {
+    top.classList.add("no-wide");
+    top.replaceChildren(...wideArtwork(card, true));
   }
   const series = seasons.length > 0;
   const isEpisodic = series || card.kind === "series" || card.kind === "anime";
   const primary = h("button", {
     class: "go",
     type: "button",
-    click: () => void start(key, series ? next : undefined),
+    click: () => {
+      if (!guardTap(`play:${key}`)) return;
+      void start(key, series ? next : undefined);
+    },
   });
   const statusNote = h("p", { class: "small", role: "status", hidden: true });
   /** @param {string} text @param {string} [tone] */
@@ -385,14 +443,41 @@ function draw(view, key, title, top, signal) {
     finished = latest.finished === true;
     const resuming = next.resumeSeconds > 0;
     const label = series
-      ? (resuming ? "Continue " : "Play ") + code(next)
+      ? (resuming ? "Resume " : "Play ") + code(next)
       : resuming
-        ? "Continue from " + clock(next.resumeSeconds)
+        ? "Resume from " + clock(next.resumeSeconds)
         : "Play";
     primary.replaceChildren(icon("play"), label);
   };
   updateActions(title);
-  const overview = title.overview ? h("p", { class: "dim synopsis" }, title.overview) : null;
+  const overview = title.overview
+    ? (() => {
+        const expandable = title.overview.length > 135;
+        const text = h(
+          "p",
+          { class: expandable ? "dim synopsis clamped" : "dim synopsis" },
+          title.overview,
+        );
+        if (!expandable) return text;
+        let expanded = false;
+        const toggle = h(
+          "button",
+          {
+            class: "synopsis-toggle",
+            type: "button",
+            "aria-expanded": "false",
+            click: () => {
+              expanded = !expanded;
+              text.classList.toggle("clamped", !expanded);
+              toggle.setAttribute("aria-expanded", String(expanded));
+              toggle.textContent = expanded ? "Less" : "More";
+            },
+          },
+          "More",
+        );
+        return h("div", { class: "synopsis-wrap" }, text, toggle);
+      })()
+    : null;
   const similar = h("div");
   const episodes = series
     ? episodeList({ key, seasons, at: next, signal, choose: (episode) => void start(key, episode) })
@@ -408,7 +493,7 @@ function draw(view, key, title, top, signal) {
         "p",
         { class: "small dim" },
         h("span", { class: card.kind }, KINDS[card.kind]),
-        ...[...title.facts, ...title.genres.slice(0, 2)].map((fact) => `, ${fact}`),
+        ...[...title.facts, ...title.genres.slice(0, 2)].map((fact) => ` · ${fact}`),
       ),
       title.note ? h("p", { class: "small" }, title.note) : null,
       h(
@@ -421,19 +506,9 @@ function draw(view, key, title, top, signal) {
       overview,
     ),
     ...(episodes
-      ? [
-          h(
-            "div",
-            { class: "episode-link" },
-            h(
-              "button",
-              { class: "quiet", click: () => sheet("Episodes", episodes) },
-              icon("list"),
-              "Episodes, " + seasons.length + (seasons.length === 1 ? " season" : " seasons"),
-            ),
-          ),
-        ]
+      ? [h("section", { class: "row inline-episodes" }, h("h2", {}, "Episodes"), episodes)]
       : []),
+    similar,
     ...(title.cast.length > 0
       ? [
           h(
@@ -444,7 +519,6 @@ function draw(view, key, title, top, signal) {
           ),
         ]
       : []),
-    similar,
   );
 
   const sheetRoot = view.closest(".sheet");

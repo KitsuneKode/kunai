@@ -6,7 +6,7 @@
  * @import { Place } from "./places.js"
  */
 
-import { cardButton, grid } from "./cards.js";
+import { cardButton, grid, recentSearchesSection, rememberSearch } from "./cards.js";
 import { openFilters, openRemoveFilter, openRenameFilter, openSaveFilter } from "./filters.js";
 import { h, icon, message } from "./parts.js";
 import { consumeKeepScroll, drawing, go, here, returnToSearch, settle } from "./places.js";
@@ -124,6 +124,7 @@ const bar = h(
       role: "search",
       submit: (event) => {
         event.preventDefault();
+        rememberSearch(input.value);
         input.blur();
         search();
       },
@@ -133,6 +134,17 @@ const bar = h(
   ),
   chipsHost,
   noteHost,
+);
+
+body.addEventListener(
+  "click",
+  (event) => {
+    if (event.target instanceof Element && event.target.closest(".found .card")) {
+      const q = here().query ?? input.value;
+      if (q) rememberSearch(q);
+    }
+  },
+  true,
 );
 
 function stopMoreObserver() {
@@ -299,25 +311,19 @@ function savedCard(item) {
   );
 }
 
-/**
- * @param {PhoneLane} lane
- * @param {AbortSignal} signal
- */
+/** @param {PhoneLane} lane @param {AbortSignal} signal */
 async function showCategories(lane, signal) {
   renderChips([], { query: "", lane, f: "", canSave: false, defaultName: "" });
   renderNote(undefined);
-  if (!body.querySelector(".categories-view")) {
+  if (!body.querySelector(".categories-view"))
     body.replaceChildren(h("div", { class: "categories-loading" }, searchBones()));
-  } else {
-    body.classList.add("old");
-  }
+  else body.classList.add("old");
   try {
     /** @type {PhoneCategories} */
     const data = await ask(`/api/categories?${new URLSearchParams({ lane })}`, undefined, signal);
     if (signal.aborted) return;
     body.classList.remove("old");
     const allItems = data.sections.flatMap((section) => section.items);
-
     const laneSwitch = h(
       "div",
       { class: "lane-switch categories-lane", role: "group", "aria-label": "Catalog" },
@@ -327,7 +333,7 @@ async function showCategories(lane, signal) {
           {
             type: "button",
             class: "lane-option",
-            "aria-pressed": option.id === data.lane ? "true" : "false",
+            "aria-pressed": String(option.id === data.lane),
             click: () => {
               if (option.id === data.lane) return;
               activeLane = option.id;
@@ -341,16 +347,14 @@ async function showCategories(lane, signal) {
         ),
       ),
     );
-
     const sections = data.sections.map((section) => {
-      if (section.id === "yours") {
+      if (section.id === "yours")
         return h(
           "section",
           { class: "row" },
           h("h2", {}, section.label),
           h("div", { class: "saved-list" }, ...section.items.map(savedCard)),
         );
-      }
       if (section.id === "start") {
         const surprise =
           allItems.length > 0
@@ -411,8 +415,19 @@ async function showCategories(lane, signal) {
         ),
       );
     });
-
-    body.replaceChildren(h("div", { class: "categories-view" }, laneSwitch, ...sections));
+    const recentsHost = h("div");
+    const paintRecents = () => {
+      const node = recentSearchesSection((term) => {
+        rememberSearch(term);
+        input.value = term;
+        go({ view: "search", query: term });
+      }, paintRecents);
+      recentsHost.replaceChildren(...(node ? [node] : []));
+    };
+    paintRecents();
+    body.replaceChildren(
+      h("div", { class: "categories-view" }, recentsHost, laneSwitch, ...sections),
+    );
     settle();
   } catch (error) {
     if (signal.aborted) return;
@@ -426,7 +441,7 @@ async function showCategories(lane, signal) {
  *
  * @param {HTMLElement} gridEl
  * @param {Set<string>} seen
- * @param {{ query: string, filter: string, lane: PhoneLane, nextPage: number | undefined }} state
+ * @param {{ query: string, filter: string, lane: PhoneLane | "all", nextPage: number | undefined }} state
  * @param {AbortSignal} signal
  */
 function attachMore(gridEl, seen, state, signal) {
@@ -542,9 +557,21 @@ export async function showSearch(view, place, signal) {
     return;
   }
 
-  // What was found so far stays, a little paler, until the next arrives — keeping scroll height intact.
-  if (body.querySelector(".found")) body.classList.add("old");
-  else body.replaceChildren(searchBones());
+  // Keep prior results steady while typing; only dim or show skeletons if the catalog is slow.
+  const hadFound = Boolean(body.querySelector(".found"));
+  const waitHint = setTimeout(
+    () => {
+      if (signal.aborted) return;
+      if (hadFound) body.classList.add("old");
+      else body.replaceChildren(searchBones());
+    },
+    hadFound ? 180 : 120,
+  );
+  const stopWait = () => {
+    clearTimeout(waitHint);
+    body.classList.remove("old");
+  };
+  signal.addEventListener("abort", stopWait, { once: true });
 
   const finishScroll = () => {
     if (preserveScroll) scrollTo(0, savedY);
@@ -558,7 +585,7 @@ export async function showSearch(view, place, signal) {
       /** @type {PhoneSearch} */
       const found = await ask(`/api/search?${params}`, undefined, signal);
       if (signal.aborted) return;
-      body.classList.remove("old");
+      stopWait();
       const chips = found.chips ?? [];
       renderChips(chips, {
         query,
@@ -600,7 +627,7 @@ export async function showSearch(view, place, signal) {
               "p",
               {},
               query
-                ? `Nothing found for ${query} with these filters.`
+                ? `Nothing found for "${query}" with these filters.`
                 : "Nothing matched those filters.",
             ),
             h(
@@ -636,90 +663,82 @@ export async function showSearch(view, place, signal) {
       finishScroll();
     } catch (error) {
       if (signal.aborted) return;
-      body.classList.remove("old");
+      stopWait();
       body.replaceChildren(problem(message(error), drawing.show));
     }
     return;
   }
 
-  // Plain typed search without filters: ask both lanes at once, just as before.
+  // Unified search across films, series and anime ranked into one list.
   renderChips([], { query, lane, f: "", canSave: false, defaultName: "" });
   renderNote(undefined);
 
-  /** @type {Record<PhoneLane, PhoneSearch | null>} */
-  const found = { screen: null, anime: null };
-  let failure = "";
-  const drawBoth = () => {
-    const answered = [found.screen, found.anime];
-    const waiting = answered.includes(null);
-    // The film catalog lists anime too. The anime one knows them better.
-    const anime = found.anime?.cards ?? [];
-    const screen = (found.screen?.cards ?? []).filter(
-      ({ kind }) => kind !== "anime" || anime.length === 0,
-    );
-    const sections = [
-      {
-        lane: /** @type {PhoneLane} */ ("screen"),
-        label: found.screen?.laneLabel ?? "Films and series",
-        some: screen,
-        nextPage: found.screen?.nextPage,
-      },
-      {
-        lane: /** @type {PhoneLane} */ ("anime"),
-        label: found.anime?.laneLabel ?? "Anime",
-        some: anime,
-        nextPage: found.anime?.nextPage,
-      },
-    ].filter(({ some }) => some.length > 0);
-    if (sections.length === 0 && waiting) return;
-    body.classList.remove("old");
-    if (sections.length > 0) {
-      stopMoreObserver();
-      const single = sections.length === 1 ? sections[0] : null;
-      return body.replaceChildren(
-        ...sections.map(({ lane: sectionLane, label, some, nextPage }) => {
-          const cardsGrid = grid(some);
-          const seen = new Set(some.map((card) => card.key));
-          const sentinel =
-            !waiting && (single || sectionLane === "screen") && nextPage
-              ? attachMore(
-                  cardsGrid,
-                  seen,
-                  { query, filter: "", lane: sectionLane, nextPage },
-                  signal,
-                )
-              : null;
-          return h("section", { class: "row" }, h("h2", {}, label), cardsGrid, sentinel);
-        }),
+  try {
+    const words = new URLSearchParams({ q: query, lane: "all", page: "1" });
+    /** @type {PhoneSearch} */
+    const found = await ask(`/api/search?${words}`, undefined, signal);
+    if (signal.aborted) return;
+    stopWait();
+    if (found.cards.length > 0) {
+      const seen = new Set(found.cards.map((card) => card.key));
+      const cardsGrid = grid(found.cards);
+      const sentinel = found.nextPage
+        ? attachMore(
+            cardsGrid,
+            seen,
+            { query, filter: "", lane: "all", nextPage: found.nextPage },
+            signal,
+          )
+        : null;
+      body.replaceChildren(h("section", { class: "row search-results" }, cardsGrid, sentinel));
+    } else if (found.failed) {
+      body.replaceChildren(problem("Search is not answering right now.", drawing.show));
+    } else {
+      body.replaceChildren(
+        h(
+          "div",
+          { class: "note search-empty", role: "status" },
+          h("h2", {}, `No results for "${query}"`),
+          h(
+            "p",
+            { class: "dim" },
+            "Check the spelling, try fewer words, or search by the original title.",
+          ),
+          h(
+            "div",
+            { class: "actions" },
+            h(
+              "button",
+              {
+                class: "go",
+                type: "button",
+                click: () => {
+                  input.focus();
+                  input.select();
+                },
+              },
+              "Edit search",
+            ),
+            h(
+              "button",
+              {
+                class: "quiet",
+                type: "button",
+                click: () => {
+                  input.value = "";
+                  returnToSearch(place.lane);
+                },
+              },
+              "Browse categories",
+            ),
+          ),
+        ),
       );
     }
-    const broken = failure || answered.every((one) => one?.failed);
-    body.replaceChildren(
-      broken
-        ? problem(failure || "Search is not answering right now.", drawing.show)
-        : problem(
-            `Nothing found for ${query}. Check the spelling, or try the original title.`,
-            () => {
-              input.select();
-              input.focus();
-            },
-            "Change the search",
-          ),
-    );
-  };
-
-  await Promise.all(
-    /** @type {PhoneLane[]} */ (["screen", "anime"]).map(async (searchLane) => {
-      const words = new URLSearchParams({ q: query, lane: searchLane, page: "1" });
-      try {
-        found[searchLane] = await ask(`/api/search?${words}`, undefined, signal);
-      } catch (error) {
-        if (signal.aborted) return;
-        found[searchLane] = { cards: [], failed: true };
-        failure = message(error);
-      }
-      if (!signal.aborted) drawBoth();
-    }),
-  );
-  if (!signal.aborted) finishScroll();
+    finishScroll();
+  } catch (error) {
+    if (signal.aborted) return;
+    stopWait();
+    body.replaceChildren(problem(message(error), drawing.show));
+  }
 }
