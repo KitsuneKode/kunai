@@ -161,7 +161,7 @@ export interface StreamInfo {
   readonly hardSubLanguage?: string;
   readonly subtitle?: string;
   readonly subtitleList?: SubtitleTrack[];
-  readonly subtitleSource?: "direct" | "wyzie" | "provider" | "none";
+  readonly subtitleSource?: "direct" | "addon" | "wyzie" | "provider" | "none";
   readonly subtitleEvidence?: SubtitleEvidence;
   readonly title?: string;
   readonly timestamp: number;
@@ -192,6 +192,7 @@ export interface SubtitleEvidence {
   readonly reason?:
     | "direct-file"
     | "provider-default"
+    | "addon-selected"
     | "wyzie-selected"
     | "wyzie-empty"
     | "wyzie-failed"

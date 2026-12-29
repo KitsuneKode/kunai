@@ -10,6 +10,10 @@ import {
 import type { Container } from "@/container";
 import type { DecodedTrackSelection } from "@/domain/playback/track-capabilities";
 import type { EpisodeInfo, TitleInfo } from "@/domain/types";
+import { mergeSubtitleTracks } from "@/subtitle";
+
+import { playbackSubtitlePreference } from "./playback-profile-context";
+import { searchPlaybackSubtitles } from "./subtitle-search";
 
 export type TracksPanelPickContext = {
   readonly container: Container;
@@ -302,6 +306,46 @@ async function resolveSubtitleTrackPick(
   const before = container.stateManager.getState();
   const stream = before.stream;
   const player = container.playerControl.getActive();
+  if (picked.value === "subtitle:search" && stream && player) {
+    const { title, episode } = context;
+    const language = playbackSubtitlePreference({
+      mode: before.mode,
+      title,
+      config: container.config,
+    });
+    const found = await searchPlaybackSubtitles(container, {
+      mode: before.mode,
+      title,
+      episode,
+      stream,
+      language,
+      signal: AbortSignal.timeout(7000),
+    });
+    const current = container.stateManager.getState();
+    if (
+      current.stream?.url !== stream.url ||
+      current.playbackGeneration !== before.playbackGeneration ||
+      current.currentTitle !== before.currentTitle ||
+      current.currentEpisode !== before.currentEpisode ||
+      container.playerControl.getActive() !== player
+    )
+      return { kind: "noop" };
+    if (!found.selected) {
+      container.stateManager.dispatch({
+        type: "SET_PLAYBACK_FEEDBACK",
+        note: "No more subtitles found. Check your subtitle language in Settings.",
+      });
+      return { kind: "noop" };
+    }
+    container.stateManager.dispatch({
+      type: "SET_STREAM",
+      stream: {
+        ...current.stream,
+        subtitleList: mergeSubtitleTracks(current.stream.subtitleList, found.list),
+      },
+    });
+    return resolveSubtitleTrackPick({ ...picked, value: found.selected }, context);
+  }
   const view = buildStreamInventoryView(stream);
   const option =
     view?.subtitleOptions.find(

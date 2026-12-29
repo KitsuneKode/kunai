@@ -710,6 +710,10 @@ export class ConfigServiceImpl implements ConfigService {
     };
   }
 
+  get subtitleAddon(): boolean {
+    return this.config.subtitleAddon === true;
+  }
+
   get wyzieApiKey(): string {
     return this.config.wyzieApiKey;
   }

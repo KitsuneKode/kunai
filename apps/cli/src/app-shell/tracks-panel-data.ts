@@ -175,6 +175,32 @@ export async function buildTracksPanelData(
     };
   }
 
+  if (
+    stream &&
+    state.currentTitle &&
+    state.mode !== "youtube" &&
+    container.config.getRaw().subtitleAddon === true
+  ) {
+    const search: TrackCapability = {
+      section: "subtitle",
+      label: "Find more subtitles",
+      value: "subtitle:search",
+      selected: false,
+      enabled: true,
+      detail: "Search for your preferred language",
+      risk: "normal",
+    };
+    const existing = inventoryGroups.find((group) => group.section === "subtitle");
+    inventoryGroups = [
+      ...inventoryGroups.filter((group) => group.section !== "subtitle"),
+      {
+        section: "subtitle",
+        title: "Subtitles",
+        selectable: true,
+        rows: [...(existing?.rows ?? []), search],
+      },
+    ];
+  }
   const liveSubtitle = stream?.playbackSubtitle;
   if (liveSubtitle) {
     const playing = liveSubtitle.id > 0 && liveSubtitle.visible;

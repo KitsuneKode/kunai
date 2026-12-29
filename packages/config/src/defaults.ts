@@ -115,6 +115,7 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   youtubeProviderPriority: ["youtube"],
   youtubeLanguageProfile: { audio: "original", subtitle: "en", quality: "1080p" },
   youtubeMetadata: { extractorArgs: DEFAULT_YOUTUBE_EXTRACTOR_ARGS },
+  subtitleAddon: false,
   wyzieApiKey: "",
   tmdbApiKey: "",
   animeLanguageProfile: { audio: "original", subtitle: "en", quality: "best" },

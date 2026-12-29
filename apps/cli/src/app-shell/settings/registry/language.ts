@@ -214,6 +214,17 @@ export function languageSettingsRows(_ctx: SettingsRegistryContext): SettingRowD
       }),
     },
     {
+      kind: "boolean",
+      id: "subtitleAddon",
+      effectTiming: "next-playback",
+      configKeys: ["subtitleAddon"],
+      label: "Find missing subtitles",
+      detail:
+        "Send the title’s IMDb ID, episode, language and release tags to TheSubtitleDB. No key needed.",
+      read: (config) => config.subtitleAddon === true,
+      write: (config, subtitleAddon) => ({ ...config, subtitleAddon }),
+    },
+    {
       kind: "text",
       id: "wyzieApiKey",
       effectTiming: "next-playback",
@@ -230,7 +241,7 @@ export function languageSettingsRows(_ctx: SettingsRegistryContext): SettingRowD
       validate: (value) =>
         !value.trim() || value.trim().length >= 8
           ? null
-          : "That looks too short for a Wyzie key. Paste the whole key, or clear it to turn subtitle search off.",
+          : "That looks too short for a Wyzie key. Paste the whole key, or clear it to turn Wyzie off.",
     },
     {
       kind: "enum",

@@ -176,9 +176,10 @@ export interface KitsuneConfig {
    * (https://store.wyzie.io/redeem). Empty by default and never shipped with a
    * value: the free tier is per-key rate limited, so a shared credential would
    * throttle everyone at once, and the key belongs to whoever redeemed it. With
-   * no key the external lookup is skipped and only provider subtitles are used.
+   * no key only Wyzie is skipped.
    */
   wyzieApiKey: string;
+  subtitleAddon: boolean;
   /**
    * The user's own TMDB credential: a v3 API key or a v4 read access token.
    * Empty uses Kunai's release key, then keyless mirrors.

@@ -2,7 +2,7 @@
 // Late subtitle resolver
 //
 // When the resolved stream lacks the preferred subtitle language, searches
-// Wyzie (the user's own key) in the background and attaches what it finds to
+// Wyzie and the optional subtitle addon in the background and attaches what it finds to
 // the running player. Work is scoped to one playback iteration: its abort
 // signal cancels the lookup and the attach wait when the loop moves on.
 // =============================================================================
@@ -14,12 +14,10 @@ import type { PhaseContext } from "@/app/session/Phase";
 import { resolveProvenNumericTmdbId } from "@/domain/catalog/tmdb-identity";
 import type { TitleInfo, EpisodeInfo, StreamInfo, SubtitleTrack } from "@/domain/types";
 import { buildSubtitleDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
-import {
-  mergeSubtitleTracks,
-  resolveSubtitlesByTmdbId,
-  resolveWyzieApiKey,
-  selectAutomaticSubtitle,
-} from "@/subtitle";
+import { addonFile } from "@/services/playback/subtitle-addon";
+import { mergeSubtitleTracks, resolveWyzieApiKey } from "@/subtitle";
+
+import { searchPlaybackSubtitles } from "./subtitle-search";
 
 /** Lookups already running this phase, keyed by title/episode/language. */
 const lateSubtitleInflight = new Set<string>();
@@ -57,7 +55,7 @@ export function startLateSubtitleResolver({
   const lookupDecision = shouldAttemptLateSubtitleLookup({
     stream,
     requestedSubLang,
-    hasTmdbId: provenTmdbId !== null,
+    hasTmdbId: provenTmdbId !== null || Boolean(title.externalIds?.imdbId),
     networkAvailable:
       title.launchSource !== "offline-library" && context.container.connectivity.isOnline(),
   });
@@ -96,14 +94,8 @@ export function startLateSubtitleResolver({
     return;
   }
 
-  const tmdbId = provenTmdbId;
-  if (!tmdbId) return;
-
-  // The external search is the user's own Wyzie key (Kunai ships none), so an
-  // unconfigured key is an ordinary "not available here" — say so once in
-  // diagnostics rather than spending a request that can only 401.
   const wyzieApiKey = resolveWyzieApiKey(context.container.config.getRaw().wyzieApiKey);
-  if (!wyzieApiKey) {
+  if (!wyzieApiKey && context.container.config.getRaw().subtitleAddon !== true) {
     diagnosticsService.record(
       buildSubtitleDiagnosticEvent({
         operation: "subtitle.lookup.skipped",
@@ -123,7 +115,7 @@ export function startLateSubtitleResolver({
     if (!wyzieKeyNoticeShown) {
       wyzieKeyNoticeShown = true;
       updatePlaybackFeedback(context, {
-        note: "Preferred subtitles unavailable. Add a Wyzie key in Settings › General to search for them.",
+        note: "Preferred subtitles unavailable. Turn on Find missing subtitles in Settings › General.",
       });
     }
     return;
@@ -170,16 +162,14 @@ export function startLateSubtitleResolver({
 
   void (async () => {
     try {
-      const result = await resolveSubtitlesByTmdbId({
-        tmdbId,
-        type: title.type,
-        season: title.type === "series" ? episode.season : undefined,
-        episode: title.type === "series" ? episode.episode : undefined,
-        preferredLang: requestedSubLang,
-        apiKey: wyzieApiKey,
+      const result = await searchPlaybackSubtitles(context.container, {
+        title,
+        episode,
+        mode,
+        stream,
+        language: requestedSubLang,
         signal: iterationSignal,
       });
-
       if (iterationSignal.aborted || result.outcome === "cancelled") return;
       if (result.list.length === 0) {
         diagnosticsService.record(
@@ -205,8 +195,9 @@ export function startLateSubtitleResolver({
       }
 
       const mergedSubtitleList = mergeSubtitleTracks(stream.subtitleList, result.list);
-      const selected = selectAutomaticSubtitle(mergedSubtitleList, requestedSubLang);
-      const selectedUrl = selected?.url ?? result.selected ?? null;
+      const selectedUrl = result.selected;
+      const isAddon = selectedUrl && addonFile(selectedUrl);
+      if (stateManager.getState().playbackTrackPreferences.subtitle === "none") return;
       if (!selectedUrl) {
         diagnosticsService.record(
           buildSubtitleDiagnosticEvent({
@@ -256,15 +247,13 @@ export function startLateSubtitleResolver({
           stream: {
             ...currentStream,
             subtitle:
-              currentState.playbackTrackPreferences.subtitle === "none"
-                ? undefined
-                : (currentStream.subtitle ?? selectedUrl),
+              currentState.playbackTrackPreferences.subtitle === "none" ? undefined : selectedUrl,
             subtitleList: mergeSubtitleTracks(currentStream.subtitleList, result.list),
-            subtitleSource: "wyzie",
+            subtitleSource: isAddon ? "addon" : "wyzie",
             subtitleEvidence: {
               directSubtitleObserved: Boolean(stream.subtitleList?.length),
-              wyzieSearchObserved: true,
-              reason: "wyzie-selected",
+              wyzieSearchObserved: Boolean(wyzieApiKey),
+              reason: isAddon ? "addon-selected" : "wyzie-selected",
             },
           },
         });
