@@ -90,6 +90,9 @@ module.exports = async function persistence(browser, html, clip) {
   refuse = false;
   assert.equal((await ask(page, "save", { key, on: true })).done, true);
   assert.ok(disk.has("library.sqlite"));
+  assert.equal((await ask(page, "not-interested", { key, hidden: true })).hidden, true);
+  assert.ok(disk.has("hidden-titles.json"));
+  await ask(page, "not-interested", { key, hidden: false });
   // Use progress reports without navigating to any external player.
   const { session } = await ask(page, "elsewhere", { key });
   assert.ok(session);

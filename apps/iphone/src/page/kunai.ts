@@ -17,6 +17,7 @@ import { createEpisodeMarksService } from "@/services/catalog/create-episode-mar
 import { TimelineService } from "@/services/catalog/TimelineService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
 import { NotificationService } from "@/services/notifications/NotificationService";
+import { hiddenTitles } from "@/services/persistence/hidden-titles";
 import { savedFilters } from "@/services/persistence/saved-filters";
 import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
@@ -24,7 +25,7 @@ import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
 import { reconcileSyncMutations } from "@/services/sync/reconcile-sync-mutations";
 
 import { ask, scriptSide, scriptStopped, toBase64 } from "./bridge";
-import { written, librarySaved, retryWrites } from "./disk";
+import { hiddenSaved, written, librarySaved, retryWrites } from "./disk";
 import { settleAll, settleLibrary } from "./stand-ins/sqlite";
 
 const PHONE = "phone";
@@ -185,6 +186,7 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     const pending: Promise<unknown>[] = [];
     dispatchEvent(new CustomEvent("kunai:closing", { detail: pending }));
     await Promise.allSettled(pending);
+    await hiddenTitles.flush();
     playback.close();
     retryWrites();
     settleAll();
@@ -219,6 +221,11 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       if (pathname === "/api/home") refreshing = pending.catch(() => undefined);
       const answer = await pending;
       if (answer.ok && request.method === "POST") {
+        if (pathname === "/api/not-interested") {
+          await hiddenTitles.flush();
+          retryWrites();
+          if (!(await hiddenSaved())) return refuse("Couldn’t save that choice. Try again.", 503);
+        }
         if (
           pathname === "/api/save" ||
           pathname === "/api/favorite" ||

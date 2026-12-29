@@ -16,3 +16,17 @@ test("settings are saved the way Kunai saves them: a new file, then a rename", a
 test("a missing file fails with the code Kunai looks for", () => {
   expect(() => fs.readFileSync("/kunai/none")).toThrow(expect.objectContaining({ code: "ENOENT" }));
 });
+
+test("hidden titles survive a fresh Scriptable disk read", async () => {
+  const { HOME, files, openDisk, put, written } = await import("../src/page/disk");
+  const { phoneScript } = await import("./phone-script");
+  phoneScript();
+  const path = HOME + "/.config/kunai/hidden-titles.json";
+  const saved = '[{"title":"Test","keys":["example"]}]';
+  put(path, new TextEncoder().encode(saved));
+  await written();
+  files.delete(path);
+  await openDisk();
+  expect(new TextDecoder().decode(files.get(path))).toBe(saved);
+  files.delete(path);
+});

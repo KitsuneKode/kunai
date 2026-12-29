@@ -16,10 +16,15 @@ const library: PersistentFile = {
   path: HOME + "/.local/share/kunai/kunai-data.sqlite",
   name: "library.sqlite",
 };
+const hidden: PersistentFile = {
+  path: HOME + "/.config/kunai/hidden-titles.json",
+  name: "hidden-titles.json",
+};
 const kept: PersistentFile[] = [
   library,
   { path: HOME + "/.config/kunai/config.json", name: "settings.json" },
   { path: HOME + "/.config/kunai/saved-filters.json", name: "saved-filters.json" },
+  hidden,
   { path: HOME + "/.cache/kunai/kunai-cache.sqlite", name: "cache.sqlite" },
 ];
 /** Losing it costs a slower next start, so a big one is not worth writing. */
@@ -82,4 +87,9 @@ export async function written(): Promise<void> {
 export async function librarySaved(): Promise<boolean> {
   await library.writing;
   return !library.dirty;
+}
+
+export async function hiddenSaved(): Promise<boolean> {
+  await hidden.writing;
+  return files.has(hidden.path) && !hidden.dirty;
 }
