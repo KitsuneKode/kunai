@@ -376,14 +376,14 @@ export function getLineEditorViewport(
   let startIndex = endIndex;
   let used = 0;
   while (startIndex > 0) {
-    const prev = segments[startIndex - 1]!;
-    if (used + prev.width > width && startIndex < endIndex) break;
+    const prev = segments[startIndex - 1];
+    if (!prev || (used + prev.width > width && startIndex < endIndex)) break;
     used += prev.width;
     startIndex--;
   }
   while (endIndex < segments.length) {
-    const next = segments[endIndex]!;
-    if (used + next.width > width) break;
+    const next = segments[endIndex];
+    if (!next || used + next.width > width) break;
     used += next.width;
     endIndex++;
   }
