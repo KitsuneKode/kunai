@@ -322,6 +322,7 @@ export function StageList<T>(props: StageListProps<T>) {
       }
       if (input === "?" && !now.query) return host.onHelp();
       if (input.startsWith("/") && !key.ctrl && !key.meta) return;
+      if (items.length === 0 && !now.query) return;
       editor.handleInput(input, key);
     },
     { isActive: !host.commandMode },
@@ -552,7 +553,7 @@ export function StageList<T>(props: StageListProps<T>) {
               <Text bold color={palette.text}>
                 {`${props.name}   `}
               </Text>
-              {items.length > 0 ? (
+              {items.length > 0 || state.query.length > 0 ? (
                 <LineEditorText
                   value={state.query}
                   cursor={editor.cursor}
