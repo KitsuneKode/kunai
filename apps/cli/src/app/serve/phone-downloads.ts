@@ -519,6 +519,10 @@ export class PhoneDownloadManager {
     if (outcome.kind !== "response") throw new Error("Could not reach the stream host.");
     const response = outcome.response;
     if (!response.ok || !response.body) throw new Error(`Stream returned HTTP ${response.status}.`);
+    const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
+    if (/^(text\/html|application\/json|text\/plain)\b/.test(contentType)) {
+      throw new Error("Stream host returned a page instead of video.");
+    }
 
     const resumed = response.status === 206 && existingBytes > 0;
     const startOffset = resumed ? existingBytes : 0;

@@ -4,7 +4,7 @@
  * @import { PhoneDownloadItem, PhoneDownloads } from "../phone-types"
  */
 
-import { dismiss, sheet } from "./layers.js";
+import { sheet } from "./layers.js";
 import { h, message } from "./parts.js";
 import { app, ask } from "./talk.js";
 
@@ -148,7 +148,6 @@ function renderDownloads(data, content, reload) {
                     class: "quiet",
                     type: "button",
                     click: () => {
-                      dismiss();
                       dispatchEvent(new CustomEvent("playoffline", { detail: item.id }));
                     },
                   },
