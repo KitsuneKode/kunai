@@ -6,7 +6,7 @@
  */
 
 import { dismiss, sheet } from "./layers.js";
-import { h, icon, message } from "./parts.js";
+import { h, icon, keepFocus, message } from "./parts.js";
 import { problem } from "./states.js";
 import { ask } from "./talk.js";
 
@@ -33,6 +33,7 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
   let applied = null;
   let currentLane = lane;
   let currentFilter = filter;
+  let serial = 0;
   /** @type {AbortController} */
   let controller = new AbortController();
 
@@ -55,18 +56,19 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
     controller.abort();
     controller = new AbortController();
     const { signal } = controller;
+    const mine = ++serial;
     const params = new URLSearchParams({ lane: targetLane });
     if (targetFilter) params.set("f", targetFilter);
     if (typedYear !== undefined) params.set("year", typedYear);
     try {
       /** @type {PhoneFilters} */
       const model = await ask(`/api/filters?${params}`, undefined, signal);
-      if (signal.aborted) return;
+      if (signal.aborted || mine !== serial) return;
       currentLane = model.lane;
       currentFilter = model.f;
       draw(model, noticeText ?? model.notice);
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted || mine !== serial) return;
       if (yearErrorNode) {
         yearErrorNode.textContent = message(error);
         return;
@@ -90,6 +92,7 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
             {
               class: "filter-group-clear small",
               type: "button",
+              "data-focus-key": `clear:${group.key}`,
               "aria-label": `Clear ${group.label}`,
               click: () => void load(currentLane, group.clear ?? ""),
             },
@@ -107,6 +110,7 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
           {
             type: "button",
             class: "filter-pill",
+            "data-focus-key": `choice:${group.key}:${choice.id}`,
             "data-state": choice.state,
             "aria-pressed": choice.state === "off" ? "false" : "true",
             "aria-label": choiceAriaLabel(choice, group.canExclude),
@@ -125,6 +129,7 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
         type: "text",
         inputmode: "text",
         placeholder: "Any year (1994 or 1990-1999)",
+        "data-focus-key": "year:input",
         "aria-label": "Custom year or range",
         autocomplete: "off",
       });
@@ -145,7 +150,7 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
             },
           },
           yearField,
-          h("button", { class: "quiet", type: "submit" }, "Set"),
+          h("button", { class: "quiet", type: "submit", "data-focus-key": "year:submit" }, "Set"),
         ),
         yearError,
       );
@@ -174,6 +179,7 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
           {
             type: "button",
             class: "lane-option",
+            "data-focus-key": `lane:${option.id}`,
             "aria-pressed": option.id === model.lane ? "true" : "false",
             click: () => {
               if (option.id === model.lane) return;
@@ -196,6 +202,7 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
                 {
                   type: "button",
                   class: chip.excluded ? "chip excluded" : "chip",
+                  "data-focus-key": `chip:${chip.key}:${chip.label}`,
                   "aria-label": `Remove ${chip.label}`,
                   click: () => void load(model.lane, chip.without),
                 },
@@ -210,12 +217,6 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
       ? h("p", { class: "filter-note small", role: "status" }, noticeText)
       : null;
 
-    body.replaceChildren(
-      laneSwitch,
-      ...[activeRow, noteNode].filter((node) => node !== null),
-      ...model.groups.map(renderGroup),
-    );
-
     const showLabel =
       model.chips.length > 0 ? `Show results (${model.chips.length})` : "Show results";
     const saveAction = model.canSave
@@ -225,6 +226,7 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
             {
               class: "quiet",
               type: "button",
+              "data-focus-key": "foot:save",
               click: () =>
                 openSaveFilter({
                   lane: model.lane,
@@ -240,30 +242,44 @@ export function openFilters({ lane, filter, onApply, onSaved }) {
           ),
         ]
       : [];
-    foot.replaceChildren(
-      h(
-        "button",
-        {
-          class: "quiet",
-          type: "button",
-          disabled: !model.f,
-          click: () => void load(model.lane, ""),
-        },
-        "Clear",
-      ),
-      ...saveAction,
-      h(
-        "button",
-        {
-          class: "go",
-          type: "button",
-          click: () => {
-            applied = { lane: model.lane, filter: model.f };
-            dismiss();
-          },
-        },
-        showLabel,
-      ),
+    const fallbacks = [...model.chips.map((chip) => `chip:${chip.key}:${chip.label}`), "foot:show"];
+    keepFocus(
+      wrap,
+      () => {
+        body.replaceChildren(
+          laneSwitch,
+          ...[activeRow, noteNode].filter((node) => node !== null),
+          ...model.groups.map(renderGroup),
+        );
+        foot.replaceChildren(
+          h(
+            "button",
+            {
+              class: "quiet",
+              type: "button",
+              "data-focus-key": "foot:clear",
+              disabled: !model.f,
+              click: () => void load(model.lane, ""),
+            },
+            "Clear",
+          ),
+          ...saveAction,
+          h(
+            "button",
+            {
+              class: "go",
+              type: "button",
+              "data-focus-key": "foot:show",
+              click: () => {
+                applied = { lane: model.lane, filter: model.f };
+                dismiss();
+              },
+            },
+            showLabel,
+          ),
+        );
+      },
+      fallbacks,
     );
   }
 

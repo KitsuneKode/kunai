@@ -875,6 +875,7 @@ async function main() {
   try {
     await require("./persistence.cjs")(browser, html, clip);
     await require("./tv-remote.cjs")(browser, html, clip);
+    await require("./page-state.cjs")(browser, html);
     for (const [width, height] of [
       [390, 844],
       [430, 932],

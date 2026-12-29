@@ -215,19 +215,23 @@ async function pickAndImport(status) {
   input.click();
 }
 
-/** Builds the library backup controls for Settings. */
-export function backupSection() {
+/** Builds the library backup controls for Settings. @param {AbortSignal} [signal] */
+export function backupSection(signal) {
   const status = h("p", { class: "small dim", role: "status" });
-  addEventListener("kunaisavefile", (event) => {
-    if (!(event instanceof CustomEvent)) return;
-    if (event.detail === "saved") {
-      status.className = "ok small";
-      status.textContent = "Backup saved.";
-    } else if (event.detail === "failed") {
-      status.className = "bad small";
-      status.textContent = "Could not save the backup file.";
-    }
-  });
+  addEventListener(
+    "kunaisavefile",
+    (event) => {
+      if (!(event instanceof CustomEvent)) return;
+      if (event.detail === "saved") {
+        status.className = "ok small";
+        status.textContent = "Backup saved.";
+      } else if (event.detail === "failed") {
+        status.className = "bad small";
+        status.textContent = "Could not save the backup file.";
+      }
+    },
+    signal ? { signal } : undefined,
+  );
   return [
     h("h2", {}, "Library"),
     h(

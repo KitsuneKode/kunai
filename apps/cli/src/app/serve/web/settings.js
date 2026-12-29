@@ -292,7 +292,7 @@ export async function showSettings(view, signal) {
       ),
       h("h2", {}, "Sources"),
       h("button", { class: "quiet", type: "button", click: openSources }, "Manage sources"),
-      ...backupSection(),
+      ...backupSection(signal),
       ...syncSection(signal),
       h("h2", {}, "History"),
       clearButton,

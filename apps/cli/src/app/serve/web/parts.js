@@ -188,3 +188,42 @@ export function flips(button, on, show, change) {
     },
   });
 }
+
+/**
+ * Runs `render` (which may replace children inside `container`) while keeping
+ * keyboard / TV-remote focus on the matching control (`data-focus-key`), or on
+ * an enabled fallback if that control became disabled or disappeared.
+ *
+ * @param {HTMLElement} container
+ * @param {() => void} render
+ * @param {readonly string[]} [fallbacks]
+ */
+export function keepFocus(container, render, fallbacks = []) {
+  const active = document.activeElement;
+  const focusedKey =
+    active instanceof HTMLElement && container.contains(active)
+      ? active.getAttribute("data-focus-key")
+      : null;
+  render();
+  if (!focusedKey) return;
+  const findEnabled = (/** @type {string} */ key) => {
+    for (const node of container.querySelectorAll("[data-focus-key]")) {
+      if (
+        node instanceof HTMLElement &&
+        node.getAttribute("data-focus-key") === key &&
+        !node.matches(":disabled") &&
+        !node.closest("[hidden],[inert]")
+      ) {
+        return node;
+      }
+    }
+    return null;
+  };
+  for (const key of [focusedKey, ...fallbacks]) {
+    const target = findEnabled(key);
+    if (target) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+  }
+}

@@ -72,7 +72,8 @@ export async function ask(path, body, signal) {
     .json()
     .catch(() => ({ error: "Kunai sent something this page could not read." }));
   if (answer.ok) {
-    if (path === "/api/save" || path === "/api/favorite" || path === "/api/queue")
+    const queueAdd = path === "/api/queue" && body && "action" in body && body.action === "add";
+    if (path === "/api/save" || path === "/api/favorite" || queueAdd)
       dispatchEvent(new Event("librarychange"));
     if (
       (path === "/api/watched" || path === "/api/watched-bulk" || path === "/api/watched-undo") &&

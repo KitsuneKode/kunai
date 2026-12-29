@@ -5,7 +5,7 @@
  */
 
 import { dismiss, sheet } from "./layers.js";
-import { h, message } from "./parts.js";
+import { h, keepFocus, message } from "./parts.js";
 import { app, ask } from "./talk.js";
 
 /** @param {PhoneSyncTracker} tracker */
@@ -28,42 +28,74 @@ function stateLabel(tracker) {
  * @param {PhoneSync} data
  * @param {HTMLElement} container
  * @param {HTMLElement} status
+ * @param {AbortSignal} signal
+ * @param {{ serial: number }} state
  */
-function renderSync(data, container, status) {
+function renderSync(data, container, status, signal, state) {
   /** @param {string} path @param {object} body */
   const act = async (path, body) => {
+    const mine = ++state.serial;
     status.className = "small dim";
     const connecting = path.endsWith("/connect");
     status.textContent = connecting ? "Waiting for sign-in…" : "Updating…";
     let opened = false;
     const pollTimer = connecting
       ? setInterval(() => {
-          if (opened) return;
-          void ask("/api/sync")
-            .then((/** @type {PhoneSync} */ state) => {
-              if (!opened && state.authUrl && state.authUrl.startsWith("https://")) {
+          if (opened || signal.aborted || mine !== state.serial) {
+            clearInterval(pollTimer);
+            return;
+          }
+          void ask("/api/sync", undefined, signal)
+            .then((/** @type {PhoneSync} */ current) => {
+              if (
+                !opened &&
+                !signal.aborted &&
+                mine === state.serial &&
+                current.authUrl &&
+                current.authUrl.startsWith("https://")
+              ) {
                 opened = true;
                 clearInterval(pollTimer);
-                if (app?.openUrl) app.openUrl(state.authUrl);
-                else open(state.authUrl, "_blank", "noopener");
-                status.textContent = "Approve Kunai in your browser to finish connecting.";
+                if (app?.openUrl) {
+                  app.openUrl(current.authUrl);
+                  status.textContent = "Approve Kunai in your browser to finish connecting.";
+                } else {
+                  const popup = open(current.authUrl, "_blank", "noopener");
+                  status.replaceChildren(
+                    popup
+                      ? "Approve Kunai in your browser to finish connecting. "
+                      : "Your browser blocked the sign-in window. ",
+                    h(
+                      "a",
+                      { href: current.authUrl, target: "_blank", rel: "noopener noreferrer" },
+                      "Open sign-in",
+                    ),
+                  );
+                }
               }
               return undefined;
             })
             .catch(() => {});
         }, 200)
       : undefined;
+    const stopPoll = () => {
+      if (pollTimer !== undefined) clearInterval(pollTimer);
+    };
+    signal.addEventListener("abort", stopPoll, { once: true });
     try {
       /** @type {PhoneSync} */
-      const next = await ask(path, body);
+      const next = await ask(path, body, signal);
+      if (signal.aborted || mine !== state.serial) return;
       status.className = "ok small";
       status.textContent = next.message ?? "";
-      renderSync(next, container, status);
+      renderSync(next, container, status, signal, state);
     } catch (error) {
+      if (signal.aborted || mine !== state.serial) return;
       status.className = "bad small";
       status.textContent = message(error);
     } finally {
-      if (pollTimer !== undefined) clearInterval(pollTimer);
+      stopPoll();
+      signal.removeEventListener("abort", stopPoll);
     }
   };
   const rows = data.trackers.map((tracker) => {
@@ -76,6 +108,7 @@ function renderSync(data, container, status) {
           {
             class: "quiet",
             type: "button",
+            "data-focus-key": `sync:pause:${tracker.id}`,
             click: () =>
               void act("/api/sync/pause", {
                 id: tracker.id,
@@ -92,6 +125,7 @@ function renderSync(data, container, status) {
             {
               class: "quiet",
               type: "button",
+              "data-focus-key": `sync:disconnect:${tracker.id}`,
               click: () => {
                 sheet(
                   `Disconnect ${tracker.name}?`,
@@ -127,6 +161,7 @@ function renderSync(data, container, status) {
           {
             class: "quiet",
             type: "button",
+            "data-focus-key": `sync:connect:${tracker.id}`,
             click: () => void act("/api/sync/connect", { id: tracker.id }),
           },
           tracker.state === "needs-reauth" ? "Sign in again" : "Connect",
@@ -147,23 +182,26 @@ function renderSync(data, container, status) {
   });
   const anyConnected = data.trackers.some((t) => t.state === "connected");
   const waiting = (data.pending ?? 0) > 0;
-  container.replaceChildren(
-    ...(data.note ? [h("p", { class: "small dim" }, data.note)] : []),
-    ...rows,
-    ...(anyConnected && waiting
-      ? [
-          h(
-            "button",
-            {
-              class: "quiet",
-              type: "button",
-              click: () => void act("/api/sync/push", {}),
-            },
-            "Send now",
-          ),
-        ]
-      : []),
-  );
+  keepFocus(container, () => {
+    container.replaceChildren(
+      ...(data.note ? [h("p", { class: "small dim" }, data.note)] : []),
+      ...rows,
+      ...(anyConnected && waiting
+        ? [
+            h(
+              "button",
+              {
+                class: "quiet",
+                type: "button",
+                "data-focus-key": "sync:push",
+                click: () => void act("/api/sync/push", {}),
+              },
+              "Send now",
+            ),
+          ]
+        : []),
+    );
+  });
 }
 
 /** @param {AbortSignal} signal */
@@ -174,13 +212,16 @@ export function syncSection(signal) {
     h("p", { class: "small dim" }, "Checking AniList and TMDB…"),
   );
   const status = h("p", { class: "small dim", role: "status" });
+  const state = { serial: 0 };
+  const mine = ++state.serial;
   void ask("/api/sync", undefined, signal)
     .then((/** @type {PhoneSync} */ data) => {
-      if (!signal.aborted) renderSync(data, container, status);
+      if (!signal.aborted && mine === state.serial)
+        renderSync(data, container, status, signal, state);
       return undefined;
     })
     .catch((error) => {
-      if (!signal.aborted) {
+      if (!signal.aborted && mine === state.serial) {
         container.replaceChildren(h("p", { class: "small dim" }, message(error)));
       }
     });

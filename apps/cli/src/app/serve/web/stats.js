@@ -90,47 +90,60 @@ function renderStats(stats, body) {
 }
 
 export function openStats() {
-  const controller = new AbortController();
+  const sheetController = new AbortController();
+  /** @type {AbortController | null} */
+  let requestController = null;
+  let serial = 0;
   /** @type {PhoneStatsRange} */
   let range = "30d";
   const body = h("div", { class: "stat-body" }, h("p", { class: "dim small" }, "Loading…"));
-  const tabs = h("div", { class: "stat-tabs", role: "tablist", "aria-label": "Stats range" });
+  const buttons = RANGES.map(({ id, label }) => ({
+    id,
+    button: h(
+      "button",
+      {
+        class: "chip",
+        type: "button",
+        role: "tab",
+        "data-focus-key": `stats:${id}`,
+        "aria-selected": String(range === id),
+        click: () => {
+          if (range === id) return;
+          range = id;
+          void load();
+        },
+      },
+      label,
+    ),
+  }));
+  const tabs = h(
+    "div",
+    { class: "stat-tabs", role: "tablist", "aria-label": "Stats range" },
+    ...buttons.map((entry) => entry.button),
+  );
 
   const load = async () => {
-    tabs.replaceChildren(
-      ...RANGES.map(({ id, label }) =>
-        h(
-          "button",
-          {
-            class: "chip",
-            type: "button",
-            role: "tab",
-            "aria-selected": String(range === id),
-            click: () => {
-              if (range === id) return;
-              range = id;
-              void load();
-            },
-          },
-          label,
-        ),
-      ),
-    );
+    for (const entry of buttons) {
+      entry.button.setAttribute("aria-selected", String(range === entry.id));
+    }
+    requestController?.abort();
+    requestController = new AbortController();
+    const { signal } = requestController;
+    const mine = ++serial;
     try {
       /** @type {PhoneStats} */
-      const stats = await ask(
-        `/api/stats?range=${encodeURIComponent(range)}`,
-        undefined,
-        controller.signal,
-      );
-      if (!controller.signal.aborted) renderStats(stats, body);
+      const stats = await ask(`/api/stats?range=${encodeURIComponent(range)}`, undefined, signal);
+      if (sheetController.signal.aborted || signal.aborted || mine !== serial) return;
+      renderStats(stats, body);
     } catch (error) {
-      if (!controller.signal.aborted) {
-        body.replaceChildren(h("p", { class: "bad small", role: "alert" }, message(error)));
-      }
+      if (sheetController.signal.aborted || signal.aborted || mine !== serial) return;
+      body.replaceChildren(h("p", { class: "bad small", role: "alert" }, message(error)));
     }
   };
 
-  sheet("Watch stats", h("div", { class: "source" }, tabs, body), () => controller.abort());
+  sheet("Watch stats", h("div", { class: "source" }, tabs, body), () => {
+    sheetController.abort();
+    requestController?.abort();
+  });
   void load();
 }
