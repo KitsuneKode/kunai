@@ -22,7 +22,7 @@ final class Redirects: NSObject, URLSessionTaskDelegate {
 }
 
 @main
-final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
   var window: UIWindow?
   let script = JSContext()!
   var web: WKWebView!
@@ -48,6 +48,7 @@ final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKSc
     // Nobody outside Scriptable knows which way it sets this, so both are tried.
     shape.allowsInlineMediaPlayback = settings["INLINE"] != "0"
     for name in ["done", "note"] { shape.userContentController.add(self, name: name) }
+    shape.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "capture")
     shape.userContentController.addUserScript(
       WKUserScript(
         source: """
@@ -205,6 +206,36 @@ final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKSc
   }
 
   func webViewWebContentProcessDidTerminate(_ web: WKWebView) { say("the page's process ended") }
+
+  // The runner removes the request only after simctl has captured the screen.
+  // Neither side needs the launch console to flush before taking a picture.
+  func userContentController(
+    _ all: WKUserContentController, didReceive message: WKScriptMessage,
+    replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void
+  ) {
+    guard let file = settings["CAPTURE_FILE"], let name = message.body as? String else {
+      replyHandler(nil, "Missing screenshot request")
+      return
+    }
+    let request = documents.appendingPathComponent(file)
+    do {
+      try name.write(to: request, atomically: true, encoding: .utf8)
+    } catch {
+      replyHandler(nil, error.localizedDescription)
+      return
+    }
+    let deadline = Date().addingTimeInterval(30)
+    @MainActor func check() {
+      if !FileManager.default.fileExists(atPath: request.path) {
+        replyHandler(true, nil)
+      } else if Date() >= deadline {
+        replyHandler(nil, "Screenshot timed out: \(name)")
+      } else {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { check() }
+      }
+    }
+    check()
+  }
 
   func userContentController(_ all: WKUserContentController, didReceive message: WKScriptMessage) {
     if message.name == "done", let body = message.body as? [Any], let id = body[0] as? Int {

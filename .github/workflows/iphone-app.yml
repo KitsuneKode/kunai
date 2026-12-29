@@ -40,8 +40,17 @@ jobs:
         continue-on-error: true
         run: bun run --cwd apps/iphone simulator ${{ matrix.inline }} 2>&1 | tee "$RUNNER_TEMP/iphone.log"
       # Sources come and go, but Kunai itself always has to start.
-      - name: It started
-        run: grep "DRIVE STARTED" "$RUNNER_TEMP/iphone.log"
+      - name: Check startup and distinct screens
+        run: |
+          grep "DRIVE STARTED" "$RUNNER_TEMP/iphone.log"
+          cd apps/iphone/dist/simulator
+          test -s home.png
+          test -s list.png
+          test -s settings.png
+          if cmp -s home.png settings.png || cmp -s list.png settings.png || cmp -s home.png list.png; then
+            echo "::error::Home, My list and Settings must have distinct screenshots"
+            exit 1
+          fi
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # actions/upload-artifact@v7

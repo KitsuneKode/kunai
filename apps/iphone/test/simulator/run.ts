@@ -3,7 +3,7 @@
  * Prints what the page, the script and the network did, and keeps pictures in `dist/simulator`.
  * It asks real sources, so a title that does not play says little by itself. The log says why.
  */
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
 import { $ } from "bun";
@@ -55,10 +55,16 @@ if (phone.state !== "Booted") await $`xcrun simctl boot ${phone.udid}`;
 await $`xcrun simctl bootstatus ${phone.udid}`.quiet();
 await $`xcrun simctl install ${phone.udid} ${app}`;
 
+// The simulator and its Mac share the app's data container. The console can
+// deliver many screens' worth of log entries in one chunk, too late to capture.
+const data = (await $`xcrun simctl get_app_container ${phone.udid} ${ID} data`.text()).trim();
+const captureFile = `capture-${crypto.randomUUID()}`;
+const request = join(data, "Documents", captureFile);
 const running = Bun.spawn(
   [
     "env",
     `SIMCTL_CHILD_INLINE=${inline}`,
+    `SIMCTL_CHILD_CAPTURE_FILE=${captureFile}`,
     "xcrun",
     "simctl",
     "launch",
@@ -75,30 +81,49 @@ const limit = setTimeout(() => running.kill(), LIMIT_MS);
 const start = performance.now();
 let rest = "";
 let finished = "";
-const shots: Promise<number>[] = [];
-for await (const chunk of running.stdout.pipeThrough(new TextDecoderStream())) {
-  const lines = (rest + chunk).split(/\r?\n/);
-  rest = lines.pop() ?? "";
-  for (const line of lines) {
-    // The simulator says this about its own player, hundreds of times.
-    if (line.includes("hasMediaCharacteristic")) continue;
-    console.log(`${((performance.now() - start) / 1000).toFixed(1).padStart(6)} ${line}`);
-    const shot = /DRIVE SHOT (\w+) ?(\d*)/.exec(line);
-    // Bun starts a command when something waits for it.
-    if (shot)
-      shots.push(
-        $`xcrun simctl io ${phone.udid} screenshot ${join(pictures, `${shot[1]}${shot[2]}.png`)}`
-          .quiet()
-          .nothrow()
-          .then(({ exitCode }) => exitCode),
-      );
-    finished ||= /DRIVE FINISHED (.*)/.exec(line)?.[1] ?? "";
+const captures = new AbortController();
+async function takePictures(udid: string, signal: AbortSignal) {
+  while (!signal.aborted) {
+    // Wait for the Swift host to publish the next request by atomic rename.
+    await Bun.sleep(80);
+    if (signal.aborted) return;
+    if (!(await Bun.file(request).exists())) continue;
+    const name = await readFile(request, "utf8");
+    if (!/^[a-z]+[0-9]*$/.test(name)) throw new Error("Invalid screenshot name");
+    const path = join(pictures, name + ".png");
+    const camera = Bun.spawn(["xcrun", "simctl", "io", udid, "screenshot", path], {
+      timeout: 20_000,
+      stderr: "inherit",
+    });
+    if ((await camera.exited) !== 0 || !Bun.file(path).size)
+      throw new Error(`Could not capture ${name}`);
+    await unlink(request);
   }
-  if (finished) break;
 }
-clearTimeout(limit);
-await Promise.all(shots);
-running.kill();
-await $`xcrun simctl terminate ${phone.udid} ${ID}`.quiet().nothrow();
+const capturing = takePictures(phone.udid, captures.signal).catch((error) => {
+  console.error(error);
+  running.kill();
+});
+try {
+  for await (const chunk of running.stdout.pipeThrough(new TextDecoderStream())) {
+    const lines = (rest + chunk).split(/\r?\n/);
+    rest = lines.pop() ?? "";
+    for (const line of lines) {
+      // The simulator says this about its own player, hundreds of times.
+      if (line.includes("hasMediaCharacteristic")) continue;
+      console.log(`${((performance.now() - start) / 1000).toFixed(1).padStart(6)} ${line}`);
+      if (line.includes("DRIVE FAILED")) throw new Error(line);
+      finished ||= /DRIVE FINISHED (.*)/.exec(line)?.[1] ?? "";
+    }
+    if (finished) break;
+  }
+} finally {
+  clearTimeout(limit);
+  captures.abort();
+  running.kill();
+  await capturing;
+  await $`xcrun simctl terminate ${phone.udid} ${ID}`.quiet().nothrow();
+  await rm(request, { force: true });
+}
 console.log(finished ? `Played ${finished}.` : "It did not get to the end.");
 process.exitCode = finished && !finished.startsWith("0") ? 0 : 1;
