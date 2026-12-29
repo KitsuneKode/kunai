@@ -1508,13 +1508,15 @@ input[type="url"] {
   position: sticky;
   top: 0;
   z-index: 4;
-  min-height: 3.5rem;
+  --head: calc(var(--target) + 2 * var(--s2) + 0.35rem + 1px);
+  height: var(--head);
+  margin-bottom: calc(-1 * var(--head));
   padding: calc(var(--s2) + 0.35rem) var(--edge) var(--s2);
-  background: var(--ground);
+  background: transparent;
   border-bottom: 1px solid transparent;
-  transition: border-color var(--quick) var(--out);
 }
 .details.scrolled .panel > .handle {
+  background: var(--ground);
   border-bottom-color: var(--line);
 }
 .details .handle h2 {

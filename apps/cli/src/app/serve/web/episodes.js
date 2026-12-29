@@ -366,9 +366,9 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
     "section",
     { class: "episodes", "aria-label": "Episodes" },
     picker,
-    playing ? null : h("div", { class: "episode-bulk" }, markSeasonButton, markUpToButton),
-    undoBar,
     about,
     list,
+    playing ? null : h("div", { class: "episode-bulk" }, markSeasonButton, markUpToButton),
+    undoBar,
   );
 }

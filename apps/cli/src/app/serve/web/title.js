@@ -46,7 +46,12 @@ export async function showTitle(view, key, signal) {
   const headerTitle = sheetRoot?.querySelector(".handle h2");
   if (headerTitle && card) headerTitle.textContent = card.title;
   if (panel instanceof HTMLElement && sheetRoot instanceof HTMLElement) {
-    const syncHeader = () => sheetRoot.classList.toggle("scrolled", panel.scrollTop > 160);
+    // The header is clear over the art and turns solid before any words reach it.
+    const syncHeader = () => {
+      const header = panel.querySelector(".handle");
+      const clear = top.offsetHeight - (header instanceof HTMLElement ? header.offsetHeight : 0);
+      sheetRoot.classList.toggle("scrolled", panel.scrollTop > Math.max(0, clear));
+    };
     panel.addEventListener("scroll", syncHeader, { passive: true, signal });
     syncHeader();
   }
