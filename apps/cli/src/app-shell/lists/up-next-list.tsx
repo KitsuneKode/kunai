@@ -140,7 +140,7 @@ export function UpNextList({
 
   const save = async () => {
     const name = await promptPlaylistName(container, {
-      title: "Save Up Next as a playlist",
+      title: "Save Queue as a playlist",
       subtitle: plural(waitingEntries.length, "title"),
     });
     if (!name) return;
@@ -159,9 +159,9 @@ export function UpNextList({
             ? [
                 {
                   id: "shuffle",
-                  label: "Shuffle Up Next",
+                  label: "Shuffle Queue",
                   run: () =>
-                    change("Shuffled Up Next", "shuffle", () => {
+                    change("Shuffled Queue", "shuffle", () => {
                       queueService.arrange(shuffled(ids), Math.max(0, aheadOf()));
                     }),
                 },
@@ -171,7 +171,7 @@ export function UpNextList({
           {
             id: "clear",
             label: "Clear Queue",
-            confirm: `Take all ${waitingEntries.length} out of Up Next?`,
+            confirm: `Remove all ${waitingEntries.length} from Queue?`,
             run: () => change("Queue cleared", "clear", () => queueService.clear()),
           },
         ]
