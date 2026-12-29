@@ -7,6 +7,16 @@ lastReviewed: "2026-12-29"
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
+## Local playback check (2026-12-29)
+
+On the 12-title series sweep at `929465619`, 12/12 decoded in both rounds.
+Typical first picture was 7.5 s in both rounds, with maxima of 8.8 s and
+13.4 s. The Matrix, How I Met Your Mother S1E1, Inception and The Sopranos
+S1E1 all decoded with plausible durations on the same goldenkite host.
+The Matrix frame at 90 s matched the other players. The extra Sopranos
+start took 23.2 s. This run used curl-impersonate. Without it, a synthetic
+local request fell through to fetch, but live availability is unproven.
+
 ## Local requests and stream selection (2026-12-29)
 
 Local API requests try curl-impersonate first. If it is missing or gives no

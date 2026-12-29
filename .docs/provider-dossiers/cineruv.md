@@ -7,6 +7,14 @@ lastReviewed: "2026-12-29"
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
 
+## Local playback check (2026-12-29)
+
+The current adapter decoded 11/12 twice (typical waits 5.2 s and 5.7 s).
+Dark S3E8 failed both times. A separate request with its title, year and
+episode returned success with VidRock Atlas and Astra as the primary
+rows. The duplicate filter correctly left no playable option. An empty
+catalog response is therefore only one explanation for this miss.
+
 ## Live sweep & direct-unwrap fix (2026-12-29)
 
 **Status: qualified — 11/12 on two sweeps (usually 5.7 s / 5.5 s, down from 9/12 at 10.8 s), 4/4 on non-sweep titles (6.1 s), `providers:check` 5.0 s.**

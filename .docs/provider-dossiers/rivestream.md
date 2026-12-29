@@ -7,6 +7,16 @@ lastReviewed: "2026-12-29"
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
+## Local playback check (2026-12-29)
+
+At `929465619` the 12-title series sweep decoded 10/12 and 11/12, with at
+least five films and five episodes each time. Typical waits were 3.1 s and
+3.4 s, with maxima of 26.0 s and 27.3 s. The Lives of Others timed out twice
+and The Office once. All four extra titles decoded with plausible durations.
+The Matrix and Inception used Citadel hosts, How I Met Your Mother S1E1
+and The Sopranos S1E1 used Cyneva. The Matrix frame at 90 s matched
+the other players. Count the overlap when estimating independent coverage.
+
 ## Mirror timeouts (2026-12-29)
 
 After one valid scraper reply, even an empty list, a later scraper timeout

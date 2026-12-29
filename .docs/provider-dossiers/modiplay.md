@@ -1,11 +1,21 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-29"
 ---
 
 # Modiplay dossier
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
+
+## Local playback check (2026-12-29)
+
+The 12-title series sweep decoded 5/12 (typical wait 8.2 s). All seven
+misses returned HTTP 200 embed pages without a VSEmbed slot. Oppenheimer,
+Parasite, Casablanca and The Office S5E14 listed only HDPlay4u. Spirited
+Away also listed Vidara. The Lives of Others and Severance S2E1 also
+listed StreamHG. Even perfect coverage of the latter two alternatives
+would reach only 8/12. The [film intake](./2026-12-26-film-source-intake.md)
+records HDPlay4u’s sealed player URLs. No attempt was made to unpack them.
 
 ## Identity and lane
 
