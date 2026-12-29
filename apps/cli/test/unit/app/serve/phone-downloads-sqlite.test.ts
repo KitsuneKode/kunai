@@ -62,6 +62,24 @@ describe("phone-downloads with real SQLite repositories", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  test("says once that nothing is downloading", () => {
+    const notices: DownloadNoticeState[] = [];
+    const manager = new PhoneDownloadManager({
+      supported: true,
+      downloadJobs: jobsRepo,
+      historyRepository: historyRepo,
+      downloadsDir: join(root, "downloads"),
+      prefsFile: join(root, "prefs.json"),
+      isMetered: () => false,
+      resolveStream: async () => null,
+      onNotice: (state) => notices.push(state),
+    });
+    managers.push(manager);
+    manager.checkNetworkPolicy();
+    manager.checkNetworkPolicy();
+    expect(notices).toEqual([{ active: 0, title: "", progress: 0 }]);
+  });
+
   test("Finding 2: refuses /d/meta.json, disables mutations when supported:false, and adds nosniff + sandbox CSP", async () => {
     const downloadsDir = join(root, "downloads");
     const prefsFile = join(root, "prefs.json");

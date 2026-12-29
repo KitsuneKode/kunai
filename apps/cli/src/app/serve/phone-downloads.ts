@@ -133,6 +133,7 @@ export class PhoneDownloadManager {
   private activeController: AbortController | null = null;
   private activeTask: Promise<void> | null = null;
   private meteredPaused = false;
+  private noticeIdle = false;
   private closing = false;
   private wifiOnly = true;
   private networkTimer: ReturnType<typeof setInterval> | undefined;
@@ -172,9 +173,13 @@ export class PhoneDownloadManager {
     const active = [...running, ...queued];
     const first = active[0];
     if (!first) {
+      // The network check asks every second; say "nothing to show" once.
+      if (this.noticeIdle) return;
+      this.noticeIdle = true;
       this.deps.onNotice({ active: 0, title: "", progress: 0 });
       return;
     }
+    this.noticeIdle = false;
     const detail =
       first.contentType === "series" && first.episode !== undefined
         ? ` ${seasonEpisodeCode(first.season ?? 1, first.episode)}`
