@@ -146,6 +146,7 @@ type Found = {
   readonly opened: OpenedStream;
   /** Its own address, when the phone's player can open that without Kunai. */
   readonly direct?: string;
+  readonly heights?: readonly number[];
 };
 /** What a Play has asked so far. A retry goes on from the one before it. */
 type Trail = {
@@ -231,6 +232,7 @@ export class PhonePlayback {
       session: session.id,
       media: opened.mediaUrl,
       direct: found.direct,
+      heights: found.heights,
       kind: opened.kind,
       title: title.name,
       detail:
@@ -511,7 +513,7 @@ export class PhonePlayback {
         }
         const direct = alone ? stream.url : undefined;
         return {
-          found: { stream, providerId: answer.providerId, opened, direct },
+          found: { stream, providerId: answer.providerId, opened, direct, heights: alone?.heights },
           best: alone?.quick === true,
           poor: alone?.quick === false,
         };

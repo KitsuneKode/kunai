@@ -245,6 +245,7 @@ export type PhonePlay = {
   readonly media: string;
   /** The stream's own address, when this page may open it without Kunai in between. */
   readonly direct?: string;
+  readonly heights?: readonly number[];
   readonly kind: "hls" | "file";
   readonly title: string;
   readonly detail?: string;

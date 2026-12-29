@@ -82,21 +82,37 @@ async function readTextPage(
   query: string,
   page: number,
   signal?: AbortSignal,
+  kind: "multi" | "movie" | "tv" = "multi",
 ): Promise<SearchPage> {
-  const key = page + ":" + query.toLowerCase().trim();
+  const key = kind + ":" + page + ":" + query.toLowerCase().trim();
   const cached = cache.get(key);
   if (cached !== undefined) return cached;
   const data = readSearchRecord(
     await fetchTmdbSearchJson(
-      `/search/multi?language=en&page=${page}&query=${encodeURIComponent(query)}`,
+      `/search/${kind}?language=en&page=${page}&query=${encodeURIComponent(query)}`,
       signal,
     ),
   );
-  const results = (Array.isArray(data.results) ? data.results : [])
+  if (!Array.isArray(data.results)) throw new Error("Invalid catalog response");
+  // Typed endpoints omit media_type. A TV match can be many pages down
+  // in mixed search even when it leads the TV results.
+  const results = data.results
     .map(readSearchRecord)
-    .filter((r) => r.media_type === "movie" || r.media_type === "tv")
+    .filter(
+      (r) =>
+        r.id !== undefined &&
+        r.id !== null &&
+        (kind === "multi"
+          ? r.media_type === "movie" || r.media_type === "tv"
+          : !r.media_type || r.media_type === kind),
+    )
     .sort((left, right) => Number(isStub(left)) - Number(isStub(right)))
-    .map((r) => tmdbRecordToSearchResult(r, r.media_type === "tv" ? "series" : "movie"));
+    .map((r) =>
+      tmdbRecordToSearchResult(
+        r,
+        (kind === "multi" ? r.media_type : kind) === "tv" ? "series" : "movie",
+      ),
+    );
   const answer = { results, lastPage: Number(data.total_pages ?? 1) };
   cache.set(key, answer);
   return answer;
@@ -176,6 +192,21 @@ export async function discoverTmdbCatalog(
   policy?: SearchPagePolicy,
 ): Promise<SearchResult[]> {
   if (intent.query.trim()) {
+    const type = intent.filters.type;
+    if (type === "series" || type === "movie") {
+      const typedPage = async (page: number) => {
+        try {
+          return await readTextPage(intent.query, page, signal, type === "series" ? "tv" : "movie");
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          // Older mirrors only implement mixed search. Keep the kind filter
+          // before pagination and leave the typed cache free to recover.
+          const mixed = await readTextPage(intent.query, page, signal);
+          return { ...mixed, results: mixed.results.filter((r) => r.type === type) };
+        }
+      };
+      return collectSearchPages([typedPage], signal, policy);
+    }
     if (!policy?.narrow && policy?.startPage === undefined)
       return searchTmdbCatalog(intent.query, signal);
     return collectSearchPages([(page) => readTextPage(intent.query, page, signal)], signal, policy);

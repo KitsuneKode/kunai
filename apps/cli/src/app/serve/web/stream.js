@@ -4,6 +4,8 @@
 
 /** @import { PhoneInside, PhonePlay, PhoneQualityMenu, PhoneTracks } from "../phone-types" */
 
+import { h } from "./parts.js";
+
 /** @type {WeakMap<HTMLVideoElement, PhoneTracks>} */
 const audio = new WeakMap();
 /** @type {WeakMap<HTMLVideoElement, PhoneQualityMenu>} */
@@ -96,12 +98,12 @@ export function patient({ fragLoadPolicy, playlistLoadPolicy, manifestLoadPolicy
  */
 const STREAM_PLAYER = new URL("/hls.js", location.origin).href;
 
-/** Kunai itself, when it runs in this page. @type {PhoneInside | undefined} */
-const inside = /** @type {{ KunaiInside?: PhoneInside }} */ (globalThis).KunaiInside;
+/** Kunai itself, when it runs in this page. @returns {PhoneInside | undefined} */
+const insideApp = () => /** @type {{ KunaiInside?: PhoneInside }} */ (globalThis).KunaiInside;
 
 /** Whether this browser takes the address of an HLS stream. Kunai in the page has no address. */
 const opensHls = (/** @type {HTMLVideoElement} */ video) =>
-  !inside && video.canPlayType("application/vnd.apple.mpegurl") !== "";
+  !insideApp() && video.canPlayType("application/vnd.apple.mpegurl") !== "";
 
 /** iPhones have the second one from iOS 17.1. */
 export const canHelp = () => "MediaSource" in globalThis || "ManagedMediaSource" in globalThis;
@@ -113,7 +115,7 @@ export const canHelp = () => "MediaSource" in globalThis || "ManagedMediaSource"
  * @param {HTMLVideoElement} video
  */
 export const wantsPieces = ({ kind, direct }, video) =>
-  !direct && (inside !== undefined || (kind === "hls" && !opensHls(video)));
+  !direct && (insideApp() !== undefined || (kind === "hls" && !opensHls(video)));
 
 /** Here or in the phone's own player: both turn a track on by its mode. @param {HTMLTrackElement} track @param {TextTrackList} all */
 const chosen = ({ track }, all) =>
@@ -142,7 +144,7 @@ export function releaseTracks() {
  * @param {string} address
  */
 export async function loadTrack(track, address) {
-  if (!inside) {
+  if (!insideApp()) {
     track.src = address;
     return;
   }
@@ -171,6 +173,7 @@ export async function loadTrack(track, address) {
  * @param {PhonePlay} play
  * @param {number} start
  * @param {() => void} onTrouble Told once, when it cannot go on.
+ * @param {number} [preferredHeight] Height chosen on the native stream, before switching to the managed player.
  * @param {AbortSignal} signal Cancels setup before a release callback is available.
  * @returns {Promise<() => void>} Lets go of the video and its memory.
  */
@@ -180,7 +183,9 @@ export async function playInPieces(
   start,
   onTrouble,
   signal,
+  preferredHeight,
 ) {
+  const inside = insideApp();
   if (inside && kind === "file") {
     /** @type {PhoneTracks | undefined} */
     let current;
@@ -280,6 +285,13 @@ export async function playInPieces(
   };
   audio.set(video, menu);
   qualities.set(video, levels);
+  if (preferredHeight)
+    hls.once(Hls.Events.MANIFEST_PARSED, () => {
+      if (over || signal.aborted) return;
+      const index = hls.levels.findIndex((level) => level.height === preferredHeight);
+      if (index >= 0) hls.startLevel = index;
+      if (index >= 0) hls.loadLevel = index;
+    });
   hls.attachMedia(video);
   hls.loadSource(address);
   return () => {
@@ -288,4 +300,20 @@ export async function playInPieces(
     if (hls.media) hls.destroy();
     over = true;
   };
+}
+
+/** @param {PhonePlay["subtitles"][number]} subtitle */
+export function subtitleTrack({ src, label, language }) {
+  const track = h("track", { kind: "subtitles", label, srclang: language });
+  queueMicrotask(() => void loadTrack(track, src).catch(() => {}));
+  return track;
+}
+
+/** @param {HTMLVideoElement} video @param {PhonePlay} play @param {boolean} pieces */
+export function prepareTracks(video, play, pieces) {
+  if (play.start > 0) video.currentTime = play.start;
+  // Remuxed files pick the soundtrack before attaching.
+  if (!pieces || play.kind === "hls") preferSoundtrack(video, play.audio);
+  const first = video.textTracks[0];
+  if (first && play.showSubtitles) first.mode = "showing";
 }

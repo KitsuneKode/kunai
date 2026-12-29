@@ -29,8 +29,18 @@ module.exports = async function persistence(browser, html, clip) {
           overview: "Fixture",
           vote_average: 8,
         };
-        const answer = new URL(fetch.url).pathname.includes("/search/")
-          ? { page: 1, results: [movie], total_pages: 1, total_results: 1 }
+        const path = new URL(fetch.url).pathname;
+        const series = { id: 1396, name: "Test Feature", first_air_date: "2008-01-20" };
+        const results = path.endsWith("/search/tv")
+          ? [series]
+          : path.endsWith("/search/movie")
+            ? [{ ...movie, media_type: undefined }]
+            : [
+                ...Array.from({ length: 12 }, (_, i) => ({ ...movie, id: movie.id + i })),
+                { ...series, media_type: "tv" },
+              ];
+        const answer = path.includes("/search/")
+          ? { page: 1, results, total_pages: 1, total_results: results.length }
           : {};
         return [
           200,
@@ -84,6 +94,17 @@ module.exports = async function persistence(browser, html, clip) {
   }
   const page = await open();
   const search = await ask(page, "search?q=Test%20Feature&lane=screen");
+  const series = await ask(page, "search?q=Test%20Feature&lane=screen&f=type:series");
+  assert.deepEqual(
+    series.cards.map((c) => [c.kind, c.year]),
+    [["series", "2008"]],
+  );
+  const movies = await ask(page, "search?q=Test%20Feature&lane=screen&f=type:movie");
+  assert.deepEqual(
+    movies.cards.map((c) => [c.kind, c.year]),
+    [["film", "2010"]],
+  );
+  console.log("Fresh library kept TV and movie results separate");
   const { key } = search.cards[0];
   refuse = true;
   assert.match((await ask(page, "save", { key, on: true })).error, /save to Scriptable/);

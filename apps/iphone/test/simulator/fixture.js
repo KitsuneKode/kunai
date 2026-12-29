@@ -110,10 +110,13 @@
         const lane = p.get("lane") === "anime" ? "anime" : "screen";
         const q = (p.get("q") || "").toLowerCase();
         const f = p.get("f") || "";
+        (window.searchLog ??= []).push({ lane, f, q });
         const payload = {
           cards: cards.filter(
             (c) =>
               (c.kind === "anime") === (lane === "anime") &&
+              (!f.includes("type:series") || c.kind === "series") &&
+              (!f.includes("type:movie") || c.kind === "film") &&
               (!q || c.title.toLowerCase().includes(q)),
           ),
           failed: false,

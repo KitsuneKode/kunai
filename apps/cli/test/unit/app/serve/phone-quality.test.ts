@@ -7,7 +7,7 @@ test("in-player quality picker exposes hls levels sorted high-to-low and switche
   const prevLocation = Object.getOwnPropertyDescriptor(globalThis, "location")?.value;
 
   class FakeHls {
-    static Events = { ERROR: "error" };
+    static Events = { ERROR: "error", MANIFEST_PARSED: "manifest" };
     static ErrorTypes = { MEDIA_ERROR: "media" };
     static DefaultConfig = {
       loader: function Loader() {},
@@ -28,6 +28,11 @@ test("in-player quality picker exposes hls levels sorted high-to-low and switche
     media: HTMLVideoElement | null = null;
     constructor() {
       instances.push(this);
+    }
+    startLevel = -1;
+    loadLevel = -1;
+    once(event: string, ready: () => void) {
+      if (event === FakeHls.Events.MANIFEST_PARSED) ready();
     }
     on() {}
     attachMedia(v: HTMLVideoElement) {
@@ -81,6 +86,17 @@ test("in-player quality picker exposes hls levels sorted high-to-low and switche
     expect(instance!.currentLevel).toBe(-1);
     stop();
     expect(stream.quality(video).levels).toEqual([]);
+    const release = await stream.playInPieces(
+      video,
+      play,
+      33,
+      () => {},
+      new AbortController().signal,
+      720,
+    );
+    expect(instances.at(-1)?.startLevel).toBe(3);
+    expect(instances.at(-1)?.loadLevel).toBe(3);
+    release();
   } finally {
     Object.assign(globalThis, { KunaiInside: prevInside, location: prevLocation });
   }

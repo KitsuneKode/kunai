@@ -8,16 +8,16 @@ import { controls, neighbours } from "./controls.js";
 import { asksOutside, showElsewhere } from "./elsewhere.js";
 import { around } from "./episodes.js";
 import { dismissAbove, focusLayer, present, sheet } from "./layers.js";
-import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
-import { playbackChoices } from "./settings.js";
+import { code, h, icon, message, need, nowPlaying, picture, publishNowPlaying } from "./parts.js";
+import { playbackChoices, showQuality } from "./settings.js";
 import { createSleepTimer } from "./sleep.js";
 import { askedList, playbackPanel } from "./states.js";
 import { steady } from "./steady.js";
 import {
   canHelp,
-  loadTrack,
+  subtitleTrack,
   playInPieces,
-  preferSoundtrack,
+  prepareTracks,
   releaseTracks,
   wantsPieces,
 } from "./stream.js";
@@ -76,9 +76,22 @@ function showOptions() {
     );
 }
 
-const refreshControls = controls(video, player, screen, showOptions, () => {
-  if (now?.near.after) void start(now.key, now.near.after);
-});
+const transport = controls(
+  video,
+  player,
+  screen,
+  showOptions,
+  () => {
+    if (now?.near.after) void start(now.key, now.near.after);
+  },
+  () => {
+    const play = now?.play;
+    if (play)
+      showQuality(video, play, (height) => {
+        if (now?.play === play) void openInPieces(play, place(), height);
+      });
+  },
+);
 /** Confirmed by a playing event, never by a successful lookup alone. @type {Map<string,string>} */
 const worked = new Map();
 
@@ -211,7 +224,7 @@ export async function start(key, ref, from, offlineJobId) {
   cancelCountdown();
   endWait();
   if (player.hidden) present(player, () => void close());
-  refreshControls(false);
+  transport.refresh(false);
   now = {
     key,
     ref,
@@ -411,24 +424,13 @@ async function playOutside() {
 function open(play) {
   letGo();
   void findSkips(play);
-  video.replaceChildren(
-    ...play.subtitles.map(({ src, label, language }) => {
-      const track = h("track", { kind: "subtitles", label, srclang: language });
-      queueMicrotask(() => void loadTrack(track, src).catch(() => {}));
-      return track;
-    }),
-  );
+  video.replaceChildren(...play.subtitles.map(subtitleTrack));
   const pieces = wantsPieces(play, video);
   video.addEventListener(
     "loadedmetadata",
     () => {
-      // The video before this one may have been closed while it was still loading.
       if (now?.play !== play) return;
-      if (play.start > 0) video.currentTime = play.start;
-      // A remuxed file already picked its track before attaching.
-      if (!pieces || play.kind === "hls") preferSoundtrack(video, play.audio);
-      const first = video.textTracks[0];
-      if (first && play.showSubtitles) first.mode = "showing";
+      prepareTracks(video, play, pieces);
       drawPlaying();
     },
     { once: true },
@@ -440,13 +442,7 @@ function open(play) {
     startLimit = setTimeout(tooSlow, play.direct ? DIRECT_LIMIT_MS : START_LIMIT_MS);
     roll(play);
   }
-  if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: play.detail ? `${play.title}, ${play.detail}` : play.title,
-      artist: "Kunai",
-      artwork: play.poster ? [{ src: play.poster }] : [],
-    });
-  }
+  publishNowPlaying(play);
 }
 
 /** @param {PhonePlay} play */
@@ -474,8 +470,9 @@ function roll(play) {
 /**
  * @param {PhonePlay} play
  * @param {number} from
+ * @param {number} [height]
  */
-async function openInPieces(play, from) {
+async function openInPieces(play, from, height) {
   if (!now) return;
   beginWait();
   now.at = from;
@@ -486,11 +483,15 @@ async function openInPieces(play, from) {
   clearTimeout(startLimit);
   startLimit = setTimeout(tooSlow, START_LIMIT_MS);
   const { signal } = now.work;
+  const paused = height && video.paused;
   try {
-    const release = await playInPieces(video, play, from, broke, signal);
+    const release = await playInPieces(video, play, from, broke, signal, height);
     if (signal.aborted || now?.play !== play) return release();
     letGo = release;
-    roll(play);
+    if (paused) {
+      endWait();
+      now.begun = true;
+    } else roll(play);
   } catch {
     if (!signal.aborted && now?.play === play) another();
   }
@@ -610,7 +611,7 @@ function pick(wish) {
 function drawPlaying(trouble) {
   if (!now) return;
   const { key, ref, play, near, resume, outside } = now;
-  refreshControls(Boolean(near.after && play && !trouble));
+  transport.refresh(Boolean(near.after && play && !trouble));
   screen.classList.toggle("failed", Boolean(trouble));
   const sleepLabel = sleep.label();
   playbackPanel(
@@ -676,6 +677,7 @@ export function close() {
   clearTimeout(looking);
   sleep.reset();
   player.hidden = true;
+  transport.reset();
   app?.closed();
   player.classList.remove("locked");
   uncover();

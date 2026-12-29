@@ -8,8 +8,9 @@ import { clock, h, icon } from "./parts.js";
  * @param {HTMLElement} screen
  * @param {()=>void} options
  * @param {()=>void} next
+ * @param {()=>void} picture
  */
-export function controls(video, player, screen, options, next) {
+export function controls(video, player, screen, options, next, picture) {
   /** @param {string} name @param {Parameters<typeof icon>[0]} symbol @param {()=>void} click */
   function button(name, symbol, click) {
     return h(
@@ -63,6 +64,17 @@ export function controls(video, player, screen, options, next) {
     "aria-label": "Playback position",
   });
   const stamp = h("span");
+  const quality = h(
+    "button",
+    { type: "button", class: "quality", "aria-label": "Quality", click: picture },
+    "Quality",
+  );
+  function showQuality() {
+    quality.textContent = video.videoHeight ? video.videoHeight + "p" : "Quality";
+  }
+  video.addEventListener("resize", showQuality);
+  video.addEventListener("loadedmetadata", showQuality);
+  video.addEventListener("emptied", showQuality);
   const bubble = h("span", { class: "bubble", hidden: true });
   function tick() {
     const duration = video.duration;
@@ -99,44 +111,94 @@ export function controls(video, player, screen, options, next) {
   for (const event of ["pointerup", "pointercancel", "touchend", "touchcancel", "blur"])
     seek.addEventListener(event, endScrub);
   const system =
-    /** @type {HTMLVideoElement & {webkitEnterFullscreen?:()=>void,webkitSetPresentationMode?:(mode:string)=>void,webkitSupportsPresentationMode?:(mode:string)=>boolean}} */ (
+    /** @type {HTMLVideoElement & {webkitEnterFullscreen?:()=>void, webkitSupportsFullscreen?:boolean, webkitDisplayingFullscreen?:boolean, webkitExitFullscreen?:()=>void, webkitSetPresentationMode?:(mode:string)=>void,webkitSupportsPresentationMode?:(mode:string)=>boolean}} */ (
       video
     );
   const portrait = matchMedia("(orientation: portrait)");
-  /** @param {boolean} on */
-  function setSideways(on) {
-    player.classList.toggle("sideways", on);
-    player.scrollTop = 0;
-    rotate.setAttribute("aria-pressed", String(on));
-    rotate.title = on ? "Return to portrait" : "Watch sideways";
-    rotate.setAttribute("aria-label", rotate.title);
-    reveal();
-  }
-  const rotate = button("Watch sideways", "rotate", () =>
-    setSideways(!player.classList.contains("sideways")),
+  const phoneLandscape = matchMedia(
+    "(orientation: landscape) and (pointer: coarse), (orientation: landscape) and (max-height: 480px)",
   );
-  rotate.setAttribute("aria-pressed", "false");
-  const rotated = () => {
-    rotate.hidden = !portrait.matches;
-    if (!portrait.matches && player.classList.contains("sideways")) setSideways(false);
-  };
-  portrait.addEventListener("change", rotated);
-  rotated();
+  let sideways = false;
+  let details = false;
+  let nativeFull = false;
+  const rotate = button("Watch sideways", "rotate", () => {
+    if (portrait.matches) sideways = !sideways;
+    else details = !details;
+    layout();
+  });
+  const fill = button("Fill screen", "fill", () => {
+    const crop = player.classList.toggle("fill");
+    fitLabel();
+    tell(crop ? "Fill · edges cropped" : "Fit · full picture");
+  });
+  function fitLabel() {
+    const crop = player.classList.contains("fill");
+    fill.title = crop ? "Fit video" : "Fill screen";
+    fill.setAttribute("aria-label", fill.title);
+    fill.setAttribute("aria-pressed", String(crop));
+    fill.replaceChildren(icon(crop ? "fit" : "fill"));
+  }
+
+  // WebKit video fullscreen belongs to iOS. Ask only inside the tap. If the
+  // host declines it, the in-app view still has controls, audio and subtitles.
   const full = button("Full screen", "expand", async () => {
     try {
-      if (system.webkitEnterFullscreen) system.webkitEnterFullscreen();
-      else if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
+      if (document.fullscreenElement) return await document.exitFullscreen();
+      if (nativeFull || system.webkitDisplayingFullscreen) return system.webkitExitFullscreen?.();
+      if (system.webkitEnterFullscreen && system.webkitSupportsFullscreen !== false)
+        return system.webkitEnterFullscreen();
+      if (document.fullscreenEnabled) return await document.documentElement.requestFullscreen();
     } catch {
-      if (portrait.matches) setSideways(true);
-      else tell("Full screen unavailable");
+      // A WebView can expose the method but refuse the presentation.
     }
+    if (player.hidden) return;
+    if (portrait.matches && !sideways) sideways = true;
+    else if (phoneLandscape.matches && details) details = false;
+    else tell("System full screen unavailable");
+    layout();
   });
-  document.addEventListener("fullscreenchange", () => {
-    if (document.fullscreenElement) player.scrollTop = 0;
-    full.title = document.fullscreenElement ? "Exit full screen" : "Full screen";
+  function layout() {
+    const landscape = phoneLandscape.matches;
+    const wide = sideways || (landscape && !details);
+    const systemFull = Boolean(
+      nativeFull || system.webkitDisplayingFullscreen || document.fullscreenElement,
+    );
+    player.classList.toggle("sideways", sideways);
+    player.classList.toggle("cinema", wide);
+    if (wide || systemFull) player.scrollTop = 0;
+    rotate.hidden = systemFull || !(portrait.matches || landscape);
+    rotate.title = portrait.matches
+      ? sideways
+        ? "Return to portrait"
+        : "Watch sideways"
+      : details
+        ? "Watch full window"
+        : "Show details";
+    rotate.replaceChildren(icon(portrait.matches ? "rotate" : details ? "expand" : "list"));
+    rotate.setAttribute("aria-label", rotate.title);
+    rotate.setAttribute("aria-pressed", String(wide));
+    fill.hidden = !(wide || document.fullscreenElement);
+    fitLabel();
+    full.hidden = !systemFull && !(system.webkitEnterFullscreen || document.fullscreenEnabled);
+    full.title = systemFull ? "Exit full screen" : "Full screen";
     full.setAttribute("aria-label", full.title);
     reveal();
+  }
+  const rotated = () => {
+    if (!portrait.matches) sideways = false;
+    details = false;
+    layout();
+  };
+  portrait.addEventListener("change", rotated);
+  phoneLandscape.addEventListener("change", rotated);
+  document.addEventListener("fullscreenchange", layout);
+  video.addEventListener("webkitbeginfullscreen", () => {
+    nativeFull = true;
+    layout();
+  });
+  video.addEventListener("webkitendfullscreen", () => {
+    nativeFull = false;
+    layout();
   });
   const mini = button("Picture in picture", "mini", async () => {
     try {
@@ -158,6 +220,7 @@ export function controls(video, player, screen, options, next) {
       mini,
       more,
       rotate,
+      fill,
       full,
     ),
     h(
@@ -168,7 +231,7 @@ export function controls(video, player, screen, options, next) {
       button("Forward 10 seconds", "advance", () => jump(10)),
       forward,
     ),
-    h("div", { class: "timeline" }, h("div", {}, bubble, seek), stamp),
+    h("div", { class: "timeline" }, h("div", {}, bubble, seek), stamp, quality),
   );
   screen.append(bar, status);
   video.controls = false;
@@ -200,7 +263,13 @@ export function controls(video, player, screen, options, next) {
   let last = 0,
     side = 0;
   screen.addEventListener("click", (e) => {
-    if (!(e.target instanceof Element) || e.target.closest("button,input,#cover,#skip")) return;
+    // A button can replace its icon before this tap bubbles to the player.
+    if (
+      e
+        .composedPath()
+        .some((node) => node instanceof Element && node.matches("button,input,#cover,#skip"))
+    )
+      return;
     const rect = screen.getBoundingClientRect();
     const at = player.classList.contains("sideways")
       ? (e.clientY - rect.top) / rect.height
@@ -224,7 +293,6 @@ export function controls(video, player, screen, options, next) {
   bar.addEventListener("focusin", reveal);
   bar.addEventListener("click", reveal);
   video.addEventListener("emptied", () => {
-    if (player.classList.contains("sideways")) setSideways(false);
     player.classList.remove("locked");
     lock.title = "Lock controls";
     lock.setAttribute("aria-label", lock.title);
@@ -234,15 +302,21 @@ export function controls(video, player, screen, options, next) {
     last = 0;
     state();
   });
-  return (/** @type {boolean} */ hasNext) => {
+  function reset() {
+    sideways = details = nativeFull = false;
+    player.classList.remove("fill");
+    layout();
+  }
+  function refresh(/** @type {boolean} */ hasNext) {
     forward.hidden = !hasNext;
     mini.hidden = !(
       document.pictureInPictureEnabled ||
       system.webkitSupportsPresentationMode?.("picture-in-picture")
     );
-    full.hidden = !(system.webkitEnterFullscreen || document.fullscreenEnabled);
+    layout();
     tick();
-  };
+  }
+  return { refresh, reset };
 }
 
 /** @type {{ before: (() => void) | null, after: (() => void) | null }} */
