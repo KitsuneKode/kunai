@@ -138,7 +138,7 @@ export type PhonePlaybackOptions = {
 };
 
 /** Sources asked at once, and how far apart they start, when the phone opens streams itself. */
-const RACE = { immediate: 2, nextAfterMs: 450, patienceMs: 800, atOnce: 3 } as const;
+const RACE = { immediate: 2, nextAfterMs: 650, patienceMs: 1_200, atOnce: 3 } as const;
 const READY_MS = 15_000;
 
 type Found = {
