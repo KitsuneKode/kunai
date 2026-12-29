@@ -1441,7 +1441,7 @@ input[type="url"] {
   min-width: 0;
   max-width: 100%;
 }
-.source input {
+.source input:not([role="switch"]) {
   width: 100%;
   padding: var(--s3);
   border-radius: var(--control);
