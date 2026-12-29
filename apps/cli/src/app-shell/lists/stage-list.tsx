@@ -322,7 +322,7 @@ export function StageList<T>(props: StageListProps<T>) {
       }
       if (input === "?" && !now.query) return host.onHelp();
       if (input.startsWith("/") && !key.ctrl && !key.meta) return;
-      editor.handleInput(input, key);
+      if (items.length > 0 || now.query.length > 0) editor.handleInput(input, key);
     },
     { isActive: !host.commandMode },
   );

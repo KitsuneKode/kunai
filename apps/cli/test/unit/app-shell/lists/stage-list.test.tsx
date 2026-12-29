@@ -165,6 +165,16 @@ describe("keys", () => {
     expect(calls).toEqual(["play:r2"]);
   });
 
+  test("typing on an empty list does not enter an invisible filter or trap Esc", () => {
+    const { calls, press, ui } = open({ items: [] });
+    expect(ui.lastFrame()).toContain("Nothing here");
+    press("a", "b", "c");
+    expect(ui.lastFrame()).toContain("Nothing here");
+    expect(ui.lastFrame()).not.toContain("Nothing here called");
+    press(KEYS.escape);
+    expect(calls).toEqual(["close"]);
+  });
+
   test("Delete runs the removal of the row, from the list and from its actions", () => {
     const { calls, press } = open();
     press(KEYS.del);
