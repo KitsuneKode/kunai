@@ -104,6 +104,10 @@ declare module "*/web/controls.js" {
   const source: string;
   export default source;
 }
+declare module "*/web/downloads.js" {
+  const source: string;
+  export default source;
+}
 declare module "*/web/layers.js" {
   const source: string;
   export default source;

@@ -472,6 +472,29 @@ export type PhoneStats = {
   readonly topShows: readonly PhoneStatShow[];
 };
 
+export type PhoneDownloadState = "queued" | "running" | "paused" | "completed" | "failed";
+
+export type PhoneDownloadItem = {
+  readonly id: string;
+  readonly titleId: string;
+  readonly title: string;
+  readonly kind: PhoneKind;
+  readonly detail?: string;
+  readonly state: PhoneDownloadState;
+  readonly progress: number;
+  readonly bytes: number;
+  readonly error?: string;
+  readonly hasSubtitles?: boolean;
+};
+
+export type PhoneDownloads = {
+  readonly supported: boolean;
+  readonly wifiOnly: boolean;
+  readonly usedBytes: number;
+  readonly freeBytes: number;
+  readonly items: readonly PhoneDownloadItem[];
+};
+
 export type PhoneError = { readonly error: string; readonly pair?: true; readonly locked?: true };
 
 /** What the Android app shows on the lock screen. `Playing.java` reads it. Times are in seconds. */
@@ -527,4 +550,10 @@ export type PhoneApp = {
   readonly saveFile?: (filename: string, mimeType: string, content: string) => void;
   /** Opens an https:// link (such as AniList sign-in) in the device browser. */
   readonly openUrl?: (url: string) => void;
+  /** True only in the Android app where offline downloads are supported. */
+  readonly supportsDownloads?: () => boolean;
+  /** True when the current connection is metered (mobile data). */
+  readonly isMetered?: () => boolean;
+  /** Updates the foreground download notification while active. */
+  readonly downloading?: (json: string) => void;
 };

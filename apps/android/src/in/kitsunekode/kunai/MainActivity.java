@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.PictureInPictureParams;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.ConnectivityManager;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
@@ -34,6 +35,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 /** Kunai's phone page, full screen, with Kunai running behind it on this phone. */
 public final class MainActivity extends Activity implements Engine.Listener {
@@ -262,6 +264,39 @@ public final class MainActivity extends Activity implements Engine.Listener {
               startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
             } catch (ActivityNotFoundException noBrowser) {
               Log.w(Engine.TAG, "Nothing on this phone opens the link");
+            }
+          });
+    }
+
+    @JavascriptInterface
+    public boolean supportsDownloads() {
+      return true;
+    }
+
+    @JavascriptInterface
+    public boolean isMetered() {
+      ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+      return cm != null && cm.isActiveNetworkMetered();
+    }
+
+    @JavascriptInterface
+    public void downloading(String json) {
+      runOnUiThread(
+          () -> {
+            try {
+              JSONObject data = new JSONObject(json);
+              int active = data.optInt("active", 0);
+              if (active <= 0) {
+                DownloadNoticeService.stop(MainActivity.this);
+              } else {
+                DownloadNoticeService.update(
+                    MainActivity.this,
+                    data.optString("title", "Downloading…"),
+                    data.optInt("progress", 0),
+                    active);
+              }
+            } catch (JSONException ignored) {
+              DownloadNoticeService.stop(MainActivity.this);
             }
           });
     }

@@ -10,10 +10,12 @@ import {
 import type { parseNotificationMediaItem } from "@/services/notifications/notification-item";
 import { savedFilters } from "@/services/persistence/saved-filters";
 import { BACKGROUND_REFRESH_INTERVAL_MS } from "@/services/providers/provider-hotfix-manifest";
+import { DownloadJobsRepository } from "@kunai/storage";
 
 import { homeAddresses, type HomeAddress } from "./home-network";
 import { createPhoneBackup } from "./phone-backup";
 import { createPhoneCalendar } from "./phone-calendar";
+import { PhoneDownloadManager } from "./phone-downloads";
 import { createPhoneFollowing } from "./phone-following";
 import { createPhoneGate } from "./phone-gate";
 import { PhoneLibrary } from "./phone-library";
@@ -199,6 +201,14 @@ export async function serve(
     config: container.config,
     canSignIn: true,
   });
+  const downloads = new PhoneDownloadManager({
+    supported: process.env.KUNAI_ANDROID_APP === "1",
+    downloadJobs: new DownloadJobsRepository(container.dataDb),
+    historyRepository: container.historyRepository,
+    resolveStream: (known, title, episode, signal) =>
+      playback.resolveForDownload(known, title, episode, signal),
+    qualityPreference: () => container.config.seriesLanguageProfile.quality,
+  });
   const handler = createPhoneHandler({
     gate,
     hosts,
@@ -211,6 +221,7 @@ export async function serve(
     }),
     following,
     backup,
+    downloads,
     stats: createPhoneStats(container.statsService),
     sync,
     settings,
@@ -275,6 +286,7 @@ export async function serve(
   clearTimeout(next);
   say("\nStopping.");
   stopping.abort();
+  downloads.close();
   playback.close();
   await server.stop();
   return 0;

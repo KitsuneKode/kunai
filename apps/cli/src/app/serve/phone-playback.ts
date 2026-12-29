@@ -569,6 +569,49 @@ export class PhonePlayback {
     if (this.devices.get(device)?.id === id) this.stop(device);
   }
 
+  /** Resolves and probes a stream (through verifyCandidateStream) for offline saving. */
+  async resolveForDownload(
+    known: KnownTitle,
+    title: TitleInfo,
+    episode: EpisodeInfo,
+    signal: AbortSignal,
+  ): Promise<{ readonly stream: StreamInfo; readonly providerId: string } | null> {
+    const providerId =
+      known.lane === "anime"
+        ? this.container.config.getRaw().animeProvider
+        : this.container.config.getRaw().provider;
+    const request: PhoneRequest = {
+      device: "download",
+      known,
+      title,
+      episode,
+      providerId,
+      start: 0,
+      signal,
+    };
+    const sources = this.sourcesOf(request);
+    const ordered = [
+      ...(sources.includes(providerId) ? [providerId] : []),
+      ...sources.filter((id) => id !== providerId),
+    ];
+    for (const source of ordered.slice(0, MAX_STREAMS)) {
+      signal.throwIfAborted();
+      const found = await this.resolve({ ...request, providerId: source }, [], {
+        alone: true,
+      });
+      if (found.stream) {
+        const stream = await attachLateSubtitles(
+          this.container,
+          found.stream,
+          request,
+          this.options.searchSubtitles,
+        );
+        return { stream, providerId: found.providerId };
+      }
+    }
+    return null;
+  }
+
   /** Ends what a device was playing, keeping its place. */
   stop(device: string): void {
     const session = this.devices.get(device);

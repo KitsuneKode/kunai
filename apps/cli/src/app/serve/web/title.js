@@ -5,6 +5,7 @@
  */
 
 import { factsOf, KINDS, row } from "./cards.js";
+import { downloadsSupported, queueDownload } from "./downloads.js";
 import { episodeList } from "./episodes.js";
 import { sheet } from "./layers.js";
 import { clock, code, flips, h, icon, message, picture } from "./parts.js";
@@ -184,6 +185,17 @@ function draw(view, key, title, top, signal) {
       : toggle(title.finished === true, ["Mark watched", "Watched"], (on) =>
           ask("/api/watched", { key, on }),
         );
+  const downloadBtn = downloadsSupported()
+    ? h(
+        "button",
+        {
+          class: "quiet",
+          type: "button",
+          click: () => void queueDownload(key, series ? next : undefined, queueNote),
+        },
+        "Download",
+      )
+    : null;
   const trailerNote = h("p", { class: "bad small", role: "alert", hidden: true });
   const queueNote = h("p", { class: "small", role: "status", hidden: true });
   const shareUrl = title.shareUrl;
@@ -310,6 +322,7 @@ function draw(view, key, title, top, signal) {
         ),
         ...followControl,
         addQueue,
+        downloadBtn,
         watched,
         shareBtn,
         notInterestedBtn,

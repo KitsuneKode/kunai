@@ -193,8 +193,9 @@ const NEEDS_ANOTHER_BROWSER =
  * @param {string} key
  * @param {PhoneEpisodeRef} [ref]
  * @param {number} [from]
+ * @param {string} [offlineJobId]
  */
-export async function start(key, ref, from) {
+export async function start(key, ref, from, offlineJobId) {
   void report("stopped");
   // The next episode goes on in the language picked for this one.
   const audio = now?.key === key ? now.audio : undefined;
@@ -233,9 +234,34 @@ export async function start(key, ref, from) {
     whole: new AbortController(),
     outside: null,
   };
+  if (offlineJobId) {
+    show("Opening saved copy");
+    const mine = now;
+    try {
+      /** @type {PhonePlay} */
+      const play = await ask("/api/downloads/play", { id: offlineJobId }, mine.work.signal);
+      if (now !== mine || mine.work.signal.aborted) return;
+      mine.play = play;
+      open(play);
+      drawPlaying();
+    } catch (error) {
+      if (now === mine && !mine.work.signal.aborted) fail(message(error));
+    }
+    return;
+  }
   begin([cards.get(key)?.title ?? key, ref && code(ref)].filter(Boolean).join(" "));
   await find(from, Boolean(now.source));
 }
+
+/** Plays a title saved offline in the Android app through the same player. @param {string} jobId */
+export async function startOffline(jobId) {
+  await start(`offline:${jobId}`, undefined, undefined, jobId);
+}
+addEventListener("playoffline", (event) => {
+  if (event instanceof CustomEvent && typeof event.detail === "string") {
+    void startOffline(event.detail);
+  }
+});
 
 /**
  * Asks Kunai for a stream, and again for another when this browser cannot play it.
