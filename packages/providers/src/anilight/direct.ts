@@ -73,7 +73,6 @@ type CachedSession = {
 };
 
 const sessionCacheByScope = new WeakMap<object, CachedSession>();
-const sessionInflightByScope = new WeakMap<object, Promise<string>>();
 
 function invalidateSourceSession(context: ProviderRuntimeContext, token: string): void {
   const scope = cacheScopeFor(context);
@@ -295,43 +294,30 @@ async function createSourceSession(
     if (cached && cached.expiresAt - SESSION_EXPIRY_HEADROOM_MS > now) {
       return cached.token;
     }
-    const inflight = sessionInflightByScope.get(scope);
-    if (inflight) return inflight;
   }
 
-  const request = (async () => {
-    const data = await fetchJson<{ sessionToken?: string; expiresAt?: number }>(
-      playerNetworkContext(context),
-      `${API_BASE}/sources/session`,
-      "source session",
-      { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } },
-    );
-    if (!data?.sessionToken) {
-      throw new ProviderHttpError({
-        providerId: ANILIGHT_PROVIDER_ID,
-        stage: "source session",
-        message: "AniLight source session response carried no sessionToken",
-        code: "parse-failed",
-        retryable: false,
-      });
-    }
-    const rawExpiry =
-      typeof data.expiresAt === "number" && Number.isFinite(data.expiresAt)
-        ? data.expiresAt
-        : now + SESSION_FALLBACK_TTL_MS;
-    const expiresAt = Math.min(rawExpiry, now + SESSION_MAX_TTL_MS);
-    sessionCacheByScope.set(scope, { token: data.sessionToken, expiresAt });
-    return data.sessionToken;
-  })();
-
-  sessionInflightByScope.set(scope, request);
-  try {
-    return await request;
-  } finally {
-    if (sessionInflightByScope.get(scope) === request) {
-      sessionInflightByScope.delete(scope);
-    }
+  const data = await fetchJson<{ sessionToken?: string; expiresAt?: number }>(
+    playerNetworkContext(context),
+    `${API_BASE}/sources/session`,
+    "source session",
+    { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } },
+  );
+  if (!data?.sessionToken) {
+    throw new ProviderHttpError({
+      providerId: ANILIGHT_PROVIDER_ID,
+      stage: "source session",
+      message: "AniLight source session response carried no sessionToken",
+      code: "parse-failed",
+      retryable: false,
+    });
   }
+  const rawExpiry =
+    typeof data.expiresAt === "number" && Number.isFinite(data.expiresAt)
+      ? data.expiresAt
+      : now + SESSION_FALLBACK_TTL_MS;
+  const expiresAt = Math.min(rawExpiry, now + SESSION_MAX_TTL_MS);
+  sessionCacheByScope.set(scope, { token: data.sessionToken, expiresAt });
+  return data.sessionToken;
 }
 
 async function fetchSources(
