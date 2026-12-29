@@ -2,15 +2,16 @@ import { describe, expect, test } from "bun:test";
 
 import type { KnownTitle } from "@/app/serve/phone-library";
 import { PhoneShelf } from "@/app/serve/phone-shelf";
-import type { PhoneEpisode, PhoneEpisodeRef } from "@/app/serve/phone-types";
+import type { PhoneEpisode } from "@/app/serve/phone-types";
+import type { HistoryProgress, ListItem, QueueEntry } from "@kunai/storage";
+import type { EpisodeIdentity } from "@kunai/types";
+
+import { makeTestListItem, makeTestQueueEntry } from "./phone-test-fixtures";
 
 function createShelfHarness() {
-  const watchlist: { titleId: string; title: string; mediaKind: string; contentType: string }[] =
-    [];
-  const favorites: { titleId: string; title: string; mediaKind: string; contentType: string }[] =
-    [];
-  const queue: { id: string; titleId: string; title: string; season?: number; episode?: number }[] =
-    [];
+  const watchlist: ListItem[] = [];
+  const favorites: ListItem[] = [];
+  const queue: QueueEntry[] = [];
   const watched = new Set<string>();
   const listedEvents: string[] = [];
   const favoritedEvents: string[] = [];
@@ -31,84 +32,94 @@ function createShelfHarness() {
     ],
   ]);
 
-  const rowKey = (ref: PhoneEpisodeRef | undefined) => `${ref?.season ?? 1}:${ref?.episode ?? 1}`;
+  const rowKey = (ref: EpisodeIdentity | undefined) => `${ref?.season ?? 1}:${ref?.episode ?? 1}`;
 
   const shelf = new PhoneShelf(
     {
       listService: {
-        getWatchlist: () => watchlist as never,
-        getFavorites: () => favorites as never,
-        addToWatchlist: (item: {
-          titleId: string;
-          title: string;
-          mediaKind: string;
-          contentType: string;
-        }) => {
-          watchlist.push(item);
-          return item as never;
+        getWatchlist: () => watchlist,
+        getFavorites: () => favorites,
+        addToWatchlist: (item) => {
+          const entry = makeTestListItem({ ...item, listId: "watchlist" });
+          watchlist.push(entry);
+          return entry;
         },
         removeFromWatchlist: (id: string) => {
           const idx = watchlist.findIndex((i) => i.titleId === id);
-          if (idx >= 0) watchlist.splice(idx, 1);
+          if (idx >= 0) {
+            watchlist.splice(idx, 1);
+            return true;
+          }
+          return false;
         },
-        addToFavorites: (item: {
-          titleId: string;
-          title: string;
-          mediaKind: string;
-          contentType: string;
-        }) => {
-          favorites.push(item);
-          return item as never;
+        addToFavorites: (item) => {
+          const entry = makeTestListItem({ ...item, listId: "favorites" });
+          favorites.push(entry);
+          return entry;
         },
         removeFromFavorites: (id: string) => {
           const idx = favorites.findIndex((i) => i.titleId === id);
-          if (idx >= 0) favorites.splice(idx, 1);
+          if (idx >= 0) {
+            favorites.splice(idx, 1);
+            return true;
+          }
+          return false;
         },
-      } as never,
+      },
       historyRepository: {
-        listByTitleIdentity: () =>
+        listByTitleIdentity: (): HistoryProgress[] =>
           [...watched].map((k) => {
             const [s, e] = k.split(":").map(Number);
             return {
+              key: `series:tmdb:100:s${s ?? 1}:e${e ?? 1}`,
               titleId: "tmdb:100",
               mediaKind: "series",
+              title: "Demo Show",
               season: s,
               episode: e,
               completed: true,
               positionSeconds: 0,
               durationSeconds: 0,
+              createdAt: "2026-12-29T12:00:00Z",
+              updatedAt: "2026-12-29T12:00:00Z",
             };
-          }) as never,
-        markWatched: (_title: unknown, row: PhoneEpisodeRef | undefined) => {
+          }),
+        markWatched: (_title, row) => {
           watched.add(rowKey(row));
         },
-        markUnwatched: (_title: unknown, row: PhoneEpisodeRef | undefined) => {
+        markUnwatched: (_title, row) => {
           watched.delete(rowKey(row));
         },
-        deleteTitle: () => watched.clear(),
+        getProgress: () => undefined,
+        deleteTitle: () => {
+          const count = watched.size;
+          watched.clear();
+          return count;
+        },
         clear: () => watched.clear(),
-      } as never,
+      },
       queueService: {
-        enqueueMediaItem: (item: {
-          titleId: string;
-          title: string;
-          season?: number;
-          episode?: number;
-        }) => {
-          const entry = {
+        enqueueMediaItem: (item) => {
+          const entry = makeTestQueueEntry({
             id: `q${++seq}`,
             titleId: item.titleId,
+            mediaKind: item.mediaKind,
+            contentType: item.contentType,
             title: item.title,
             season: item.season,
             episode: item.episode,
-          };
+          });
           queue.push(entry);
-          return entry as never;
+          return entry;
         },
-        getUnplayed: () => queue as never,
+        getUnplayed: () => queue,
         remove: (id: string) => {
           const idx = queue.findIndex((q) => q.id === id);
-          if (idx >= 0) queue.splice(idx, 1);
+          if (idx >= 0) {
+            queue.splice(idx, 1);
+            return true;
+          }
+          return false;
         },
         arrange: (order: readonly string[]) => {
           const byId = new Map(queue.map((q) => [q.id, q]));
@@ -119,7 +130,7 @@ function createShelfHarness() {
         clear: () => {
           queue.length = 0;
         },
-      } as never,
+      },
     },
     {
       savedCards: async () => [],

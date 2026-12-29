@@ -8,6 +8,7 @@ import { QueueService } from "@/domain/queue/QueueService";
 import { createEpisodeMarksCache } from "@/services/catalog/episode-marks-cache";
 import { EpisodeMarksService } from "@/services/catalog/EpisodeMarksService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
+import type { SearchRoutingResult } from "@/services/search/SearchRoutingService";
 import { HistoryRepository, ListRepository, QueueRepository } from "@kunai/storage";
 
 import { createTempStoreRegistry } from "../../../helpers/temp-store";
@@ -368,24 +369,28 @@ test("watched filter narrows results locally from history across pages and forwa
   const { phone, watch } = library({
     search: async (_intent, context) => {
       seenPages.push(context.page ?? 1);
-      expect(typeof context.filterLibrary).toBe("function");
+      expect(context.filterLibrary).toBeDefined();
       const rows =
         context.page === 2
           ? [
-              { ...film("3", "Page Two Watched", "2020-01-01"), type: "series" },
-              { ...film("4", "Page Two Fresh", "2020-01-01"), type: "series" },
+              { ...film("3", "Page Two Watched", "2020-01-01"), type: "series" as const },
+              { ...film("4", "Page Two Fresh", "2020-01-01"), type: "series" as const },
             ]
           : [
-              { ...film("1", "Half Watched", "2020-01-01"), type: "series" },
-              { ...film("2", "Fresh Show", "2020-01-01"), type: "series" },
+              { ...film("1", "Half Watched", "2020-01-01"), type: "series" as const },
+              { ...film("2", "Fresh Show", "2020-01-01"), type: "series" as const },
             ];
-      return {
+      const base: SearchRoutingResult = {
         results: rows,
+        resolvedLane: "series",
+        sourceId: "tmdb",
+        sourceName: "TMDB",
+        strategy: "registry",
         evidence: { upstream: ["type"], local: [], unsupported: ["watched"] },
-        ...(context.page === 1
-          ? { nextPage: 2, warnings: ["Some film lengths could not be checked."] }
-          : {}),
-      } as never;
+      };
+      return context.page === 1
+        ? { ...base, nextPage: 2, warnings: ["Some film lengths could not be checked."] }
+        : base;
     },
   });
   watch("tmdb:1", "Half Watched", 1_800);

@@ -4,7 +4,12 @@ import { settleNotices } from "@/services/notifications/settle-notices";
 import { resolveCanonicalCatalogTitleId } from "@kunai/core";
 
 import { historyLookup, type KnownTitle } from "./phone-cards";
-import type { PhoneCard, PhoneFollowState, PhoneNotifications } from "./phone-types";
+import type {
+  PhoneCard,
+  PhoneFollowState,
+  PhoneNotification,
+  PhoneNotifications,
+} from "./phone-types";
 
 export type PhoneFollowingDeps = {
   readonly followedTitleRepository: Pick<Container["followedTitleRepository"], "get" | "upsert">;
@@ -50,8 +55,8 @@ export function createPhoneFollowing(deps: PhoneFollowingDeps) {
   function settle(): void {
     if (!deps.updateService) return;
     settleNotices({
-      historyRepository: deps.historyRepository as Container["historyRepository"],
-      notificationService: deps.notificationService as Container["notificationService"],
+      historyRepository: deps.historyRepository,
+      notificationService: deps.notificationService,
       updateService: deps.updateService,
     });
   }
@@ -61,17 +66,17 @@ export function createPhoneFollowing(deps: PhoneFollowingDeps) {
     const records = deps.notificationService
       .listAllActive()
       .filter((record) => record.kind === "new-episode");
-    const items = records.map((record) => {
+    const items = records.map((record): PhoneNotification => {
       const parsed = parseNotificationMediaItem(record);
       const card = parsed ? deps.register(parsed) : null;
-      return {
+      const item: PhoneNotification = {
         dedupKey: record.dedupKey,
         title: record.title,
         body: record.body,
-        ...(card ? { key: card.key } : {}),
         read: Boolean(record.readAt),
         createdAt: record.createdAt,
       };
+      return card ? { ...item, key: card.key } : item;
     });
     const unreadCount = items.reduce((sum, item) => sum + (item.read ? 0 : 1), 0);
     return { unreadCount, items };

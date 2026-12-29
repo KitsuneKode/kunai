@@ -16,13 +16,37 @@ type UndoEntry = {
 
 const MAX_UNDO = 20;
 
+type PhoneShelfContainer = {
+  readonly listService: Pick<
+    Container["listService"],
+    | "getWatchlist"
+    | "addToWatchlist"
+    | "removeFromWatchlist"
+    | "getFavorites"
+    | "addToFavorites"
+    | "removeFromFavorites"
+  >;
+  readonly historyRepository: Pick<
+    Container["historyRepository"],
+    | "listByTitleIdentity"
+    | "markWatched"
+    | "markUnwatched"
+    | "getProgress"
+    | "deleteTitle"
+    | "clear"
+  >;
+  readonly queueService?: Pick<
+    Container["queueService"],
+    "enqueueMediaItem" | "remove" | "getUnplayed" | "arrange" | "clear"
+  >;
+};
+
 /** What someone does with a title besides playing it: keep it, tick it off, forget it. */
 export class PhoneShelf {
   private readonly undos = new Map<string, UndoEntry>();
 
   constructor(
-    private readonly container: Pick<Container, "listService" | "historyRepository"> &
-      Partial<Pick<Container, "queueService">>,
+    private readonly container: PhoneShelfContainer,
     private readonly library: Pick<PhoneLibrary, "savedCards" | "watchedCards" | "playable"> &
       Partial<Pick<PhoneLibrary, "favoriteCards" | "queueItems" | "episodes">>,
     /** Told after My list has changed, so AniList and Trakt can follow. */
@@ -82,10 +106,7 @@ export class PhoneShelf {
     if (!queueService) return [];
     const item = this.itemOf(known);
     queueService.enqueueMediaItem(
-      {
-        ...item,
-        ...(ref ? { season: ref.season, episode: ref.episode } : {}),
-      },
+      ref ? { ...item, season: ref.season, episode: ref.episode } : item,
       { placement: "end", source: "phone" },
     );
     return this.library.queueItems?.() ?? [];

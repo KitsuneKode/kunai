@@ -4,6 +4,8 @@ import { createPhoneAnswers } from "@/app/serve/phone-answers";
 import { createPhoneCalendar, parseCalendarTab } from "@/app/serve/phone-calendar";
 import type { SearchResult } from "@/domain/types";
 
+import { createStubPhoneAnswersDeps } from "./phone-test-fixtures";
+
 function makeCalendarResult(input: {
   id: string;
   title: string;
@@ -13,10 +15,9 @@ function makeCalendarResult(input: {
   season?: number;
   inHistory?: boolean;
 }): SearchResult {
-  return {
+  const base: SearchResult = {
     id: input.id,
     type: input.kind === "movie" ? "movie" : "series",
-    ...(input.kind === "anime" ? { isAnime: true } : {}),
     title: input.title,
     year: "2026",
     overview: "",
@@ -39,6 +40,7 @@ function makeCalendarResult(input: {
       providerConfirmed: false,
     },
   };
+  return input.kind === "anime" ? { ...base, isAnime: true } : base;
 }
 
 describe("phone-calendar", () => {
@@ -72,19 +74,24 @@ describe("phone-calendar", () => {
     const calendar = createPhoneCalendar({
       now: () => now,
       container: {
-        timelineService: {
-          loadReleasingToday: async () => [],
-          loadReleaseWindow: async () => [],
-        } as never,
         listService: {
           isInWatchlist: () => false,
-        } as never,
+        },
         followedTitleRepository: {
-          get: (id: string) => (id === "anilist:200" ? { preference: "following" } : undefined),
-        } as never,
+          get: (id: string) =>
+            id === "anilist:200"
+              ? {
+                  titleId: id,
+                  mediaKind: "series",
+                  title: "Followed Anime",
+                  preference: "following",
+                  updatedAt: "2026-12-29T12:00:00Z",
+                }
+              : undefined,
+        },
         historyRepository: {
           listByTitle: () => [],
-        } as never,
+        },
       },
       load: async () => ({ results, missing: [] }),
       readSaved: () => null,
@@ -130,10 +137,9 @@ describe("phone-calendar", () => {
     const calendar = createPhoneCalendar({
       now: () => now,
       container: {
-        timelineService: {} as never,
-        listService: { isInWatchlist: () => false } as never,
-        followedTitleRepository: { get: () => undefined } as never,
-        historyRepository: { listByTitle: () => [] } as never,
+        listService: { isInWatchlist: () => false },
+        followedTitleRepository: { get: () => undefined },
+        historyRepository: { listByTitle: () => [] },
       },
       load: async () => {
         throw new Error("offline");
@@ -154,16 +160,14 @@ describe("phone-calendar", () => {
 
   test("GET /api/calendar routes tab query to calendar handler", async () => {
     let seenTab = "";
-    const answers = createPhoneAnswers({
-      library: {} as never,
-      playback: {} as never,
-      shelf: {} as never,
-      settings: { read: () => ({}) as never, change: async () => null },
-      calendar: async (tab) => {
-        seenTab = tab;
-        return { tab, groups: [] };
-      },
-    });
+    const answers = createPhoneAnswers(
+      createStubPhoneAnswersDeps({
+        calendar: async (tab) => {
+          seenTab = tab;
+          return { tab, groups: [] };
+        },
+      }),
+    );
     const res = await answers(
       new Request("http://127.0.0.1:8486/api/calendar?tab=series"),
       {},

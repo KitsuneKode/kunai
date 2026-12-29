@@ -110,7 +110,7 @@
         const lane = p.get("lane") === "anime" ? "anime" : "screen";
         const q = (p.get("q") || "").toLowerCase();
         const f = p.get("f") || "";
-        return reply({
+        const payload = {
           cards: cards.filter(
             (c) =>
               (c.kind === "anime") === (lane === "anime") &&
@@ -118,15 +118,16 @@
           ),
           failed: false,
           laneLabel: lane === "anime" ? "Anime" : "Films and series",
-          ...(f
-            ? {
-                f,
-                canSave: true,
-                defaultName: "Filtered",
-                chips: [{ key: "genres", label: "Action", without: "" }],
-              }
-            : {}),
-        });
+        };
+        if (f) {
+          Object.assign(payload, {
+            f,
+            canSave: true,
+            defaultName: "Filtered",
+            chips: [{ key: "genres", label: "Action", without: "" }],
+          });
+        }
+        return reply(payload);
       }
       case "/api/categories": {
         const lane = p.get("lane") === "anime" ? "anime" : "screen";

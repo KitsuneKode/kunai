@@ -6,7 +6,10 @@ import { isNewerVersion } from "@/services/update/upgrade-planner";
 
 import { parseAppUpdateVersion, parseNotificationMediaItem } from "./notification-item";
 
-type WatchedPorts = Pick<Container, "historyRepository" | "notificationService">;
+type WatchedPorts = {
+  readonly historyRepository: Pick<Container["historyRepository"], "listByTitleIds">;
+  readonly notificationService: Pick<Container["notificationService"], "listAllActive" | "archive">;
+};
 type UpdatePorts = {
   readonly notificationService: Pick<Container["notificationService"], "listAllActive" | "archive">;
   readonly updateService: Pick<Container["updateService"], "currentVersion">;

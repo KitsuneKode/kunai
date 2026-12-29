@@ -2,15 +2,28 @@ import type { Container } from "@/container";
 import type { SyncAdapter } from "@/services/sync/SyncAdapter";
 import type { SyncPushSummary } from "@/services/sync/SyncService";
 import type { SyncCapabilities } from "@/services/sync/types";
+import type { JsonValue } from "@kunai/types";
 
 import type { PhoneSync, PhoneSyncTracker, PhoneSyncTrackerState } from "./phone-types";
+
+type TrackerStateSummary = {
+  readonly state: PhoneSyncTrackerState;
+  readonly username?: string;
+};
+type PhoneSyncDraft = { -readonly [K in keyof PhoneSync]: PhoneSync[K] };
+
+type PhoneSyncAdapter = Pick<
+  SyncAdapter,
+  "id" | "displayName" | "capabilities" | "getConnection" | "connect" | "disconnect"
+>;
 
 export type PhoneSyncDeps = {
   readonly syncService: Pick<
     Container["syncService"],
-    "adapters" | "syncNow" | "resumeAfterReauth" | "deliverSoon"
-  > &
-    Partial<Pick<Container["syncService"], "getStatus">>;
+    "syncNow" | "resumeAfterReauth" | "deliverSoon"
+  > & {
+    readonly adapters: readonly PhoneSyncAdapter[];
+  } & Partial<Pick<Container["syncService"], "getStatus">>;
   readonly historyRepository: Pick<Container["historyRepository"], "listRecent">;
   readonly config: Pick<Container["config"], "getRaw" | "update" | "save">;
   /** False on iPhone where Scriptable cannot finish an interactive OAuth sign-in. */
@@ -18,20 +31,18 @@ export type PhoneSyncDeps = {
   readonly unavailableNote?: string;
 };
 
-function isTrackerId(value: unknown): value is "anilist" | "tmdb" {
+function isTrackerId(value: JsonValue | undefined): value is "anilist" | "tmdb" {
   return value === "anilist" || value === "tmdb";
 }
 
 function trackerState(
   adapter: Pick<SyncAdapter, "getConnection">,
   enabled: boolean,
-): { readonly state: PhoneSyncTrackerState; readonly username?: string } {
+): TrackerStateSummary {
   const connection = adapter.getConnection();
   if (connection.state === "connected") {
-    return {
-      state: enabled ? "connected" : "paused",
-      ...(connection.username ? { username: connection.username } : {}),
-    };
+    const state = enabled ? "connected" : "paused";
+    return connection.username ? { state, username: connection.username } : { state };
   }
   if (connection.state === "unavailable" && connection.savedSession) {
     return { state: "paused" };
@@ -76,32 +87,33 @@ export function createPhoneSync(deps: PhoneSyncDeps) {
   function status(message?: string): PhoneSync {
     const syncConfig = deps.config.getRaw().sync;
     const trackers: PhoneSyncTracker[] = deps.syncService.adapters
-      .filter((adapter): adapter is SyncAdapter & { readonly id: "anilist" | "tmdb" } =>
+      .filter((adapter): adapter is PhoneSyncAdapter & { readonly id: "anilist" | "tmdb" } =>
         isTrackerId(adapter.id),
       )
-      .map((adapter) => {
+      .map((adapter): PhoneSyncTracker => {
         const enabled = syncConfig[adapter.id]?.enabled ?? false;
         const { state, username } = trackerState(adapter, enabled);
-        return {
+        const base: PhoneSyncTracker = {
           id: adapter.id,
           name: adapter.displayName,
           state,
-          ...(username ? { username } : {}),
           enabled,
         };
+        return username ? { ...base, username } : base;
       });
     const pending = deps.syncService.getStatus?.().pending ?? 0;
-    return {
+    const result: PhoneSyncDraft = {
       canSignIn: deps.canSignIn,
-      ...(deps.unavailableNote ? { note: deps.unavailableNote } : {}),
       trackers,
       pending,
-      ...(message ? { message } : {}),
     };
+    if (deps.unavailableNote) result.note = deps.unavailableNote;
+    if (message) result.message = message;
+    return result;
   }
 
   async function connect(
-    id: unknown,
+    id: JsonValue | undefined,
     signal: AbortSignal,
   ): Promise<PhoneSync | { readonly error: string; readonly status: number }> {
     if (!deps.canSignIn) {
@@ -124,7 +136,7 @@ export function createPhoneSync(deps: PhoneSyncDeps) {
   }
 
   async function pause(
-    id: unknown,
+    id: JsonValue | undefined,
     paused: boolean,
   ): Promise<PhoneSync | { readonly error: string; readonly status: number }> {
     if (!isTrackerId(id)) return { error: "Unknown tracker.", status: 400 };
@@ -136,7 +148,7 @@ export function createPhoneSync(deps: PhoneSyncDeps) {
   }
 
   async function disconnect(
-    id: unknown,
+    id: JsonValue | undefined,
     signal: AbortSignal,
   ): Promise<PhoneSync | { readonly error: string; readonly status: number }> {
     if (!isTrackerId(id)) return { error: "Unknown tracker.", status: 400 };

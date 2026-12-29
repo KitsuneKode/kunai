@@ -183,7 +183,7 @@ export async function searchTitles(
         compatibleSearch.metadata.name,
         false,
       );
-      return {
+      const base: SearchRoutingResult = {
         results: withResolvedSearchLane(results, resolvedLane),
         resolvedLane,
         sourceId: compatibleSearch.metadata.id,
@@ -191,8 +191,8 @@ export async function searchTitles(
         ...(warnings.length ? { warnings } : {}),
         strategy: "registry",
         evidence,
-        ...(nextPage !== undefined ? { nextPage } : {}),
       };
+      return nextPage !== undefined ? { ...base, nextPage } : base;
     }
 
     // No declared compatible catalog. A provider-native search keeps the
@@ -384,16 +384,16 @@ export async function searchTitles(
   const results = applyLocalSearchFilters(upstream, intent, evidence);
   recordSearchAnswer(resolvedLane, searchService.metadata.id, searchService.metadata.name, false);
 
-  return {
+  const base: SearchRoutingResult = {
     results: withResolvedSearchLane(results, resolvedLane),
     resolvedLane,
     sourceId: searchService.metadata.id,
     sourceName: searchService.metadata.name,
     strategy: "registry",
     evidence,
-    ...(nextPage !== undefined ? { nextPage } : {}),
     providerSearchFailures: providerSearchFailures.length > 0 ? providerSearchFailures : undefined,
   };
+  return nextPage !== undefined ? { ...base, nextPage } : base;
 }
 
 /**

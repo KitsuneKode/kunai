@@ -15,14 +15,14 @@ describe("sleep timer and stop after this episode", () => {
         expired += 1;
       },
       now: () => time,
-      setTimer: ((fn: () => void, ms: number) => {
+      setTimer: (fn: () => void, ms: number) => {
         scheduled = fn;
         delay = ms;
         return 42;
-      }) as unknown as typeof setTimeout,
-      clearTimer: (() => {
+      },
+      clearTimer: () => {
         cleared += 1;
-      }) as unknown as typeof clearTimeout,
+      },
     });
 
     timer.setMinutes(30);
@@ -46,8 +46,8 @@ describe("sleep timer and stop after this episode", () => {
   test("stop after this episode consumes once and resets cleanly", () => {
     const timer = createSleepTimer({
       onExpire: () => {},
-      setTimer: (() => 1) as unknown as typeof setTimeout,
-      clearTimer: (() => {}) as unknown as typeof clearTimeout,
+      setTimer: () => 1,
+      clearTimer: () => {},
     });
 
     timer.setStopAfterCurrent(true);

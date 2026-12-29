@@ -21,9 +21,12 @@ import { createKeyedJoiner } from "@/infra/concurrency/keyed-joiner";
 import { fetchTitlePage } from "@/services/catalog/title-page";
 import { isFinished } from "@/services/continuation/history-progress";
 import { hiddenTitles as defaultHiddenTitles } from "@/services/persistence/hidden-titles";
-import { searchTitles } from "@/services/search/SearchRoutingService";
+import { searchTitles, type SearchRoutingContext } from "@/services/search/SearchRoutingService";
 import { fetchEpisodes, fetchSeasons } from "@/tmdb";
 import type { HistoryProgress, ListItem } from "@kunai/storage";
+import { isJsonString } from "@kunai/types";
+
+type PhoneSearchDraft = { -readonly [K in keyof PhoneSearch]: PhoneSearch[K] };
 
 import { phoneAround, phoneMarks, type PhoneEpisodeList } from "./phone-around";
 import {
@@ -307,7 +310,7 @@ export class PhoneLibrary {
             );
           })
       : undefined;
-    const found = await this.catalog.search(intent, {
+    const searchContext: SearchRoutingContext = {
       mode: modeOf(lane),
       providerId: this.providerFor(lane),
       animeLanguageProfile: this.container.config.animeLanguageProfile,
@@ -315,13 +318,14 @@ export class PhoneLibrary {
       providerRegistry: this.container.providerRegistry,
       signal,
       page: options.page ?? 1,
-      ...(filterLibrary ? { filterLibrary } : {}),
-    });
+    };
+    if (filterLibrary) searchContext.filterLibrary = filterLibrary;
+    const found = await this.catalog.search(intent, searchContext);
 
     const filteredResults =
       filterLibrary && found.results.length ? await filterLibrary(found.results) : found.results;
     const rawCards = filteredResults.map((result) => this.card(result, lane));
-    const sort = typeof intent === "string" ? "relevance" : intent.sort;
+    const sort = isJsonString(intent) ? "relevance" : intent.sort;
     const cards =
       !textQuery && sort !== "recent" && sort !== "rating" ? tonightFirst(rawCards) : rawCards;
     const nextPage =
@@ -341,15 +345,16 @@ export class PhoneLibrary {
         : { chips: undefined, note: undefined };
     const note = [caveatNote, ...(found.warnings ?? [])].filter(Boolean).join(" ") || undefined;
 
-    return {
+    const response: PhoneSearchDraft = {
       cards,
       failed: found.results.length === 0 && (found.providerSearchFailures?.length ?? 0) > 0,
       laneLabel: laneLabel(lane),
-      ...(nextPage !== undefined ? { nextPage } : {}),
-      ...(chips && chips.length > 0 ? { chips } : {}),
-      ...(note ? { note } : {}),
-      ...(canonical ? { f: canonical } : {}),
     };
+    if (nextPage !== undefined) response.nextPage = nextPage;
+    if (chips && chips.length > 0) response.chips = chips;
+    if (note) response.note = note;
+    if (canonical) response.f = canonical;
+    return response;
   }
 
   async title(key: string, signal: AbortSignal): Promise<PhoneTitle | null> {

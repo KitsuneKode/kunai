@@ -6,24 +6,17 @@ import type { PhoneSettings } from "@/app/serve/phone-types";
 import type { SavedFilter } from "@/domain/search/categories";
 import type { HistoryProgress, ListItem, QueueEntry } from "@kunai/storage";
 
-const DEFAULT_SETTINGS: PhoneSettings = {
-  movieSubtitles: "en",
-  seriesSubtitles: "en",
-  animeSubtitles: "en",
-  movieAudio: "original",
-  seriesAudio: "original",
-  animeAudio: "original",
-  movieQuality: "best",
-  seriesQuality: "best",
-  animeQuality: "best",
-  animeTitlePreference: "english",
-  autoNext: true,
-  skipIntro: true,
-  skipRecap: false,
-  skipCredits: false,
-  skipFillerEpisodes: false,
-  skipRecapEpisodes: false,
-};
+import {
+  createStubPhoneLibrary,
+  createStubPhonePlayback,
+  createStubPhoneShelf,
+  makeTestListItem,
+  makeTestQueueEntry,
+  readJsonObject,
+  TEST_PHONE_SETTINGS,
+} from "./phone-test-fixtures";
+
+type HistoryProgressDraft = { -readonly [K in keyof HistoryProgress]: HistoryProgress[K] };
 
 function makeFakeStore() {
   const watchlist: ListItem[] = [];
@@ -31,7 +24,7 @@ function makeFakeStore() {
   const history = new Map<string, HistoryProgress>();
   const queue: QueueEntry[] = [];
   const filters: SavedFilter[] = [];
-  let settings: PhoneSettings = { ...DEFAULT_SETTINGS };
+  let settings: PhoneSettings = { ...TEST_PHONE_SETTINGS };
 
   const historyKey = (
     titleId: string,
@@ -48,20 +41,10 @@ function makeFakeStore() {
       getWatchlist: () => watchlist,
       getFavorites: () => favorites,
       addToWatchlist: (item) => {
-        watchlist.push({
-          ...item,
-          list: "watchlist",
-          createdAt: "2026-12-29T12:00:00Z",
-          updatedAt: "2026-12-29T12:00:00Z",
-        } as unknown as ListItem);
+        watchlist.push(makeTestListItem({ ...item, listId: "watchlist" }));
       },
       addToFavorites: (item) => {
-        favorites.push({
-          ...item,
-          list: "favorites",
-          createdAt: "2026-12-29T12:00:00Z",
-          updatedAt: "2026-12-29T12:00:00Z",
-        } as unknown as ListItem);
+        favorites.push(makeTestListItem({ ...item, listId: "favorites" }));
       },
     },
     historyRepository: {
@@ -70,7 +53,7 @@ function makeFakeStore() {
       upsertProgress: (input) => {
         const key = historyKey(input.title.id, input.title.kind, input.episode);
         const existing = history.get(key);
-        history.set(key, {
+        const row: HistoryProgressDraft = {
           key,
           titleId: input.title.id,
           mediaKind: input.title.kind,
@@ -82,19 +65,20 @@ function makeFakeStore() {
           durationSeconds: input.durationSeconds,
           watchedSeconds: input.watchedSeconds ?? existing?.watchedSeconds ?? 0,
           completed: input.completed ?? false,
-          ...(input.completedAt ? { completedAt: input.completedAt } : {}),
-          ...(input.lastWatchedAt ? { lastWatchedAt: input.lastWatchedAt } : {}),
           createdAt: existing?.createdAt ?? "2026-12-29T12:00:00Z",
           updatedAt: input.updatedAt ?? "2026-12-29T12:00:00Z",
           externalIds: input.title.externalIds,
           posterUrl: input.posterUrl,
-        });
+        };
+        if (input.completedAt) row.completedAt = input.completedAt;
+        if (input.lastWatchedAt) row.lastWatchedAt = input.lastWatchedAt;
+        history.set(key, row);
       },
     },
     queueService: {
       getUnplayed: () => queue,
-      enqueueMediaItem: (item: Record<string, unknown>) => {
-        queue.push({
+      enqueueMediaItem: (item) => {
+        const entry = makeTestQueueEntry({
           id: `q-${queue.length + 1}`,
           titleId: item.titleId,
           mediaKind: item.mediaKind,
@@ -103,19 +87,14 @@ function makeFakeStore() {
           season: item.season,
           episode: item.episode,
           externalIds: item.externalIds,
-        } as unknown as QueueEntry);
-        return queue[queue.length - 1]!;
+        });
+        queue.push(entry);
+        return entry;
       },
-    } as never,
+    },
     savedFilters: {
       list: () => filters,
-      add: (entry: {
-        id?: string;
-        name: string;
-        query: string;
-        lane: "screen" | "anime";
-        createdAt?: string;
-      }) => {
+      add: (entry) => {
         const item: SavedFilter = {
           id: entry.id ?? `f-${filters.length + 1}`,
           name: entry.name,
@@ -127,7 +106,7 @@ function makeFakeStore() {
         return item;
       },
       flush: async () => {},
-    } as never,
+    },
     settings: {
       read: () => settings,
       change: async (patch) => {
@@ -143,11 +122,7 @@ function makeFakeStore() {
 describe("phone-backup", () => {
   test("exports without keys, tokens, installId, or analytics", () => {
     const a = makeFakeStore();
-    a.watchlist.push({
-      titleId: "100",
-      mediaKind: "movie",
-      title: "Dune",
-    } as ListItem);
+    a.watchlist.push(makeTestListItem({ titleId: "100", mediaKind: "movie", title: "Dune" }));
     const exported = a.backup.exportLibrary();
     const json = JSON.stringify(exported);
     expect(json).not.toContain("installId");
@@ -161,7 +136,9 @@ describe("phone-backup", () => {
   test("preview counts additions without mutating, import merges, keeps later resume, and ignores secrets/analytics", async () => {
     const target = makeFakeStore();
     // Existing item that must never be deleted
-    target.watchlist.push({ titleId: "keep", mediaKind: "movie", title: "Keep Me" } as ListItem);
+    target.watchlist.push(
+      makeTestListItem({ titleId: "keep", mediaKind: "movie", title: "Keep Me" }),
+    );
     // Existing history row at 120s
     target.history.set("movie:500", {
       key: "movie:500",
@@ -239,8 +216,8 @@ describe("phone-backup", () => {
     expect(target.history.get("movie:500")?.positionSeconds).toBe(950);
     // Safe setting applied, forbidden settings never stored
     expect(target.getSettings().movieQuality).toBe("1080p");
-    expect("analyticsEnabled" in (target.getSettings() as Record<string, unknown>)).toBe(false);
-    expect("tmdbApiKey" in (target.getSettings() as Record<string, unknown>)).toBe(false);
+    expect(Object.keys(target.getSettings())).not.toContain("analyticsEnabled");
+    expect(Object.keys(target.getSettings())).not.toContain("tmdbApiKey");
 
     // Older resume point must NOT move progress backwards
     const regressed = await target.backup.importLibrary({
@@ -311,11 +288,11 @@ describe("phone-backup", () => {
         pairedCount: () => 0,
       },
       hosts: new Set(["127.0.0.1:8486"]),
-      library: {} as never,
-      playback: { media: async () => new Response("no", { status: 404 }) } as never,
-      shelf: {} as never,
+      library: createStubPhoneLibrary(),
+      playback: createStubPhonePlayback(),
+      shelf: createStubPhoneShelf(),
       backup: store.backup,
-      settings: { read: () => DEFAULT_SETTINGS, change: async () => null },
+      settings: { read: () => TEST_PHONE_SETTINGS, change: async () => null },
       closing: new AbortController().signal,
     });
 
@@ -351,7 +328,7 @@ describe("phone-backup", () => {
     });
     const res = await handler(bigImport, "127.0.0.1");
     expect(res.status).toBe(200);
-    const json = (await res.json()) as { watchlist: number };
+    const json = await readJsonObject(res);
     expect(json.watchlist).toBe(200);
   });
 });

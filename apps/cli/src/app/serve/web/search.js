@@ -44,15 +44,14 @@ const filterButton = h(
         onApply: ({ lane: nextLane, filter: nextFilter }) => {
           const typed = input.value.trim();
           /** @type {Place} */
-          const nextPlace = {
-            view: "search",
-            ...(typed ? { query: typed } : {}),
-            ...(nextFilter
-              ? { filter: nextFilter, lane: nextLane }
-              : nextLane === "anime"
-                ? { lane: nextLane }
-                : {}),
-          };
+          const nextPlace = { view: "search" };
+          if (typed) nextPlace.query = typed;
+          if (nextFilter) {
+            nextPlace.filter = nextFilter;
+            nextPlace.lane = nextLane;
+          } else if (nextLane === "anime") {
+            nextPlace.lane = nextLane;
+          }
           const same =
             (place.query ?? "") === (nextPlace.query ?? "") &&
             (place.filter ?? "") === (nextPlace.filter ?? "") &&
@@ -100,12 +99,11 @@ function search() {
   const before = place.query ?? "";
   if (query === before) return;
   if (!query && !place.filter) return returnToSearch(place.lane);
-  const next = {
-    view: /** @type {const} */ ("search"),
-    ...(query ? { query } : {}),
-    ...(place.filter ? { filter: place.filter } : {}),
-    ...(place.lane ? { lane: place.lane } : {}),
-  };
+  /** @type {Place} */
+  const next = { view: "search" };
+  if (query) next.query = query;
+  if (place.filter) next.filter = place.filter;
+  if (place.lane) next.lane = place.lane;
   if (!before && !place.filter) return go(next);
   go(next, true, Boolean(body.querySelector(".found")));
 }
@@ -182,19 +180,16 @@ function renderChips(chips, ctx) {
               : `Remove ${chip.label}`,
             click: () => {
               const nextFilter = chip.without;
-              go(
-                {
-                  view: "search",
-                  ...(ctx.query ? { query: ctx.query } : {}),
-                  ...(nextFilter
-                    ? { filter: nextFilter, lane: ctx.lane }
-                    : ctx.lane === "anime"
-                      ? { lane: ctx.lane }
-                      : {}),
-                },
-                false,
-                true,
-              );
+              /** @type {Place} */
+              const nextPlace = { view: "search" };
+              if (ctx.query) nextPlace.query = ctx.query;
+              if (nextFilter) {
+                nextPlace.filter = nextFilter;
+                nextPlace.lane = ctx.lane;
+              } else if (ctx.lane === "anime") {
+                nextPlace.lane = ctx.lane;
+              }
+              go(nextPlace, false, true);
             },
           },
           h("span", { class: "chip-text" }, chip.label),
@@ -218,7 +213,7 @@ function renderChips(chips, ctx) {
               go({ view: "search", query: ctx.query }, false, true);
             } else {
               go(
-                { view: "search", ...(ctx.lane === "anime" ? { lane: ctx.lane } : {}) },
+                ctx.lane === "anime" ? { view: "search", lane: ctx.lane } : { view: "search" },
                 false,
                 false,
               );
@@ -336,7 +331,10 @@ async function showCategories(lane, signal) {
             click: () => {
               if (option.id === data.lane) return;
               activeLane = option.id;
-              go({ view: "search", ...(option.id === "anime" ? { lane: "anime" } : {}) }, true);
+              go(
+                option.id === "anime" ? { view: "search", lane: "anime" } : { view: "search" },
+                true,
+              );
             },
           },
           option.label,
@@ -622,7 +620,9 @@ export async function showSearch(view, place, signal) {
                     go(
                       query
                         ? { view: "search", query }
-                        : { view: "search", ...(lane === "anime" ? { lane } : {}) },
+                        : lane === "anime"
+                          ? { view: "search", lane }
+                          : { view: "search" },
                       false,
                       true,
                     ),

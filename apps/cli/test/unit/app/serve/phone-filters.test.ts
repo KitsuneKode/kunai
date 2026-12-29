@@ -13,6 +13,7 @@ import {
 import { buildCategorySections } from "@/domain/search/categories";
 import { filterGroupsFor } from "@/domain/search/filter-catalog";
 import { normalizeFilterState } from "@/domain/search/SearchIntent";
+import type { SearchResult } from "@/domain/types";
 import { collectSearchPages, collectShortFilms } from "@/services/search/search-pages";
 
 const YEAR = 2026;
@@ -240,7 +241,7 @@ describe("phone categories and strict validation", () => {
       lastPage: 4,
     });
     const sources = [makeSource("movie", "m"), makeSource("series", "s")] as const;
-    const narrow = async (rows: { id: string }[]) => rows.filter((row) => row.id.endsWith("-0"));
+    const narrow = async (rows: SearchResult[]) => rows.filter((row) => row.id.endsWith("-0"));
 
     const seen = new Set<string>();
     let page: number | undefined = 1;
@@ -250,7 +251,7 @@ describe("phone categories and strict validation", () => {
       let nextPage: number | undefined;
       const rows = await collectSearchPages(sources, undefined, {
         startPage: page,
-        narrow: narrow as never,
+        narrow,
         onNextPage: (next) => {
           nextPage = next;
         },

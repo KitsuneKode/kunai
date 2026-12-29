@@ -119,21 +119,22 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
     followedTitleRepository: persistence.followedTitleRepository,
     notificationService,
     historyRepository: persistence.historyRepository,
-    register: (item) =>
-      library.register(
-        {
-          id: item.titleId,
-          type: item.contentType ?? (item.mediaKind === "movie" ? "movie" : "series"),
-          title: item.title,
-          year: "",
-          overview: "",
-          posterPath: null,
-          metadataSource: "notifications",
-          externalIds: item.externalIds,
-          ...(item.mediaKind === "anime" ? { isAnime: true } : {}),
-        },
+    register: (item) => {
+      const base = {
+        id: item.titleId,
+        type: item.contentType ?? (item.mediaKind === "movie" ? "movie" : "series"),
+        title: item.title,
+        year: "",
+        overview: "",
+        posterPath: null,
+        metadataSource: "notifications",
+        externalIds: item.externalIds,
+      } as const;
+      return library.register(
+        item.mediaKind === "anime" ? { ...base, isAnime: true } : { ...base },
         item.mediaKind === "anime" ? "anime" : "screen",
-      ),
+      );
+    },
   });
   const settings = {
     read: () => readSettings(persistence.config),

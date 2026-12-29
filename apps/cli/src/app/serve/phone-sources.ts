@@ -166,11 +166,25 @@ function dedupeIds(ids: readonly string[]): string[] {
   return out;
 }
 
+export type PhoneSourceProvider = {
+  readonly metadata: {
+    readonly id: string;
+    readonly name: string;
+    readonly isAnimeProvider: boolean;
+    readonly isYoutubeProvider: boolean;
+  };
+};
+
 export type PhoneSourcesContainer = {
   readonly config: Pick<Container["config"], "getRaw"> &
     Partial<Pick<Container["config"], "update" | "save">>;
-  readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible"> &
-    Partial<Pick<Container["providerRegistry"], "getAllRegistered" | "setPriority">>;
+  readonly providerRegistry: {
+    readonly getCompatible: (
+      ...args: Parameters<Container["providerRegistry"]["getCompatible"]>
+    ) => readonly PhoneSourceProvider[];
+    readonly getAllRegistered?: () => readonly PhoneSourceProvider[];
+    readonly setPriority?: Container["providerRegistry"]["setPriority"];
+  };
   readonly providerHealth?: Pick<Container["providerHealth"], "get"> &
     Partial<Pick<Container["providerHealth"], "delete" | "deleteMany">>;
   readonly endpointHealth?: Partial<Pick<Container["endpointHealth"], "deleteByProvider">>;
@@ -211,10 +225,9 @@ function applyPriority(container: PhoneSourcesContainer): void {
   });
 }
 
-function sourceStatus(
-  container: PhoneSourcesContainer,
-  id: string,
-): { readonly failing: boolean; readonly status?: string } {
+type SourceHealthSummary = Pick<PhoneSourceItem, "failing" | "status">;
+
+function sourceStatus(container: PhoneSourcesContainer, id: string): SourceHealthSummary {
   const effective = resolveEffectiveProviderHealth(container.providerHealth?.get(id));
   if (!effective) return { failing: false };
   const status = effective.stored?.status;
@@ -310,7 +323,11 @@ export async function changeSources(
   }
 
   if (body.id !== undefined || body.enabled !== undefined) {
-    if (!isJsonString(body.id) || !valid.has(body.id) || typeof body.enabled !== "boolean") {
+    if (
+      !isJsonString(body.id) ||
+      !valid.has(body.id) ||
+      (body.enabled !== true && body.enabled !== false)
+    ) {
       return { ok: false, status: 400, error: "Choose a valid source and on/off setting." };
     }
     const nextDisabled = setProviderEnabled(raw.disabledProviders, body.id, body.enabled);

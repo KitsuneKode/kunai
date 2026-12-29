@@ -2,27 +2,29 @@ import { describe, expect, test } from "bun:test";
 
 import { createPhoneAnswers } from "@/app/serve/phone-answers";
 import { PhoneShelf } from "@/app/serve/phone-shelf";
-import { createPhoneSync } from "@/app/serve/phone-sync";
+import { createPhoneSync, type PhoneSyncDeps } from "@/app/serve/phone-sync";
+import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
+
+import { createStubPhoneAnswersDeps, readJsonObject } from "./phone-test-fixtures";
+
+type RawConfig = ReturnType<PhoneSyncDeps["config"]["getRaw"]>;
 
 function makeSyncFixture(canSignIn = true, pending = 0) {
   let anilistState: "disconnected" | "connected" = "disconnected";
-  let anilistEnabled = false;
-  let tmdbEnabled = false;
+  let raw: RawConfig = {
+    ...structuredClone(DEFAULT_CONFIG),
+    sync: {
+      ...structuredClone(DEFAULT_CONFIG.sync),
+      anilist: { enabled: false, trackWatched: false, syncList: false },
+      tmdb: { enabled: false, trackWatched: false, syncList: false },
+    },
+  };
   let delivered = 0;
 
-  const config = {
-    getRaw: () =>
-      ({
-        sync: {
-          anilist: { enabled: anilistEnabled, trackWatched: false, syncList: false },
-          tmdb: { enabled: tmdbEnabled, trackWatched: false, syncList: false },
-        },
-      }) as never,
-    update: async (patch: {
-      sync?: { anilist?: { enabled: boolean }; tmdb?: { enabled: boolean } };
-    }) => {
-      if (patch.sync?.anilist) anilistEnabled = patch.sync.anilist.enabled;
-      if (patch.sync?.tmdb) tmdbEnabled = patch.sync.tmdb.enabled;
+  const config: PhoneSyncDeps["config"] = {
+    getRaw: () => raw,
+    update: async (patch) => {
+      raw = { ...raw, ...patch };
     },
     save: async () => {},
   };
@@ -30,7 +32,7 @@ function makeSyncFixture(canSignIn = true, pending = 0) {
   const sync = createPhoneSync({
     canSignIn,
     unavailableNote: canSignIn ? undefined : "Sign-in isn’t available on iPhone yet.",
-    config: config as never,
+    config,
     historyRepository: { listRecent: () => [] },
     syncService: {
       adapters: [
@@ -41,6 +43,8 @@ function makeSyncFixture(canSignIn = true, pending = 0) {
             episodeProgress: true,
             watchlistMembership: true,
             favoriteMembership: false,
+            pullLists: false,
+            rating: false,
           },
           getConnection: () =>
             anilistState === "connected"
@@ -53,7 +57,7 @@ function makeSyncFixture(canSignIn = true, pending = 0) {
           disconnect: async () => {
             anilistState = "disconnected";
           },
-        } as never,
+        },
         {
           id: "tmdb",
           displayName: "TMDB",
@@ -61,11 +65,13 @@ function makeSyncFixture(canSignIn = true, pending = 0) {
             episodeProgress: false,
             watchlistMembership: true,
             favoriteMembership: true,
+            pullLists: false,
+            rating: false,
           },
           getConnection: () => ({ state: "disconnected" }),
           connect: async () => ({ ok: true }),
           disconnect: async () => {},
-        } as never,
+        },
       ],
       resumeAfterReauth: () => 0,
       getStatus: () => ({
@@ -79,10 +85,25 @@ function makeSyncFixture(canSignIn = true, pending = 0) {
         delivered += 1;
       },
       syncNow: async () => ({
-        status: "ran" as const,
-        summary: { connected: 1, succeeded: 3, failed: 0, failures: [] },
+        status: "completed" as const,
+        enqueued: 0,
+        summary: {
+          connected: 1,
+          claimed: 3,
+          succeeded: 3,
+          skipped: 0,
+          failed: 0,
+          retrying: 0,
+          needsReauth: 0,
+          deadLettered: 0,
+          released: 0,
+          superseded: 0,
+          deferred: 0,
+          pending: 0,
+          failures: [],
+        },
       }),
-    } as never,
+    },
   });
 
   return { sync, getDelivered: () => delivered };
@@ -143,13 +164,23 @@ describe("phone-sync", () => {
       {
         listService: {
           getWatchlist: () => [],
+          addToWatchlist: () => {
+            throw new Error("unused");
+          },
+          removeFromWatchlist: () => false,
           getFavorites: () => [],
-        } as never,
+          addToFavorites: () => {
+            throw new Error("unused");
+          },
+          removeFromFavorites: () => false,
+        },
         historyRepository: {
           listByTitleIdentity: () => [],
           markWatched: () => {},
           markUnwatched: () => {},
-          getProgress: (title: { id: string; title: string }) => ({
+          deleteTitle: () => 0,
+          clear: () => {},
+          getProgress: (title) => ({
             key: `movie:${title.id}`,
             titleId: title.id,
             mediaKind: "movie",
@@ -159,7 +190,7 @@ describe("phone-sync", () => {
             createdAt: "2026-12-29T12:00:00Z",
             updatedAt: "2026-12-29T12:00:00Z",
           }),
-        } as never,
+        },
       },
       {
         savedCards: async () => [],
@@ -185,13 +216,7 @@ describe("phone-sync", () => {
 
   test("routes GET /api/sync and POST /api/sync/pause", async () => {
     const { sync } = makeSyncFixture(true);
-    const answers = createPhoneAnswers({
-      library: {} as never,
-      playback: {} as never,
-      shelf: {} as never,
-      settings: { read: () => ({}) as never, change: async () => null },
-      sync,
-    });
+    const answers = createPhoneAnswers(createStubPhoneAnswersDeps({ sync }));
     const res = await answers(
       new Request("http://127.0.0.1:8486/api/sync"),
       {},
@@ -199,7 +224,7 @@ describe("phone-sync", () => {
       new AbortController().signal,
     );
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { trackers: unknown[] };
-    expect(body.trackers).toHaveLength(2);
+    const body = await readJsonObject(res);
+    expect(Array.isArray(body.trackers) ? body.trackers : []).toHaveLength(2);
   });
 });

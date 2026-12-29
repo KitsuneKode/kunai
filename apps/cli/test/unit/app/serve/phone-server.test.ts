@@ -12,6 +12,9 @@ import type { PhoneAsked, PhoneProgress } from "@/app/serve/phone-types";
 import type { TitleInfo } from "@/domain/types";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 import { createSavedFiltersStore } from "@/services/persistence/saved-filters";
+import { isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
+
+import { readJsonObject } from "./phone-test-fixtures";
 
 const tempDirs: string[] = [];
 afterEach(() => {
@@ -326,10 +329,11 @@ describe("after it connects", () => {
     expect((await ask("/api/search?q=dune&page=99")).status).toBe(400);
     expect((await ask("/api/search?q=dune&lane=other")).status).toBe(400);
 
-    const filters = (await (await ask("/api/filters?lane=screen&f=type:movie")).json()) as {
-      groups: { key: string }[];
-    };
-    expect(filters.groups.map((g) => g.key)).toContain("maxMinutes");
+    const filters = await readJsonObject(await ask("/api/filters?lane=screen&f=type:movie"));
+    const groupKeys = Array.isArray(filters.groups)
+      ? filters.groups.flatMap((g) => (isJsonObject(g) && isJsonString(g.key) ? [g.key] : []))
+      : [];
+    expect(groupKeys).toContain("maxMinutes");
 
     // Save, list in categories, rename, remove — rejecting bogus values.
     expect(
@@ -338,35 +342,45 @@ describe("after it connects", () => {
     expect(
       (await ask("/api/saved-filters", { lane: "screen", f: "type:movie", name: "   " })).status,
     ).toBe(400);
-    const created = (await (
+    const created = await readJsonObject(
       await ask("/api/saved-filters", {
         lane: "screen",
         f: "type:movie genre:horror,-comedy rating:8",
         name: "Scary nights",
-      })
-    ).json()) as { item: { id: string; name: string; query: string } };
-    expect(created.item.name).toBe("Scary nights");
+      }),
+    );
+    const createdItem = isJsonObject(created.item) ? created.item : null;
+    expect(createdItem?.name).toBe("Scary nights");
+    const createdId = isJsonString(createdItem?.id) ? createdItem.id : "";
+    expect(createdId).not.toBe("");
 
-    const cats = (await (await ask("/api/categories?lane=screen")).json()) as {
-      sections: { id: string; items: { name: string; savedId?: string }[] }[];
-    };
-    const yours = cats.sections.find((s) => s.id === "yours");
-    expect(yours?.items.map((item) => item.name)).toEqual(["Scary nights"]);
+    const cats = await readJsonObject(await ask("/api/categories?lane=screen"));
+    const yours = Array.isArray(cats.sections)
+      ? cats.sections.find((s) => isJsonObject(s) && s.id === "yours")
+      : undefined;
+    const yoursItems =
+      isJsonObject(yours) && Array.isArray(yours.items)
+        ? yours.items.flatMap((item: JsonValue) =>
+            isJsonObject(item) && isJsonString(item.name) ? [item.name] : [],
+          )
+        : [];
+    expect(yoursItems).toEqual(["Scary nights"]);
 
-    const renamed = (await (
-      await ask("/api/saved-filters/rename", { id: created.item.id, name: "Late horror" })
-    ).json()) as { item: { name: string } };
-    expect(renamed.item.name).toBe("Late horror");
+    const renamed = await readJsonObject(
+      await ask("/api/saved-filters/rename", { id: createdId, name: "Late horror" }),
+    );
+    expect(isJsonObject(renamed.item) ? renamed.item.name : undefined).toBe("Late horror");
     expect((await ask("/api/saved-filters/rename", { id: "missing", name: "Other" })).status).toBe(
       404,
     );
 
-    expect((await ask("/api/saved-filters/remove", { id: created.item.id })).status).toBe(200);
-    expect((await ask("/api/saved-filters/remove", { id: created.item.id })).status).toBe(404);
-    const after = (await (await ask("/api/categories?lane=screen")).json()) as {
-      sections: { id: string }[];
-    };
-    expect(after.sections.some((s) => s.id === "yours")).toBe(false);
+    expect((await ask("/api/saved-filters/remove", { id: createdId })).status).toBe(200);
+    expect((await ask("/api/saved-filters/remove", { id: createdId })).status).toBe(404);
+    const after = await readJsonObject(await ask("/api/categories?lane=screen"));
+    const afterHasYours =
+      Array.isArray(after.sections) &&
+      after.sections.some((s) => isJsonObject(s) && s.id === "yours");
+    expect(afterHasYours).toBe(false);
   });
 });
 

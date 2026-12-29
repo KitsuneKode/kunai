@@ -10,7 +10,6 @@ import type { StreamInfo, TitleInfo } from "@/domain/types";
 import { createStreamGateway } from "@/infra/player/stream-gateway";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 import type { PlaybackResolveInput } from "@/services/playback/PlaybackResolveService";
-import type { Provider } from "@/services/providers/Provider";
 import {
   HistoryRepository,
   PlaybackEventRepository,
@@ -19,6 +18,7 @@ import {
 import type { CatalogIdGraph, ResolveErrorCode, StreamCandidate } from "@kunai/types";
 
 import { createTempStoreRegistry } from "../../../helpers/temp-store";
+import { makeStubProvider } from "./phone-test-fixtures";
 
 const stores = createTempStoreRegistry();
 afterEach(() => {
@@ -94,11 +94,11 @@ function harness(input: {
       getMetadata: () => undefined,
       getCompatible: (_, lane) => {
         const screen = lane === "series" && input.screenSources;
-        return (screen || input.sources || ["demo"]).map(
-          (id) =>
-            ({
-              metadata: { id, catalogIdentity: screen ? "tmdb" : "anilist" },
-            }) as Provider,
+        return (screen || input.sources || ["demo"]).map((id) =>
+          makeStubProvider(id, {
+            isAnimeProvider: !screen,
+            catalogIdentity: screen ? "tmdb" : "anilist",
+          }),
         );
       },
     },

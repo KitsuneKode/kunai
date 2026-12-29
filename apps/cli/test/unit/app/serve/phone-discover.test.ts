@@ -1,8 +1,25 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 
 import { createPhoneAnswers } from "@/app/serve/phone-answers";
 import { shareUrlOf } from "@/app/serve/phone-cards";
-import { PhoneLibrary } from "@/app/serve/phone-library";
+import { PhoneLibrary, type KnownTitle } from "@/app/serve/phone-library";
+import { ListService } from "@/domain/lists/ListService";
+import { QueueService } from "@/domain/queue/QueueService";
+import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
+import { ConfigServiceImpl } from "@/services/persistence/ConfigServiceImpl";
+import { HistoryRepository, ListRepository, QueueRepository } from "@kunai/storage";
+import { isJsonObject } from "@kunai/types";
+
+import { createTempStoreRegistry } from "../../../helpers/temp-store";
+import { createContainerFixture } from "../../../support/container-fixture";
+import {
+  createStubPhoneAnswersDeps,
+  createStubPhoneLibrary,
+  readJsonObject,
+} from "./phone-test-fixtures";
+
+const stores = createTempStoreRegistry();
+afterEach(() => stores.cleanup());
 
 describe("share, surprise me, and not interested", () => {
   test("builds public share links for AniList, IMDb, and TMDB titles", () => {
@@ -33,21 +50,26 @@ describe("share, surprise me, and not interested", () => {
 
   test("filters hidden titles from picks and surprise while keeping search intact", async () => {
     const hidden = new Set<string>();
+    const db = stores.db(stores.dir("phone-discover"));
+    const history = new HistoryRepository(db);
+    const config = new ConfigServiceImpl({
+      load: async () => ({}),
+      save: async () => {},
+      reset: async () => {},
+    });
+    await config.update({ defaultMode: "series", provider: "tmdb", animeProvider: "hianime" });
+    const { container } = createContainerFixture({
+      config,
+      historyRepository: history,
+      continueWatchingService: new ContinueWatchingService(history),
+      queueService: new QueueService(new QueueRepository(db), "test"),
+      listService: new ListService(new ListRepository(db)),
+    });
     const library = new PhoneLibrary(
-      {
-        config: { defaultMode: "series", provider: "tmdb", animeProvider: "hianime" } as never,
-        providerRegistry: {} as never,
-        searchRegistry: {} as never,
-        historyRepository: { listLatestByTitle: () => [] } as never,
-        continueWatchingService: { recentRow: () => [] } as never,
-        queueService: { getUnplayed: () => [] } as never,
-        catalogIdentityService: {} as never,
-        listService: { getWatchlist: () => [], getFavorites: () => [] } as never,
-        recommendationService: {} as never,
-        episodeMarks: {} as never,
-      },
+      container,
       {
         trending: async () => ({
+          sourceId: "tmdb",
           results: [
             {
               id: "100",
@@ -81,11 +103,18 @@ describe("share, surprise me, and not interested", () => {
               metadataSource: "tmdb",
             },
           ],
+          resolvedLane: "series",
+          sourceId: "tmdb",
+          sourceName: "TMDB",
+          strategy: "registry",
+          evidence: { upstream: [], local: [], unsupported: [] },
         }),
-        page: async () => null,
+        page: async () => {
+          throw new Error("unused");
+        },
         seasons: async () => [],
         episodes: async () => [],
-      } as never,
+      },
       () => Date.parse("2026-12-29T12:00:00Z"),
       {
         has: (keys) => keys.some((k) => hidden.has(k)),
@@ -124,19 +153,18 @@ describe("share, surprise me, and not interested", () => {
 
   test("routes GET /api/surprise and POST /api/not-interested", async () => {
     let savedHidden = false;
-    const answers = createPhoneAnswers({
-      library: {
-        known: () => ({ lane: "screen", title: { id: "100", type: "movie", name: "Film" } }),
-        surprise: async () => ({ key: "screen:movie:200", title: "Surprise", kind: "film" }),
-        setHidden: (_known: unknown, value: boolean) => {
-          savedHidden = value;
-          return value;
-        },
-      } as never,
-      playback: {} as never,
-      shelf: {} as never,
-      settings: { read: () => ({}) as never, change: async () => null },
-    });
+    const answers = createPhoneAnswers(
+      createStubPhoneAnswersDeps({
+        library: createStubPhoneLibrary({
+          known: () => ({ lane: "screen", title: { id: "100", type: "movie", name: "Film" } }),
+          surprise: async () => ({ key: "screen:movie:200", title: "Surprise", kind: "film" }),
+          setHidden: (_known: KnownTitle, value: boolean) => {
+            savedHidden = value;
+            return value;
+          },
+        }),
+      }),
+    );
 
     const surpriseRes = await answers(
       new Request("http://127.0.0.1:8486/api/surprise"),
@@ -145,7 +173,8 @@ describe("share, surprise me, and not interested", () => {
       new AbortController().signal,
     );
     expect(surpriseRes.status).toBe(200);
-    expect(((await surpriseRes.json()) as { card: { title: string } }).card.title).toBe("Surprise");
+    const surpriseBody = await readJsonObject(surpriseRes);
+    expect(isJsonObject(surpriseBody.card) ? surpriseBody.card.title : undefined).toBe("Surprise");
 
     const hideRes = await answers(
       new Request("http://127.0.0.1:8486/api/not-interested", { method: "POST" }),

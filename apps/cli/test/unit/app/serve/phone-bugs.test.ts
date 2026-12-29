@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 
 import { ALLOWED_TRAILER_URL } from "@/app/serve/phone-library";
 
+type TestTrack = HTMLTrackElement & { src: string };
+
 describe("phone bug regressions", () => {
   test("trailer URL allowlist matches supported hosts only", () => {
     for (const ok of [
@@ -28,10 +30,10 @@ describe("phone bug regressions", () => {
     const revoked: string[] = [];
     const prevCreate = URL.createObjectURL;
     const prevRevoke = URL.revokeObjectURL;
-    const prevLocation = (globalThis as { location?: unknown }).location;
-    const prevInside = (globalThis as { KunaiInside?: unknown }).KunaiInside;
+    const prevLocation = Object.getOwnPropertyDescriptor(globalThis, "location")?.value;
+    const prevInside = Object.getOwnPropertyDescriptor(globalThis, "KunaiInside")?.value;
     const prevFetch = globalThis.fetch;
-    const prevVideo = (globalThis as { HTMLVideoElement?: unknown }).HTMLVideoElement;
+    const prevVideo = Object.getOwnPropertyDescriptor(globalThis, "HTMLVideoElement")?.value;
     URL.createObjectURL = () => {
       const url = `blob:test/${created.length + 1}` as const;
       created.push(url);
@@ -48,13 +50,13 @@ describe("phone bug regressions", () => {
     });
     try {
       const stream = await import("@/app/serve/web/stream.js");
-      const track = {
+      const track: TestTrack = Object.assign(Object.create(null), {
         src: "",
         isConnected: true,
         parentElement: null,
         previousElementSibling: null,
-      };
-      await stream.loadTrack(track as never, "/s/1/0");
+      });
+      await stream.loadTrack(track, "/s/1/0");
       expect(created).toEqual(["blob:test/1"]);
       expect(track.src).toBe("blob:test/1");
       stream.releaseTracks();

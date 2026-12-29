@@ -63,12 +63,13 @@ export function here(search = location.search) {
   if (page === "calendar" || page === "list" || page === "settings") return { view: page };
   const words = (query.get("q") ?? "").trim();
   if (words || filter || page === "search") {
-    return {
-      view: "search",
-      ...(words ? { query: words } : {}),
-      ...(filter ? { filter } : {}),
-      ...(lane ? { lane } : filter ? { lane: "screen" } : {}),
-    };
+    /** @type {Place} */
+    const place = { view: "search" };
+    if (words) place.query = words;
+    if (filter) place.filter = filter;
+    if (lane) place.lane = lane;
+    else if (filter) place.lane = "screen";
+    return place;
   }
   return { view: "home" };
 }
@@ -100,7 +101,7 @@ export function go(place, replace = false, preserveScroll = false) {
 /** A restored search or category may have another tab behind it, or no history at all. @param {PhoneLane} [lane] */
 export function returnToSearch(lane) {
   if (history.state?.fromSearch) history.back();
-  else go({ view: "search", ...(lane === "anime" ? { lane } : {}) }, true);
+  else go(lane === "anime" ? { view: "search", lane } : { view: "search" }, true);
 }
 
 /** Restore the vertical position only after the content has real dimensions. */

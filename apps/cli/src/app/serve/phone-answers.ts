@@ -234,15 +234,15 @@ export function createPhoneAnswers(
         const f = (url.searchParams.get("f") ?? "").trim().slice(0, MAX_FILTER_QUERY);
         if (!query && !f) return json({ cards: [], failed: false });
         const result = await library.search(query, lane, signal, { f, page });
-        return json({
-          ...result,
-          ...(result.f
+        return json(
+          result.f
             ? {
+                ...result,
                 canSave: canSaveFilterQuery(result.f),
                 defaultName: savedFilterDefaultName(result.f),
               }
-            : {}),
-        });
+            : result,
+        );
       }
       case "/api/filters": {
         const lane = parsePhoneLane(url.searchParams.get("lane"));

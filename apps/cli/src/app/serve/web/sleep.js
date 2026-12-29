@@ -13,12 +13,14 @@ export const SLEEP_OPTIONS = /** @type {const} */ ([
 ]);
 
 /**
+ * @typedef {ReturnType<typeof setTimeout> | number} TimerHandle
+ *
  * @param {{
  *   onExpire: () => void,
  *   onChange?: (state: { minutes: number, endsAt: number | null, stopAfterCurrent: boolean }) => void,
  *   now?: () => number,
- *   setTimer?: typeof setTimeout,
- *   clearTimer?: typeof clearTimeout,
+ *   setTimer?: (fn: () => void, ms: number) => TimerHandle,
+ *   clearTimer?: (handle: TimerHandle) => void,
  * }} deps
  */
 export function createSleepTimer({
@@ -28,7 +30,7 @@ export function createSleepTimer({
   setTimer = setTimeout,
   clearTimer = clearTimeout,
 }) {
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  /** @type {TimerHandle | undefined} */
   let handle;
   let minutes = 0;
   /** @type {number | null} */

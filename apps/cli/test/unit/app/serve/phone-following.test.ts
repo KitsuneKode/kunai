@@ -4,6 +4,8 @@ import { createPhoneAnswers } from "@/app/serve/phone-answers";
 import { createPhoneFollowing, followStateOf } from "@/app/serve/phone-following";
 import type { FollowedTitleRecord, NotificationRecord } from "@kunai/storage";
 
+import { createStubPhoneAnswersDeps, createStubPhoneLibrary } from "./phone-test-fixtures";
+
 describe("phone-following", () => {
   test("follows, unfollows, mutes, lists unread count, and marks read", () => {
     const followed = new Map<string, FollowedTitleRecord>();
@@ -109,28 +111,27 @@ describe("phone-following", () => {
   test("routes POST /api/follow, GET /api/notifications, and POST /api/notifications/read", async () => {
     let currentState = "implicit";
     let unread = 2;
-    const answers = createPhoneAnswers({
-      library: {
-        known: (key: string) =>
-          key === "screen:series:42"
-            ? { lane: "screen", title: { id: "42", type: "series", name: "My Show" } }
-            : undefined,
-      } as never,
-      playback: {} as never,
-      shelf: {} as never,
-      settings: { read: () => ({}) as never, change: async () => null },
-      following: {
-        list: () => ({ unreadCount: unread, items: [] }),
-        setFollow: (_known, state) => {
-          currentState = state;
-          return state;
+    const answers = createPhoneAnswers(
+      createStubPhoneAnswersDeps({
+        library: createStubPhoneLibrary({
+          known: (key: string) =>
+            key === "screen:series:42"
+              ? { lane: "screen", title: { id: "42", type: "series", name: "My Show" } }
+              : undefined,
+        }),
+        following: {
+          list: () => ({ unreadCount: unread, items: [] }),
+          setFollow: (_known, state) => {
+            currentState = state;
+            return state;
+          },
+          markRead: (input) => {
+            unread = input.all ? 0 : Math.max(0, unread - 1);
+            return { unreadCount: unread, items: [] };
+          },
         },
-        markRead: (input) => {
-          unread = input.all ? 0 : Math.max(0, unread - 1);
-          return { unreadCount: unread, items: [] };
-        },
-      },
-    });
+      }),
+    );
 
     const followRes = await answers(
       new Request("http://127.0.0.1:8486/api/follow", { method: "POST" }),

@@ -2,11 +2,11 @@ import { ALL_TIME_STATS_WINDOW_DAYS, type StatsService } from "@/domain/lists/St
 
 import type { PhoneStats, PhoneStatsRange } from "./phone-types";
 
-const WINDOW_DAYS: Readonly<Record<PhoneStatsRange, number>> = {
+const WINDOW_DAYS = {
   "7d": 7,
   "30d": 30,
   all: ALL_TIME_STATS_WINDOW_DAYS,
-};
+} as const satisfies Readonly<Record<PhoneStatsRange, number>>;
 
 export function parseStatsRange(value: string | null | undefined): PhoneStatsRange {
   if (value === "7d" || value === "30d" || value === "all") return value;

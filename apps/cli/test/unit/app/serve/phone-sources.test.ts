@@ -7,17 +7,20 @@ import {
   type PhoneSourcesContainer,
 } from "@/app/serve/phone-sources";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
+import type { ProviderHealth } from "@kunai/types";
+
+type RawConfig = ReturnType<PhoneSourcesContainer["config"]["getRaw"]>;
 
 function createSourcesHarness() {
-  let raw = {
+  let raw: RawConfig = {
     ...structuredClone(DEFAULT_CONFIG),
     provider: "alpha",
     providerPriority: ["beta", "gamma"],
     animeProvider: "ani1",
     animeProviderPriority: ["ani2"],
-    disabledProviders: [] as string[],
+    disabledProviders: [],
   };
-  const health = new Map<string, { status: string; failureCount: number; updatedAt: string }>();
+  const health = new Map<string, ProviderHealth>();
   const deletedHealth: string[] = [];
   const deletedEndpoints: string[] = [];
   const priorities: unknown[] = [];
@@ -34,19 +37,19 @@ function createSourcesHarness() {
     config: {
       getRaw: () => raw,
       update: async (patch) => {
-        raw = { ...raw, ...patch } as typeof raw;
+        raw = { ...raw, ...patch };
       },
       save: async () => {},
     },
     providerRegistry: {
-      getCompatible: () => providers as never,
-      getAllRegistered: () => providers as never,
+      getCompatible: () => providers,
+      getAllRegistered: () => providers,
       setPriority: (opts) => {
         priorities.push(opts);
       },
     },
     providerHealth: {
-      get: (id) => health.get(id) as never,
+      get: (id) => health.get(id),
       deleteMany: (ids) => {
         deletedHealth.push(...ids);
         for (const id of ids) health.delete(id);
@@ -68,9 +71,10 @@ describe("phone sources management", () => {
   test("reads both lanes in terminal config order with failure status", () => {
     const { container, health } = createSourcesHarness();
     health.set("beta", {
+      providerId: "beta",
       status: "down",
-      failureCount: 3,
-      updatedAt: new Date().toISOString(),
+      consecutiveFailures: 3,
+      checkedAt: new Date().toISOString(),
     });
     const data = readSources(container);
     expect(data.lanes.map((l) => l.lane)).toEqual(["screen", "anime"]);
@@ -139,14 +143,16 @@ describe("phone sources management", () => {
   test("forgets source failures for a lane or all sources", () => {
     const { container, health, deletedHealth, deletedEndpoints } = createSourcesHarness();
     health.set("beta", {
+      providerId: "beta",
       status: "down",
-      failureCount: 3,
-      updatedAt: new Date().toISOString(),
+      consecutiveFailures: 3,
+      checkedAt: new Date().toISOString(),
     });
     health.set("ani1", {
+      providerId: "ani1",
       status: "degraded",
-      failureCount: 2,
-      updatedAt: new Date().toISOString(),
+      consecutiveFailures: 2,
+      checkedAt: new Date().toISOString(),
     });
     expect(resetSourceHealth(container, { lane: "youtube" })).toBeNull();
     const afterScreen = resetSourceHealth(container, { lane: "screen" });

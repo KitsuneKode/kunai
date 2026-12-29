@@ -226,11 +226,10 @@ function draw(view, key, title, top, signal) {
         click: async () => {
           sheetError.hidden = true;
           try {
-            await ask("/api/queue", {
-              action: "add",
-              key,
-              ...(series ? { season: next.season, episode: next.episode } : {}),
-            });
+            const payload = series
+              ? { action: "add", key, season: next.season, episode: next.episode }
+              : { action: "add", key };
+            await ask("/api/queue", payload);
             dismiss();
             say("Added to Up Next.");
           } catch (error) {

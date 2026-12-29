@@ -225,14 +225,13 @@ export async function showShelf(view, signal) {
   addEventListener(
     "notificationschange",
     (event) => {
-      if (event instanceof CustomEvent && typeof event.detail === "number")
-        paintCount(event.detail);
+      if (event instanceof CustomEvent && Number.isFinite(event.detail)) paintCount(event.detail);
     },
     { signal },
   );
   void ask("/api/notifications", undefined, signal)
     .then((data) => {
-      if (!signal.aborted && typeof data?.unreadCount === "number") paintCount(data.unreadCount);
+      if (!signal.aborted && Number.isFinite(data?.unreadCount)) paintCount(data.unreadCount);
       return undefined;
     })
     .catch(() => {});

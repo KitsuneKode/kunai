@@ -67,7 +67,7 @@ describe("saved filters store", () => {
       ["b", "Airing sports"],
       ["a", "Late night thriller"],
     ]);
-    const persisted = JSON.parse(readFileSync(file, "utf8")) as { id: string; name: string }[];
+    const persisted = createSavedFiltersStore(() => file).list();
     expect(persisted.find((entry) => entry.id === "a")?.name).toBe("Late night thriller");
     expect(store.rename(first.id, "   ")).toBeNull();
     expect(store.rename("missing", "Other")).toBeNull();

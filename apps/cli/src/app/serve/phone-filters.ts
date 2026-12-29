@@ -25,9 +25,11 @@ import {
 } from "@/domain/search/SearchIntent";
 import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
 import type { SearchFilterEvidence } from "@/services/search/SearchRoutingService";
+import { isJsonNumber, isJsonString, type JsonValue } from "@kunai/types";
 
 import type {
   PhoneCategories,
+  PhoneCategory,
   PhoneCategorySection,
   PhoneFilterChip,
   PhoneFilterChoice,
@@ -37,6 +39,36 @@ import type {
   PhoneLane,
   PhoneLaneOption,
 } from "./phone-types";
+
+type ChipDraft = { -readonly [K in keyof PhoneFilterChip]: PhoneFilterChip[K] };
+type GroupDraft = { -readonly [K in keyof PhoneFilterGroup]: PhoneFilterGroup[K] };
+type CategoryDraft = { -readonly [K in keyof PhoneCategory]: PhoneCategory[K] };
+
+export type ParsedPhoneFilterString = {
+  readonly state: FilterState;
+  readonly queryText: string;
+  readonly canonical: string;
+  readonly errors: number;
+};
+
+export type PrunedPhoneFilters = {
+  readonly state: FilterState;
+  readonly drop?: string;
+};
+
+export type PhoneChipsResult = {
+  readonly chips: readonly PhoneFilterChip[];
+  readonly note?: string;
+};
+
+export type PreparedPhoneSearch = {
+  readonly intent: string | SearchIntent;
+  readonly textQuery: string;
+  readonly watchedFilter?: WatchFilter;
+  readonly filterState: FilterState;
+  readonly canonical: string;
+  readonly errors: number;
+};
 
 export const MAX_FILTER_QUERY = 400;
 export const MAX_SEARCH_PAGE = 20;
@@ -68,12 +100,7 @@ export function parsePhonePage(raw: string | null | undefined): number | null {
 }
 
 /** Parses a filter string into normalized FilterState without trusting raw tokens. */
-export function parsePhoneFilterString(raw: string): {
-  readonly state: FilterState;
-  readonly queryText: string;
-  readonly canonical: string;
-  readonly errors: number;
-} {
+export function parsePhoneFilterString(raw: string): ParsedPhoneFilterString {
   const trimmed = raw.trim().slice(0, MAX_FILTER_QUERY);
   if (!trimmed) {
     return {
@@ -156,7 +183,7 @@ export function pruneIncompatibleFilters(
   lane: PhoneLane,
   year: number,
   reasonOverride?: string,
-): { readonly state: FilterState; readonly drop?: string } {
+): PrunedPhoneFilters {
   const newGroups = filterGroupsFor({
     lane,
     type: updated.type,
@@ -230,7 +257,7 @@ export function buildPhoneChips(input: {
   readonly evidence?: SearchFilterEvidence;
   readonly hasTextQuery?: boolean;
   readonly ignoredErrors?: number;
-}): { readonly chips: readonly PhoneFilterChip[]; readonly note?: string } {
+}): PhoneChipsResult {
   const { state, lane, year, evidence, hasTextQuery = false, ignoredErrors = 0 } = input;
   const words = filterWordsFor(state);
   const reasons = new Set<string>();
@@ -250,15 +277,14 @@ export function buildPhoneChips(input: {
         if (why) reasons.add(why);
       }
     }
-    return {
+    const chip: ChipDraft = {
       key: word.key,
       label: word.label,
       without: serializeFilterStateQuery(withoutState),
-      ...(word.key === "genres" && word.label.startsWith("not ")
-        ? { excluded: true as const }
-        : {}),
-      ...(caveat ? { caveat } : {}),
     };
+    if (word.key === "genres" && word.label.startsWith("not ")) chip.excluded = true;
+    if (caveat) chip.caveat = caveat;
+    return chip;
   });
 
   if (ignoredErrors > 0) {
@@ -344,24 +370,25 @@ export function buildPhoneFilters(input: {
         group.key === "type"
           ? pruneIncompatibleFilters(state, updated, lane, year)
           : { state: updated, drop: undefined };
-      return {
+      const builtChoice: PhoneFilterChoice = {
         id: choice.id,
         label: choice.label,
         state: current,
         next: serializeFilterStateQuery(resolved.state),
-        ...(resolved.drop ? { drop: resolved.drop } : {}),
       };
+      return resolved.drop ? { ...builtChoice, drop: resolved.drop } : builtChoice;
     });
 
-    return {
+    const builtGroup: GroupDraft = {
       key: group.key,
       label: group.label,
       pick: group.pick,
       canExclude: group.canExclude,
-      ...(summary ? { summary } : {}),
-      ...(clear !== undefined ? { clear } : {}),
       choices,
     };
+    if (summary) builtGroup.summary = summary;
+    if (clear !== undefined) builtGroup.clear = clear;
+    return builtGroup;
   });
 
   const lanes: PhoneLaneOption[] = PHONE_LANES.map((option) => {
@@ -375,19 +402,19 @@ export function buildPhoneFilters(input: {
       year,
       `not in ${option.label}`,
     );
-    return {
+    const laneOption: PhoneLaneOption = {
       id: option.id,
       label: option.label,
       f: serializeFilterStateQuery(adapted.state),
-      ...(adapted.drop ? { drop: adapted.drop } : {}),
     };
+    return adapted.drop ? { ...laneOption, drop: adapted.drop } : laneOption;
   });
 
   const canonical = serializeFilterStateQuery(state);
   const { chips } = buildPhoneChips({ state, lane, year });
   if (parsed.errors > 0) notice = `${parsed.errors} unrecognized filter ignored`;
 
-  return {
+  const result: PhoneFilters = {
     lane,
     lanes,
     f: canonical,
@@ -395,8 +422,8 @@ export function buildPhoneFilters(input: {
     chips,
     canSave: canSaveFilterQuery(canonical),
     defaultName: savedFilterDefaultName(canonical),
-    ...(notice ? { notice } : {}),
   };
+  return notice ? { ...result, notice } : result;
 }
 
 /** Builds Categories straight from `domain/search/categories.ts`. */
@@ -420,14 +447,17 @@ export function buildPhoneCategories(input: {
     .map((section): PhoneCategorySection => ({
       id: section.id,
       label: section.label,
-      items: section.items.map((item) => ({
-        id: item.id,
-        name: item.name,
-        f: item.query,
-        lane: item.lane === "anime" ? "anime" : "screen",
-        ...(item.detail ? { detail: item.detail } : {}),
-        ...(item.savedId ? { savedId: item.savedId } : {}),
-      })),
+      items: section.items.map((item): PhoneCategory => {
+        const category: CategoryDraft = {
+          id: item.id,
+          name: item.name,
+          f: item.query,
+          lane: item.lane === "anime" ? "anime" : "screen",
+        };
+        if (item.detail) category.detail = item.detail;
+        if (item.savedId) category.savedId = item.savedId;
+        return category;
+      }),
     }));
 
   return {
@@ -438,8 +468,8 @@ export function buildPhoneCategories(input: {
 }
 
 /** Validates a saved-filter name: non-empty, plain single line, bounded length. */
-export function sanitizeSavedFilterName(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
+export function sanitizeSavedFilterName(raw: JsonValue | undefined): string | null {
+  if (!isJsonString(raw)) return null;
   const cleaned = raw.replace(/\s+/g, " ").trim();
   if (!cleaned || cleaned.length > MAX_SAVED_NAME) return null;
   if ([...cleaned].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) {
@@ -450,11 +480,11 @@ export function sanitizeSavedFilterName(raw: unknown): string | null {
 
 /** Validates a filter query against the shared model for `lane` before saving it. */
 export function validateSavedFilterQuery(
-  raw: unknown,
+  raw: JsonValue | undefined,
   lane: PhoneLane,
   year: number,
 ): string | null {
-  if (typeof raw !== "string") return null;
+  if (!isJsonString(raw)) return null;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > MAX_FILTER_QUERY) return null;
   const parsed = parseSearchIntentText(trimmed);
@@ -481,7 +511,7 @@ export function validateSavedFilterQuery(
   if (state.year !== undefined) {
     const maxYear = year + 5;
     const valid = (value: number) => value >= MIN_YEAR && value <= maxYear;
-    if (typeof state.year === "number") {
+    if (isJsonNumber(state.year)) {
       if (!valid(state.year)) return null;
     } else {
       if (state.year.from !== undefined && !valid(state.year.from)) return null;
@@ -496,29 +526,20 @@ export function preparePhoneSearch(input: {
   readonly query: string | SearchIntent;
   readonly lane: PhoneLane;
   readonly f?: string;
-}): {
-  readonly intent: string | SearchIntent;
-  readonly textQuery: string;
-  readonly watchedFilter?: WatchFilter;
-  readonly filterState: FilterState;
-  readonly canonical: string;
-  readonly errors: number;
-} {
-  const parsed = typeof input.query === "string" ? parsePhoneFilterString(input.f ?? "") : null;
-  const textQuery =
-    typeof input.query === "string"
-      ? [input.query.trim(), parsed?.queryText ?? ""].filter(Boolean).join(" ")
-      : input.query.query;
+}): PreparedPhoneSearch {
+  const parsed = isJsonString(input.query) ? parsePhoneFilterString(input.f ?? "") : null;
+  const textQuery = isJsonString(input.query)
+    ? [input.query.trim(), parsed?.queryText ?? ""].filter(Boolean).join(" ")
+    : input.query.query;
   const filterState = parsed?.state ?? normalizeFilterState({ query: "" });
   const canonical = parsed?.canonical ?? "";
   const mode = input.lane === "anime" ? "anime" : "series";
-  const intent: string | SearchIntent =
-    typeof input.query !== "string"
-      ? input.query
-      : canonical
-        ? filterStateToSearchIntent({ ...filterState, query: textQuery }, mode)
-        : textQuery;
-  const watched = typeof intent === "string" ? undefined : intent.filters.watched;
+  const intent: string | SearchIntent = !isJsonString(input.query)
+    ? input.query
+    : canonical
+      ? filterStateToSearchIntent({ ...filterState, query: textQuery }, mode)
+      : textQuery;
+  const watched = isJsonString(intent) ? undefined : intent.filters.watched;
   return {
     intent,
     textQuery,

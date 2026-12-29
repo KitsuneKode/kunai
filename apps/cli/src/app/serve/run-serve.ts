@@ -149,18 +149,18 @@ export async function serve(
     item: NonNullable<ReturnType<typeof parseNotificationMediaItem>>,
   ) => {
     const lane = item.mediaKind === "anime" ? "anime" : "screen";
+    const base = {
+      id: item.titleId,
+      type: item.contentType ?? (item.mediaKind === "movie" ? "movie" : "series"),
+      title: item.title,
+      year: "",
+      overview: "",
+      posterPath: null,
+      metadataSource: "notifications",
+      externalIds: item.externalIds,
+    } as const;
     return library.register(
-      {
-        id: item.titleId,
-        type: item.contentType ?? (item.mediaKind === "movie" ? "movie" : "series"),
-        title: item.title,
-        year: "",
-        overview: "",
-        posterPath: null,
-        metadataSource: "notifications",
-        externalIds: item.externalIds,
-        ...(item.mediaKind === "anime" ? { isAnime: true } : {}),
-      },
+      item.mediaKind === "anime" ? { ...base, isAnime: true } : { ...base },
       lane,
     );
   };

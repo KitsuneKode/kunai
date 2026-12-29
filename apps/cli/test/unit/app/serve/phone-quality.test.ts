@@ -1,20 +1,10 @@
 import { expect, test } from "bun:test";
 
+import type { PhonePlay } from "@/app/serve/phone-types";
+
 test("in-player quality picker exposes hls levels sorted high-to-low and switches currentLevel", async () => {
-  const prevInside = (globalThis as { KunaiInside?: unknown }).KunaiInside;
-  const prevLocation = (globalThis as { location?: unknown }).location;
-  const instances: {
-    levels: { height: number; bitrate: number }[];
-    audioTracks: { name: string; lang: string }[];
-    audioTrack: number;
-    currentLevel: number;
-    autoLevelEnabled: boolean;
-    media: unknown;
-    on: () => void;
-    attachMedia: (v: unknown) => void;
-    loadSource: () => void;
-    destroy: () => void;
-  }[] = [];
+  const prevInside = Object.getOwnPropertyDescriptor(globalThis, "KunaiInside")?.value;
+  const prevLocation = Object.getOwnPropertyDescriptor(globalThis, "location")?.value;
 
   class FakeHls {
     static Events = { ERROR: "error" };
@@ -31,16 +21,16 @@ test("in-player quality picker exposes hls levels sorted high-to-low and switche
       { height: 1080, bitrate: 2_800_000 },
       { height: 720, bitrate: 1_500_000 },
     ];
-    audioTracks = [];
+    audioTracks: { name: string; lang: string }[] = [];
     audioTrack = 0;
     currentLevel = -1;
     autoLevelEnabled = true;
-    media: unknown = null;
+    media: HTMLVideoElement | null = null;
     constructor() {
-      instances.push(this as unknown as (typeof instances)[number]);
+      instances.push(this);
     }
     on() {}
-    attachMedia(v: unknown) {
+    attachMedia(v: HTMLVideoElement) {
       this.media = v;
     }
     loadSource() {}
@@ -48,6 +38,7 @@ test("in-player quality picker exposes hls levels sorted high-to-low and switche
       this.media = null;
     }
   }
+  const instances: FakeHls[] = [];
 
   Object.assign(globalThis, {
     location: { origin: "https://kunai.invalid" },
@@ -57,14 +48,23 @@ test("in-player quality picker exposes hls levels sorted high-to-low and switche
   });
   try {
     const stream = await import("@/app/serve/web/stream.js");
-    const video = { disableRemotePlayback: false } as unknown as HTMLVideoElement;
-    const stop = await stream.playInPieces(
-      video,
-      { media: "/g/t/m", kind: "hls" } as never,
-      0,
-      () => {},
-      new AbortController().signal,
-    );
+    const video: HTMLVideoElement = Object.assign(Object.create(null), {
+      disableRemotePlayback: false,
+    });
+    const play: PhonePlay = {
+      session: "s1",
+      media: "/g/t/m",
+      kind: "hls",
+      title: "Test",
+      start: 0,
+      source: "Demo",
+      sourceId: "demo",
+      sources: [],
+      showSubtitles: false,
+      autoNext: false,
+      subtitles: [],
+    };
+    const stop = await stream.playInPieces(video, play, 0, () => {}, new AbortController().signal);
     const menu = stream.quality(video);
     const instance = instances[0]!;
     expect(menu.selected).toBe(-1);

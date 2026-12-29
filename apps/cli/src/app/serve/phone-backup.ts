@@ -8,13 +8,20 @@ import {
   isJsonObject,
   isJsonString,
   type JsonObject,
+  type JsonValue,
   type LooseJsonValue,
-  type MediaKind,
   type ProviderExternalIds,
 } from "@kunai/types";
 
 import { changeSettings, readSettings } from "./phone-settings";
 import type { PhoneBackupResult, PhoneBackupSummary, PhoneSettings } from "./phone-types";
+
+type BackupListEntryDraft = { -readonly [K in keyof BackupListEntry]: BackupListEntry[K] };
+type BackupHistoryEntryDraft = {
+  -readonly [K in keyof BackupHistoryEntry]: BackupHistoryEntry[K];
+};
+type HistoryProgressDraft = { -readonly [K in keyof HistoryProgress]: HistoryProgress[K] };
+type BackupSummaryDraft = { -readonly [K in keyof PhoneBackupSummary]: PhoneBackupSummary[K] };
 
 export const BACKUP_VERSION = 1;
 const MAX_BACKUP_ITEMS = 10_000;
@@ -36,7 +43,7 @@ const FORBIDDEN_SETTING_KEYS = new Set([
   "secret",
 ]);
 
-const SAFE_SETTINGS_KEYS = new Set<keyof PhoneSettings>([
+const SAFE_SETTINGS_KEYS = [
   "movieSubtitles",
   "seriesSubtitles",
   "animeSubtitles",
@@ -53,7 +60,29 @@ const SAFE_SETTINGS_KEYS = new Set<keyof PhoneSettings>([
   "skipCredits",
   "skipFillerEpisodes",
   "skipRecapEpisodes",
-]);
+] as const satisfies readonly (keyof PhoneSettings)[];
+
+type SafeSettingKey = (typeof SAFE_SETTINGS_KEYS)[number];
+type SafeSettingsPatch = Partial<Record<SafeSettingKey, JsonValue>>;
+
+const EXTERNAL_ID_KEYS = ["tmdbId", "imdbId", "anilistId", "malId"] as const;
+
+type MutableExternalIds = {
+  tmdbId?: string;
+  imdbId?: string;
+  anilistId?: string;
+  malId?: string;
+};
+
+type ParsedListEntries = {
+  readonly entries: BackupListEntry[];
+  readonly skippedYoutube: number;
+};
+
+type ParsedHistoryEntries = {
+  readonly entries: BackupHistoryEntry[];
+  readonly skippedYoutube: number;
+};
 
 type BackupListEntry = {
   readonly titleId: string;
@@ -91,7 +120,7 @@ type ParsedBackup = {
   readonly history: readonly BackupHistoryEntry[];
   readonly upNext: readonly BackupListEntry[];
   readonly savedFilters: readonly SavedFilter[];
-  readonly settings: Partial<PhoneSettings>;
+  readonly settings: SafeSettingsPatch;
   readonly ignoredFields: readonly string[];
   readonly skippedYoutube: number;
 };
@@ -100,15 +129,15 @@ export type PhoneBackupDeps = {
   readonly listService: {
     readonly getWatchlist: () => readonly ListItem[];
     readonly getFavorites: () => readonly ListItem[];
-    readonly addToWatchlist: (item: BackupListEntry) => unknown;
-    readonly addToFavorites: (item: BackupListEntry) => unknown;
+    readonly addToWatchlist: (item: BackupListEntry) => void;
+    readonly addToFavorites: (item: BackupListEntry) => void;
   };
   readonly historyRepository: Pick<
     HistoryRepository,
     "listAllProgress" | "getProgress" | "upsertProgress"
   >;
   readonly queueService: Pick<Container["queueService"], "getUnplayed" | "enqueueMediaItem">;
-  readonly savedFilters: ReturnType<typeof createSavedFiltersStore>;
+  readonly savedFilters: Pick<ReturnType<typeof createSavedFiltersStore>, "list" | "add" | "flush">;
   readonly settings: {
     readonly read: () => PhoneSettings;
     readonly change: (body: JsonObject) => Promise<PhoneSettings | null>;
@@ -116,35 +145,44 @@ export type PhoneBackupDeps = {
   readonly now?: () => string;
 };
 
-function sanitizeExternalIds(value: unknown): ProviderExternalIds | undefined {
+function sanitizeExternalIds(
+  value: LooseJsonValue | ProviderExternalIds,
+): ProviderExternalIds | undefined {
   if (!isJsonObject(value)) return undefined;
-  const clean: Record<string, string> = {};
-  for (const key of ["tmdbId", "imdbId", "anilistId", "malId", "kitsuId", "tvdbId"] as const) {
+  const clean: MutableExternalIds = {};
+  let count = 0;
+  for (const key of EXTERNAL_ID_KEYS) {
     const entry = value[key];
-    if (isJsonString(entry) && entry.length > 0 && entry.length <= 64) clean[key] = entry;
+    if (isJsonString(entry) && entry.length > 0 && entry.length <= 64) {
+      clean[key] = entry;
+      count += 1;
+    }
   }
-  return Object.keys(clean).length > 0 ? (clean as ProviderExternalIds) : undefined;
+  return count > 0 ? clean : undefined;
 }
 
-function asMediaKind(value: unknown): "movie" | "series" | "anime" {
+function asMediaKind(value: LooseJsonValue): "movie" | "series" | "anime" {
   if (value === "movie" || value === "anime") return value;
   return "series";
 }
 
 function listEntryFromItem(item: ListItem): BackupListEntry | null {
   if (item.mediaKind === "video" || item.externalIds?.youtubeId) return null;
-  const mediaKind = asMediaKind(item.mediaKind);
-  return {
+  const entry: BackupListEntryDraft = {
     titleId: item.titleId,
-    mediaKind,
-    ...(item.contentType === "movie" || item.contentType === "series"
-      ? { contentType: item.contentType }
-      : {}),
+    mediaKind: asMediaKind(item.mediaKind),
     title: item.title,
-    ...(typeof item.season === "number" ? { season: item.season } : {}),
-    ...(typeof item.episode === "number" ? { episode: item.episode } : {}),
-    ...(item.externalIds ? { externalIds: sanitizeExternalIds(item.externalIds) } : {}),
   };
+  if (item.contentType === "movie" || item.contentType === "series") {
+    entry.contentType = item.contentType;
+  }
+  if (isJsonNumber(item.season)) entry.season = item.season;
+  if (isJsonNumber(item.episode)) entry.episode = item.episode;
+  if (item.externalIds) {
+    const externalIds = sanitizeExternalIds(item.externalIds);
+    if (externalIds) entry.externalIds = externalIds;
+  }
+  return entry;
 }
 
 function isYoutubeBackupItem(item: JsonObject): boolean {
@@ -153,10 +191,7 @@ function isYoutubeBackupItem(item: JsonObject): boolean {
   return isJsonObject(item.externalIds) && isJsonString(item.externalIds.youtubeId);
 }
 
-function parseListEntries(raw: unknown): {
-  readonly entries: BackupListEntry[];
-  readonly skippedYoutube: number;
-} {
+function parseListEntries(raw: LooseJsonValue): ParsedListEntries {
   if (!Array.isArray(raw)) return { entries: [], skippedYoutube: 0 };
   const out: BackupListEntry[] = [];
   let skippedYoutube = 0;
@@ -171,30 +206,26 @@ function parseListEntries(raw: unknown): {
     const title = item.title.trim();
     if (!titleId || !title) continue;
     const externalIds = sanitizeExternalIds(item.externalIds);
-    out.push({
+    const entry: BackupListEntryDraft = {
       titleId,
       title,
       mediaKind: asMediaKind(item.mediaKind),
-      ...(item.contentType === "movie" || item.contentType === "series"
-        ? { contentType: item.contentType }
-        : {}),
-      ...(isJsonNumber(item.season) && item.season >= 0 ? { season: Math.trunc(item.season) } : {}),
-      ...(isJsonNumber(item.episode) && item.episode >= 0
-        ? { episode: Math.trunc(item.episode) }
-        : {}),
-      ...(isJsonNumber(item.absoluteEpisode) && item.absoluteEpisode >= 0
-        ? { absoluteEpisode: Math.trunc(item.absoluteEpisode) }
-        : {}),
-      ...(externalIds ? { externalIds } : {}),
-    });
+    };
+    if (item.contentType === "movie" || item.contentType === "series") {
+      entry.contentType = item.contentType;
+    }
+    if (isJsonNumber(item.season) && item.season >= 0) entry.season = Math.trunc(item.season);
+    if (isJsonNumber(item.episode) && item.episode >= 0) entry.episode = Math.trunc(item.episode);
+    if (isJsonNumber(item.absoluteEpisode) && item.absoluteEpisode >= 0) {
+      entry.absoluteEpisode = Math.trunc(item.absoluteEpisode);
+    }
+    if (externalIds) entry.externalIds = externalIds;
+    out.push(entry);
   }
   return { entries: out, skippedYoutube };
 }
 
-function parseHistoryEntries(raw: unknown): {
-  readonly entries: BackupHistoryEntry[];
-  readonly skippedYoutube: number;
-} {
+function parseHistoryEntries(raw: LooseJsonValue): ParsedHistoryEntries {
   if (!Array.isArray(raw)) return { entries: [], skippedYoutube: 0 };
   const out: BackupHistoryEntry[] = [];
   let skippedYoutube = 0;
@@ -210,40 +241,39 @@ function parseHistoryEntries(raw: unknown): {
     if (!titleId || !title) continue;
     const nowIso = new Date().toISOString();
     const externalIds = sanitizeExternalIds(item.externalIds);
-    out.push({
+    const entry: BackupHistoryEntryDraft = {
       titleId,
       title,
       mediaKind: asMediaKind(item.mediaKind),
-      ...(isJsonNumber(item.season) && item.season >= 0 ? { season: Math.trunc(item.season) } : {}),
-      ...(isJsonNumber(item.episode) && item.episode >= 0
-        ? { episode: Math.trunc(item.episode) }
-        : {}),
-      ...(isJsonNumber(item.absoluteEpisode) && item.absoluteEpisode >= 0
-        ? { absoluteEpisode: Math.trunc(item.absoluteEpisode) }
-        : {}),
       positionSeconds:
         isJsonNumber(item.positionSeconds) && item.positionSeconds >= 0 ? item.positionSeconds : 0,
-      ...(isJsonNumber(item.durationSeconds) && item.durationSeconds > 0
-        ? { durationSeconds: item.durationSeconds }
-        : {}),
-      ...(isJsonNumber(item.watchedSeconds) && item.watchedSeconds >= 0
-        ? { watchedSeconds: item.watchedSeconds }
-        : {}),
       completed: item.completed === true,
-      ...(isJsonString(item.completedAt) ? { completedAt: item.completedAt } : {}),
-      ...(isJsonString(item.lastWatchedAt) ? { lastWatchedAt: item.lastWatchedAt } : {}),
       createdAt: isJsonString(item.createdAt) ? item.createdAt : nowIso,
       updatedAt: isJsonString(item.updatedAt) ? item.updatedAt : nowIso,
-      ...(externalIds ? { externalIds } : {}),
-      ...(isJsonString(item.posterUrl) && item.posterUrl.startsWith("https://")
-        ? { posterUrl: item.posterUrl }
-        : {}),
-    });
+    };
+    if (isJsonNumber(item.season) && item.season >= 0) entry.season = Math.trunc(item.season);
+    if (isJsonNumber(item.episode) && item.episode >= 0) entry.episode = Math.trunc(item.episode);
+    if (isJsonNumber(item.absoluteEpisode) && item.absoluteEpisode >= 0) {
+      entry.absoluteEpisode = Math.trunc(item.absoluteEpisode);
+    }
+    if (isJsonNumber(item.durationSeconds) && item.durationSeconds > 0) {
+      entry.durationSeconds = item.durationSeconds;
+    }
+    if (isJsonNumber(item.watchedSeconds) && item.watchedSeconds >= 0) {
+      entry.watchedSeconds = item.watchedSeconds;
+    }
+    if (isJsonString(item.completedAt)) entry.completedAt = item.completedAt;
+    if (isJsonString(item.lastWatchedAt)) entry.lastWatchedAt = item.lastWatchedAt;
+    if (externalIds) entry.externalIds = externalIds;
+    if (isJsonString(item.posterUrl) && item.posterUrl.startsWith("https://")) {
+      entry.posterUrl = item.posterUrl;
+    }
+    out.push(entry);
   }
   return { entries: out, skippedYoutube };
 }
 
-function parseSavedFilterEntries(raw: unknown): SavedFilter[] {
+function parseSavedFilterEntries(raw: LooseJsonValue): SavedFilter[] {
   if (!Array.isArray(raw)) return [];
   const out: SavedFilter[] = [];
   for (const item of raw.slice(0, 100)) {
@@ -277,19 +307,20 @@ function scanIgnoredKeys(raw: JsonObject, ignored: Set<string>): void {
   }
 }
 
-export function parseBackup(payload: unknown): ParsedBackup | { readonly error: string } {
+export function parseBackup(payload: LooseJsonValue): ParsedBackup | { readonly error: string } {
   if (!isJsonObject(payload)) return { error: "That file is not a Kunai library backup." };
   if (payload.version !== undefined && payload.version !== BACKUP_VERSION) {
     return { error: "This backup format version is not supported." };
   }
   const ignored = new Set<string>();
   scanIgnoredKeys(payload, ignored);
-  const settings: Record<string, unknown> = {};
+  const settings: SafeSettingsPatch = {};
   if (isJsonObject(payload.settings)) {
     scanIgnoredKeys(payload.settings, ignored);
-    for (const [key, value] of Object.entries(payload.settings)) {
-      if (SAFE_SETTINGS_KEYS.has(key as keyof PhoneSettings)) {
-        settings[key] = value;
+    for (const key of Object.keys(payload.settings)) {
+      const safeKey = SAFE_SETTINGS_KEYS.find((candidate) => candidate === key);
+      if (safeKey) {
+        settings[safeKey] = payload.settings[key];
       } else if (key !== "analytics" && !ignored.has(key)) {
         ignored.add(key);
       }
@@ -306,7 +337,7 @@ export function parseBackup(payload: unknown): ParsedBackup | { readonly error: 
     history: history.entries,
     upNext: upNext.entries,
     savedFilters,
-    settings: settings as Partial<PhoneSettings>,
+    settings,
     ignoredFields: [...ignored],
     skippedYoutube:
       watchlist.skippedYoutube +
@@ -330,10 +361,10 @@ function queueKey(entry: {
 }
 
 function toHistoryProgress(entry: BackupHistoryEntry): HistoryProgress {
-  return {
+  const progress: HistoryProgressDraft = {
     key: queueKey(entry),
     titleId: entry.titleId,
-    mediaKind: entry.mediaKind as MediaKind,
+    mediaKind: entry.mediaKind,
     title: entry.title,
     season: entry.season,
     episode: entry.episode,
@@ -342,13 +373,14 @@ function toHistoryProgress(entry: BackupHistoryEntry): HistoryProgress {
     durationSeconds: entry.durationSeconds,
     watchedSeconds: entry.watchedSeconds ?? 0,
     completed: entry.completed,
-    ...(entry.completedAt ? { completedAt: entry.completedAt } : {}),
-    ...(entry.lastWatchedAt ? { lastWatchedAt: entry.lastWatchedAt } : {}),
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
     externalIds: entry.externalIds,
     posterUrl: entry.posterUrl,
   };
+  if (entry.completedAt) progress.completedAt = entry.completedAt;
+  if (entry.lastWatchedAt) progress.lastWatchedAt = entry.lastWatchedAt;
+  return progress;
 }
 
 function shouldUpdateHistory(existing: HistoryProgress, incoming: BackupHistoryEntry): boolean {
@@ -379,47 +411,51 @@ export function createPhoneBackup(deps: PhoneBackupDeps) {
     const history: BackupHistoryEntry[] = deps.historyRepository
       .listAllProgress()
       .filter((row) => row.mediaKind !== "video" && !row.externalIds?.youtubeId)
-      .map((row) => ({
-        titleId: row.titleId,
-        mediaKind: asMediaKind(row.mediaKind),
-        title: row.title,
-        ...(typeof row.season === "number" ? { season: row.season } : {}),
-        ...(typeof row.episode === "number" ? { episode: row.episode } : {}),
-        ...(typeof row.absoluteEpisode === "number"
-          ? { absoluteEpisode: row.absoluteEpisode }
-          : {}),
-        positionSeconds: row.positionSeconds,
-        ...(typeof row.durationSeconds === "number"
-          ? { durationSeconds: row.durationSeconds }
-          : {}),
-        ...(typeof row.watchedSeconds === "number" ? { watchedSeconds: row.watchedSeconds } : {}),
-        completed: row.completed,
-        ...(row.completedAt ? { completedAt: row.completedAt } : {}),
-        ...(row.lastWatchedAt ? { lastWatchedAt: row.lastWatchedAt } : {}),
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        ...(row.externalIds ? { externalIds: sanitizeExternalIds(row.externalIds) } : {}),
-        ...(row.posterUrl && row.posterUrl.startsWith("https://")
-          ? { posterUrl: row.posterUrl }
-          : {}),
-      }));
+      .map((row): BackupHistoryEntry => {
+        const entry: BackupHistoryEntryDraft = {
+          titleId: row.titleId,
+          mediaKind: asMediaKind(row.mediaKind),
+          title: row.title,
+          positionSeconds: row.positionSeconds,
+          completed: row.completed,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        };
+        if (isJsonNumber(row.season)) entry.season = row.season;
+        if (isJsonNumber(row.episode)) entry.episode = row.episode;
+        if (isJsonNumber(row.absoluteEpisode)) entry.absoluteEpisode = row.absoluteEpisode;
+        if (isJsonNumber(row.durationSeconds)) entry.durationSeconds = row.durationSeconds;
+        if (isJsonNumber(row.watchedSeconds)) entry.watchedSeconds = row.watchedSeconds;
+        if (row.completedAt) entry.completedAt = row.completedAt;
+        if (row.lastWatchedAt) entry.lastWatchedAt = row.lastWatchedAt;
+        if (row.externalIds) {
+          const externalIds = sanitizeExternalIds(row.externalIds);
+          if (externalIds) entry.externalIds = externalIds;
+        }
+        if (row.posterUrl && row.posterUrl.startsWith("https://")) entry.posterUrl = row.posterUrl;
+        return entry;
+      });
     const upNext: BackupListEntry[] = deps.queueService
       .getUnplayed()
       .filter((entry) => entry.mediaKind !== "video" && !entry.externalIds?.youtubeId)
-      .map((entry) => ({
-        titleId: entry.titleId,
-        mediaKind: asMediaKind(entry.mediaKind),
-        ...(entry.contentType === "movie" || entry.contentType === "series"
-          ? { contentType: entry.contentType }
-          : {}),
-        title: entry.title,
-        ...(typeof entry.season === "number" ? { season: entry.season } : {}),
-        ...(typeof entry.episode === "number" ? { episode: entry.episode } : {}),
-        ...(typeof entry.absoluteEpisode === "number"
-          ? { absoluteEpisode: entry.absoluteEpisode }
-          : {}),
-        ...(entry.externalIds ? { externalIds: sanitizeExternalIds(entry.externalIds) } : {}),
-      }));
+      .map((entry): BackupListEntry => {
+        const item: BackupListEntryDraft = {
+          titleId: entry.titleId,
+          mediaKind: asMediaKind(entry.mediaKind),
+          title: entry.title,
+        };
+        if (entry.contentType === "movie" || entry.contentType === "series") {
+          item.contentType = entry.contentType;
+        }
+        if (isJsonNumber(entry.season)) item.season = entry.season;
+        if (isJsonNumber(entry.episode)) item.episode = entry.episode;
+        if (isJsonNumber(entry.absoluteEpisode)) item.absoluteEpisode = entry.absoluteEpisode;
+        if (entry.externalIds) {
+          const externalIds = sanitizeExternalIds(entry.externalIds);
+          if (externalIds) item.externalIds = externalIds;
+        }
+        return item;
+      });
     const saved = deps.savedFilters.list();
     // Only explicit safe settings from readSettings() — never keys, tokens, or installId.
     const rawSettings = deps.settings.read();
@@ -470,42 +506,44 @@ export function createPhoneBackup(deps: PhoneBackupDeps) {
       if (!existing || shouldUpdateHistory(existing, entry)) history += 1;
     }
     let settings = 0;
-    for (const [key, value] of Object.entries(parsed.settings)) {
-      if (value !== undefined && currentSettings[key as keyof PhoneSettings] !== value) {
+    for (const key of SAFE_SETTINGS_KEYS) {
+      const value = parsed.settings[key];
+      if (value !== undefined && currentSettings[key] !== value) {
         settings += 1;
       }
     }
-    return {
+    const summary: BackupSummaryDraft = {
       watchlist,
       favorites,
       history,
       upNext,
       savedFilters,
       settings,
-      ...(parsed.ignoredFields.length > 0 ? { ignoredFields: parsed.ignoredFields } : {}),
-      ...(parsed.skippedYoutube > 0 ? { skippedYoutube: parsed.skippedYoutube } : {}),
     };
+    if (parsed.ignoredFields.length > 0) summary.ignoredFields = parsed.ignoredFields;
+    if (parsed.skippedYoutube > 0) summary.skippedYoutube = parsed.skippedYoutube;
+    return summary;
   }
 
-  function preview(payload: unknown): PhoneBackupSummary | { readonly error: string } {
+  function preview(payload: LooseJsonValue): PhoneBackupSummary | { readonly error: string } {
     const parsed = parseBackup(payload);
     if ("error" in parsed) return parsed;
     return diff(parsed);
   }
 
   async function importLibrary(
-    payload: unknown,
+    payload: LooseJsonValue,
   ): Promise<PhoneBackupResult | { readonly error: string }> {
     const parsed = parseBackup(payload);
     if ("error" in parsed) return parsed;
-    const added: {
-      watchlist: number;
-      favorites: number;
-      history: number;
-      upNext: number;
-      savedFilters: number;
-      settings: number;
-    } = { watchlist: 0, favorites: 0, history: 0, upNext: 0, savedFilters: 0, settings: 0 };
+    const added: BackupSummaryDraft = {
+      watchlist: 0,
+      favorites: 0,
+      history: 0,
+      upNext: 0,
+      savedFilters: 0,
+      settings: 0,
+    };
 
     const existingWatchlist = new Set(deps.listService.getWatchlist().map(listKey));
     for (const entry of parsed.watchlist) {
@@ -526,7 +564,7 @@ export function createPhoneBackup(deps: PhoneBackupDeps) {
     for (const entry of parsed.history) {
       const title = {
         id: entry.titleId,
-        kind: entry.mediaKind as MediaKind,
+        kind: entry.mediaKind,
         title: entry.title,
         externalIds: entry.externalIds,
       };
@@ -595,28 +633,23 @@ export function createPhoneBackup(deps: PhoneBackupDeps) {
     if (added.savedFilters > 0) await deps.savedFilters.flush();
 
     const currentSettings = deps.settings.read();
-    const settingPatch: Record<string, LooseJsonValue> = {};
-    for (const [key, value] of Object.entries(parsed.settings)) {
-      if (
-        SAFE_SETTINGS_KEYS.has(key as keyof PhoneSettings) &&
-        value !== undefined &&
-        currentSettings[key as keyof PhoneSettings] !== value
-      ) {
+    const settingPatch: { [key: string]: JsonValue } = {};
+    let settingPatchCount = 0;
+    for (const key of SAFE_SETTINGS_KEYS) {
+      const value = parsed.settings[key];
+      if (value !== undefined && currentSettings[key] !== value) {
         settingPatch[key] = value;
+        settingPatchCount += 1;
       }
     }
-    if (Object.keys(settingPatch).length > 0) {
-      const updated = await deps.settings.change(settingPatch as JsonObject);
-      if (updated) added.settings = Object.keys(settingPatch).length;
+    if (settingPatchCount > 0) {
+      const updated = await deps.settings.change(settingPatch);
+      if (updated) added.settings = settingPatchCount;
     }
 
-    return {
-      added: {
-        ...added,
-        ...(parsed.ignoredFields.length > 0 ? { ignoredFields: parsed.ignoredFields } : {}),
-        ...(parsed.skippedYoutube > 0 ? { skippedYoutube: parsed.skippedYoutube } : {}),
-      },
-    };
+    if (parsed.ignoredFields.length > 0) added.ignoredFields = parsed.ignoredFields;
+    if (parsed.skippedYoutube > 0) added.skippedYoutube = parsed.skippedYoutube;
+    return { added };
   }
 
   return { exportLibrary, preview, importLibrary };

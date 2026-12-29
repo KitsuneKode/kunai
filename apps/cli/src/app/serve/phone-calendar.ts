@@ -20,32 +20,52 @@ import type {
   PhoneCard,
   PhoneCalendar,
   PhoneCalendarGroup,
+  PhoneCalendarItem,
   PhoneCalendarTab,
   PhoneLane,
 } from "./phone-types";
 
-const TABS: ReadonlySet<string> = new Set<PhoneCalendarTab>([
+type CalendarItemDraft = { -readonly [K in keyof PhoneCalendarItem]: PhoneCalendarItem[K] };
+type CalendarDraft = { -readonly [K in keyof PhoneCalendar]: PhoneCalendar[K] };
+
+const TABS = [
   "all",
   "yours",
   "anime",
   "series",
   "films",
-]);
+] as const satisfies readonly PhoneCalendarTab[];
 
 export function parseCalendarTab(value: string | null | undefined): PhoneCalendarTab {
-  if (value && TABS.has(value)) return value as PhoneCalendarTab;
-  return "all";
+  return TABS.find((tab) => tab === value) ?? "all";
 }
+
+export type PhoneCalendarTiesContainer = {
+  readonly listService: Pick<Container["listService"], "isInWatchlist">;
+  readonly followedTitleRepository: Pick<Container["followedTitleRepository"], "get">;
+  readonly historyRepository: Pick<Container["historyRepository"], "listByTitle">;
+};
 
 export type PhoneCalendarContainer = Parameters<typeof loadCalendarResults>[0] &
   Pick<Container, "followedTitleRepository" | "historyRepository">;
 
-export type PhoneCalendarDeps = {
-  readonly container: PhoneCalendarContainer;
+export type PhoneCalendarDeps = (
+  | {
+      readonly container: PhoneCalendarContainer;
+      readonly load?: undefined;
+      readonly readSaved?: undefined;
+    }
+  | {
+      readonly container: PhoneCalendarTiesContainer;
+      readonly load: (
+        container: PhoneCalendarTiesContainer,
+        signal: AbortSignal,
+      ) => Promise<CalendarResultBundle>;
+      readonly readSaved: (container: PhoneCalendarTiesContainer) => CalendarResultBundle | null;
+    }
+) & {
   readonly register: (result: SearchResult, lane: PhoneLane) => PhoneCard;
   readonly now?: () => number;
-  readonly load?: typeof loadCalendarResults;
-  readonly readSaved?: typeof readSavedCalendar;
 };
 
 function knownIds(item: CalendarItem): readonly string[] {
@@ -53,7 +73,7 @@ function knownIds(item: CalendarItem): readonly string[] {
   return other && other !== item.titleId ? [item.titleId, other] : [item.titleId];
 }
 
-function tiesFor(container: PhoneCalendarContainer): CalendarTies {
+function tiesFor(container: PhoneCalendarTiesContainer): CalendarTies {
   return {
     tieOf: (item) => {
       const ids = knownIds(item);
@@ -80,8 +100,6 @@ function tiesFor(container: PhoneCalendarContainer): CalendarTies {
 
 export function createPhoneCalendar(deps: PhoneCalendarDeps) {
   const now = deps.now ?? Date.now;
-  const load = deps.load ?? loadCalendarResults;
-  const readSaved = deps.readSaved ?? readSavedCalendar;
 
   return async function calendar(
     rawTab: PhoneCalendarTab,
@@ -92,10 +110,12 @@ export function createPhoneCalendar(deps: PhoneCalendarDeps) {
     let bundle: CalendarResultBundle;
     let stale = false;
     try {
-      bundle = await load(deps.container, signal);
+      bundle = deps.load
+        ? await deps.load(deps.container, signal)
+        : await loadCalendarResults(deps.container, signal);
     } catch (error) {
       signal.throwIfAborted();
-      const saved = readSaved(deps.container);
+      const saved = deps.load ? deps.readSaved(deps.container) : readSavedCalendar(deps.container);
       if (!saved) throw error;
       bundle = saved;
       stale = true;
@@ -108,23 +128,25 @@ export function createPhoneCalendar(deps: PhoneCalendarDeps) {
       const card = deps.register(entry.result, lane);
       const part = calendarPart(entry.item);
       const list = grouped.get(entry.group) ?? [];
-      list.push({
+      const item: CalendarItemDraft = {
         id: entry.id,
         card,
-        ...(part ? { part } : {}),
         when: calendarShortWhen(entry),
-        ...(entry.tie ? { tie: entry.tie } : {}),
         out: entry.out,
         watched: entry.watched,
-      });
+      };
+      if (part) item.part = part;
+      if (entry.tie) item.tie = entry.tie;
+      list.push(item);
       grouped.set(entry.group, list);
     }
-    return {
+    const response: CalendarDraft = {
       tab: rawTab,
       groups: [...grouped.entries()].map(([label, items]) => ({ label, items })),
-      ...(bundle.missing.length > 0 ? { missing: bundle.missing } : {}),
-      ...(bundle.savedAtMs ? { savedAt: new Date(bundle.savedAtMs).toISOString() } : {}),
-      ...(stale ? { stale: true as const } : {}),
     };
+    if (bundle.missing.length > 0) response.missing = bundle.missing;
+    if (bundle.savedAtMs) response.savedAt = new Date(bundle.savedAtMs).toISOString();
+    if (stale) response.stale = true;
+    return response;
   };
 }

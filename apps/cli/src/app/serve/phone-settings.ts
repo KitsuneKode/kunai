@@ -5,17 +5,35 @@ import type { PhoneAnimeTitle, PhoneQuality, PhoneSettings } from "./phone-types
 
 type Config = Pick<Container["config"], "getRaw" | "update" | "save">;
 
-const QUALITIES = new Set<PhoneQuality>(["best", "2160p", "1440p", "1080p", "720p", "480p"]);
-const ANIME_TITLES = new Set<PhoneAnimeTitle>(["english", "romaji", "native", "provider"]);
+const QUALITIES = [
+  "best",
+  "2160p",
+  "1440p",
+  "1080p",
+  "720p",
+  "480p",
+] as const satisfies readonly PhoneQuality[];
+const ANIME_TITLES = [
+  "english",
+  "romaji",
+  "native",
+  "provider",
+] as const satisfies readonly PhoneAnimeTitle[];
+
+function parseQuality(value: string | undefined): PhoneQuality | undefined {
+  return QUALITIES.find((quality) => quality === value);
+}
+
+function parseAnimeTitle(value: string | undefined): PhoneAnimeTitle | undefined {
+  return ANIME_TITLES.find((title) => title === value);
+}
 
 function readQuality(value: string | undefined): PhoneQuality {
-  return value && QUALITIES.has(value as PhoneQuality) ? (value as PhoneQuality) : "best";
+  return parseQuality(value) ?? "best";
 }
 
 function readAnimeTitle(value: string | undefined): PhoneAnimeTitle {
-  return value && ANIME_TITLES.has(value as PhoneAnimeTitle)
-    ? (value as PhoneAnimeTitle)
-    : "english";
+  return parseAnimeTitle(value) ?? "english";
 }
 
 export function readSettings(config: Config): PhoneSettings {
@@ -97,19 +115,19 @@ export async function changeSettings(
   for (const [field, profile] of QUALITY_PROFILES) {
     const value = rest[field];
     if (value === undefined) continue;
-    if (!isJsonString(value) || !QUALITIES.has(value as PhoneQuality)) return null;
+    if (!isJsonString(value)) return null;
+    const quality = parseQuality(value);
+    if (!quality) return null;
     change[profile] = {
       ...(change[profile] ?? raw[profile]),
-      quality: value as PhoneQuality,
+      quality,
     };
   }
   if (animeTitlePreference !== undefined) {
-    if (
-      !isJsonString(animeTitlePreference) ||
-      !ANIME_TITLES.has(animeTitlePreference as PhoneAnimeTitle)
-    )
-      return null;
-    change.animeTitlePreference = animeTitlePreference as PhoneAnimeTitle;
+    if (!isJsonString(animeTitlePreference)) return null;
+    const preference = parseAnimeTitle(animeTitlePreference);
+    if (!preference) return null;
+    change.animeTitlePreference = preference;
   }
   for (const name of SWITCHES) {
     const value = rest[name];

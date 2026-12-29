@@ -3,6 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { createPhoneAnswers } from "@/app/serve/phone-answers";
 import { createPhoneStats, parseStatsRange } from "@/app/serve/phone-stats";
 
+import { createStubPhoneAnswersDeps } from "./phone-test-fixtures";
+
 describe("phone-stats", () => {
   test("parses stats range safely", () => {
     expect(parseStatsRange("7d")).toBe("7d");
@@ -63,27 +65,25 @@ describe("phone-stats", () => {
 
   test("GET /api/stats routes range parameter", async () => {
     let requestedRange = "";
-    const answers = createPhoneAnswers({
-      library: {} as never,
-      playback: {} as never,
-      shelf: {} as never,
-      settings: { read: () => ({}) as never, change: async () => null },
-      stats: (range) => {
-        requestedRange = range;
-        return {
-          range,
-          totalSeconds: 0,
-          completedEpisodes: 0,
-          seriesCompleted: 0,
-          activeDays: 0,
-          streakDays: 0,
-          longestStreak: 0,
-          mostActiveDay: null,
-          typeBreakdown: { animeSeconds: 0, seriesSeconds: 0, movieSeconds: 0 },
-          topShows: [],
-        };
-      },
-    });
+    const answers = createPhoneAnswers(
+      createStubPhoneAnswersDeps({
+        stats: (range) => {
+          requestedRange = range;
+          return {
+            range,
+            totalSeconds: 0,
+            completedEpisodes: 0,
+            seriesCompleted: 0,
+            activeDays: 0,
+            streakDays: 0,
+            longestStreak: 0,
+            mostActiveDay: null,
+            typeBreakdown: { animeSeconds: 0, seriesSeconds: 0, movieSeconds: 0 },
+            topShows: [],
+          };
+        },
+      }),
+    );
 
     const res = await answers(
       new Request("http://127.0.0.1:8486/api/stats?range=all"),

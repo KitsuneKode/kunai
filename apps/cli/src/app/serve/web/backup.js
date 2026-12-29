@@ -67,7 +67,7 @@ async function exportLibrary(status) {
 
 /** @param {unknown} payload @param {HTMLElement} status */
 async function previewAndConfirmImport(payload, status) {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+  if (!(payload instanceof Object) || Array.isArray(payload)) {
     status.className = "bad small";
     status.textContent = "That file is not a Kunai library backup.";
     return;
