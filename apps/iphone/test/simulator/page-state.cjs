@@ -598,6 +598,30 @@ module.exports = async function pageState(browser, html) {
         ),
       );
       assert.equal(epClipped, false, "episode rows must not clip at 200% text");
+      await page.locator(".details .title .go").click();
+      await page.waitForSelector("#player:not([hidden])");
+      const toolsFit = await page.evaluate(() => {
+        const skip = document.getElementById("skip");
+        const fake = document.createElement("button");
+        fake.className = "quiet";
+        fake.textContent = "Skip intro";
+        skip?.replaceChildren(fake);
+        const tools = [...document.querySelectorAll("#player .tools button")].filter(
+          (b) => b.getBoundingClientRect().width > 0,
+        );
+        const outOfBounds = tools.some(
+          (b) => b.getBoundingClientRect().right > window.innerWidth + 1,
+        );
+        skip?.replaceChildren();
+        return !outOfBounds;
+      });
+      assert.equal(
+        toolsFit,
+        true,
+        "player top bar buttons must stay in viewport at 200% text with Skip",
+      );
+      await page.goBack();
+      await page.waitForSelector("#player", { state: "hidden" });
       await page.keyboard.press("Escape");
       await page.waitForSelector(".details", { state: "detached" });
     } finally {

@@ -531,7 +531,7 @@
     right: var(--s2);
   }
   #player:not(.sideways) #skip:not(:empty) ~ .transport .timeline {
-    padding-right: 8rem;
+    padding-right: min(8rem, 48vw);
   }
   #player:not(.sideways) #skip:not(:empty) ~ .transport .timeline > span {
     display: none;
