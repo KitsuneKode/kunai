@@ -441,6 +441,8 @@ export type PhoneSync = {
   readonly note?: string;
   readonly trackers: readonly PhoneSyncTracker[];
   readonly message?: string;
+  /** Authorization link waiting to be opened in the device browser. */
+  readonly authUrl?: string;
 };
 
 export type PhoneStatsRange = "7d" | "30d" | "all";
@@ -523,4 +525,6 @@ export type PhoneApp = {
   readonly dismissUpdated?: () => void;
   /** Saves a backup file via Android's Storage Access Framework. */
   readonly saveFile?: (filename: string, mimeType: string, content: string) => void;
+  /** Opens an https:// link (such as AniList sign-in) in the device browser. */
+  readonly openUrl?: (url: string) => void;
 };

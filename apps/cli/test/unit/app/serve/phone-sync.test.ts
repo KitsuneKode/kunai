@@ -191,4 +191,59 @@ describe("phone-sync", () => {
     const body = (await res.json()) as { trackers: unknown[] };
     expect(body.trackers).toHaveLength(2);
   });
+
+  test("exposes pending https authUrl during connect and clears it after", async () => {
+    let releaseConnect!: () => void;
+    let seenUrl: string | undefined;
+    const sync = createPhoneSync({
+      canSignIn: true,
+      config: {
+        getRaw: () =>
+          ({
+            sync: {
+              anilist: { enabled: false, trackWatched: false, syncList: false },
+              tmdb: { enabled: false, trackWatched: false, syncList: false },
+            },
+          }) as never,
+        update: async () => {},
+        save: async () => {},
+      },
+      historyRepository: { listRecent: () => [] },
+      syncService: {
+        adapters: [
+          {
+            id: "anilist",
+            displayName: "AniList",
+            capabilities: {
+              episodeProgress: true,
+              watchlistMembership: true,
+              favoriteMembership: false,
+            },
+            getConnection: () => ({ state: "disconnected" }),
+            connect: async ({ onAuthUrl }: { onAuthUrl?: (url: string) => void }) => {
+              onAuthUrl?.("https://anilist.co/api/v2/oauth/authorize?client_id=123");
+              await new Promise<void>((resolve) => {
+                releaseConnect = resolve;
+              });
+              return { ok: false, error: "cancelled" };
+            },
+            disconnect: async () => {},
+          } as never,
+        ],
+        resumeAfterReauth: () => 0,
+        deliverSoon: () => {},
+        syncNow: async () => ({
+          status: "ran" as const,
+          summary: { connected: 0, succeeded: 0, failed: 0, failures: [] },
+        }),
+      } as never,
+    });
+
+    const pending = sync.connect("anilist", new AbortController().signal);
+    seenUrl = sync.status().authUrl;
+    releaseConnect();
+    await pending;
+    expect(seenUrl).toBe("https://anilist.co/api/v2/oauth/authorize?client_id=123");
+    expect(sync.status().authUrl).toBeUndefined();
+  });
 });

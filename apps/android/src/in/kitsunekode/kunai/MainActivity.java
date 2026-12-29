@@ -254,6 +254,19 @@ public final class MainActivity extends Activity implements Engine.Listener {
     }
 
     @JavascriptInterface
+    public void openUrl(String url) {
+      if (url == null || !url.startsWith("https://")) return;
+      runOnUiThread(
+          () -> {
+            try {
+              startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (ActivityNotFoundException noBrowser) {
+              Log.w(Engine.TAG, "Nothing on this phone opens the link");
+            }
+          });
+    }
+
+    @JavascriptInterface
     public void ready() {
       runOnUiThread(
           () -> {

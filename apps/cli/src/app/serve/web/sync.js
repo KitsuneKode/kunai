@@ -6,7 +6,7 @@
 
 import { dismiss, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
-import { ask } from "./talk.js";
+import { app, ask } from "./talk.js";
 
 /** @param {PhoneSyncTracker} tracker */
 function stateLabel(tracker) {
@@ -33,7 +33,26 @@ function renderSync(data, container, status) {
   /** @param {string} path @param {object} body */
   const act = async (path, body) => {
     status.className = "small dim";
-    status.textContent = path.endsWith("/connect") ? "Waiting for sign-in…" : "Updating…";
+    const connecting = path.endsWith("/connect");
+    status.textContent = connecting ? "Waiting for sign-in…" : "Updating…";
+    let opened = false;
+    const pollTimer = connecting
+      ? setInterval(() => {
+          if (opened) return;
+          void ask("/api/sync")
+            .then((/** @type {PhoneSync} */ state) => {
+              if (!opened && state.authUrl && state.authUrl.startsWith("https://")) {
+                opened = true;
+                clearInterval(pollTimer);
+                if (app?.openUrl) app.openUrl(state.authUrl);
+                else open(state.authUrl, "_blank", "noopener");
+                status.textContent = "Approve Kunai in your browser to finish connecting.";
+              }
+              return undefined;
+            })
+            .catch(() => {});
+        }, 200)
+      : undefined;
     try {
       /** @type {PhoneSync} */
       const next = await ask(path, body);
@@ -43,6 +62,8 @@ function renderSync(data, container, status) {
     } catch (error) {
       status.className = "bad small";
       status.textContent = message(error);
+    } finally {
+      if (pollTimer !== undefined) clearInterval(pollTimer);
     }
   };
   const rows = data.trackers.map((tracker) => {
