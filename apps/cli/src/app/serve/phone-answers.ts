@@ -51,6 +51,7 @@ import type {
   PhoneSettings,
   PhoneShelf as Shelf,
   PhoneSkip,
+  PhoneSubtitle,
   PhoneSources,
   PhoneStats,
   PhoneSync,
@@ -96,6 +97,7 @@ type Answer =
   | { readonly hidden: boolean }
   | { readonly queue: readonly PhoneQueueItem[] }
   | { readonly skips: readonly PhoneSkip[] }
+  | { readonly subtitles: readonly PhoneSubtitle[] }
   | { readonly done: true; readonly undoId?: string; readonly count?: number; readonly id?: string }
   | { readonly state: PhoneFollowState }
   | { readonly finished: boolean }
@@ -178,7 +180,7 @@ export type PhoneAnswersDeps = {
     PhonePlayback,
     "play" | "ready" | "elsewhere" | "subtitle" | "progress" | "asked" | "skips" | "release"
   > &
-    Partial<Pick<PhonePlayback, "sources" | "changeSources" | "resetSources">>;
+    Partial<Pick<PhonePlayback, "sources" | "changeSources" | "resetSources" | "subtitles">>;
   readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget" | "clearHistory"> &
     Partial<
       Pick<
@@ -684,6 +686,16 @@ export function createPhoneAnswers(
       return refuse("Not found.", 404);
     }
     if (pathname === "/api/asked") return json({ asked: playback.asked(device) });
+    if (pathname === "/api/subtitles")
+      return json({
+        subtitles:
+          (await playback.subtitles?.(
+            device,
+            url.searchParams.get("session") ?? "",
+            signal,
+            url.searchParams.get("more") === "1",
+          )) ?? [],
+      });
     if (pathname === "/api/skips")
       return json({
         skips: await playback.skips(device, url.searchParams.get("session") ?? "", signal),

@@ -45,6 +45,7 @@ export const SAFE_SETTINGS_KEYS = [
   "seriesQuality",
   "animeQuality",
   "animeTitlePreference",
+  "subtitleAddon",
   "autoNext",
   "skipIntro",
   "skipRecap",

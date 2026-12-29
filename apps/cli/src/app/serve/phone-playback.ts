@@ -29,6 +29,7 @@ import { opensAlone } from "./phone-opens";
 import {
   applySessionProgress,
   attachLateSubtitles,
+  lateTrackText,
   createSessionState,
   finishSessionTracking,
   openBrowserStream,
@@ -221,6 +222,7 @@ export class PhonePlayback {
       streamUrl: stream.url,
       gateway: opened.gateway,
       token: opened.token,
+      stream,
       subtitleUrls: opened.subtitleUrls,
       blocked: trail.blocked,
       askedSources: [...trail.asked],
@@ -379,12 +381,7 @@ export class PhonePlayback {
         sources.shift();
         continue;
       }
-      const stream = await attachLateSubtitles(
-        this.container,
-        found.stream,
-        request,
-        this.options.searchSubtitles,
-      );
+      const stream = found.stream;
       const opened = await openBrowserStream(stream, request.signal, this.options);
       if (opened) return { stream, providerId: found.providerId, opened };
       blocked.push(stream.url);
@@ -483,17 +480,9 @@ export class PhonePlayback {
         ]);
         const opens = (at: Place, probes: AbortSignal) =>
           opensAlone(at, AbortSignal.any([limit, probes]), get).catch(() => null);
-        const [subtitled, { place, alone }] = await Promise.all([
-          attachLateSubtitles(
-            this.container,
-            bare,
-            { ...request, signal },
-            this.options.searchSubtitles,
-          ),
-          quickestPlace(bare, blocked, opens),
-        ]);
+        const { place, alone } = await quickestPlace(bare, blocked, opens);
         if (signal.aborted) return null;
-        const stream = place === bare ? subtitled : { ...subtitled, ...place };
+        const stream = place === bare ? bare : { ...bare, ...place };
         const opened = alone
           ? registerStream(stream, alone.kind, this.options.openGateway)
           : await openBrowserStream(stream, signal, this.options);
@@ -549,9 +538,48 @@ export class PhonePlayback {
     return session.gateway.respond(request);
   }
 
+  async subtitles(
+    device: string,
+    id: string,
+    signal: AbortSignal,
+    more = false,
+  ): Promise<readonly PhoneSubtitle[]> {
+    const session = this.devices.get(device);
+    if (session?.id !== id || !session.stream || signal.aborted) return [];
+    if (session.late) return [session.late.track];
+    const { known, title, episode, providerId, stream } = session;
+    const limit = AbortSignal.any([signal, AbortSignal.timeout(9000)]);
+    const found = await attachLateSubtitles(
+      this.container,
+      stream,
+      { device, known, title, episode, providerId, start: 0, signal: limit },
+      this.options.searchSubtitles,
+      more,
+    );
+    if (found === stream || limit.aborted || this.devices.get(device) !== session) return [];
+    const track = phoneSubtitles(found)[0];
+    if (
+      !track ||
+      track.url !== found.subtitle ||
+      phoneSubtitles(stream).some((item) => item.url === track.url)
+    )
+      return [];
+    const text = await lateTrackText(found, limit, this.options.openGateway).catch(() => null);
+    if (!text || limit.aborted || this.devices.get(device) !== session) return [];
+    session.late = {
+      track: { label: track.label, language: track.language, src: `/s/${id}/99` },
+      text,
+    };
+    return [session.late.track];
+  }
+
   /** `/s/…`: a subtitle, turned into the one format a browser reads. */
   async subtitle(device: string, id: string, index: number): Promise<Response> {
     const session = this.devices.get(device);
+    if (session?.id === id && index === 99 && session.late)
+      return new Response(session.late.text, {
+        headers: { "content-type": "text/vtt; charset=utf-8", "cache-control": "no-store" },
+      });
     const path = session?.id === id ? session.subtitleUrls[index] : undefined;
     if (!session || !path) return new Response("not found", { status: 404 });
     return readSubtitleVtt(session, path);

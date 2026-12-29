@@ -257,6 +257,12 @@ export async function showSettings(view, signal) {
         "Anime titles",
       ),
       h("h2", {}, "Playback"),
+      toggle(
+        "Find missing subtitles",
+        "Send the title’s IMDb ID, episode, language and release tags to TheSubtitleDB. No key needed.",
+        now.subtitleAddon,
+        (subtitleAddon) => save({ subtitleAddon }),
+      ),
       toggle("Play the next episode", "Starts by itself when one ends", now.autoNext, (autoNext) =>
         save({ autoNext }),
       ),

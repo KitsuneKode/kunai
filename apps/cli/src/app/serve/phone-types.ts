@@ -193,6 +193,7 @@ export type PhoneSettings = {
   readonly seriesQuality: PhoneQuality;
   readonly animeQuality: PhoneQuality;
   readonly animeTitlePreference: PhoneAnimeTitle;
+  readonly subtitleAddon: boolean;
   readonly autoNext: boolean;
   readonly skipIntro: boolean;
   readonly skipRecap: boolean;
