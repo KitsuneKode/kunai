@@ -874,7 +874,7 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
       "replace",
       -1,
       {
-        start: "0",
+        start: "none",
         referrer: nextHeaders.referer,
         "user-agent": nextHeaders["user-agent"],
         "http-header-fields": "Origin: https://www.cineplay.to",
@@ -987,7 +987,7 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
       "replace",
       -1,
       {
-        start: "0",
+        start: "none",
         referrer: providerHeaders.referer,
         "user-agent": providerHeaders["user-agent"],
         "http-header-fields": "Origin: https://player.videasy.to",
@@ -1043,7 +1043,7 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
       "replace",
       -1,
       {
-        start: "0",
+        start: "none",
         referrer: "https://cdn.example/page",
         "user-agent": "kunai-test",
         "http-header-fields": "Origin: https://cdn.example",
@@ -1352,7 +1352,9 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
         command[0] === "loadfile" && command[1] === "https://www.youtube.com/watch?v=liveid",
     );
     expect(reload).toBeDefined();
-    expect((reload as [string, string, string, number, Record<string, string>])[4].start).toBe("0");
+    expect((reload as [string, string, string, number, Record<string, string>])[4].start).toBe(
+      "none",
+    );
     expect(harness.commands.some((command) => command[0] === "seek")).toBe(false);
 
     const playbackResult = session.waitForCurrentPlayback();

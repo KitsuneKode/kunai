@@ -379,7 +379,8 @@ export function buildPersistentLoadfileOptions(
 ): PersistentLoadfileOptions {
   const { referer, userAgent, origin, extraFields } = normalizeStreamHttpHeaders(headers);
   const loadOptions: Record<string, string> = {
-    start: !ytdlOptions?.isLive && shouldApplyStartAtSeek(startAt) ? String(startAt) : "0",
+    // "none", never "0": a zero is still a seek, and in a plain .ts file mpv then plays no picture.
+    start: !ytdlOptions?.isLive && shouldApplyStartAtSeek(startAt) ? String(startAt) : "none",
   };
 
   if (referer) {

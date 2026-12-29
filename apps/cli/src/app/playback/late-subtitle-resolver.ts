@@ -96,7 +96,7 @@ export function startLateSubtitleResolver({
   }
 
   const wyzieApiKey = resolveWyzieApiKey(context.container.config.getRaw().wyzieApiKey);
-  if (context.container.config.getRaw().subtitleAddon !== true) {
+  if (context.container.config.getRaw().subtitleAddon !== true && !wyzieApiKey) {
     diagnosticsService.record(
       buildSubtitleDiagnosticEvent({
         operation: "subtitle.lookup.skipped",
