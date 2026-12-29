@@ -4,7 +4,6 @@ import {
   buildPersistentLoadfileOptions,
   DEFAULT_MPV_YTDL_FORMAT,
   LIVE_DEMUXER_LAVF_OPTIONS,
-  toYoutubeMpvSlang,
 } from "@/infra/player/mpv-stream-http-headers";
 import { buildMpvArgs } from "@/mpv";
 import { DEFAULT_CONFIG, DEFAULT_YOUTUBE_EXTRACTOR_ARGS } from "@kunai/config";
@@ -202,7 +201,13 @@ describe("live streams on the persistent session", () => {
       "",
       undefined,
     ]) {
-      expect(toYoutubeMpvSlang(pref)).toBe(toYoutubeSubtitlePreferenceTokens(pref).mpvSlang);
+      const load = buildPersistentLoadfileOptions(
+        "https://www.youtube.com/watch?v=abc",
+        0,
+        {},
+        { requiresYtdl: true, subtitlePreference: pref },
+      );
+      expect(load.slang ?? null).toBe(toYoutubeSubtitlePreferenceTokens(pref).mpvSlang);
     }
 
     const en = buildPersistentLoadfileOptions(
@@ -334,4 +339,22 @@ describe("demuxer-lavf-o composition", () => {
     expect(lavf[0]).toContain("reconnect=1");
     expect(lavf[0]).toContain("protocol_whitelist=");
   });
+});
+
+test.each([
+  ["Bengali", "bn,bn.*"],
+  ["Tamil", "ta,ta.*"],
+  ["Japanese (SDH)", "ja,jpn,ja.*,jpn.*"],
+  ["pt_BR", "pt,por,pt.*,por.*"],
+])("YouTube replacement selects %s using mpv language codes", (subtitlePreference, slang) => {
+  const load = buildPersistentLoadfileOptions(
+    "https://www.youtube.com/watch?v=abc",
+    0,
+    {},
+    {
+      requiresYtdl: true,
+      subtitlePreference,
+    },
+  );
+  expect(load.slang).toBe(slang);
 });
