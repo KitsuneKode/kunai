@@ -1457,12 +1457,13 @@ export function BrowseShell<T>({
       active={!rootContentSuspended}
     />
   );
+  const inlineHomeLanes = onHome && !opening && stageWidth >= 66;
   const laneTabs = (
     <StageTabs
       tabs={LANES}
       selected={mode}
       active={pointerActive}
-      width={onHome ? Math.max(16, stageWidth - 36) : undefined}
+      width={inlineHomeLanes ? Math.max(16, stageWidth - 36) : undefined}
       onSelect={(lane) => switchToLane(lane)}
     />
   );
@@ -1494,7 +1495,7 @@ export function BrowseShell<T>({
         shelves={shelves}
         position={homeAt}
         width={stageWidth}
-        rows={stageRows - 5}
+        rows={stageRows - (inlineHomeLanes ? 5 : 7)}
         posters={homePosters}
         art={art}
         online={!offlineMode.active}
@@ -1660,7 +1661,7 @@ export function BrowseShell<T>({
           </MouseTarget>
           {offlineMode.active ? (
             <Text color={palette.warn}>Offline</Text>
-          ) : onHome && !opening ? (
+          ) : inlineHomeLanes ? (
             laneTabs
           ) : null}
         </Box>
@@ -1680,7 +1681,7 @@ export function BrowseShell<T>({
               />
             </Box>
           ) : null}
-          {onHome && !opening ? null : lanes}
+          {inlineHomeLanes ? null : lanes}
           {showResultFilterBar ? (
             <InputField
               line
