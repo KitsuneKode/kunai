@@ -11,7 +11,7 @@ import { dismissAbove, focusLayer, present, sheet } from "./layers.js";
 import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { playbackChoices } from "./settings.js";
 import { createSleepTimer } from "./sleep.js";
-import { askedList, playbackPanel } from "./states.js";
+import { watchSources, playbackPanel } from "./states.js";
 import { steady } from "./steady.js";
 import {
   canHelp,
@@ -31,13 +31,11 @@ import {
 } from "./upnext.js";
 
 const REPORT_EVERY_MS = 10_000;
-const TOTAL_LIMIT_MS = 30_000;
+
 const PINNED_LIMIT_MS = 7_000;
 const START_LIMIT_MS = 12_000;
 /** A stream the phone opens by itself starts sooner, or not at all. */
 const DIRECT_LIMIT_MS = 8_000;
-const LOOK_EVERY_MS = 600;
-const SLOW_AFTER_MS = 4_000;
 const MAX_VERSIONS = 4;
 
 const player = need("player", HTMLElement);
@@ -84,25 +82,16 @@ const worked = new Map();
 
 export const isOpen = () => !player.hidden;
 
-/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, resume: number | undefined, wanted: boolean, reopened: boolean, near: PhoneAround, whole: AbortController, outside: (PhoneElsewhere & { at: number, duration: number }) | null } | null} */
+/** @type {{ key: string, ref: PhoneEpisodeRef | undefined, play: PhonePlay | null, versions: number, reported: number, begun: boolean, unsupported: boolean, pieces: boolean, asked: Map<string, PhoneAsked>, work: AbortController, audio: PhoneAudio | undefined, source: string | undefined, skips: readonly PhoneSkip[], skipped: Set<PhoneSkip>, at: number, resume: number | undefined, wanted: boolean,  near: PhoneAround, whole: AbortController, outside: (PhoneElsewhere & { at: number, duration: number }) | null } | null} */
 let now = null;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let startLimit;
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-let deadline;
-
-// All automatic lookups, stream changes and repairs share one clock.
 function beginWait() {
-  const mine = now;
-  deadline ??= setTimeout(() => {
-    if (mine && now === mine && !mine.begun)
-      fail("No video started in 30 seconds. Check your connection and try again.");
-  }, TOTAL_LIMIT_MS);
+  look.reset();
+  look.begin();
 }
-
 function endWait() {
-  clearTimeout(deadline);
-  deadline = undefined;
+  look.stop();
   clearTimeout(startLimit);
 }
 /** @type {(() => void) | undefined} */
@@ -111,8 +100,7 @@ function cancelCountdown() {
   stopCountdown?.();
   stopCountdown = undefined;
 }
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-let looking;
+let stopLooking = () => {};
 /** Lets go of a stream the page itself puts together. */
 let letGo = () => {};
 let reports = 0;
@@ -147,44 +135,6 @@ function uncover() {
 /** Where they are. A video that broke, or has yet to start, says 0, which is not where they were. */
 const place = () =>
   now?.outside?.at ?? (video.readyState > 0 && now?.begun ? video.currentTime : (now?.at ?? 0));
-
-/** Follows which sources Kunai is asking, until it has an answer.
- * @param {AbortSignal} signal
- * @param {number | undefined} from
- */
-function watchSearch(signal, from) {
-  const mine = now;
-  // A slow status endpoint must not suppress the fallback. Leave focused controls mounted.
-  const slow = setTimeout(() => {
-    if (signal.aborted || !mine || now !== mine || mine.play) return;
-    for (const item of playing.querySelectorAll("[data-wait]")) item.removeAttribute("hidden");
-  }, SLOW_AFTER_MS);
-  signal.addEventListener("abort", () => clearTimeout(slow), { once: true });
-  clearTimeout(startLimit);
-  if (mine?.source) {
-    startLimit = setTimeout(() => {
-      if (!signal.aborted && now === mine && !mine.play) void find(from, false, true);
-    }, PINNED_LIMIT_MS);
-  }
-  const look = async () => {
-    const found = await ask("/api/asked", undefined, signal).catch(() => null);
-    if (signal.aborted || now !== mine || !mine || mine.play) return;
-    /** @type {readonly PhoneAsked[]} */
-    const asked = found?.asked ?? [];
-    for (const one of asked) {
-      if (mine.asked.get(one.source)?.state !== one.state) took(`${one.source}: ${one.state}`);
-      mine.asked.set(one.source, one);
-    }
-    const details = playing.querySelector("details");
-    if (details && mine.asked.size) {
-      details.hidden = false;
-      details.querySelector(".asked")?.replaceWith(askedList([...mine.asked.values()]));
-    }
-    looking = setTimeout(look, LOOK_EVERY_MS);
-  };
-  clearTimeout(looking);
-  looking = setTimeout(look, LOOK_EVERY_MS / 2);
-}
 
 const NEEDS_ANOTHER_BROWSER =
   "This browser cannot play the kind of stream Kunai found. Use a current version of it, or of Chrome, Firefox or Safari.";
@@ -231,11 +181,12 @@ export async function start(key, ref, from, offlineJobId) {
     at: 0,
     resume: from,
     wanted: false,
-    reopened: false,
+
     whole: new AbortController(),
     outside: null,
   };
   if (offlineJobId) {
+    beginWait();
     show("Opening saved copy");
     const mine = now;
     try {
@@ -308,11 +259,17 @@ async function find(from, picked = false, unavailable = false) {
           : "Finding a source…",
   );
   drawPlaying();
-  watchSearch(work.signal, from);
+  stopLooking = watchSources(playing, mine.asked, work.signal);
+  clearTimeout(startLimit);
+  if (source) {
+    startLimit = setTimeout(() => {
+      if (!work.signal.aborted && now === mine && !mine.play) void find(from, false, true);
+    }, PINNED_LIMIT_MS);
+  }
   try {
     // From the last home, a title can be tapped before Kunai has listed it again.
     await listed(key);
-    if (now !== mine || work.signal.aborted) return;
+    if (now !== mine || work.signal.aborted || look.check()) return;
     /** @type {PhonePlay} */
     const play = await ask(
       "/api/play",
@@ -328,14 +285,14 @@ async function find(from, picked = false, unavailable = false) {
       },
       work.signal,
     );
-    if (now !== mine || work.signal.aborted) return releaseSession(play.session);
+    if (now !== mine || work.signal.aborted || look.check()) return releaseSession(play.session);
     pendingSession = play.session;
-    clearTimeout(looking);
+    stopLooking();
     took(`${play.source} answered: ${play.kind}${play.direct ? ", opens alone" : ""}`);
     mine.play = play;
     mine.at = play.start;
     mine.resume = play.start;
-    mine.reopened = false;
+
     mine.begun = false;
     mine.pieces = false;
     if (wantsPieces(play, video) && !canHelp()) {
@@ -370,7 +327,7 @@ async function playOutside() {
   mine.work.abort();
   const work = new AbortController();
   mine.work = work;
-  clearTimeout(looking);
+  stopLooking();
   endWait();
   mine.begun = false;
   beginWait();
@@ -382,7 +339,6 @@ async function playOutside() {
     unload();
     mine.play = null;
     mine.begun = false;
-    endWait();
     const outside = { ...found, at: found.start, duration: 0 };
     mine.outside = outside;
     took(`in the player of ${new URL(found.address).host}`);
@@ -390,6 +346,8 @@ async function playOutside() {
     screen.classList.add("external");
     letGo = showElsewhere(screen, found.address, ({ event, at, duration }) => {
       if (now?.outside !== outside) return;
+      if (event === "pause" || event === "ended" || at !== outside.at) endWait();
+      if (event !== "pause" && event !== "ended") look.begin();
       if (event !== "ended") outside.at = at;
       outside.duration = duration || outside.duration;
       if (event === "ended") return void offerNext();
@@ -518,7 +476,9 @@ function tooSlow() {
 }
 
 function another(sameAgain = true) {
-  if (!now?.play || now.begun) return;
+  if (!now?.play || now.begun || look.check()) return;
+  if (now.key.startsWith("offline:"))
+    return fail("This download won’t play. Try downloading it again.");
   clearTimeout(startLimit);
   if (sameAgain && mend(now.at)) return;
   if (now.versions >= MAX_VERSIONS)
@@ -548,8 +508,13 @@ function fail(words) {
   now?.work.abort();
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   endWait();
-  clearTimeout(looking);
+  stopLooking();
   if (now) {
+    if (now.begun) {
+      now.resume = place();
+      void report("stopped");
+    }
+    now.outside = null;
     now.play = null;
     now.begun = false;
     now.wanted = false;
@@ -618,7 +583,13 @@ function drawPlaying(trouble) {
     now,
     {
       start,
-      retry: () => void start(key, ref, outside ? place() : resume),
+      retry: () =>
+        void start(
+          key,
+          ref,
+          outside ? place() : resume,
+          key.startsWith("offline:") ? key.slice(8) : undefined,
+        ),
       playOutside,
       options: showOptions,
       notes: trouble
@@ -641,13 +612,16 @@ function broke() {
   goOn();
 }
 
-/** It played and then stopped: the same stream once more from here, and then another version. */
+// A stalled seek already targets the right timestamp. Reopening the same
+// manifest through the bridge loses the buffer and repeats the slow request.
 function goOn() {
-  if (!now?.play || mend(place())) return;
-  if (!now.pieces || now.reopened) return swap();
-  now.reopened = true;
-  show("Loading");
-  void openInPieces(now.play, place());
+  if (!now?.play || look.check()) return;
+  const at = place();
+  if (now.key.startsWith("offline:") || now.versions >= MAX_VERSIONS)
+    return fail("The video stopped. Check your connection and try again.");
+  look.begin();
+  void report("stopped");
+  void find(at);
 }
 
 /** Someone watching a bad copy asks for a different one and keeps their place. */
@@ -673,7 +647,7 @@ export function close() {
   skipOffer.reset();
   endWait();
   cancelCountdown();
-  clearTimeout(looking);
+  stopLooking();
   sleep.reset();
   player.hidden = true;
   app?.closed();
@@ -713,6 +687,7 @@ function tellApp() {
 }
 
 async function offerNext() {
+  endWait();
   const mine = now;
   const ended = report("ended");
   if (ended)
@@ -738,18 +713,20 @@ async function offerNext() {
 }
 
 video.addEventListener("playing", () => {
-  if (!now?.play) return;
+  if (!now?.play || look.check()) return;
   if (stopCountdown) {
     // They went back into the episode that had ended, so the next one waits.
     cancelCountdown();
     drawPlaying();
   }
   pendingSession = undefined;
+  if (now.begun && now.wanted) return;
+  look.seek();
   worked.set(now.key, now.play.sourceId);
   now.begun = true;
   now.wanted = true;
   took("playing");
-  endWait();
+  clearTimeout(startLimit);
   uncover();
   void report("playing");
   findEpisodes();
@@ -762,8 +739,22 @@ video.addEventListener("timeupdate", () => {
 });
 video.addEventListener("pause", () => {
   // Taking a stream apart to mend it pauses the video too, and nobody asked for that.
-  if (now && video.readyState > 0) now.wanted = false;
+  if (now?.begun && !now.outside && video.readyState > 0 && video.paused) {
+    now.wanted = false;
+    endWait();
+    uncover();
+  }
   if (!video.ended) void report("paused");
+});
+video.addEventListener("seeking", () => {
+  if (now?.begun && !now.outside && now.wanted) look.seek();
+});
+video.addEventListener("play", () => {
+  if (now?.begun && !now.outside && !now.wanted) {
+    now.wanted = true;
+    look.seek();
+    void report("playing");
+  }
 });
 video.addEventListener("seeked", () => void report("seeked"));
 video.addEventListener("ended", () => void offerNext());
@@ -779,19 +770,22 @@ video.addEventListener("error", () => {
 for (const change of ["playing", "pause", "seeked"]) video.addEventListener(change, tellApp);
 
 const look = steady(video, {
-  waiting: () => show("Loading"),
+  expired: () => fail("The video didn’t load in 30 seconds. Check your connection and try again."),
+  waiting: () => show("Buffering…"),
   moving: uncover,
   stuck() {
     took("the video stood still");
     goOn();
   },
 });
-setInterval(() => {
-  if (now?.begun && video.readyState > 0) now.at = video.currentTime;
+function inspect() {
+  if (now?.begun && video.readyState > 0 && !video.seeking) now.at = video.currentTime;
   look(Boolean(now?.begun && now.wanted && !now.outside && !video.ended));
-}, 1_000);
-
+}
+setInterval(inspect, 500);
+addEventListener("pageshow", inspect);
 document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) inspect();
   if (document.hidden && now?.begun && !now.outside && !video.paused && !video.ended)
     void report("playing");
 });

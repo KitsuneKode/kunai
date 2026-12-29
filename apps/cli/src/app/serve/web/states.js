@@ -6,7 +6,7 @@
 
 import { dismiss } from "./layers.js";
 import { code, h, icon, keepFocus } from "./parts.js";
-import { app, cards, report } from "./talk.js";
+import { app, ask, cards, report, took } from "./talk.js";
 
 const bone = (/** @type {string} */ name) => h("span", { class: `bone ${name}` });
 
@@ -269,4 +269,43 @@ export function playbackPanel(
         : "",
     );
   }, ["play:options", "play:close"]);
+}
+
+/** @param {HTMLElement} playing
+ * @param {Map<string, PhoneAsked>} askedBySource
+ * @param {AbortSignal} signal
+ */
+export function watchSources(playing, askedBySource, signal) {
+  let finished = false;
+  const LOOK_EVERY_MS = 600;
+  const SLOW_AFTER_MS = 4_000;
+  // A slow status endpoint must not suppress the fallback. Leave focused controls mounted.
+  const slow = setTimeout(() => {
+    if (signal.aborted || finished) return;
+    for (const item of playing.querySelectorAll("[data-wait]")) item.removeAttribute("hidden");
+  }, SLOW_AFTER_MS);
+  const look = async () => {
+    const found = await ask("/api/asked", undefined, signal).catch(() => null);
+    if (signal.aborted || finished) return;
+    /** @type {readonly PhoneAsked[]} */
+    const asked = found?.asked ?? [];
+    for (const one of asked) {
+      if (askedBySource.get(one.source)?.state !== one.state) took(`${one.source}: ${one.state}`);
+      askedBySource.set(one.source, one);
+    }
+    const details = playing.querySelector("details");
+    if (details && askedBySource.size) {
+      details.hidden = false;
+      details.querySelector(".asked")?.replaceWith(askedList([...askedBySource.values()]));
+    }
+    looking = setTimeout(look, LOOK_EVERY_MS);
+  };
+  let looking = setTimeout(look, LOOK_EVERY_MS / 2);
+  const stop = () => {
+    finished = true;
+    clearTimeout(slow);
+    clearTimeout(looking);
+  };
+  signal.addEventListener("abort", stop, { once: true });
+  return stop;
 }
