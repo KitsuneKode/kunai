@@ -165,7 +165,7 @@ describe("live streams on the persistent session", () => {
         isLive: true,
       },
     );
-    expect(options.start).toBe("0");
+    expect(options.start).toBe("none");
   });
 
   test("a recorded stream keeps its resume offset and the VOD profile", () => {
