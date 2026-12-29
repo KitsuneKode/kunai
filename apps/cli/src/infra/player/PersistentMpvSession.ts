@@ -496,13 +496,15 @@ export class PersistentMpvSession {
     else if (preparedAddon?.ok) preparedAddon.target.stop();
 
     const preflight = await preflightPromise;
-    if (
-      addonRefused ||
-      (preflight.status === "unreachable" && preflight.definitive && !loadResult?.ok)
-    ) {
+    if (this.activeCycle !== cycle) return await cycle.promise;
+    // A rejected command has no file to emit end-file or become ready.
+    if (!loadResult?.ok && !cycle.acceptPlaybackProperties) {
       const error = addonRefused
         ? `addon stream refused: ${describeAddonPreflightRefusal(preparedAddon)}`
-        : `stream unreachable: ${preflight.status === "unreachable" ? preflight.reason : ""}`;
+        : preflight.status === "unreachable" && preflight.definitive
+          ? `stream unreachable: ${preflight.reason}`
+          : (loadResult?.error ?? "ipc unavailable");
+      this.pendingReadyWork = null;
       void this.ipcSession?.send(["set_property", "user-data/kunai-loading", ""], 500);
       options.onPlaybackEvent?.({
         type: "ipc-command-failed",
@@ -529,16 +531,6 @@ export class PersistentMpvSession {
       return await cycle.promise;
     }
 
-    if (!loadResult?.ok) {
-      // Compare id and generation so an older rejection cannot erase a newer owner.
-      this.clearPendingFileLoadIf(fileLoadId, generation);
-      void this.ipcSession?.send(["set_property", "user-data/kunai-loading", ""], 500);
-      options.onPlaybackEvent?.({
-        type: "ipc-command-failed",
-        command: "loadfile",
-        error: loadResult?.error ?? "ipc unavailable",
-      });
-    }
     this.armReadyWorkFallback(options, PersistentMpvSession.loadfileReadyWorkFallbackMs);
     return await cycle.promise;
   }

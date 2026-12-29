@@ -7,10 +7,12 @@ import {
 } from "@/infra/player/addon-stream-relay";
 import type { MpvIpcSession, MpvIpcSessionOptions } from "@/infra/player/mpv-ipc";
 import type { PersistentMpvSessionRuntime } from "@/infra/player/persistent-mpv-runtime";
+import type { PlayerCycleOptions } from "@/infra/player/persistent-player-cycle";
 import { PersistentMpvSession } from "@/infra/player/PersistentMpvSession";
 import type { PlayerPlaybackEvent } from "@/infra/player/PlayerService";
 import { createStreamGateway, type StreamGateway } from "@/infra/player/stream-gateway";
 import { prepareVlcTarget } from "@/infra/player/vlc/vlc-target";
+import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
 import { checkStremioPlaybackPreflight } from "@/services/playback/stream-health-check";
 import { probeStreamReachability } from "@kunai/providers";
 import { isJsonString } from "@kunai/types";
@@ -382,7 +384,7 @@ describe("VLC addon target", () => {
 });
 
 describe("PersistentMpvSession addon relay lifecycle", () => {
-  function createMockSessionHarness() {
+  function createMockSessionHarness(refuseSecondLoad = false) {
     const spawnedArgs: string[][] = [];
     const commands: (readonly unknown[])[] = [];
     const events: PlayerPlaybackEvent[] = [];
@@ -425,9 +427,17 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
       openIpcSession: async (options) => {
         ipcCallbacks = options;
         let nextId = 1;
+        let loads = 0;
         const ipc: MpvIpcSession = {
           send: async (cmd) => {
             commands.push(cmd);
+            if (refuseSecondLoad && cmd[0] === "loadfile" && ++loads === 2)
+              return {
+                ok: false,
+                command: cmd,
+                requestId: nextId++,
+                error: "mpv IPC write queue is full",
+              };
             return {
               ok: true,
               command: cmd,
@@ -444,6 +454,18 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
 
     return {
       runtime,
+      start: (options: Partial<PlayerCycleOptions> = {}, reconnect = false) =>
+        PersistentMpvSession.create({
+          stream: addonStream(),
+          options: { displayTitle: "Episode 1", primarySubtitle: null, ...options },
+          kitsuneConfig: {
+            ...DEFAULT_CONFIG,
+            mpvInProcessStreamReconnect: reconnect,
+            mpvInProcessStreamReconnectMaxAttempts: 1,
+          },
+          onControlReady: () => {},
+          runtime,
+        }),
       spawnedArgs,
       commands,
       events,
@@ -459,6 +481,32 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
       },
     };
   }
+
+  test("an IPC refusal on replacement ends the attempt without waiting for end-file", async () => {
+    const h = createMockSessionHarness(true);
+    const session = await h.start();
+    try {
+      const first = session.waitForCurrentPlayback();
+      h.callbacks().onFileLoaded?.({ observedAt: 1 });
+      h.callbacks().onEndFile({ reason: "eof", observedAt: 2 });
+      await first;
+      let ended = false;
+      const second = session.play(addonStream(), {
+        displayTitle: "Episode 2",
+        primarySubtitle: null,
+      });
+      void second.then(() => {
+        ended = true;
+        return true;
+      });
+      await waitForCondition(() => ended);
+      expect(await second).toMatchObject({ endReason: "error", watchedSeconds: 0 });
+      expect(h.gateways[1]?.isStopped()).toBe(true);
+    } finally {
+      h.endProcess();
+      await session.close();
+    }
+  });
 
   test("start, next episode, reconnect, and stop only ever pass loopback URLs and clean up every relay", async () => {
     const h = createMockSessionHarness();
