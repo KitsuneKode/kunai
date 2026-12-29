@@ -11,6 +11,7 @@ import { describe, expect, it } from "bun:test";
 
 import { DEFAULT_CONFIG } from "@kunai/config";
 
+import { version } from "../../package.json";
 import { K } from "./keys";
 import { startTmuxSession, type TmuxSession } from "./tmux-session";
 
@@ -59,6 +60,7 @@ describe("agent driver · a first session", () => {
         await s.send(K.enter);
         await left(s);
         expect(s.inspect().config().defaultMode).toBe("anime");
+        expect(s.inspect().config().lastOpenedVersion).toBe(version);
         expect(consent(s)).toEqual({ analytics: "unset", installId: "" });
       } finally {
         await s.stop();
@@ -75,9 +77,9 @@ describe("agent driver · a first session", () => {
         await s.waitFor((f) => f.includes("check again"), "the machine check", BOOT_MS);
         await s.send(K.esc);
         await s.waitFor((f) => f.includes("like Dune"), "the search field");
-        // Startup may or may not have saved the file yet, and the background
-        // update check may have stamped its own fields. Neither is a choice:
-        // everything else still matches what Kunai ships.
+        // Wait for pending saves so a late update notice cannot slip past this check.
+        await s.quit();
+        // The background version check may have stamped its own fields.
         const {
           onboardingVersion: _seen,
           lastKnownLatestVersion: _latest,
@@ -85,6 +87,8 @@ describe("agent driver · a first session", () => {
           lastUpdateCheckFailedAt: _failed,
           ...saved
         } = s.inspect().config();
+        expect(saved.lastOpenedVersion).toBeUndefined();
+        expect(saved.seenTips ?? []).toEqual([]);
         expect(DEFAULT_CONFIG).toMatchObject(saved);
         expect(consent(s)).toEqual({ analytics: "unset", installId: "" });
       } finally {

@@ -1292,7 +1292,6 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       bootstrapTitle = target?.title ?? null;
       bootstrapEpisode = target?.episode ?? null;
     }
-    const autoPick = autoPickSearchResultIndex;
 
     await globalController.run({
       initialQuery: bootstrapQuery,
@@ -1309,7 +1308,8 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
         discoverShowOnStartup: config.discoverShowOnStartup,
         hasExplicitTarget: startupTarget(),
       }),
-      autoPickSearchResultIndex: autoPick,
+      autoPickSearchResultIndex,
+      launchedWithSetup: args.setup,
     });
 
     logger.info("Kunai exited normally");
