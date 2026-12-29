@@ -34,13 +34,12 @@ final class UpdateFile {
   final String url;
   final long size;
   final String sha256;
-  final String notes;
   final boolean allowLocal;
 
   UpdateFile(
-      String version, long versionCode, String url, long size, String sha256, String notes)
+      String version, long versionCode, String url, long size, String sha256)
       throws IOException {
-    this(version, versionCode, url, size, sha256, notes, false);
+    this(version, versionCode, url, size, sha256, false);
   }
 
   UpdateFile(
@@ -49,7 +48,6 @@ final class UpdateFile {
       String url,
       long size,
       String sha256,
-      String notes,
       boolean allowLocal)
       throws IOException {
     String cleanVersion = version == null ? "" : version.trim();
@@ -62,7 +60,7 @@ final class UpdateFile {
         || !SHA256.matcher(cleanHash).matches()) {
       throw new IOException("The update details are not valid.");
     }
-    if (!isAllowedUrl(url, allowLocal)) {
+    if (!isAllowedUrl(url, allowLocal) || (!allowLocal && !url.equals(RELEASE_PREFIX + cleanVersion + "/Kunai.apk"))) {
       throw new IOException("The update address is not allowed.");
     }
     this.version = cleanVersion;
@@ -70,7 +68,6 @@ final class UpdateFile {
     this.url = url.trim();
     this.size = size;
     this.sha256 = cleanHash;
-    this.notes = notes == null ? "" : notes.trim();
     this.allowLocal = allowLocal;
   }
 
@@ -115,7 +112,13 @@ final class UpdateFile {
       return ("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
           && "127.0.0.1".equals(uri.getHost());
     }
-    return "https".equals(uri.getScheme());
+    return "https".equals(uri.getScheme())
+        && (uri.getPort() == -1 || uri.getPort() == 443)
+        && ("github.com".equals(uri.getHost())
+            || "release-assets.githubusercontent.com".equals(uri.getHost())
+            || "objects.githubusercontent.com".equals(uri.getHost())
+            || "raw.githubusercontent.com".equals(uri.getHost())
+            || "cdn.jsdelivr.net".equals(uri.getHost()));
   }
 
   /** Copies exactly {@code size} bytes and checks the SHA-256 digest while streaming. */
@@ -159,6 +162,11 @@ final class UpdateFile {
     if (fileVersion != versionCode) {
       throw new IOException("This update does not match the version it promised.");
     }
+  }
+
+  /** Only Update is a request to download on a metered network or in Ask me mode. */
+  static boolean mayDownload(String mode, boolean tappedUpdate, boolean metered) {
+    return !"off".equals(mode) && (tappedUpdate || ("auto".equals(mode) && !metered));
   }
 
   static MessageDigest sha256() {

@@ -25,7 +25,7 @@ public final class UpdateFileTest {
   }
 
   private static UpdateFile file(String url, long size) throws IOException {
-    return new UpdateFile("1.2.3", 1002003, url, size, HASH, "");
+    return new UpdateFile("1.2.3", 1002003, url, size, HASH);
   }
 
   private static void copy(String bytes) throws Exception {
@@ -33,6 +33,16 @@ public final class UpdateFileTest {
   }
 
   public static void main(String[] args) throws Exception {
+    if (UpdateFile.mayDownload("ask", false, false)
+        || UpdateFile.mayDownload("auto", false, true)
+        || UpdateFile.mayDownload("off", true, false)
+        || !UpdateFile.mayDownload("ask", true, true)
+        || !UpdateFile.mayDownload("auto", false, false)) throw new AssertionError("download policy");
+    if (UpdateFile.isAllowedRedirect("https://example.org/Kunai.apk", false)
+        || UpdateFile.isAllowedRedirect("http://github.com/Kunai.apk", false)
+        || !UpdateFile.isAllowedRedirect("https://release-assets.githubusercontent.com/a?b=c", false))
+      throw new AssertionError("redirect policy");
+    refuses(() -> file(URL.replace("1.2.3", "1.2.4"), 3), "address");
     copy("abc");
     refuses(() -> copy("abd"), "checksum");
     refuses(() -> copy("ab"), "size");

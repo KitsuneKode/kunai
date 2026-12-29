@@ -6,7 +6,7 @@
 // --debug lets test/device.ts look inside the page. Never publish such a build.
 //
 // Needs a JDK (JAVA_HOME) and the Android SDK (ANDROID_HOME). No Gradle and no
-// libraries: the app is four Java files, so Android's own tools are enough.
+// libraries. Android's own tools are enough.
 //
 // Android installs an update only when it is signed with the same key as the app
 // it replaces. KUNAI_ANDROID_KEYSTORE and KUNAI_ANDROID_KEYSTORE_PASSWORD name
@@ -18,6 +18,7 @@ import { parseArgs } from "node:util";
 
 import { $ } from "bun";
 
+import { getKunaiPaths } from "../../../packages/storage/src/paths";
 import cli from "../../cli/package.json";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -75,6 +76,9 @@ const { values } = parseArgs({
   },
 });
 if (!values.program) throw new Error("[android] --program needs Kunai's Android program");
+if (!values.debug && (values.version || values["version-code"])) {
+  throw new Error("[android] test version overrides need --debug");
+}
 const appVersion = values.version ?? cli.version;
 const appVersionCode = values["version-code"] ?? versionCode(appVersion);
 const program = resolve(values.program);
@@ -104,9 +108,17 @@ await $`${android("aapt2")} link -o app.apk --java generated -I ${platform} \
 
 const files = async (directory: string) =>
   (await readdir(directory)).map((name) => join(directory, name));
+// Engine sets HOME to getFilesDir(). The job also runs when the engine is stopped.
+const paths = getKunaiPaths({ platform: "linux", homeDir: "/app", env: {} });
+await Bun.write(
+  join(WORK, "Paths.java"),
+  `package in.kitsunekode.kunai;
+final class Paths { static final String CONFIG = ${JSON.stringify(paths.configPath.slice("/app/".length))}; }
+`,
+);
 // Older phones need calls that newer Android versions deprecate, so that warning is off.
 await $`${java("javac")} --release 17 -Xlint:all,-options,-deprecation -Werror -encoding UTF-8 \
-  -classpath ${platform} -d classes generated/in/kitsunekode/kunai/R.java \
+  -classpath ${platform} -d classes Paths.java generated/in/kitsunekode/kunai/R.java \
   ${await files(join(ROOT, "src/in/kitsunekode/kunai"))}`;
 await $`${android("d8")} --release --min-api ${MIN_SDK} --lib ${platform} --output app \
   ${await files(join(WORK, "classes/in/kitsunekode/kunai"))}`;

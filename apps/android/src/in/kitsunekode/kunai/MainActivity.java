@@ -82,7 +82,6 @@ public final class MainActivity extends Activity implements Engine.Listener {
     read(getIntent());
     updater = Updater.get(this);
     updater.attach(this, this::notifyUpdate);
-    updater.onAppOpen();
     say(getString(R.string.starting), "", null);
     engine = new Engine(this, this);
     engine.start();
@@ -199,7 +198,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
 
     @JavascriptInterface
     public void updateAction(String action) {
-      runOnUiThread(() -> updater.performAction(action, MainActivity.this));
+      runOnUiThread(() -> updater.performAction(action));
     }
 
     @JavascriptInterface
