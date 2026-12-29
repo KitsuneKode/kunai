@@ -343,20 +343,54 @@ export function getLineEditorViewport(
   maxWidth?: number,
 ): LineEditorViewport {
   const safeCursor = clampCursor(value, cursor);
-  if (!maxWidth || maxWidth <= 0 || value.length <= maxWidth) {
+  if (!maxWidth || maxWidth <= 0) {
     return { value, cursor: safeCursor };
   }
 
   const width = Math.max(1, Math.trunc(maxWidth));
-  let start = 0;
-  if (safeCursor >= width) {
-    start = safeCursor - width + 1;
+  const boundaries = graphemeBoundaries(value);
+  const segments: { start: number; end: number; width: number }[] = [];
+  let totalWidth = 0;
+  for (let index = 0; index < boundaries.length - 1; index++) {
+    const start = boundaries[index] ?? 0;
+    const end = boundaries[index + 1] ?? start;
+    const segWidth = Bun.stringWidth(value.slice(start, end));
+    segments.push({ start, end, width: segWidth });
+    totalWidth += segWidth;
   }
-  start = Math.min(start, Math.max(0, value.length - width));
 
+  if (totalWidth <= width) {
+    return { value, cursor: safeCursor };
+  }
+
+  let cursorIndex = segments.findIndex((seg) => seg.end > safeCursor);
+  if (cursorIndex < 0) cursorIndex = segments.length;
+
+  let endIndex = Math.min(
+    segments.length,
+    cursorIndex < segments.length ? cursorIndex + 1 : cursorIndex,
+  );
+  let startIndex = endIndex;
+  let used = 0;
+  while (startIndex > 0) {
+    const prev = segments[startIndex - 1]!;
+    if (used + prev.width > width && startIndex < endIndex) break;
+    used += prev.width;
+    startIndex--;
+  }
+  while (endIndex < segments.length) {
+    const next = segments[endIndex]!;
+    if (used + next.width > width) break;
+    used += next.width;
+    endIndex++;
+  }
+
+  const sliceStart = segments[startIndex]?.start ?? 0;
+  const sliceEnd = endIndex > startIndex ? (segments[endIndex - 1]?.end ?? sliceStart) : sliceStart;
+  const visible = value.slice(sliceStart, sliceEnd);
   return {
-    value: value.slice(start, start + width),
-    cursor: safeCursor - start,
+    value: visible,
+    cursor: clampCursor(visible, safeCursor - sliceStart),
   };
 }
 

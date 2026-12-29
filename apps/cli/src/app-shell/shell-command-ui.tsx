@@ -34,7 +34,10 @@ export function LineEditorText({
   /** Dim type-ahead completion rendered after the cursor at end-of-line. */
   ghostSuffix?: string;
 }) {
-  const viewport = getLineEditorViewport(value, cursor, maxWidth);
+  const atEndFocused = focused && !plainModeEnabled() && cursor >= value.length;
+  const viewportWidth =
+    maxWidth === undefined ? undefined : atEndFocused ? Math.max(1, maxWidth - 1) : maxWidth;
+  const viewport = getLineEditorViewport(value, cursor, viewportWidth);
   const visiblePlaceholder =
     placeholder && maxWidth ? truncateLine(placeholder, Math.max(1, maxWidth - 1)) : placeholder;
 
