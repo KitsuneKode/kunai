@@ -153,12 +153,9 @@ async function flushAsyncWork(): Promise<void> {
   await nextTurn();
 }
 
+/** Some conditions wait on a real file, so this has a deadline, not a number of turns. */
 async function waitFor(predicate: () => boolean): Promise<void> {
-  for (let i = 0; i < 20; i++) {
-    if (predicate()) return;
-    await flushAsyncWork();
-  }
-  throw new Error("Timed out waiting for fake mpv lifecycle condition");
+  await waitUntil(predicate, { label: "fake mpv lifecycle condition" });
 }
 
 /**
