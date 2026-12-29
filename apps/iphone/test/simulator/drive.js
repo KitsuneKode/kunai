@@ -101,7 +101,10 @@
     }, PLAY_LIMIT);
     const seconds = ((performance.now() - start) / 1000).toFixed(1);
     if (find("#playing").innerText.includes(name) && video.currentTime > 3) {
-      played += 1;
+      const film = !/S\d+ E\d+/.test(find("#playing").innerText);
+      const listed = film || (await until(() => find("#episodes .episode-play"), 40));
+      if (listed) played += 1;
+      else tell("RESULT", name, "plays but lists no episodes");
       tell(
         "RESULT",
         name,

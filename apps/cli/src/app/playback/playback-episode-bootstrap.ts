@@ -162,6 +162,7 @@ export async function bootstrapPlaybackEpisode(
         title,
         mode: stateManager.getState().mode,
         provider,
+        others: title.episodeCount ? [] : providerRegistry.getCompatible(title, "anime"),
         cache: animeEpisodeCatalogByProvider,
         languages: playbackEpisodeCatalogLanguages({
           mode: stateManager.getState().mode,

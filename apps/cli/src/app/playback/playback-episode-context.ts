@@ -142,6 +142,9 @@ export async function loadEpisodeContext(
           title,
           mode: playbackMode,
           provider: sourceAuthority.provider,
+          others: title.episodeCount
+            ? []
+            : container.providerRegistry.getCompatible(title, "anime"),
           cache: animeEpisodeCatalogByProvider,
           languages: playbackEpisodeCatalogLanguages({ mode: playbackMode, title, config }),
           signal: resolveController.signal,

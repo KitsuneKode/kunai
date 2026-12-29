@@ -87,6 +87,7 @@ const HOME_ROW_TTL_MS = 15 * 60_000;
 const CONTINUE_ART_LIMIT = 6;
 const LIST_POSTER_FETCH_LIMIT = 12;
 const LIST_POSTER_BUDGET_MS = 1_500;
+const NO_LIST = "Episodes did not load. Check your connection and try again.";
 
 /** Catalog calls, so tests can answer them without the network. */
 export type PhoneCatalog = {
@@ -535,17 +536,16 @@ export class PhoneLibrary {
         .map((row) => [`${row.season ?? 1}:${row.episode ?? row.absoluteEpisode}`, row] as const),
     );
     if (known.lane === "anime") {
-      return episodeListCards(known.lane, season, seen, {
-        kind: "anime",
-        rows: (await this.animeOptions(known, signal)) ?? [],
-      });
+      const rows = await this.animeOptions(known, signal);
+      if (!rows) throw new Error(NO_LIST);
+      return episodeListCards(known.lane, season, seen, { kind: "anime", rows });
     }
     const rows = await this.catalog.episodes(catalogId(known.title), season);
-    if (!rows) throw new Error("Episodes did not load. Check your connection and try again.");
-    return episodeListCards(known.lane, season, seen, { kind: "screen", rows });
+    if (rows) return episodeListCards(known.lane, season, seen, { kind: "screen", rows });
+    throw new Error(NO_LIST);
   }
 
-  /** Which of its episodes are filler or a recap, or null when the page made the key up. */
+  /** Which episodes are filler or a recap, or null when the page made the key up. */
   async marks(key: string, signal: AbortSignal): Promise<PhoneMarks | null> {
     const list = await this.listOf(this.titles.get(key), signal);
     return list && phoneMarks(this.container, list);
@@ -580,7 +580,7 @@ export class PhoneLibrary {
   ): Promise<{ readonly title: TitleInfo; readonly episode: EpisodeInfo }> {
     const title = await this.prepare(known, signal);
     if (known.lane !== "anime" || title.type !== "series") return { title, episode: { ...ref } };
-    const option = (await this.animeOptions(known, signal))?.find(
+    const option = (await this.animeOptions(known, signal, false))?.find(
       (row) => row.index === ref.episode,
     );
     return { title, episode: option ? episodeInfoFromAnimePickerOption(option) : { ...ref } };
@@ -626,9 +626,9 @@ export class PhoneLibrary {
     return { ...titleInfoFromSearchResult(mapped, title.name), isAnime: enriched.isAnime ?? true };
   }
 
-  private async animeOptions(known: KnownTitle, signal: AbortSignal) {
+  private async animeOptions(known: KnownTitle, signal: AbortSignal, borrow = true) {
     const title = await this.prepare(known, signal);
-    const providerId = this.providerFor("anime");
+    const [registry, providerId] = [this.container.providerRegistry, this.providerFor("anime")];
     const languages = playbackEpisodeCatalogLanguages({
       mode: "anime",
       title,
@@ -636,12 +636,13 @@ export class PhoneLibrary {
     });
     // The page, the player and the filler marks all ask for this list at the same moment.
     return this.listing.join(
-      [providerId, title.id, languages.audioPreference].join(":"),
+      [providerId, title.id, languages.audioPreference, borrow].join(":"),
       (upstream) =>
         getAnimeEpisodeOptions({
           title,
           mode: "anime",
-          provider: this.container.providerRegistry.get(providerId),
+          provider: registry.get(providerId),
+          others: borrow ? registry.getCompatible(title, "anime") : [],
           cache: this.animeEpisodes,
           languages,
           signal: upstream,
