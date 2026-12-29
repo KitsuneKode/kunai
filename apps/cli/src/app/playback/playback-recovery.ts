@@ -374,7 +374,7 @@ export async function recoverAfterPlayback(
       }
       updatePlaybackFeedback(context, {
         detail: recoveryExhaustedDetail(result),
-        note: "Press r to try again, Shift+F for the next source, o to choose, or use /report-issue or /export-diagnostics",
+        note: "Press r to try again, Shift+F for the next source, o to choose, or type /report-issue",
       });
       skipRefreshContinue = true;
     } else if (stepDown) {
@@ -512,7 +512,7 @@ export async function recoverAfterPlayback(
         }
         updatePlaybackFeedback(context, {
           detail: recoveryExhaustedDetail(result),
-          note: "Every source failed. Use /report-issue or /export-diagnostics (nothing is sent automatically).",
+          note: "Every source failed. Type /report-issue to tell us; nothing is sent without you.",
         });
         skipRefreshContinue = true;
       }
@@ -685,7 +685,7 @@ export async function recoverAfterPlayback(
       }),
     );
     updatePlaybackFeedback(context, {
-      note: "Every source was tried. Press o for streams, or use /report-issue or /export-diagnostics.",
+      note: "Every source was tried. Press o to choose a stream, or type /report-issue.",
     });
     // Keep the pending start intent for this episode; re-resolve instead of falling
     // through to auto-advance / post-playback with a poisoned resume offset.

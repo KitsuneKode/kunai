@@ -34,8 +34,8 @@ export const FAILURE_ACTION_LABELS = {
   source: "Another source",
   "add-source": "Add a source",
   tracks: "Pick a stream",
-  "report-issue": "Report issue",
-  "export-diagnostics": "Export diagnostics",
+  "report-issue": "Report it",
+  "export-diagnostics": "Save a report",
   back: "Back",
 } as const satisfies Record<FailureActionId, string>;
 
@@ -169,14 +169,7 @@ export function buildFailureView(input: FailureViewInput): FailureView {
   const offerAddSource = input.problem?.cause === "no-stream" && input.can["add-source"] === true;
   const offerReport = !local && input.can["report-issue"] === true;
   const offerExport = !local && input.can["export-diagnostics"] === true;
-  const hint =
-    offerReport && offerExport
-      ? "Use /report-issue or /export-diagnostics. Nothing is sent automatically."
-      : offerReport
-        ? "Use /report-issue to report this. Nothing is sent automatically."
-        : offerExport
-          ? "Use /export-diagnostics to save a local report. Nothing is sent."
-          : undefined;
+  const hint = offerReport || offerExport ? "Nothing is sent unless you send it." : undefined;
   const order: readonly Exclude<FailureActionId, "back" | "report-issue" | "export-diagnostics">[] =
     sourceFirst
       ? ["source", ...(offerAddSource ? (["add-source"] as const) : []), "retry", "tracks"]

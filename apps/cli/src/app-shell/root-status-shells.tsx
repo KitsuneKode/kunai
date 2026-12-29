@@ -218,7 +218,7 @@ export function ErrorShell({
   const keys: readonly StageKey[] = [
     ...(view.actions.length > 1 ? [{ key: "←→", label: "choose" }] : []),
     ...(hasReport ? [{ key: "i", label: "report", press: "i" }] : []),
-    ...(hasExport ? [{ key: "e", label: "export", press: "e" }] : []),
+    ...(hasExport ? [{ key: "e", label: "save", press: "e" }] : []),
     { key: "Esc", label: "back", press: PRESS.escape },
     ...(details.length > 0
       ? [{ key: "d", label: detailed ? "hide details" : "details", press: "d" }]

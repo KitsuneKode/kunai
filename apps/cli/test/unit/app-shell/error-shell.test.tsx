@@ -103,7 +103,7 @@ describe("ErrorShell", () => {
     const hits: string[] = [];
     const reportView: FailureView = {
       headline: "The stream stopped",
-      hint: "Use /report-issue or /export-diagnostics. Nothing is sent automatically.",
+      hint: "Nothing is sent unless you send it.",
       actions: ["retry", "source", "tracks", "report-issue", "export-diagnostics", "back"],
     };
     const handle = render(
@@ -118,10 +118,10 @@ describe("ErrorShell", () => {
     );
     try {
       const initial = handle.lastFrame();
-      expect(initial).toContain("Report issue");
-      expect(initial).toContain("Export diagnostics");
-      expect(initial).toContain("/report-issue");
-      expect(initial).toContain("/export-diagnostics");
+      expect(initial).toContain("Report it");
+      expect(initial).toContain("Save a report");
+      expect(initial).toContain("i report");
+      expect(initial).toContain("e save");
       for (const line of initial.split("\n")) {
         expect(renderedWidth(line)).toBeLessThanOrEqual(80);
       }
@@ -156,8 +156,8 @@ describe("ErrorShell", () => {
         />,
         { columns },
       );
-      expect(frame).toContain("/report-issue");
-      expect(frame).toContain("/export-diagnostics");
+      expect(frame).toContain("i report");
+      expect(frame).toContain("e save");
       for (const line of frame.split("\n")) {
         expect(renderedWidth(line)).toBeLessThanOrEqual(columns);
       }

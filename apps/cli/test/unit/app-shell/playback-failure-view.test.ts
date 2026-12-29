@@ -109,8 +109,7 @@ describe("the failed screen", () => {
       "export-diagnostics",
       "back",
     ]);
-    expect(noStream.hint).toContain("/report-issue");
-    expect(noStream.hint).toContain("/export-diagnostics");
+    expect(noStream.hint).toBe("Nothing is sent unless you send it.");
 
     const stopped = buildFailureView({
       problem: buildPlayerFailureProblem("player-exited"),
@@ -118,7 +117,7 @@ describe("the failed screen", () => {
     });
     expect(stopped.actions).toContain("report-issue");
     expect(stopped.actions).toContain("export-diagnostics");
-    expect(stopped.hint).toContain("/report-issue");
+    expect(stopped.hint).toBe("Nothing is sent unless you send it.");
 
     const offline = buildFailureView({
       problem: buildProviderResolveProblem({
