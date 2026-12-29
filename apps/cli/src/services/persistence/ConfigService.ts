@@ -31,11 +31,14 @@ export {
   parseProviderRelayConfig,
 } from "@kunai/config";
 
+import type { CanonicalVersion } from "@/services/update/version";
 import type { KitsuneConfig as BaseKitsuneConfig } from "@kunai/config";
 
 /** CLI config shape with typed tuning overrides. */
 export interface KitsuneConfig extends BaseKitsuneConfig {
   tuningOverrides?: Partial<TuningConfig>;
+  /** Highest stable version opened in the TUI on this profile. */
+  lastOpenedVersion?: string;
 }
 
 export type AnalyticsPingCompletion = {
@@ -74,6 +77,11 @@ export interface ConfigService extends KitsuneConfig {
    */
   applySessionOverrides(partial: Partial<KitsuneConfig>): void;
   save(): Promise<void>;
+  /** Claim a single Home announcement across processes sharing this profile. */
+  claimOpenedVersion(
+    version: CanonicalVersion,
+    newsId?: string,
+  ): Promise<"first" | "upgrade" | "seen">;
   /** Apply bookkeeping only if persisted consent and identity still match. */
   recordAnalyticsPing(completion: AnalyticsPingCompletion): Promise<boolean>;
   /**

@@ -107,6 +107,7 @@ function PlaybackShellInput({
   input,
   counting,
   onCancel,
+  onChannel,
   onUndo,
   onToggleMemory,
 }: {
@@ -114,6 +115,7 @@ function PlaybackShellInput({
   /** Something starts by itself in a moment: Enter starts it now, Esc stops it. */
   readonly counting: boolean;
   readonly onCancel?: () => void;
+  readonly onChannel?: () => void;
   readonly onUndo?: () => void;
   readonly onToggleMemory: () => void;
 }) {
@@ -127,6 +129,7 @@ function PlaybackShellInput({
       requestAppShutdown({ reason: "SIGINT", exitCode: 130 });
       return;
     }
+    if (modifiers.ctrl && key === "y" && onChannel) return onChannel();
     if (counting && modifiers.return) return input.handlers.onNext?.();
     if (modifiers.escape && (input.cancellable || counting) && onCancel) return onCancel();
     // Only with Ctrl: a bare z is the sleep timer here.
@@ -165,6 +168,7 @@ export const LoadingShell = React.memo(function LoadingShell({
   onToggleFavorite,
   isFavorite,
   onFallback,
+  onChannel,
   onUndo,
   onPaletteCommand,
 }: {
@@ -191,6 +195,7 @@ export const LoadingShell = React.memo(function LoadingShell({
   isFavorite?: () => boolean;
   onFallback?: () => void;
   /** `z` while an undo strip is live; a silent no-op when nothing is journaled. */
+  onChannel?: () => void;
   onUndo?: () => void;
   /** Fires when a command is picked from this surface's `/` palette. */
   onPaletteCommand?: (commandId: AppCommandId) => void;
@@ -432,6 +437,7 @@ export const LoadingShell = React.memo(function LoadingShell({
         input={playbackInput}
         counting={Boolean(state.autoNext)}
         onCancel={onCancel}
+        onChannel={onChannel}
         onUndo={onUndo}
         onToggleMemory={() => setMemoryPanelVisible((visible) => !visible)}
       />

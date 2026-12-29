@@ -444,6 +444,23 @@ export function PlaybackRootContent(input: PlaybackRootContentInput) {
       onReturnToSearch={handlers.onReturnToSearch}
       onToggleFavorite={favoriteTitle ? toggleFavorite : undefined}
       isFavorite={favoriteTitle ? isFavorite : undefined}
+      onChannel={
+        state.mode === "youtube"
+          ? () => {
+              const author =
+                state.videoMeta?.channelId || state.currentTitle?.externalIds?.youtubeChannelId;
+              if (author)
+                input.container.stateManager.dispatch({
+                  type: "OPEN_OVERLAY",
+                  overlay: {
+                    type: "youtube-list",
+                    id: "youtube-channel:" + author,
+                    title: state.videoMeta?.channelTitle || "Channel",
+                  },
+                });
+            }
+          : undefined
+      }
       onUndo={() => input.container.sessionUndo?.undoLatest()}
       onPaletteCommand={(commandId) => {
         // Bootstrap shares this surface with the player, but its keys are not

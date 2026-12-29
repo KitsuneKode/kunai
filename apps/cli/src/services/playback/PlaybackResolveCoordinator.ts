@@ -435,7 +435,7 @@ export class PlaybackResolveCoordinator {
     if (hedges.length === 0) return;
 
     const hedgedProviders = hedges.map((hedge) => hedge.toProviderId);
-    const winner = result.providerId ?? null;
+    const winner = result.stream ? (result.providerId ?? null) : null;
     const winnerWasHedged = winner !== null && hedgedProviders.includes(winner);
 
     this.deps.diagnostics.record(
@@ -445,13 +445,15 @@ export class PlaybackResolveCoordinator {
           operation: "provider.resolve.hedge-outcome",
           stage: "fallback",
           status: winner ? "succeeded" : "failed",
-          severity: "healthy",
+          severity: winner ? "healthy" : "recoverable",
           recommendedAction: "none",
           spanFamily: "provider.resolve",
           level: "debug",
-          message: winnerWasHedged
-            ? `Hedged provider ${winner} won the resolve`
-            : `Hedging did not change the outcome (winner: ${winner ?? "none"})`,
+          message: !winner
+            ? "No source returned a playable stream before the search ended"
+            : winnerWasHedged
+              ? `Hedged provider ${winner} won the resolve`
+              : `Hedging did not change the outcome (winner: ${winner})`,
           correlation: input.correlation,
           ...(winner ? { providerId: winner } : {}),
           titleId: input.title.id,

@@ -659,6 +659,20 @@ describe("hedge outcome reporting", () => {
     ) as { message: string; context: Record<string, unknown> } | undefined;
   }
 
+  test("a cancelled race has no winner, even when the result names the original provider", async () => {
+    const events: unknown[] = [];
+    const coordinator = new PlaybackResolveCoordinator({
+      engine: createObservedMockEngine({ result: null, providerId: null, attempts: [] }, [
+        hedgeEvent("vidking", "fallback"),
+      ]),
+      cacheStore: createMemoryCache(null),
+      diagnostics: collectingDiagnostics(events),
+    });
+    await coordinator.resolve(input());
+    expect(outcomeEvent(events)?.context.winnerProviderId).toBeNull();
+    expect(outcomeEvent(events)?.context.status).toBe("failed");
+  });
+
   test("reports a win when the hedged provider produced the stream", async () => {
     const events: unknown[] = [];
     const coordinator = new PlaybackResolveCoordinator({

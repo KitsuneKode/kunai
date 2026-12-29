@@ -21,20 +21,28 @@ export function settleNotices(container: WatchedPorts & UpdatePorts): void {
 }
 
 /** Only the newest version you do not have yet is worth a line. */
-function settleUpdates({ notificationService, updateService }: UpdatePorts): void {
+export function settleUpdates({ notificationService, updateService }: UpdatePorts): boolean {
   const updates = notificationService.listAllActive().flatMap((record) => {
-    const version = parseAppUpdateVersion(record);
+    const version = record.dedupKey.startsWith("app-restart-required:")
+      ? record.dedupKey.slice("app-restart-required:".length)
+      : parseAppUpdateVersion(record);
     return version ? [{ key: record.dedupKey, version }] : [];
   });
   const newest = updates.reduce(
     (best, { version }) => (isNewerVersion(version, best) ? version : best),
     updateService.currentVersion,
   );
+  const installed = updates.some(({ key }) => key === "app-restart-required:" + newest);
   for (const { key, version } of updates) {
-    if (version !== newest || version === updateService.currentVersion) {
+    if (
+      version !== newest ||
+      version === updateService.currentVersion ||
+      (installed && key.startsWith("app-update:"))
+    ) {
       notificationService.archive(key);
     }
   }
+  return updates.some(({ key }) => key === "app-restart-required:" + updateService.currentVersion);
 }
 
 /** An episode you have watched since is not new. */

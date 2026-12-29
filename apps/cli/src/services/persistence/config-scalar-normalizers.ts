@@ -136,3 +136,24 @@ export function normalizeTitleProviderPreferences(
   }
   return normalized;
 }
+
+function normalizeSubtitlePreference<T>(value: T): string {
+  if (!isJsonString(value) || !value) return "none";
+  if (value === "fzf") return "interactive";
+  return value;
+}
+
+export function normalizeQualityPreference<T>(value: T): string {
+  const normalized = isJsonString(value) ? value.trim().toLowerCase() : "";
+  if (!normalized || normalized === "auto") return "best";
+  return normalized;
+}
+
+export function normalizeLanguageProfile<T>(profile: T): KitsuneConfig["animeLanguageProfile"] {
+  if (!isJsonObject(profile)) return { audio: "original", subtitle: "none", quality: "best" };
+  return {
+    audio: isJsonString(profile.audio) && profile.audio ? profile.audio : "original",
+    subtitle: normalizeSubtitlePreference(profile.subtitle),
+    quality: normalizeQualityPreference(profile.quality),
+  };
+}

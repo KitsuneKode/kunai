@@ -252,7 +252,15 @@ export function StagePlaying({
               width={textWidth}
               onPress={opens("source")}
             />
-            <StageFact label="Channel" value={state.videoMeta?.channelTitle} width={textWidth} />
+            <StageFact
+              label="Channel"
+              value={
+                state.videoMeta?.channelId
+                  ? (state.videoMeta.channelTitle || "Uploads") + "  Ctrl+Y"
+                  : state.videoMeta?.channelTitle
+              }
+              width={textWidth}
+            />
             <StageFact
               label="Speed"
               value={remote && remote.speed !== 1 ? `${remote.speed}×` : null}

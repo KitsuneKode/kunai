@@ -88,6 +88,7 @@ import {
 import { isRowCommand, rowCommandForChord, withRowCommands } from "./stage/browse-row-command";
 import {
   buildHomeShelves,
+  homeMovement,
   clampHomePosition,
   type HomeCard,
   type HomePosition,
@@ -159,7 +160,8 @@ export function BrowseShell<T>({
   onSwitchLane,
   onTitlePick,
   onQueuedPick,
-  onSubmit,
+  onSubmit: chooseTitle,
+  youtubeTarget,
   onCancel,
   onPrefetchOption,
   onUndo,
@@ -174,6 +176,14 @@ export function BrowseShell<T>({
   localTitles,
 }: BrowseShellProps<T>) {
   recordRender("browse");
+  const onSubmit: BrowseShellProps<T>["onSubmit"] = useCallback(
+    (value, at) => {
+      const target = youtubeTarget?.(value);
+      if (target && target.kind !== "author") target.open();
+      else chooseTitle(value, at);
+    },
+    [chooseTitle, youtubeTarget],
+  );
   const runSearchRef = useRef<
     (queryOverride?: string, warnings?: readonly string[]) => Promise<void>
   >(async () => {});
@@ -640,7 +650,7 @@ export function BrowseShell<T>({
   // thread and Ink's frame writes, making navigation feel blocked and dropping
   // keypresses.
   // `selectedOption` stays live for input handlers (Enter/details/follow/queue);
-  // only the preview surface reads `settledOption`. The settle window (see
+  // only artwork waits. Text follows the highlighted row immediately (see
   // PREVIEW_SETTLE_MS) means a run of ↑/↓ presses spawns no poster subprocess
   // until navigation rests, keeping the event loop free to service keypresses.
   const settledOption = useSettledValue(selectedOption);
@@ -814,6 +824,8 @@ export function BrowseShell<T>({
     if (!handleLocalAction(action)) onResolve(action);
   };
 
+  const youtube =
+    (listFocused || details) && focusOption ? youtubeTarget?.(focusOption.value) : undefined;
   const queuedHere =
     focusCard?.run.kind === "queued" || Boolean(focusOption && isQueued?.(focusOption.value));
   const { runRowCommand, runDetailsAction } = createBrowseRowActionHandlers<T>({
@@ -999,40 +1011,7 @@ export function BrowseShell<T>({
   });
 
   const homePosters = !viewport.zen && homeUsesPosters(shelves, stageRows - 5);
-  /** Arrow keys on home. False hands the key on: ↑ from the top is search history. */
-  const moveHome = (key: {
-    readonly upArrow: boolean;
-    readonly downArrow: boolean;
-    readonly leftArrow: boolean;
-    readonly rightArrow: boolean;
-  }): boolean => {
-    const count = shelves[homeAt.shelf]?.cards.length ?? 0;
-    if (count === 0) return false;
-    const toShelf = (shelf: number, card = 0) => {
-      setHomePosition(clampHomePosition(shelves, { shelf, card }));
-      return true;
-    };
-    const toCard = (card: number) => toShelf(homeAt.shelf, card);
-    if (homePosters) {
-      if (key.leftArrow) return toCard(homeAt.card - 1);
-      if (key.rightArrow) return toCard(homeAt.card + 1);
-      if (key.downArrow)
-        return toShelf(homeAt.shelf + 1, homeAt.shelf + 1 < shelves.length ? 0 : homeAt.card);
-      if (key.upArrow && homeAt.shelf > 0) return toShelf(homeAt.shelf - 1);
-      return false;
-    }
-    // Cards stacked as rows: up and down walk them, and cross to the next shelf.
-    if (key.leftArrow) return homeAt.shelf > 0 ? toShelf(homeAt.shelf - 1) : true;
-    if (key.rightArrow) return homeAt.shelf + 1 < shelves.length ? toShelf(homeAt.shelf + 1) : true;
-    if (key.downArrow) {
-      if (homeAt.card + 1 < count) return toCard(homeAt.card + 1);
-      return homeAt.shelf + 1 < shelves.length ? toShelf(homeAt.shelf + 1) : true;
-    }
-    if (key.upArrow && homeAt.card > 0) return toCard(homeAt.card - 1);
-    if (key.upArrow && homeAt.shelf > 0) return toShelf(homeAt.shelf - 1, Number.MAX_SAFE_INTEGER);
-    return false;
-  };
-
+  const moveHome = homeMovement(shelves, homeAt, homePosters, setHomePosition);
   activatePaletteRowRef.current = (row) => {
     if (row.kind === "command" && row.command.enabled) {
       setCommandMode(false);
@@ -1146,6 +1125,10 @@ export function BrowseShell<T>({
 
     if (input === "z" && key.ctrl) {
       onUndo?.();
+      return;
+    }
+    if (youtube && key.ctrl && input === "y") {
+      youtube.open();
       return;
     }
     const chordCommand = rowCommandForChord(input, key);
@@ -1443,7 +1426,7 @@ export function BrowseShell<T>({
   );
   const keyRow = commandMode ? null : (
     <StageKeyRow
-      keys={browseStageKeys(stage, mode, queuedHere)}
+      keys={browseStageKeys(stage, mode, queuedHere, youtube?.kind)}
       width={stageWidth}
       active={!rootContentSuspended}
     />
@@ -1515,7 +1498,7 @@ export function BrowseShell<T>({
         rows={stageBodyRows}
         split={splitResults}
         art={art}
-        synopsis={settledOption?.previewBody}
+        synopsis={selectedOption?.previewBody}
         active={pointerActive}
         isFavorite={isFavorite}
         isSaved={isSaved}

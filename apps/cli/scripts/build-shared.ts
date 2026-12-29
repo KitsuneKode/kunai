@@ -128,6 +128,19 @@ function squeezedStreamPlayer(root: string): Promise<string> {
   return making;
 }
 
+/** The long option list is needed only for --help. */
+function cliHelpPlugin(): BunPlugin {
+  return {
+    name: "kunai-cli-help",
+    setup(build) {
+      build.onLoad({ filter: /[\\/]cli-help\.txt$/ }, ({ path }) => ({
+        contents: "br:" + brotliCompressSync(readFileSync(path)).toString("base64"),
+        loader: "text",
+      }));
+    },
+  };
+}
+
 /**
  * The phone page is kept as text in the program. Its source is written to be
  * read, so the build ships a small copy, with the other scripts already inside `app.js`.
@@ -286,6 +299,7 @@ export function releaseBuildBaseOptions(
     plugins: [
       reactDevtoolsStubPlugin(root),
       cliVersionManifestPlugin(root),
+      cliHelpPlugin(),
       sharedAnsiStylesPlugin(root),
       phonePagePlugin(root),
     ],

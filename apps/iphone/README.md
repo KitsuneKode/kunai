@@ -75,14 +75,23 @@ bun run --cwd apps/iphone test
 
 Run `BROWSER=/path/to/chrome bun run --cwd apps/iphone test:interface` to build the page
 and test the interface offline. The workspace pins playwright-core. Use an installed Chrome
-or Chromium and ffmpeg with libx264. The required CI test runs this on changes to the phone
-or its shared dependencies.
-It simulates the disk and catalog, blocks outside requests and decodes a synthetic clip.
+or Chromium. The required CI test runs this on changes to the phone or its shared dependencies.
+It simulates the disk and catalog, blocks outside requests and decodes a checked-in test clip.
 At each viewport the log records an empty and a cached Home. File and SQLite startup,
 runtime readiness and Home visibility are milliseconds since page navigation. The play
 request and first displayed frame are milliseconds since tapping Play. These timings cover
 the browser and fixture, without a live provider or Scriptable disk. The separate Mac
 simulator script uses live sites.
+
+The fixture is a minute of solid navy with two silent audio tracks tagged Hindi and Japanese.
+Only regenerating it needs FFmpeg. From the repository root, run
+
+```sh
+ffmpeg -y -f lavfi -i color=c=navy:s=320x180:r=8:d=60 \
+  -f lavfi -i anullsrc=r=44100:cl=stereo:d=60 -map 0:v -map 1:a -map 1:a \
+  -metadata:s:a:0 language=hin -metadata:s:a:1 language=jpn -c:a aac \
+  -c:v libx264 -threads 1 -g 8 -movflags faststart apps/iphone/test/simulator/dual-audio.mp4
+```
 
 Released phones take their files from the `iphone-page` branch. When Kunai closes, the script reads
 `kunai.signed` there. If its number is higher than the one the phone has, it fetches

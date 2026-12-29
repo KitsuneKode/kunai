@@ -42,6 +42,10 @@ export class BackgroundWorkScheduler {
   private readonly queue = new Map<string, BackgroundWorkItem>();
   private drainInFlight?: Promise<BackgroundWorkDrainResult>;
   private readonly activeControllers = new Set<AbortController>();
+  private readonly lifetime = new AbortController();
+  get closing(): AbortSignal {
+    return this.lifetime.signal;
+  }
   private shuttingDown = false;
   /**
    * Lazily sorted view of `queue`. Rebuilt only after a mutation (enqueue or
@@ -86,6 +90,7 @@ export class BackgroundWorkScheduler {
   beginShutdown(reason: "container-dispose" | "app-exit" = "container-dispose"): void {
     if (this.shuttingDown) return;
     this.shuttingDown = true;
+    this.lifetime.abort();
     this.recordShutdown(reason);
     for (const controller of this.activeControllers) {
       controller.abort(new Error(`background work aborted: ${reason}`));

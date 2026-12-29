@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import {
   contextualTipCatalog,
@@ -23,9 +26,11 @@ import {
 } from "@/domain/session/contextual-tips";
 import { SessionStateManagerImpl } from "@/domain/session/SessionStateManager";
 import type { ActivePlayerControl } from "@/infra/player/PlayerControlService";
+import { FileStorage } from "@/infra/storage/FileStorage";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 import { ConfigServiceImpl } from "@/services/persistence/ConfigServiceImpl";
 import type { ConfigStore } from "@/services/persistence/ConfigStore";
+import { ConfigStoreImpl } from "@/services/persistence/ConfigStoreImpl";
 
 class MemoryConfigStore implements ConfigStore {
   constructor(private loaded: Partial<KitsuneConfig> = {}) {}
@@ -58,7 +63,7 @@ function createStateManager(): SessionStateManagerImpl {
   });
 }
 
-async function createContainer(store: MemoryConfigStore): Promise<{
+async function createContainer(store: ConfigStore): Promise<{
   container: Container;
   config: ConfigServiceImpl;
   stateManager: SessionStateManagerImpl;
@@ -375,17 +380,89 @@ describe("the line after an update", () => {
     const { container, config } = await createContainer(new MemoryConfigStore());
     Object.assign(container, {
       updateService: { currentVersion: input.version },
+      notificationService: { listAllActive: () => [] },
       historyRepository: { listRecent: () => (input.watched ? [{}] : []) },
     });
-    noteWhatsNew(container);
+    await noteWhatsNew(container);
     await drainMicrotasks();
-    noteWhatsNew(container);
+    await noteWhatsNew(container);
     return { lines, seen: config.seenTips };
   }
 
+  test("reopening a previously seen release retires a restart notice silently", async () => {
+    const archived: string[] = [];
+    const lines: string[] = [];
+    setContextualTipListener((line) => lines.push(line));
+    const { container } = await createContainer(
+      new MemoryConfigStore({ lastOpenedVersion: "0.7.1" }),
+    );
+    Object.assign(container, {
+      updateService: { currentVersion: "0.7.1" },
+      notificationService: {
+        listAllActive: () => [{ dedupKey: "app-restart-required:0.7.1" }],
+        archive: (key: string) => archived.push(key),
+      },
+    });
+    await noteWhatsNew(container);
+    expect(archived).toEqual(["app-restart-required:0.7.1"]);
+    expect(lines).toEqual([]);
+  });
+
+  test("two instances share one update line and an older instance cannot move the version back", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kunai-update-tips-"));
+    try {
+      const store = () =>
+        new ConfigStoreImpl(new FileStorage({ config: join(dir, "config.json") }));
+      const load = async (version: string) => {
+        const { container } = await createContainer(store());
+        Object.assign(container, {
+          updateService: { currentVersion: version },
+          notificationService: { listAllActive: () => [] },
+          historyRepository: { listRecent: () => [] },
+        });
+        return container;
+      };
+      const lines: string[] = [];
+      setContextualTipListener((line) => lines.push(line));
+      const open = async (container: Container) => {
+        await noteWhatsNew(container);
+        await container.config.flushPending();
+      };
+      await open(await load("0.7.0"));
+      const older = await load("0.7.1");
+      const first = await load("0.7.2");
+      const second = await load("0.7.2");
+      await Promise.all([open(first), open(second)]);
+      await open(older);
+      expect((await store().load()).lastOpenedVersion).toBe("0.7.2");
+      await open(await load("0.7.2"));
+      expect(lines).toEqual(["Updated to Kunai 0.7.2 · /new"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a real patch upgrade shows its running version once even without history", async () => {
+    const lines: string[] = [];
+    setContextualTipListener((line) => lines.push(line));
+    const store = new MemoryConfigStore();
+    for (const version of ["0.7.0", "0.7.1", "0.7.1", "0.7.0", "0.7.1"]) {
+      const { container } = await createContainer(store);
+      Object.assign(container, {
+        updateService: { currentVersion: version },
+        historyRepository: { listRecent: () => [] },
+        notificationService: { listAllActive: () => [] },
+      });
+      await noteWhatsNew(container);
+      await drainMicrotasks();
+      await container.config.flushPending();
+    }
+    expect(lines).toEqual(["Updated to Kunai 0.7.1 · /new"]);
+  });
+
   test("is said once, to someone who used Kunai before", async () => {
     const { lines } = await linesFor({ version: WHATS_NEW.version, watched: true });
-    expect(lines).toEqual([`New in ${WHATS_NEW.version}: type /new to see it`]);
+    expect(lines).toEqual([`Kunai ${WHATS_NEW.version} · /new`]);
   });
 
   test("is never said on a first install, nor later on that one", async () => {

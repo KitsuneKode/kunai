@@ -22,7 +22,7 @@ import type {
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
 import { buildDirectYoutubeMediaForQuality } from "./direct-media";
 import { mapFlatSearchEntry, mapYtDlpLiveStatus } from "./flat-search-entry";
-import { formatDurationSeconds } from "./format-duration";
+import { formatEpisodeLabel } from "./format-duration";
 import { buildYoutubeWatchUrl, parseYoutubeCatalogId } from "./ids";
 import {
   invidiousGetChannelVideos,
@@ -280,10 +280,6 @@ async function searchYoutubeViaYtsearch(
   return filterYoutubeResultKind(results, requestedKind);
 }
 
-function formatEpisodeLabel(index: number, durationSeconds?: number): string {
-  return `#${index}${durationSeconds ? ` · ${formatDurationSeconds(durationSeconds)}` : ""}`;
-}
-
 async function listYoutubeEpisodes(
   input: Parameters<NonNullable<CoreProviderModule["listEpisodes"]>>[0],
   context: ProviderRuntimeContext,
@@ -295,22 +291,23 @@ async function listYoutubeEpisodes(
         preferredInstanceUrl: globalYoutubeConfig.invidiousInstanceUrl,
         signal: context.signal,
       });
-      return (playlist.videos ?? []).map((video, index) => {
-        // Invidious `/api/v1/playlists/:id` returns 0-based `index`, whereas Kunai
-        // numbers episodes 1-based across the UI and yt-dlp fallback.
-        const episodeIndex =
-          video.index !== undefined && Number.isInteger(video.index) && video.index >= 0
-            ? video.index + 1
-            : index + 1;
-        return {
-          index: episodeIndex,
-          label: formatEpisodeLabel(episodeIndex, video.lengthSeconds),
-          name: video.title,
-          detail: video.title,
-          totalEpisodeCount: playlist.videoCount ?? playlist.videos?.length,
-          externalIds: video.videoId ? { youtubeId: video.videoId } : undefined,
-        };
-      });
+      if (playlist.videos?.some((video) => video.videoId))
+        return playlist.videos.map((video, index) => {
+          // Invidious `/api/v1/playlists/:id` returns 0-based `index`, whereas Kunai
+          // numbers episodes 1-based across the UI and yt-dlp fallback.
+          const episodeIndex =
+            video.index !== undefined && Number.isInteger(video.index) && video.index >= 0
+              ? video.index + 1
+              : index + 1;
+          return {
+            index: episodeIndex,
+            label: formatEpisodeLabel(episodeIndex, video.lengthSeconds),
+            name: video.title,
+            detail: video.title,
+            totalEpisodeCount: playlist.videoCount ?? playlist.videos?.length,
+            externalIds: video.videoId ? { youtubeId: video.videoId } : undefined,
+          };
+        });
     } catch {
       // The public instance pool is thin — fall through to local yt-dlp.
     }
@@ -327,14 +324,17 @@ async function listYoutubeEpisodes(
           preferredInstanceUrl: globalYoutubeConfig.invidiousInstanceUrl,
           signal: context.signal,
         });
-        const channelVideos = channel.latestVideos ?? channel.videos ?? [];
-        return channelVideos.map((video, index) => ({
-          index: index + 1,
-          label: formatEpisodeLabel(index + 1, video.lengthSeconds),
-          name: video.title,
-          detail: video.title,
-          externalIds: video.videoId ? { youtubeId: video.videoId } : undefined,
-        }));
+        const channelVideos = channel.latestVideos?.some((video) => video.videoId)
+          ? channel.latestVideos
+          : channel.videos;
+        if (channelVideos?.some((video) => video.videoId))
+          return channelVideos.map((video, index) => ({
+            index: index + 1,
+            label: formatEpisodeLabel(index + 1, video.lengthSeconds),
+            name: video.title,
+            detail: video.title,
+            externalIds: video.videoId ? { youtubeId: video.videoId } : undefined,
+          }));
       } catch {
         // The public instance pool is thin — fall through to local yt-dlp.
       }
@@ -359,6 +359,7 @@ async function listYoutubeEpisodesViaYtdlp(
   pageUrl: string,
   context: ProviderRuntimeContext,
 ): Promise<readonly ProviderEpisodeOption[] | null> {
+  if (context.signal?.aborted) return null;
   const lines = await spawnFlatPlaylistLines(YTDLP_EPISODE_LIST_LIMIT, ["--", pageUrl], context);
   if (!lines) return null;
   const episodes: ProviderEpisodeOption[] = [];

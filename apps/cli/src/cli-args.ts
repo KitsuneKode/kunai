@@ -10,6 +10,9 @@ import type { MpvRuntimeOptions } from "@/infra/player/mpv-runtime-options";
 import { HDR_MODES, isHdrMode, type HdrMode } from "@kunai/config";
 import { isMpvHwdecMode, MPV_HWDEC_MODES, type MpvHwdecMode } from "@kunai/config";
 
+import help from "./cli-help.txt" with { type: "text" };
+import { unpackText } from "./infra/build/unpack-text";
+
 /**
  * A malformed invocation — unknown flag, missing value, mistyped subcommand,
  * unreadable `-i` id. `runCli` prints the message plus a help pointer and
@@ -69,118 +72,7 @@ export type CliArgs = {
 
 /** `--help` output. Grouped by purpose; mirrors the flags parsed in parseCliArgs. */
 export function buildCliHelpText(version: string): string {
-  return `Kunai ${version}. Search anime, films, series and YouTube, and watch in mpv.
-
-USAGE
-  kunai [options]            Open Kunai
-  kunai -S "Dune"            Search straight away
-  kunai -i 438631 -t movie   Open a known TMDB id
-  kunai -i anilist:21        Open a known AniList id
-  kunai -a                   Start in anime mode
-  kunai -y                   Start in YouTube mode
-
-LAUNCH
-  -S, --search <query>       Search for a title on launch
-  -i, --id <id>              Open a specific title id or namespaced catalog id
-                             (bare = TMDB; or anilist:<id>, mal:<id>,
-                             tmdb:<id>, youtube:<id>)
-  -t, --type <movie|tv>      Content type for --id (tv = series)
-  -a, --anime                Start in anime
-  -y, --youtube              Start in YouTube
-      --continue, --resume   Jump into Continue Watching
-      --history              Open watch history
-      --offline              Only show what you downloaded
-      --discover             Open recommendations
-      --calendar             Open the release calendar
-      --random               Open random picks
-      --download             Download a title without playback (-S or -i required)
-      --onboarding, --setup  Check for mpv, yt-dlp and the rest
-
-DISPLAY
-  -m, --minimal              Fewer things on screen
-  -z, --zen                  Almost nothing on screen, like ani-cli
-      --plain                For screen readers: plain text, no animation or pictures
-  -q, --quick                Quick layout
-      --jump <n>             Auto-pick the n-th search result (1-based, with -S)
-
-PLAYBACK (this run only, your settings stay the same)
-  -e, --episode <n>        Start at episode n (anime: absolute; series: S1)
-      --season <n>         Season for --episode (series only)
-      --quality <q>        Stream quality: best | 2160p | 1440p | 1080p | 720p | 480p
-      --audio <lang>       Audio track: original | en | ja | hi | pt | es | fr | de | dub
-      --sub <lang>         Subtitles: en | interactive | none | hi | pt | ar | de | es | fr | ja
-      --dub                Shortcut for --audio dub
-      --hdr <mode>         HDR mode: auto | passthrough | tone-map | sdr-only
-      --mpv-hwdec <mode>   Hardware decode: mpv-default | auto | auto-safe | auto-copy | off | backend
-      --mpv-avsync-recovery <on|off>
-                           Correct sustained mpv audio/video drift
-
-PLAYER
-      --player <mode>        Video player: desktop <auto|mpv|vlc>; Android/Termux <auto|mpv|vlc>
-
-mpv
-      --mpv-debug            Verbose mpv logging
-      --mpv-clean            Ignore your mpv config for this run
-      --no-user-mpv-config   Same, explicit
-      --mpv-log-file <path>  Write the mpv log to a file
-
-PATHS & INTEGRATION
-      --download-path <dir>  Override the download directory
-      --open <url>           Open a trusted kunai:// share link
-      --join <link or room>  Watch together: join a room (also host:port/room)
-      --install-protocol-handler  Register the Linux-only kunai:// URL handler
-      --handoff-url <url>    Internal: open a kunai:// deep link
-      --dry-run              Print what would happen, change nothing
-
-DIAGNOSTICS
-      --json                 Machine-readable JSON output (with -S, doctor, capabilities)
-      --debug                Verbose redacted logging to ./logs.txt
-      --debug-json           Debug + JSON event stream
-      --debug-session        Debug + full session trace
-      --support-bundle       Write a redacted local support bundle and exit
-  -h, --help                 Show this help
-  -v, --version              Print the version
-
-PHONE
-  kunai serve                  Open Kunai as a web page on this computer
-  kunai serve --wifi           Open it for phones on your Wi-Fi too, with a code to connect
-                               (--address <ip> to choose the network, --port <n>, --no-open)
-
-MAINTENANCE
-  kunai install                Install or reinstall Kunai (binary default)
-  kunai upgrade                Update to the latest release
-  kunai update                 Same as upgrade, including --check
-  kunai upgrade --check        Report whether an update is available
-  kunai rollback               Go back to the previous version
-  kunai rollback --list        List the versions you can go back to
-  kunai rollback --to <ver>    Go back to a specific version
-  kunai rollback --dry-run     Show what a rollback would do
-  kunai doctor                 Check that Kunai can play, and say what to fix
-  kunai doctor --all           List every path, version and lock
-  kunai doctor --json          The same list as JSON (add --strict to fail on warnings)
-  kunai capabilities --json    Machine-readable CLI/provider contract for agents & scripts
-  kunai providers status       List the sources and which update is in use
-  kunai providers update       Get the latest signed source fixes (--url, --dry-run, --force)
-  kunai providers verify       Check that the installed source update works (--json)
-  kunai providers rollback     Undo the last source update
-  kunai providers reset        Go back to the sources this version came with
-  kunai addons list            List the Stremio addons you added (--json)
-  kunai addons enable          Turn the experimental addon feature on
-                               (--accept-risk acknowledges the warning non-interactively)
-  kunai addons disable         Turn it off; installed addons stay listed
-  kunai addons add <url>       Add a Stremio addon by its https manifest.json URL
-                               (--stdin reads the URL from stdin, keeping it out of argv)
-  kunai addons remove <n>      Remove an addon by its number in the list
-  kunai addons check [n]       Ask each addon for its manifest and report problems (--json)
-  kunai uninstall              Remove kunai (add --purge to also delete user data)
-  kunai diagnostics recent     Print recent redacted diagnostics from the local cache DB
-                               (--format pretty|jsonl|markdown, --limit N, --no-color)
-  kunai analytics log          The last 50 usage pings, exactly as sent (--json)
-  kunai analytics preview      The payload the next ping would send; sends nothing (--json)
-  kunai completion <shell>     Print a shell completion script (bash|zsh|fish|powershell)
-
-Inside the app, press / for the command palette and ? for keyboard help.
-`;
+  return unpackText(help).replace("{version}", () => version);
 }
 
 /** Maintenance commands dispatched before shell startup, also used by shell completions. */

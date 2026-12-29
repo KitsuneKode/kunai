@@ -4,7 +4,7 @@ import { link, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { unpackPage } from "@/app/serve/phone-server";
+import { unpackText as unpackPage } from "@/infra/build/unpack-text";
 import { RELEASE_BINARY_TARGETS } from "@/services/update/platform-assets";
 import releaseKey from "@/services/update/release-key.json";
 

@@ -330,3 +330,40 @@ describe("formatHealthRowDetail noise reduction", () => {
     expect(formatHealthRowDetail(row("OK", "", "No action needed"))).toBe("OK");
   });
 });
+
+test("a startup deadline cancels outstanding lookups without blaming one provider", () => {
+  const insight = buildDiagnosticsInsight({
+    state: baseState(),
+    memorySnapshot: quietMemory,
+    recentEvents: [
+      {
+        timestamp: 2900,
+        category: "provider",
+        level: "error",
+        operation: "provider.resolve.timeline",
+        providerId: "miruro",
+        message: "No playable stream",
+        context: {
+          status: "failed",
+          attempts: 2,
+          attemptTimeline: [
+            { providerId: "miruro", status: "aborted" },
+            { providerId: "hianime", status: "aborted" },
+          ],
+        },
+      },
+      {
+        timestamp: 2610,
+        category: "playback",
+        level: "info",
+        operation: "playback.event",
+        message: "Playback timed out",
+        context: { cause: "provider-timeout", stage: "provider-resolve" },
+      },
+    ],
+  });
+  expect(insight.likelyCause).toBe("Playback timed out before the source search finished");
+  expect(insight.healthRows.find((row) => row.subsystem === "provider")?.severity).toBe(
+    "recoverable",
+  );
+});

@@ -9,6 +9,11 @@ import {
   DEFAULT_UNKNOWN_EPISODE_ESTIMATE_BYTES,
 } from "@/services/download/StorageBudgetPolicy";
 import {
+  compareCanonicalVersions,
+  parseCanonicalVersion,
+  type CanonicalVersion,
+} from "@/services/update/version";
+import {
   mergeKitsuneConfig,
   normalizeRetiredProductionProviderFields,
   normalizeStremioAddonsRiskAcknowledgedAt,
@@ -16,12 +21,7 @@ import {
   type StremioAddonConfigEntry,
 } from "@kunai/config";
 import { migrateLegacyProviderId } from "@kunai/providers";
-import {
-  isJsonObject,
-  isJsonString,
-  type ProviderRelayConfig,
-  type StartupPriority,
-} from "@kunai/types";
+import { isJsonString, type ProviderRelayConfig, type StartupPriority } from "@kunai/types";
 
 import {
   ANALYTICS_IDENTITY_KEYS,
@@ -38,6 +38,8 @@ import {
   normalizeHdrMode,
   normalizeMaxConcurrentDownloads,
   normalizeModePatch,
+  normalizeLanguageProfile,
+  normalizeQualityPreference,
   normalizeMpvHwdec,
   normalizeMpvReconnectAttempts,
   normalizeOptionalSecret,
@@ -109,27 +111,6 @@ function normalizeProviderIdList<T>(
         .filter(Boolean),
     ),
   ];
-}
-
-function normalizeSubtitlePreference<T>(value: T): string {
-  if (!isJsonString(value) || !value) return "none";
-  if (value === "fzf") return "interactive";
-  return value;
-}
-
-function normalizeQualityPreference<T>(value: T): string {
-  const normalized = isJsonString(value) ? value.trim().toLowerCase() : "";
-  if (!normalized || normalized === "auto") return "best";
-  return normalized;
-}
-
-function normalizeLanguageProfile<T>(profile: T): KitsuneConfig["animeLanguageProfile"] {
-  if (!isJsonObject(profile)) return { audio: "original", subtitle: "none", quality: "best" };
-  return {
-    audio: isJsonString(profile.audio) && profile.audio ? profile.audio : "original",
-    subtitle: normalizeSubtitlePreference(profile.subtitle),
-    quality: normalizeQualityPreference(profile.quality),
-  };
 }
 
 export class ConfigServiceImpl implements ConfigService {
@@ -388,20 +369,8 @@ export class ConfigServiceImpl implements ConfigService {
     return service;
   }
 
-  /**
-   * Persist config.json with vaulted secrets stripped from the on-disk shape.
-   * The value lives in the vault; `videasySessionToken` in the file is "".
-   * write → read-back → compare before the plaintext is ever omitted, and on
-   * replacement failure retains plaintext; an unverified clear rejects the
-   * save and keeps its dirty key retryable.
-   */
-  /**
-   * Serializes config.json writes. A persist's `await store.load()` yields the
-   * loop, so two overlapping persists can each merge over a snapshot missing
-   * the other's write — the last one to land reverts it, and its dirty keys
-   * were already cleared. Chaining makes every write read the file the
-   * previous write left behind.
-   */
+  // Queue writes per instance so each merge reads the previous write. The
+  // store lock covers other instances using the same config file.
   private persistChain: Promise<void> = Promise.resolve();
   /**
    * Set by `load()` when migrated/repaired config must persist verbatim —
@@ -412,9 +381,6 @@ export class ConfigServiceImpl implements ConfigService {
   private needsFullConfigWrite = false;
 
   private persistConfig(): Promise<void> {
-    // persistChain only orders this instance — the cross-process lock lives
-    // inside persistConfigNow. Startup owns its initial read and migration,
-    // and explicit native credential changes share that critical section.
     return this.enqueue(() => this.persistConfigNow());
   }
 
@@ -426,6 +392,32 @@ export class ConfigServiceImpl implements ConfigService {
       () => undefined,
     );
     return run;
+  }
+
+  claimOpenedVersion(
+    version: CanonicalVersion,
+    newsId?: string,
+  ): Promise<"first" | "upgrade" | "seen"> {
+    return this.lockedWrite(async () => {
+      const disk = await this.store.load();
+      const prior = isJsonString(disk.lastOpenedVersion)
+        ? parseCanonicalVersion(disk.lastOpenedVersion)
+        : null;
+      if (prior && compareCanonicalVersions(prior, version) >= 0) {
+        this.config.lastOpenedVersion = prior;
+        return "seen";
+      }
+      const next = { ...DEFAULT_CONFIG, ...disk, lastOpenedVersion: version };
+      if (newsId) {
+        const seen = normalizeStringList(disk.seenTips);
+        if (!seen.includes(newsId)) next.seenTips = [...seen, newsId];
+      }
+      await this.store.save(next);
+      this.config.lastOpenedVersion = version;
+      if (newsId && !this.config.seenTips.includes(newsId))
+        this.config.seenTips = [...this.config.seenTips, newsId];
+      return prior ? "upgrade" : "first";
+    });
   }
 
   recordAnalyticsPing(completion: AnalyticsPingCompletion): Promise<boolean> {
@@ -499,6 +491,7 @@ export class ConfigServiceImpl implements ConfigService {
     });
   }
 
+  /** Strip vaulted secrets only after verifying the vault's copy. Failed writes keep dirty keys. */
   private async persistConfigNow(alreadyLocked = false): Promise<void> {
     // Read the live config when the write actually runs — a chained persist
     // executes after any updates queued behind it, and a stale snapshot here

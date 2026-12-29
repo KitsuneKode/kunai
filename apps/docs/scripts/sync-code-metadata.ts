@@ -214,16 +214,8 @@ function parseHelpTextFlags(helpText: string): CliOptionMetadata[] {
 }
 
 function syncCliOptionsFromHelp(): CliOptionMetadata[] {
-  const cliArgsPath = path.join(ROOT_DIR, "apps/cli/src/cli-args.ts");
-  const content = fs.readFileSync(cliArgsPath, "utf-8");
-  const helpMatch = content.match(
-    /export function buildCliHelpText\([^)]*\): string \{\s*return `([\s\S]*?)`;\s*\}/,
-  );
-  if (!helpMatch) {
-    throw new Error("buildCliHelpText() not found in apps/cli/src/cli-args.ts");
-  }
-
-  const options = parseHelpTextFlags(helpMatch[1]);
+  const help = fs.readFileSync(path.join(ROOT_DIR, "apps/cli/src/cli-help.txt"), "utf-8");
+  const options = parseHelpTextFlags(help);
   const download = options.find((opt) => opt.long === "--download");
   if (download) {
     download.description =

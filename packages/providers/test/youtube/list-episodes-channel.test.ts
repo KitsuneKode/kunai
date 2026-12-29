@@ -31,7 +31,8 @@ describe("listYoutubeEpisodes channel", () => {
         return new Response(
           JSON.stringify({
             author: "Test Channel",
-            latestVideos: [{ title: "First upload", videoId: "dQw4w9WgXcQ", lengthSeconds: 212 }],
+            latestVideos: [],
+            videos: [{ title: "First upload", videoId: "dQw4w9WgXcQ", lengthSeconds: 212 }],
           }),
           { status: 200, headers: { "content-type": "application/json" } },
         );

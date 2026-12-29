@@ -67,6 +67,9 @@ export type BrowseShellProps<T> = {
   settings?: KitsuneConfig;
   /** May answer with what to say instead of "Added". */
   isQueued?: (value: T) => boolean;
+  youtubeTarget?: (
+    value: T,
+  ) => { kind: "channel" | "playlist" | "author"; open: () => void } | undefined;
   onQueueSelected?: (value: T, entryId?: string) => Promise<string | void> | string | void;
   /** Saves the title, or takes it off again; resolves to the line to show. */
   onWatchlistSelected?: (value: T) => Promise<string | void> | string | void;

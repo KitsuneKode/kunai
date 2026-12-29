@@ -22,6 +22,8 @@ import {
   type ContextualTipMoment,
   type ContextualTipSurface,
 } from "@/domain/session/contextual-tips";
+import { settleUpdates } from "@/services/notifications/settle-notices";
+import { parseCanonicalVersion } from "@/services/update/version";
 
 import { bindingKeys, KEYBINDINGS } from "./keybindings";
 import { hasNewsFor, WHATS_NEW } from "./whats-new";
@@ -80,13 +82,38 @@ export function noteTipMoment(container: Container, moment: ContextualTipMoment)
   if (claimTip(container, tip.id)) tipListener?.(`Tip: ${tip.teach}`);
 }
 
-/** After an update, one line that says where to see what it brought. Never on a first install. */
-export function noteWhatsNew(container: Container): void {
-  if (!hasNewsFor(container.updateService.currentVersion)) return;
-  const id = `whats-new:${WHATS_NEW.version}`;
-  const returning = container.historyRepository.listRecent(1).length > 0;
-  if (claimTip(container, id) && returning) {
-    tipListener?.(`New in ${WHATS_NEW.version}: type /new to see it`);
+// Home remounts after playback. Check the inbox once per running instance.
+const checked = new WeakSet<Container>();
+
+/** A ready-to-restart notice expires even when the running version was seen before. */
+export async function noteWhatsNew(container: Container): Promise<void> {
+  const { config, updateService, stateManager } = container;
+  const listener = tipListener;
+  if (checked.has(container) || !listener || stateManager.getState().activeModals.length) return;
+  const version = parseCanonicalVersion(updateService.currentVersion);
+  if (!version) return;
+  checked.add(container);
+  try {
+    const restarted = settleUpdates(container);
+    const news = hasNewsFor(version);
+    const id = "whats-new:" + WHATS_NEW.version;
+    const unseen = news && !config.seenTips.includes(id);
+    const claim = await config.claimOpenedVersion(version, news ? id : undefined);
+    if (
+      claim === "seen" ||
+      !config.tipsEnabled ||
+      listener !== tipListener ||
+      stateManager.getState().activeModals.length
+    )
+      return;
+    if (claim === "upgrade" || restarted) {
+      listener("Updated to Kunai " + version + (news ? " · /new" : ""));
+    } else if (unseen && container.historyRepository.listRecent(1).length) {
+      listener("Kunai " + version + " · /new");
+    }
+  } catch {
+    // An unavailable profile must not prevent browsing. Retry on the next Home mount.
+    checked.delete(container);
   }
 }
 

@@ -228,6 +228,14 @@ describe("suggestions", () => {
     };
   }
 
+  test("the synopsis follows the highlighted row while artwork is settling", async () => {
+    using shell = mount(results);
+    await shell.press(DOWN, DOWN);
+    expect(shell.frame()).toContain("Prophecy is here");
+    await shell.press(DOWN);
+    expect(shell.frame()).not.toContain("Prophecy is here");
+  });
+
   test("one key saves a pick, one key takes it off the list for good", async () => {
     const control = hiddenTitles();
     using shell = mount({ initialResults: RESULTS, hiddenTitles: control });
@@ -318,4 +326,50 @@ describe("palette", () => {
     await shell.press("/", ..."favourite", ENTER);
     expect(shell.calls).toEqual([]);
   });
+});
+
+test("Enter browses a channel and Ctrl+Y reaches the author without launching playback", async () => {
+  const opened: string[] = [];
+  using shell = mount({
+    ...results,
+    mode: "youtube",
+    provider: "youtube",
+    youtubeTarget: (row) => ({
+      kind: row === RESULTS[0]?.value ? "channel" : "author",
+      open: () => opened.push(row.title),
+    }),
+  });
+  await shell.press(ENTER, DOWN, "\x19");
+  expect(opened).toEqual([RESULTS[0]!.value.title, RESULTS[1]!.value.title]);
+  expect(shell.calls).toEqual([]);
+});
+
+test("Ctrl+Y restores the query without opening the creator behind the editor", async () => {
+  let opens = 0;
+  using shell = mount({
+    mode: "youtube",
+    provider: "youtube",
+    idleContext: {
+      continueWatching: {
+        titleId: "youtube:abcdefghijk",
+        title: "Field notes",
+        mediaKind: "video",
+        ep: "",
+        remainingLabel: "2 min left",
+        progress: 0.3,
+      },
+    },
+    youtubeTarget: () => ({
+      kind: "author",
+      open: () => {
+        opens++;
+      },
+    }),
+  });
+  await shell.press(..."dune", "\x15");
+  expect(shell.frame()).toContain("Field notes");
+  expect(shell.frame()).not.toContain("Ctrl+Y channel");
+  await shell.press("\x19");
+  expect(shell.frame()).toContain("dune");
+  expect(opens).toBe(0);
 });
