@@ -161,22 +161,16 @@ export function TracksPanelShell({
   const listed = trackRows(group, favorites);
   const labels =
     group?.section === "subtitle" ? disambiguateSubtitleLabels(listed) : listed.map((r) => r.label);
-  const visible = Math.max(
-    1,
-    space -
-      above -
-      9 -
-      (listed.some((row) => row.value === "subtitle:search")
-        ? Math.ceil(120 / Math.max(1, Math.min(width, 76) - 2))
-        : 0),
-  );
+  const listWidth = Math.min(width, 76);
+  const disclosure = listed.find((row) => row.value === "subtitle:search")?.detail;
+  const extra = disclosure ? Math.ceil(measureColumns(disclosure) / (listWidth - 2)) : 0;
+  const visible = Math.max(1, space - above - 9 - extra);
   const first = getWindowStart(nav.optionIndex, listed.length, visible);
   const shown = listed.slice(first, first + visible);
   const below = listed.length - first - shown.length;
   const more = [first > 0 ? `${first} above` : "", below > 0 ? `${below} more` : ""]
     .filter(Boolean)
     .join(", ");
-  const listWidth = Math.min(width, 76);
   const tabs = groups.map((item) => ({ id: item.section, label: item.title }));
   // On a narrow screen only the open tab is named; the arrows still reach the rest.
   const fits = fitStageKeys(

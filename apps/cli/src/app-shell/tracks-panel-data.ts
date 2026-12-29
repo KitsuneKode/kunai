@@ -20,6 +20,7 @@ import { sanitizeTerminalText } from "@/domain/text-display";
 import type { EpisodeInfo, StreamInfo, TitleInfo } from "@/domain/types";
 import { availableAudioModesFromTrace } from "@/services/playback/PlaybackSourceInventoryProjection";
 import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
+import { resolveWyzieApiKey } from "@/subtitle";
 
 export type TracksPanelData = {
   readonly groups: readonly TrackCapabilityGroup[];
@@ -181,6 +182,7 @@ export async function buildTracksPanelData(
     state.mode !== "youtube" &&
     !state.currentTitle.externalIds?.youtubeId
   ) {
+    const wyzie = resolveWyzieApiKey(container.config.getRaw().wyzieApiKey);
     const search: TrackCapability = {
       section: "subtitle",
       label: "Find subtitles",
@@ -188,7 +190,8 @@ export async function buildTracksPanelData(
       selected: false,
       enabled: true,
       detail:
-        "Send title ID, episode and language to Wyzie if set. Send IMDb ID, episode, language and release tags to TheSubtitleDB.",
+        (wyzie ? "Wyzie gets the TMDB ID, episode and language first. " : "") +
+        "Send IMDb ID, episode, language and release tags to TheSubtitleDB.",
       risk: "normal",
     };
     const existing = inventoryGroups.find((group) => group.section === "subtitle");

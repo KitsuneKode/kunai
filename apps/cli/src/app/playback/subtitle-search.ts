@@ -139,7 +139,7 @@ export async function searchPlaybackSubtitles(
       language,
       filename: typeof filename === "string" ? filename : undefined,
     });
-    if (!list.length) return noMatch;
+    if (!list.length) return anime && type === "series" ? unknown : noMatch;
     return {
       list,
       selected: list[0]?.url ?? null,

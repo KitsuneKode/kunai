@@ -22,7 +22,7 @@ import { searchPlaybackSubtitles } from "./subtitle-search";
 /** Lookups already running this phase, keyed by title/episode/language. */
 const lateSubtitleInflight = new Set<string>();
 /** Session-scoped so the "set up subtitle search" note is shown once, not per episode. */
-let wyzieKeyNoticeShown = false;
+let searchNoticeShown = false;
 
 /** Called when a playback phase starts: no lookup from a previous phase is still ours. */
 export function resetLateSubtitleLookups(): void {
@@ -96,25 +96,25 @@ export function startLateSubtitleResolver({
   }
 
   const wyzieApiKey = resolveWyzieApiKey(context.container.config.getRaw().wyzieApiKey);
-  if (!wyzieApiKey && context.container.config.getRaw().subtitleAddon !== true) {
+  if (context.container.config.getRaw().subtitleAddon !== true) {
     diagnosticsService.record(
       buildSubtitleDiagnosticEvent({
         operation: "subtitle.lookup.skipped",
         status: "skipped",
         severity: "healthy",
         recommendedAction: "none",
-        message: "Late subtitle lookup skipped (no Wyzie API key configured)",
+        message: "Late subtitle lookup skipped (automatic search is off)",
         titleId: title.id,
         season: episode.season,
         episode: episode.episode,
-        context: { reason: "wyzie-key-missing", requestedSubLang },
+        context: { reason: "automatic-search-off", requestedSubLang },
       }),
     );
     // Told once per session, not per episode: a stream with no subtitles and
     // no explanation reads as Kunai losing them, when the search that would
     // find them simply is not set up yet.
-    if (!wyzieKeyNoticeShown) {
-      wyzieKeyNoticeShown = true;
+    if (!searchNoticeShown) {
+      searchNoticeShown = true;
       updatePlaybackFeedback(context, {
         note: "For subtitles, open Tracks › Subtitles › Find subtitles.",
       });
