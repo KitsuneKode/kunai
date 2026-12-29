@@ -9,6 +9,7 @@
 
 import { showCalendar } from "./calendar.js";
 import { leadCard, row } from "./cards.js";
+import { maybeOpenOfflineDownloads } from "./downloads.js";
 import { installKeys } from "./keys.js";
 import { covered, dismiss, sheet, reconcile, resetLayers } from "./layers.js";
 import { sources } from "./media.js";
@@ -88,7 +89,10 @@ async function show(place = here()) {
   else if (place.view === "calendar") await showCalendar(view, signal);
   else if (place.view === "list") await showShelf(view, signal);
   else if (place.view === "settings") await showSettings(view, signal);
-  else await showHome(signal);
+  else {
+    await showHome(signal);
+    if (!signal.aborted && !covered()) void maybeOpenOfflineDownloads();
+  }
   if (!signal.aborted && !covered()) app?.ready();
 }
 drawing.show = () => void show();

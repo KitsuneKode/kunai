@@ -267,6 +267,34 @@ input::-webkit-search-cancel-button {
   flex-wrap: wrap;
   gap: var(--s2);
 }
+.dl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.dl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--control);
+  background: var(--raised);
+}
+.dl-copy {
+  flex: 1;
+  min-width: 10rem;
+  display: grid;
+  gap: var(--s1);
+}
+.dl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
 .sync-list {
   display: grid;
   gap: var(--s2);
@@ -1536,7 +1564,7 @@ input[type="url"] {
   min-width: 0;
   max-width: 100%;
 }
-.source input {
+.source input:not([role="switch"]) {
   width: 100%;
   padding: var(--s3);
   border-radius: var(--control);

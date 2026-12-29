@@ -4,6 +4,7 @@
  * @import { PhoneAround, PhoneEpisode, PhoneEpisodeRef, PhoneMark, PhoneMarks } from "../phone-types"
  */
 
+import { downloadsSupported, queueDownload } from "./downloads.js";
 import { dismiss, sheet } from "./layers.js";
 import { flips, h, icon, message, meter, picture } from "./parts.js";
 import { episodeBones, problem } from "./states.js";
@@ -97,6 +98,22 @@ function episodeRow(key, episode, mark, playing, click, ticked) {
         facts.length > 0 && h("small", { class: "dim small" }, facts.join(", ")),
       ),
     ),
+    !playing && downloadsSupported()
+      ? h(
+          "button",
+          {
+            class: "step",
+            type: "button",
+            "aria-label": `Download episode ${episode.episode}`,
+            click: () => {
+              const note = h("p", { class: "small dim", role: "status" });
+              sheet(`Download E${episode.episode}`, h("div", { class: "source" }, note));
+              void queueDownload(key, { season: episode.season, episode: episode.episode }, note);
+            },
+          },
+          icon("down"),
+        )
+      : null,
     tick(key, episode, ticked),
   );
 }

@@ -61,6 +61,7 @@ final class Engine {
     env.put("TMPDIR", context.getCacheDir().getPath());
     env.put("XDG_CACHE_HOME", context.getCacheDir().getPath());
     env.put("NO_COLOR", "1");
+    env.put("KUNAI_ANDROID_APP", "1");
     try {
       process = command.start();
     } catch (IOException error) {

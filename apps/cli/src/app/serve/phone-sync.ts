@@ -84,6 +84,8 @@ async function setTrackerEnabled(
 }
 
 export function createPhoneSync(deps: PhoneSyncDeps) {
+  let pendingAuthUrl: string | undefined;
+
   function status(message?: string): PhoneSync {
     const syncConfig = deps.config.getRaw().sync;
     const trackers: PhoneSyncTracker[] = deps.syncService.adapters
@@ -109,6 +111,7 @@ export function createPhoneSync(deps: PhoneSyncDeps) {
     };
     if (deps.unavailableNote) result.note = deps.unavailableNote;
     if (message) result.message = message;
+    if (pendingAuthUrl) result.authUrl = pendingAuthUrl;
     return result;
   }
 
@@ -126,7 +129,17 @@ export function createPhoneSync(deps: PhoneSyncDeps) {
       await setTrackerEnabled(deps.config, id, adapter.capabilities, true, false);
       return status(`${adapter.displayName} is already connected.`);
     }
-    const result = await adapter.connect({ signal });
+    let result: Awaited<ReturnType<typeof adapter.connect>>;
+    try {
+      result = await adapter.connect({
+        signal,
+        onAuthUrl: (url) => {
+          if (url.startsWith("https://")) pendingAuthUrl = url;
+        },
+      });
+    } finally {
+      pendingAuthUrl = undefined;
+    }
     if (signal.aborted) return { error: "Cancelled.", status: 499 };
     if (!result.ok) return { error: result.error, status: 400 };
     await setTrackerEnabled(deps.config, id, adapter.capabilities, true, true);

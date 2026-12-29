@@ -5,6 +5,7 @@
  */
 
 import { cardButton, grid } from "./cards.js";
+import { downloadsSupported, openDownloads } from "./downloads.js";
 import { openNotifications } from "./following.js";
 import { dismiss, sheet } from "./layers.js";
 import { h, icon, message } from "./parts.js";
@@ -212,13 +213,16 @@ export async function showShelf(view, signal) {
   const paintCount = (/** @type {number} */ count) => {
     alertsBtn.textContent = count > 0 ? `New episodes (${count})` : "New episodes";
   };
+  const downloadsBtn = downloadsSupported()
+    ? h("button", { class: "quiet", type: "button", click: openDownloads }, "Downloads")
+    : null;
   const statsBtn = h("button", { class: "quiet", type: "button", click: openStats }, "Stats");
   view.replaceChildren(
     h(
       "header",
       { class: "heading shelf-heading" },
       h("h1", { tabindex: "-1" }, "My list"),
-      h("div", { class: "shelf-tools" }, statsBtn, alertsBtn),
+      h("div", { class: "shelf-tools" }, downloadsBtn, statsBtn, alertsBtn),
     ),
     body,
   );

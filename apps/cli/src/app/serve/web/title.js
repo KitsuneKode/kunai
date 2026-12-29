@@ -5,6 +5,7 @@
  */
 
 import { factsOf, KINDS, row } from "./cards.js";
+import { downloadsSupported, queueDownload } from "./downloads.js";
 import { episodeList } from "./episodes.js";
 import { dismiss, focusLayer, sheet } from "./layers.js";
 import { clock, code, flips, h, icon, message, picture } from "./parts.js";
@@ -211,6 +212,19 @@ function draw(view, key, title, top, signal) {
       )
     : null;
 
+  const downloadBtn = downloadsSupported()
+    ? h(
+        "button",
+        {
+          class: "title-act",
+          type: "button",
+          click: () => void queueDownload(key, series ? next : undefined, statusNote),
+        },
+        icon("download"),
+        h("span", {}, "Download"),
+      )
+    : null;
+
   const openMore = () => {
     const resuming = next.resumeSeconds > 0;
     const sheetError = h("p", { class: "bad small", role: "alert", hidden: true });
@@ -388,7 +402,7 @@ function draw(view, key, title, top, signal) {
         "div",
         { class: "title-controls" },
         primary,
-        h("div", { class: "title-bar" }, listBtn, followBtn, shareBtn, moreBtn),
+        h("div", { class: "title-bar" }, listBtn, followBtn, downloadBtn, shareBtn, moreBtn),
       ),
       statusNote,
       overview,

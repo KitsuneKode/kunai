@@ -10,6 +10,7 @@ import {
 
 import type { createPhoneBackup } from "./phone-backup";
 import { parseCalendarTab, type createPhoneCalendar } from "./phone-calendar";
+import type { PhoneDownloadManager } from "./phone-downloads";
 import {
   buildPhoneCategories,
   buildPhoneFilters,
@@ -33,6 +34,7 @@ import type {
   PhoneCalendar,
   PhoneCard,
   PhoneCategories,
+  PhoneDownloads,
   PhoneElsewhere,
   PhoneEpisode,
   PhoneError,
@@ -70,6 +72,7 @@ type Answer =
   | PhoneFilters
   | PhoneCategories
   | PhoneCalendar
+  | PhoneDownloads
   | PhoneNotifications
   | PhoneTitle
   | PhonePlay
@@ -93,7 +96,7 @@ type Answer =
   | { readonly hidden: boolean }
   | { readonly queue: readonly PhoneQueueItem[] }
   | { readonly skips: readonly PhoneSkip[] }
-  | { readonly done: true; readonly undoId?: string; readonly count?: number }
+  | { readonly done: true; readonly undoId?: string; readonly count?: number; readonly id?: string }
   | { readonly state: PhoneFollowState }
   | { readonly finished: boolean }
   | { readonly paired: true };
@@ -197,6 +200,18 @@ export type PhoneAnswersDeps = {
   readonly calendar?: ReturnType<typeof createPhoneCalendar>;
   readonly following?: ReturnType<typeof createPhoneFollowing>;
   readonly backup?: ReturnType<typeof createPhoneBackup>;
+  readonly downloads?: Pick<
+    PhoneDownloadManager,
+    | "list"
+    | "enqueue"
+    | "pause"
+    | "resume"
+    | "remove"
+    | "setWifiOnly"
+    | "play"
+    | "recordProgress"
+    | "serveMedia"
+  >;
   readonly stats?: ReturnType<typeof createPhoneStats>;
   readonly sync?: ReturnType<typeof createPhoneSync>;
 };
@@ -308,6 +323,10 @@ export function createPhoneAnswers(
         return playback.sources ? json(playback.sources()) : refuse("Not found.", 404);
       case "/api/sync":
         return deps.sync ? json(deps.sync.status()) : refuse("Not found.", 404);
+      case "/api/downloads":
+        return deps.downloads
+          ? json(await deps.downloads.list())
+          : json({ supported: false, wifiOnly: true, usedBytes: 0, freeBytes: 0, items: [] });
       case "/api/stats":
         return deps.stats
           ? json(deps.stats(parseStatsRange(url.searchParams.get("range"))))
@@ -572,6 +591,49 @@ export function createPhoneAnswers(
         if (!deps.sync) return refuse("Not found.", 404);
         return json(await deps.sync.push());
       }
+      if (pathname === "/api/downloads/add") {
+        if (!deps.downloads) return refuse("Downloads are available in the Android app only.", 400);
+        const known = library.known(text(body.key) ?? "");
+        if (!known) return refuse(NOT_FOUND, 404);
+        const season = whole(body.season, 0) ?? 1;
+        const episode = whole(body.episode, 0) ?? 1;
+        const target = await library.playable(known, { season, episode }, signal);
+        const result = await deps.downloads.enqueue({
+          known,
+          title: target.title,
+          episode: target.episode,
+          metered: body.metered === true,
+          signal,
+        });
+        return result.ok ? json({ done: true, id: result.id }) : refuse(result.error, 400);
+      }
+      if (pathname === "/api/downloads/pause") {
+        const id = text(body.id);
+        if (!deps.downloads || !id) return refuse(BAD_REQUEST, 400);
+        return deps.downloads.pause(id) ? json({ done: true }) : refuse("Not found.", 404);
+      }
+      if (pathname === "/api/downloads/resume") {
+        const id = text(body.id);
+        if (!deps.downloads || !id) return refuse(BAD_REQUEST, 400);
+        const result = deps.downloads.resume(id, body.metered === true);
+        return result.ok ? json({ done: true }) : refuse(result.error ?? BAD_REQUEST, 400);
+      }
+      if (pathname === "/api/downloads/delete") {
+        const id = text(body.id);
+        if (!deps.downloads || !id) return refuse(BAD_REQUEST, 400);
+        return (await deps.downloads.remove(id)) ? json({ done: true }) : refuse("Not found.", 404);
+      }
+      if (pathname === "/api/downloads/wifi-only") {
+        if (!deps.downloads || (body.on !== true && body.on !== false))
+          return refuse(BAD_REQUEST, 400);
+        return json(await deps.downloads.setWifiOnly(body.on));
+      }
+      if (pathname === "/api/downloads/play") {
+        const id = text(body.id);
+        if (!deps.downloads || !id) return refuse(BAD_REQUEST, 400);
+        const playing = deps.downloads.play(id);
+        return playing ? json(playing) : refuse("That download is not ready to play.", 404);
+      }
       if (pathname === "/api/release") {
         const session = text(body.session);
         if (!session) return refuse(BAD_REQUEST, 400);
@@ -597,11 +659,20 @@ export function createPhoneAnswers(
         return "error" in result ? refuse(result.error, 400) : json(result);
       }
       if (CHANGES.has(pathname)) return change(pathname, body, signal);
-      const report = pathname === "/api/progress" ? readProgress(body) : null;
-      if (pathname !== "/api/progress") return refuse("Not found.", 404);
-      return report
-        ? json({ finished: playback.progress(device, report) })
-        : refuse(BAD_REQUEST, 400);
+      if (pathname === "/api/progress") {
+        const report = readProgress(body);
+        if (!report) return refuse(BAD_REQUEST, 400);
+        if (report.session.startsWith("offline:") && deps.downloads) {
+          return json({
+            finished: deps.downloads.recordProgress(
+              report.session.slice("offline:".length),
+              report,
+            ),
+          });
+        }
+        return json({ finished: playback.progress(device, report) });
+      }
+      return refuse("Not found.", 404);
     }
     if (pathname === "/api/asked") return json({ asked: playback.asked(device) });
     if (pathname === "/api/skips")
@@ -610,6 +681,10 @@ export function createPhoneAnswers(
       });
     const subtitle = /^\/s\/([0-9a-f-]{36})\/(\d{1,2})$/.exec(pathname);
     if (subtitle?.[1]) return playback.subtitle(device, subtitle[1], Number(subtitle[2]));
+    const downloadMedia = /^\/d\/([0-9a-f-]{36})\/([a-zA-Z0-9._-]{1,120})$/.exec(pathname);
+    if (downloadMedia?.[1] && downloadMedia[2] && deps.downloads) {
+      return deps.downloads.serveMedia(downloadMedia[1], downloadMedia[2], request);
+    }
     return browse(url, signal);
   };
 }
