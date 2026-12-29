@@ -110,8 +110,15 @@ export async function searchPlaybackSubtitles(
     const result = await wyzie({ ...coordinates, tmdbId, apiKey, preferredLang: language }).catch(
       () => ({ ...empty, failed: true, outcome: "failed" as const }),
     );
+    // Search results can include other episodes. Keep unlabelled releases,
+    // but never hand an explicit mismatch to mpv, even as an alternate.
+    const list = result.list.filter(({ release }) => {
+      if (type !== "series" || !release) return true;
+      const tag = /(?:^|[^a-z0-9])s(\d{1,3})e(\d{1,4})(?!\d)/i.exec(release);
+      return !tag || (Number(tag[1]) === season && Number(tag[2]) === episode.episode);
+    });
     const match = selectAutomaticSubtitle(
-      result.list.filter(
+      list.filter(
         (track) =>
           track.url !== stream.subtitle &&
           !stream.subtitleList?.some((item) => item.url === track.url),
@@ -119,7 +126,7 @@ export async function searchPlaybackSubtitles(
       language,
       { fallbackLang: null },
     );
-    if (match) return { ...result, selected: match.url };
+    if (match) return { ...result, list, selected: match.url };
     if (!allowAddon()) return { ...noMatch, failed: result.failed, outcome: result.outcome };
   }
   if (signal.aborted || !allowAddon()) return empty;
