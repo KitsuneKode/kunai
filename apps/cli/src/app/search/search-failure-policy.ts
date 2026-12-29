@@ -12,6 +12,7 @@ export type BootstrapSearchState = {
 export function shouldRunBootstrapSearch(state: BootstrapSearchState): boolean {
   return (
     state.searchState !== "error" &&
+    state.searchState !== "ready" &&
     state.searchQuery.trim().length > 0 &&
     state.searchResults.length === 0
   );

@@ -53,6 +53,10 @@ const FUNCTIONAL_OR_MOTION_TIMERS: ReadonlyMap<string, string> = new Map([
   ["apps/cli/src/app-shell/stage/update-progress.tsx", "every ten seconds in plain mode"],
   ["apps/cli/src/app-shell/use-poster-preview.ts", "poster fetch debounce"],
   ["apps/cli/src/app-shell/use-viewport-policy.ts", "debounce terminal resize"],
+  [
+    "apps/cli/src/app-shell/hooks/use-browse-lane-switch.ts",
+    "debounce rapid Tab lane switches so only the final lane loads",
+  ],
 ]);
 
 function codeWithoutComments(source: string): string {

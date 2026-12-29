@@ -16,9 +16,8 @@ import {
   pickPaletteTitle,
   takePaletteTitleLaunch,
 } from "@/app-shell/palette-title-launch";
-import { chooseFromListShell } from "@/app-shell/pickers";
 import { getRootContentSession, waitForRootContentSlot } from "@/app-shell/root-content-state";
-import type { BrowseIdleContext } from "@/app-shell/types";
+import type { BrowseIdleContext, BrowseNotice } from "@/app-shell/types";
 import {
   applyHistorySelectionProvider,
   episodeFromHistorySelection,
@@ -27,15 +26,17 @@ import {
 } from "@/app/bootstrap/launch-entry";
 import { buildBrowseInitialResults } from "@/app/search/browse-initial-results";
 import { browseLists } from "@/app/search/browse-lists";
-import { browseLibraryFilterAvailability } from "@/app/search/browse-local-filter-facts";
 import { describeSearchResultAvailability } from "@/app/search/browse-option-mappers";
 import { browseRowMutations } from "@/app/search/browse-row-mutations";
-import { runBrowseSearch, type BrowseSearch } from "@/app/search/browse-search";
-import { createBrowseSearchAbort } from "@/app/search/browse-search-abort";
+import { searchBrowseSession, type BrowseSearch } from "@/app/search/browse-search";
+import {
+  createBrowseSearchAbort,
+  createBrowseSearchRequests,
+} from "@/app/search/browse-search-abort";
+import { browseSearchResponse } from "@/app/search/browse-search-response";
 import { detailsSheetContextFor } from "@/app/search/details-sheet-context";
-import { playTrailer } from "@/app/search/details-trailer";
+import { createBrowseExternalHandlers } from "@/app/search/details-trailer";
 import { loadSearchRoute } from "@/app/search/load-search-route";
-import { resolveOfflineSearchResponse } from "@/app/search/offline-search";
 import { resolvePlaybackTitleFromSearchSelection } from "@/app/search/optimistic-playback-start";
 import { prefetchRestedRow } from "@/app/search/prefetch-browse-entry";
 import { buildSearchEmptyMessage } from "@/app/search/search-empty-message";
@@ -43,12 +44,10 @@ import {
   buildSearchFailureNote,
   shouldRunBootstrapSearch,
 } from "@/app/search/search-failure-policy";
-import { buildSearchFilterChipOptions } from "@/app/search/search-filter-chips";
 import {
   loadBrowseDisplayContext,
   mapBrowseResultOption,
 } from "@/app/search/search-phase-browse-context";
-import { appendSearchFilterChip } from "@/app/search/search-phase-copy";
 import {
   adoptHistoryEntry,
   applySearchSelectionSessionRouting,
@@ -60,33 +59,36 @@ import {
 } from "@/app/search/search-startup-policy";
 import { loadLocalSuggestionCorpus, toCatalogSuggestions } from "@/app/search/search-suggestions";
 import { syncSelectedResultIndex } from "@/app/search/sync-selected-result";
-import { spawnTrailerMpv } from "@/app/search/trailer-mpv";
 import type { Phase, PhaseResult, PhaseContext } from "@/app/session/Phase";
 import { kitsuneErrorFromUnknown } from "@/domain/kitsune-error-mapping";
 import { titleInfoFromQueueEntry } from "@/domain/media/media-item-adapters";
 import { createSearchIntentEngine } from "@/domain/search/SearchIntentEngine";
 import { ensureSessionProviderMatchesLane } from "@/domain/session/session-display";
 import { countLabel } from "@/domain/text-display";
-import type { SearchResult, ShellMode, TitleInfo } from "@/domain/types";
+import type { SearchResult, TitleInfo } from "@/domain/types";
 import { startInlineTrailer } from "@/infra/player/inline-trailer";
-import { discoverMpvInvocation } from "@/infra/player/mpv-discovery";
-import { isAllowedMpvUrl } from "@/infra/player/mpv-playback-url";
-import { openExternalUrl } from "@/infra/shell/open-external-url";
 import { type ResultEnrichment } from "@/services/catalog/ResultEnrichmentService";
 import { readLatestHistoryByTitle } from "@/services/continuation/history-progress";
 import { recordCliStartupMilestone } from "@/services/diagnostics/cli-startup-milestone";
 import { buildSearchDiagnosticEvent } from "@/services/diagnostics/diagnostic-event-helpers";
 import { seedCaughtUpReleaseProgressFromCatalogCount } from "@/services/history-metadata/history-catalog-seed";
-import { observeOnline } from "@/services/network/network-observation";
 import { collectLocalTitleEntries } from "@/services/palette/collect-local-titles";
 import { addSearchQuery } from "@/services/persistence/search-history";
 import {
   enqueueReleaseReconciliation,
   collectReleaseReconciliationRows,
 } from "@/services/release-reconciliation/enqueue-release-reconciliation";
-import { searchTitles, type SearchFilterEvidence } from "@/services/search/SearchRoutingService";
+import { searchTitles } from "@/services/search/SearchRoutingService";
 import { suggestCatalogTitles } from "@/services/search/suggest-titles";
 import type { FollowedTitlePreference, HistoryProgress } from "@kunai/storage";
+
+import {
+  applyLaneSwitchCarry,
+  recordFilterPanelEvent,
+  runCategoriesPhaseAction,
+  runSaveFilterPhaseAction,
+  switchBrowseLaneInPlace,
+} from "../../app-shell/workflows";
 
 export type SearchPhaseInput = {
   initialQuery?: string;
@@ -123,6 +125,7 @@ const DEFAULT_SEARCH_PHASE_DEPENDENCIES: SearchPhaseDependencies = {
 
 export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
   name = "search";
+  private readonly searchByResults = new WeakMap<readonly SearchResult[], BrowseSearch>();
   private hasQueuedStartupReleaseReconciliation = false;
   private hasHealedHistoryMetadata = false;
   /** Titles already warmed this session, so a search never re-fetches one. */
@@ -259,7 +262,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
       if (input && "initialQuery" in input && input.initialQuery?.trim()) {
         stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: input.initialQuery.trim() });
       }
-      if (!preserveExistingSearch || stateManager.getState().searchResults.length === 0) {
+      if (!preserveExistingSearch || stateManager.getState().searchState === "loading") {
         stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "idle" });
       }
 
@@ -275,16 +278,14 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
 
       let startupPicks = false;
       let searchOnOpen = false;
+      let openFiltersOnOpen = false;
+      let pendingBrowseNotice: BrowseNotice | undefined;
 
       // The subtitle for the most recently loaded route (trending/surprise/
       // discover). Without this, an empty-query results view always showed the generic
       // "N picks for you" even on trending. Cleared on manual search.
       let routeSubtitle: string | undefined;
 
-      // Filter evidence + parser warnings from the most recent bootstrap/`-S`
-      // search, consumed once when the browse shell mounts so bootstrap results
-      // go through the same honest local-filter pipeline as interactive Enter.
-      let pendingSearchEvidence: SearchFilterEvidence | undefined;
       let pendingSearchWarnings: readonly string[] = [];
       let pendingSearchEmptyMessage: string | undefined;
       /** Source of the bootstrap search, shown in place of "previous search". */
@@ -329,7 +330,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               value: adoptHistoryEntry(container, { ...picked }),
             };
           }
-          return { status: "cancelled" };
+          return { status: container.config.offlineMode ? "quit" : "cancelled" };
         }
         if (
           pendingInitialRoute &&
@@ -380,19 +381,18 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           let search: BrowseSearch;
           const searchAbort = createBrowseSearchAbort(context.signal);
           try {
-            search = await observeOnline(container, "search-error", () =>
-              runBrowseSearch({
-                container,
-                intent: searchIntent.intent,
-                typed: currentState.searchQuery,
-                mode: searchMode,
-                signal: searchAbort.signal,
-                searchTitles: this.dependencies.searchTitles,
-                launch: (target) => launchPaletteTitle(container, target),
-              }),
-            );
+            search = await searchBrowseSession({
+              container,
+              intent: searchIntent.intent,
+              warnings: searchIntent.warnings,
+              typed: currentState.searchQuery,
+              mode: searchMode,
+              signal: searchAbort.signal,
+              searchTitles: this.dependencies.searchTitles,
+              launch: (target) => launchPaletteTitle(container, target),
+            });
+            searchAbort.signal.throwIfAborted();
           } catch (error) {
-            searchAbort.dispose();
             if (
               searchAbort.signal.aborted ||
               (error instanceof Error && error.name === "AbortError")
@@ -401,26 +401,29 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             }
             initialSearchError = containSearchFailure(error, "search.bootstrap.failed").note;
             continue;
+          } finally {
+            searchAbort.dispose();
           }
-          searchAbort.dispose();
           initialSearchError = undefined;
           const results = search.results;
-          this.warmAnimeEpisodesForResults(context, results);
+          if (!search.offline) this.warmAnimeEpisodesForResults(context, results);
           // Bootstrap searches (-S, initial query, auto-search) never pass the
           // browse submit that records history — record here. Dedupe in
           // addSearchQuery makes a later interactive repeat idempotent.
-          addSearchQuery(searchIntent.intent.query, searchMode);
-          pendingSearchEvidence = search.evidence;
-          pendingSearchWarnings = searchIntent.warnings;
+          addSearchQuery(currentState.searchQuery, searchMode);
+          this.searchByResults.set(results, search);
+
           pendingSearchEmptyMessage =
-            search.results.length === 0 ? buildSearchEmptyMessage(search) : undefined;
+            search.results.length === 0
+              ? (search.offline?.emptyMessage ?? buildSearchEmptyMessage(search))
+              : undefined;
 
           logger.info("Bootstrap search complete", {
             query: searchIntent.intent.query,
             count: results.length,
             strategy: search.strategy,
             source: search.sourceId,
-            filters: searchIntent.chips,
+            filters: search.evidence,
           });
           diagnosticsService.record(
             buildSearchDiagnosticEvent({
@@ -434,14 +437,13 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
                 count: results.length,
                 strategy: search.strategy,
                 source: search.sourceId,
-                filters: searchIntent.chips,
+                filters: search.evidence,
                 warnings: searchIntent.warnings,
               },
             }),
           );
 
           stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-          stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "ready" });
         }
 
         // Read fresh: a bootstrap search above has already dispatched its results,
@@ -531,6 +533,10 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         startupPicks = false;
         const searchesOnOpen = searchOnOpen;
         searchOnOpen = false;
+        const opensFiltersOnOpen = openFiltersOnOpen;
+        openFiltersOnOpen = false;
+        const initialNotice = pendingBrowseNotice;
+        pendingBrowseNotice = undefined;
         // Fresh, not the loop-top snapshot: a bootstrap search dispatched its
         // results after that snapshot was taken, so reading it here handed the
         // shell an empty list while the state already held the hits.
@@ -542,17 +548,18 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         // into the shell, so run them through the same local-filter pipeline that
         // interactive Enter uses — otherwise `-S "mob downloaded:true"` would show
         // an unfiltered list while Enter honestly narrows it.
-        const consumedSearchEvidence = pendingSearchEvidence;
+        const completed = this.searchByResults.get(browseState.searchResults);
         const initialBrowse = buildBrowseInitialResults({
-          options: browseState.searchResults.map((r) =>
-            mapBrowseResultOption(container, browseContext, r),
-          ),
+          options:
+            completed?.offline?.options ??
+            browseState.searchResults.map((r) =>
+              mapBrowseResultOption(container, browseContext, r),
+            ),
           query: browseState.searchQuery,
-          evidence: consumedSearchEvidence,
+          evidence: completed?.evidence,
         });
         const initialWarnings = pendingSearchWarnings;
         const initialEmptyMessage = pendingSearchEmptyMessage;
-        pendingSearchEvidence = undefined;
         pendingSearchWarnings = [];
         pendingSearchEmptyMessage = undefined;
 
@@ -572,6 +579,7 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           }
         }
 
+        const requests = createBrowseSearchRequests(context.signal, stateManager);
         const outcomePromise = this.dependencies.openBrowseShell({
           mode: syncedState.mode,
           provider: syncedState.provider,
@@ -579,17 +587,39 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           ...tipHandlers(container, "browse"),
           startupPicks: openedStartupPicks,
           searchOnOpen: searchesOnOpen,
+          initialFiltersOpen: opensFiltersOnOpen,
+          initialNotice,
+          onFiltersEvent: (event) => {
+            if (event.applied && event.query !== stateManager.getState().searchQuery) {
+              requests.cancel();
+              stateManager.dispatch({ type: "RESET_SEARCH" });
+            }
+            recordFilterPanelEvent(container, event);
+          },
+          onSwitchLane: (targetMode, carry) =>
+            switchBrowseLaneInPlace({
+              container,
+              targetMode,
+              carry,
+              browseQueryDraft,
+              cancelRequests: requests.cancel,
+            }),
           initialErrorMessage: initialSearchError,
           initialQuery: browseState.searchQuery,
           queryDraft: browseQueryDraft,
           initialResults: initialBrowse.options,
+          initialSearchComplete: browseState.searchState === "ready" && !!browseState.searchQuery,
           initialResultSubtitle:
             browseState.searchResults.length > 0
               ? browseState.searchQuery.trim().length === 0
                 ? (routeSubtitle ?? `${browseState.searchResults.length} picks for you`)
-                : `${countLabel(initialBrowse.options.length, "result")}${initialBrowse.subtitleSuffix}`
+                : [
+                    completed?.offline?.subtitle ??
+                      countLabel(initialBrowse.options.length, "result"),
+                    ...initialBrowse.activeBadges.filter((badge) => badge.endsWith(" ignored")),
+                  ].join(", ")
               : undefined,
-          initialWarnings,
+          initialWarnings: [...initialWarnings, ...(completed?.warnings ?? [])],
           initialSelectedIndex: browseState.selectedResultIndex,
           initialEmptyMessage,
           placeholder: syncedState.mode === "youtube" ? "Type a video or channel" : "Type a title",
@@ -652,84 +682,57 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             requestBrowseIdleContextRefresh();
           },
           ...browseRowMutations(container, requestBrowseIdleContextRefresh),
-          onPlayTrailer: (url) => {
-            void playTrailer(
-              {
-                playUrl: async (target) => {
-                  const mpvInvocation = discoverMpvInvocation();
-                  if (!mpvInvocation) return false;
-                  // Same scheme gate as every other mpv playback path; a
-                  // non-URL target falls back to the browser opener below.
-                  if (!isAllowedMpvUrl(target, "remote")) return false;
-                  return spawnTrailerMpv(mpvInvocation.argv, target);
-                },
-                openInBrowser: async (target) => {
-                  const opened = await openExternalUrl(target);
-                  if (!opened.ok) {
-                    stateManager.dispatch({
-                      type: "SET_PLAYBACK_FEEDBACK",
-                      note: noteForExternalOpenFailure(opened),
-                    });
-                  }
-                },
-              },
-              url,
-            );
-          },
-          ...(container.config.inlineTrailers && { openInlineTrailer: startInlineTrailer }),
-          onOpenLink: (url) => {
-            void openExternalUrl(url).then((opened) => {
-              if (!opened.ok) {
-                stateManager.dispatch({
-                  type: "SET_PLAYBACK_FEEDBACK",
-                  note: noteForExternalOpenFailure(opened),
-                });
-              }
-              return undefined;
+          ...createBrowseExternalHandlers((opened) => {
+            stateManager.dispatch({
+              type: "SET_PLAYBACK_FEEDBACK",
+              note: noteForExternalOpenFailure(opened),
             });
-          },
-          onSearch: async (query) => {
+          }),
+          ...(container.config.inlineTrailers && { openInlineTrailer: startInlineTrailer }),
+          onSearch: async (query, requestSignal) => {
+            const searchAbort = requests.begin(requestSignal);
             ensureSessionProviderMatchesLane(stateManager, providerRegistry);
             const searchIntent = createSearchIntentEngine().fromText(query, {
               currentMode: stateManager.getState().mode,
             });
+            if (query !== stateManager.getState().searchQuery) {
+              stateManager.dispatch({ type: "RESET_SEARCH" });
+            }
             stateManager.dispatch({ type: "SET_SEARCH_QUERY", query });
             stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
 
             const searchMode = stateManager.getState().mode;
-            if (!container.connectivity.isOnline()) {
-              addSearchQuery(query, searchMode);
-              return resolveOfflineSearchResponse({ container, query, stateManager });
-            }
             let search: BrowseSearch;
-            const searchAbort = createBrowseSearchAbort(context.signal);
+            let response;
             try {
-              search = await observeOnline(container, "search-error", () =>
-                runBrowseSearch({
-                  container,
-                  intent: searchIntent.intent,
-                  typed: query,
-                  mode: searchMode,
-                  signal: searchAbort.signal,
-                  searchTitles: this.dependencies.searchTitles,
-                  launch: (target) => launchPaletteTitle(container, target),
-                }),
-              );
+              search = await searchBrowseSession({
+                container,
+                intent: searchIntent.intent,
+                warnings: searchIntent.warnings,
+                typed: query,
+                mode: searchMode,
+                signal: searchAbort.signal,
+                searchTitles: this.dependencies.searchTitles,
+                launch: (target) => launchPaletteTitle(container, target),
+              });
+              response = await browseSearchResponse(container, search, searchAbort.signal);
+              searchAbort.signal.throwIfAborted();
             } catch (error) {
-              searchAbort.dispose();
               if (
                 searchAbort.signal.aborted ||
                 (error instanceof Error && error.name === "AbortError")
               ) {
                 throw error;
               }
-              const failure = containSearchFailure(error, "search.query.failed");
-              throw new Error(failure.note, { cause: error });
+              initialSearchError = containSearchFailure(error, "search.query.failed").note;
+              throw new Error(initialSearchError, { cause: error });
+            } finally {
+              searchAbort.dispose();
             }
-            searchAbort.dispose();
             initialSearchError = undefined;
             const results = search.results;
-            this.warmAnimeEpisodesForResults(context, results);
+            this.searchByResults.set(results, search);
+            if (!search.offline) this.warmAnimeEpisodesForResults(context, results);
             // Follow-up programmatic searches resolve here rather than in the
             // browse submit — record so history reflects every completed query.
             addSearchQuery(query, searchMode);
@@ -763,29 +766,17 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             );
 
             stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-            stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "ready" });
-
-            const freshBrowseContext = await loadBrowseDisplayContext(container, results);
-            return {
-              options: results.map((r) => mapBrowseResultOption(container, freshBrowseContext, r)),
-              subtitle: results.length > 0 ? countLabel(results.length, "result") : "",
-              upstreamFilterBadges: search.evidence.upstream,
-              localFilterBadges: search.evidence.local,
-              unsupportedFilterBadges: search.evidence.unsupported,
-              warnings: searchIntent.warnings,
-              emptyMessage: buildSearchEmptyMessage(search),
-              correctedTo: search.correctedTo,
-            };
+            return response;
           },
           ...browseLists({
             container,
-            signal: context.signal,
+            requests,
             toOption: (result, display) => mapBrowseResultOption(container, display, result),
           }),
         });
         noteWhatsNew(container);
         recordCliStartupMilestone(diagnosticsService, "browse-mounted");
-        const outcome = await outcomePromise;
+        const outcome = await outcomePromise.finally(requests.cancel);
         // A "loading" left behind by a closed screen belongs to no request.
         if (stateManager.getState().searchState === "loading") {
           stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "idle" });
@@ -798,9 +789,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           // launder it into a real Esc. Park until the slot frees, then
           // remount rather than reporting a cancel the user never made.
           if (outcome.displaced) {
-            // The evicted mount consumed the one-shot inputs, so the pending
-            // search evidence goes back for the remount.
-            pendingSearchEvidence = consumedSearchEvidence;
             pendingSearchWarnings = initialWarnings;
             pendingSearchEmptyMessage = initialEmptyMessage;
             await waitForRootContentSlot(context.signal);
@@ -821,34 +809,20 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
         }
 
         if (outcome.type === "action") {
+          if (outcome.action === "categories") {
+            const result = await runCategoriesPhaseAction(container, browseQueryDraft);
+            if (result.opened) routeSubtitle = undefined;
+            continue;
+          }
+
+          if (outcome.action === "save-filter") {
+            pendingBrowseNotice =
+              (await runSaveFilterPhaseAction(container, browseQueryDraft)) ?? undefined;
+            continue;
+          }
+
           if (outcome.action === "filters") {
-            const chip = await chooseSearchFilterChip(stateManager.getState().searchQuery, {
-              sessionMode: stateManager.getState().mode,
-              downloadsEnabled: container.config.downloadsEnabled,
-            });
-            if (chip) {
-              const nextQuery = appendSearchFilterChip(stateManager.getState().searchQuery, chip);
-              stateManager.dispatch({ type: "SET_SEARCH_QUERY", query: nextQuery });
-              stateManager.dispatch({
-                type: "SET_PLAYBACK_FEEDBACK",
-                note: `Filter added: ${chip}`,
-              });
-            }
-            syncBrowseQueryDraft();
-            diagnosticsService.record(
-              buildSearchDiagnosticEvent({
-                operation: chip ? "search.filter.applied" : "search.filter.help",
-                status: chip ? "succeeded" : "skipped",
-                severity: "healthy",
-                recommendedAction: "none",
-                message: chip ? "Search filter chip added" : "Search filter help opened",
-                context: {
-                  chip,
-                  supported:
-                    "mode, provider, downloaded, watched, year, release, sort, type, rating",
-                },
-              }),
-            );
+            openFiltersOnOpen = true;
             continue;
           }
 
@@ -1009,9 +983,14 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           if (routedAction === "mode-switch" || routedAction === "handled") {
             const { mode } = stateManager.getState();
             if (outcome.carry && mode !== browseQueryDraft.mode) {
-              browseQueryDraft.value = outcome.carry.query;
-              browseQueryDraft.mode = mode;
-              searchOnOpen = outcome.carry.run;
+              const applied = applyLaneSwitchCarry({
+                container,
+                carry: outcome.carry,
+                targetMode: mode,
+                browseQueryDraft,
+              });
+              searchOnOpen = applied.searchOnOpen;
+              pendingBrowseNotice = applied.notice ?? undefined;
             }
             continue;
           }
@@ -1047,28 +1026,4 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
       };
     }
   }
-}
-
-async function chooseSearchFilterChip(
-  currentQuery: string,
-  context: {
-    readonly sessionMode: ShellMode;
-    readonly downloadsEnabled: boolean;
-  },
-): Promise<string | null> {
-  const library = browseLibraryFilterAvailability({
-    downloadsEnabled: context.downloadsEnabled,
-  });
-  const options = buildSearchFilterChipOptions({
-    sessionMode: context.sessionMode,
-    library,
-    year: new Date().getFullYear(),
-  });
-
-  const picked = await chooseFromListShell<string | null>({
-    title: "Filters",
-    subtitle: currentQuery.trim() ? `Adds to "${currentQuery.trim()}"` : "",
-    options,
-  });
-  return picked ?? null;
 }

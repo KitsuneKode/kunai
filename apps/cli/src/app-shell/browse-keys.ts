@@ -116,8 +116,8 @@ export const BROWSE_KEYBINDINGS: readonly KeyBinding[] = [
   {
     id: "browse-filter",
     chord: { input: "f", ctrl: true },
-    label: "Filter these results",
-    hintLabel: "narrow",
+    label: "Open filters",
+    hintLabel: "filters",
     scope: "browse",
     group: "While browsing",
     docs: { tier: "surface", order: 270 },

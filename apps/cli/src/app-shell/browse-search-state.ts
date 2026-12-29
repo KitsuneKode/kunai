@@ -1,3 +1,7 @@
+import { serializeFilterStateQuery } from "@/domain/search/filter-query";
+import { parsePastedLink } from "@/domain/search/pasted-link";
+import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
+
 export type SearchFocus = "query" | "results" | "result-filter" | "preview" | "details";
 
 export type BrowseSearchUiState = {
@@ -88,7 +92,12 @@ export function browseSearchReducer(
 }
 
 export function isQueryDirty(state: BrowseSearchUiState): boolean {
-  return state.queryDraft.trim() !== state.submittedQuery.trim();
+  const draft = state.queryDraft.trim();
+  const submitted = state.submittedQuery.trim();
+  if (draft === submitted) return false;
+  if (!submitted.includes(":") || parsePastedLink(submitted)) return true;
+  // Startup keeps the user's token order in history. The box uses the panel's order.
+  return draft !== serializeFilterStateQuery(parseSearchIntentText(submitted).filterState);
 }
 
 export function normalizeBrowseCommandInput(nextValue: string): {

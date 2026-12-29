@@ -6,7 +6,7 @@ import type { PlaybackFailureClass } from "@/domain/playback/playback-failure-cl
 import type { PlaybackProblem } from "@/domain/playback/playback-problem";
 import type { PlayerCapabilities } from "@/domain/playback/player-capabilities";
 import type { PostPlayState } from "@/domain/playback/post-play-state";
-import type { ReleaseFilter, WatchFilter } from "@/domain/search/SearchIntent";
+import type { FilterStateKey, ReleaseFilter, WatchFilter } from "@/domain/search/SearchIntent";
 import type { EpisodeInfo, PlaybackTimingMetadata, TitleInfo } from "@/domain/types";
 
 import type { ResolvedAppCommand, AppCommandId } from "./commands";
@@ -16,6 +16,8 @@ export type ShellAction =
   | "setup"
   | "search"
   | "filters"
+  | "categories"
+  | "save-filter"
   | "narrow-results"
   | "back-to-search"
   | "trending"
@@ -445,9 +447,9 @@ export type BrowseShellSearchResponse<T> = {
   options: readonly BrowseShellOption<T>[];
   subtitle: string;
   emptyMessage?: string;
-  upstreamFilterBadges?: readonly string[];
-  localFilterBadges?: readonly string[];
-  unsupportedFilterBadges?: readonly string[];
+  upstreamFilterBadges?: readonly FilterStateKey[];
+  localFilterBadges?: readonly FilterStateKey[];
+  unsupportedFilterBadges?: readonly FilterStateKey[];
   /** Calm parser corrections/warnings surfaced in the shell (e.g. type:anime alias). */
   warnings?: readonly string[];
   /** The title searched instead of a misspelled one that found nothing. */
@@ -490,6 +492,12 @@ export type ShellPickerOption<T> = {
 
 /** What was typed, taken along to another lane; `run` when it had been searched. */
 export type BrowseLaneCarry = { readonly query: string; readonly run: boolean };
+
+/** One-line confirmation or warning shown on Browse (e.g. saved filter or dropped lane filters). */
+export type BrowseNotice = {
+  readonly text: string;
+  readonly tone: "ok" | "warn";
+};
 
 export type BrowseShellResult<T> =
   | { type: "selected"; value: T; at?: EpisodeAt }
@@ -564,6 +572,8 @@ export function toShellAction(commandId: AppCommandId): ShellAction {
   switch (commandId) {
     case "search":
     case "filters":
+    case "categories":
+    case "save-filter":
     case "setup":
     case "trending":
     case "recommendation":

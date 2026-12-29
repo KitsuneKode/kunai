@@ -133,7 +133,47 @@ describe("SearchIntentParser Track B vocabulary", () => {
       errors: [],
     });
     expect(parseSearchIntentText("type:video").filters.type).toBe("video");
-    expect(parseSearchIntentText("type:short").filters.type).toBe("short");
     expect(parseSearchIntentText("type:channel").filters.type).toBe("channel");
+    const shorts = parseSearchIntentText("lofi type:short");
+    expect(shorts.query).toBe("lofi");
+    expect(shorts.filters.type).toBeUndefined();
+    expect(shorts.errors).toEqual([
+      {
+        key: "type",
+        value: "short",
+        reason: "unsupported-value",
+        message: "YouTube search cannot filter Shorts",
+      },
+    ]);
+  });
+
+  test("rejects out-of-range ratings, unrecognised genres, and explains conflicting genre overrides", () => {
+    const highRating = parseSearchIntentText("rating:99");
+    expect(highRating.filters.minRating).toBeUndefined();
+    expect(highRating.errors).toEqual([
+      { key: "rating", value: "99", reason: "unsupported-value" },
+    ]);
+
+    const bogusGenre = parseSearchIntentText("genre:notareal");
+    expect(bogusGenre.filterState.genres).toEqual([]);
+    expect(bogusGenre.errors).toEqual([
+      {
+        key: "genre",
+        value: "notareal",
+        reason: "unsupported-value",
+        message: 'Genre "notareal" is not recognised',
+      },
+    ]);
+
+    const conflict = parseSearchIntentText("genre:action genre:-action");
+    expect(conflict.filterState.genres).toEqual([]);
+    expect(conflict.filterState.withoutGenres).toEqual(["action"]);
+    expect(conflict.corrections).toEqual([
+      {
+        from: "genre:action",
+        to: "genre:-action",
+        message: "Using not Action (replaces Action)",
+      },
+    ]);
   });
 });

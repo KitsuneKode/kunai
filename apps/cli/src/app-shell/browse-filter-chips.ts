@@ -1,6 +1,12 @@
+import { canonicalGenre, filterWordsFor, setFilterChoice } from "@/domain/search/filter-catalog";
+import { filterStateToQueryTokens, serializeFilterStateQuery } from "@/domain/search/filter-query";
+import { parsePastedLink } from "@/domain/search/pasted-link";
 import type { FilterState, FilterStateKey } from "@/domain/search/SearchIntent";
-import { clearFilterStateKey, describeFilterStateChips } from "@/domain/search/SearchIntent";
+import { clearFilterStateKey, normalizeFilterState } from "@/domain/search/SearchIntent";
+import { searchIntentWarnings } from "@/domain/search/SearchIntentEngine";
 import { parseSearchIntentText } from "@/domain/search/SearchIntentParser";
+
+export { filterStateToQueryTokens, serializeFilterStateQuery };
 
 export type BrowseEscFilterLayer = "loading" | "narrow" | "chips" | "query" | "cancel";
 
@@ -20,7 +26,7 @@ export function shouldResearchAfterFilterChange(input: {
   readonly lastSearchedQuery: string;
   readonly nextQuery: string;
 }): boolean {
-  if (input.searchState !== "ready" && input.searchState !== "error") return false;
+  if (input.searchState === "idle") return false;
   if (input.lastSearchedQuery.trim().length === 0) return false;
   return input.nextQuery.trim().length > 0;
 }
@@ -54,41 +60,6 @@ export function nextBrowseEscFilterLayer(input: {
   return "cancel";
 }
 
-export function filterStateToQueryTokens(state: FilterState): string[] {
-  const tokens: string[] = [];
-  if (state.mode) tokens.push(`mode:${state.mode}`);
-  if (state.type && state.type !== "all") tokens.push(`type:${state.type}`);
-  if (state.genres.length > 0) tokens.push(`genre:${state.genres.join(",")}`);
-  if (state.year !== undefined) {
-    if (typeof state.year === "number") {
-      tokens.push(`year:${state.year}`);
-    } else {
-      const { from, to } = state.year;
-      if (typeof from === "number" && typeof to === "number") {
-        tokens.push(`year:${from}..${to}`);
-      } else if (typeof from === "number") {
-        tokens.push(`year:${from}`);
-      } else if (typeof to === "number") {
-        tokens.push(`year:${to}`);
-      }
-    }
-  }
-  if (typeof state.minRating === "number") tokens.push(`rating:${state.minRating}`);
-  if (typeof state.downloaded === "boolean") tokens.push(`downloaded:${state.downloaded}`);
-  if (state.watched) tokens.push(`watched:${state.watched}`);
-  if (state.release) tokens.push(`release:${state.release}`);
-  if (state.audio) tokens.push(`audio:${state.audio}`);
-  if (state.subtitles) tokens.push(`subtitles:${state.subtitles}`);
-  if (state.provider) tokens.push(`provider:${state.provider}`);
-  if (state.sort && state.sort !== "relevance") tokens.push(`sort:${state.sort}`);
-  return tokens;
-}
-
-export function serializeFilterStateQuery(state: FilterState): string {
-  const tokens = filterStateToQueryTokens(state);
-  return [state.query, ...tokens].filter(Boolean).join(" ");
-}
-
 export function removeFilterTokenFromQuery(query: string, key: FilterStateKey): string {
   const parsed = parseSearchIntentText(query);
   const next = clearFilterStateKey(parsed.filterState, key);
@@ -100,73 +71,94 @@ export function stripStructuredFiltersFromQuery(query: string): string {
 }
 
 export function getStructuredFilterChips(query: string): readonly StructuredFilterChip[] {
-  const state = parseSearchIntentText(query).filterState;
-  return buildStructuredFilterChips(state);
+  return filterWordsFor(parseSearchIntentText(query).filterState);
 }
 
 export function getLastFilterStateKey(state: FilterState): FilterStateKey | null {
-  const chips = buildStructuredFilterChips(state);
-  const last = chips.at(-1);
-  return last ? last.key : null;
+  return filterWordsFor(state).at(-1)?.key ?? null;
 }
 
-function buildStructuredFilterChips(state: FilterState): StructuredFilterChip[] {
-  const labels = describeFilterStateChips(state);
-  const chips: StructuredFilterChip[] = [];
-  let genreIndex = 0;
+export type SplitBrowseQueryResult = {
+  readonly text: string;
+  readonly filters: FilterState;
+};
 
-  for (const label of labels) {
-    if (label.startsWith("mode ")) {
-      chips.push({ key: "mode", label });
-      continue;
-    }
-    if (label.startsWith("type ")) {
-      chips.push({ key: "type", label });
-      continue;
-    }
-    if (label.startsWith("genre ")) {
-      chips.push({ key: "genres", label });
-      genreIndex += 1;
-      continue;
-    }
-    if (label.startsWith("year ")) {
-      chips.push({ key: "year", label });
-      continue;
-    }
-    if (label.startsWith("rating ")) {
-      chips.push({ key: "minRating", label });
-      continue;
-    }
-    if (label.startsWith("downloaded ")) {
-      chips.push({ key: "downloaded", label });
-      continue;
-    }
-    if (label.startsWith("watched ")) {
-      chips.push({ key: "watched", label });
-      continue;
-    }
-    if (label.startsWith("release ")) {
-      chips.push({ key: "release", label });
-      continue;
-    }
-    if (label.startsWith("audio ")) {
-      chips.push({ key: "audio", label });
-      continue;
-    }
-    if (label.startsWith("subtitles ")) {
-      chips.push({ key: "subtitles", label });
-      continue;
-    }
-    if (label.startsWith("provider ")) {
-      chips.push({ key: "provider", label });
-      continue;
-    }
-    if (label.startsWith("sort ")) {
-      chips.push({ key: "sort", label });
-      continue;
-    }
-    void genreIndex;
+/** Split a full session query into the plain text for the box and the structured filters. */
+export function splitBrowseQuery(fullQuery: string): SplitBrowseQueryResult {
+  const parsed = parseSearchIntentText(fullQuery);
+  return {
+    text: parsed.filterState.query,
+    filters: normalizeFilterState({ ...parsed.filterState, query: "" }),
+  };
+}
+
+export type MergedBrowseQuery = {
+  readonly state: FilterState;
+  readonly fullQuery: string;
+  readonly hasTypedTokens: boolean;
+  readonly warnings: readonly string[];
+};
+
+/** Join the text box draft (which may itself contain typed tokens) with the active filters. */
+export function mergeBrowseQuery(textDraft: string, activeFilters: FilterState): MergedBrowseQuery {
+  const typed = parseSearchIntentText(textDraft);
+  const typedFilters = typed.filterState;
+  const typedExcluded = new Set((typedFilters.withoutGenres ?? []).map(canonicalGenre));
+  const typedIncluded = new Set(typedFilters.genres.map(canonicalGenre));
+
+  const genres = [
+    ...new Set([
+      ...activeFilters.genres.map(canonicalGenre).filter((id) => !typedExcluded.has(id)),
+      ...typedFilters.genres.map(canonicalGenre),
+    ]),
+  ];
+  const withoutGenres = [
+    ...new Set([
+      ...(activeFilters.withoutGenres ?? [])
+        .map(canonicalGenre)
+        .filter((id) => !typedIncluded.has(id)),
+      ...(typedFilters.withoutGenres ?? []).map(canonicalGenre),
+    ]),
+  ];
+
+  const state = normalizeFilterState({
+    query: typedFilters.query,
+    mode: typedFilters.mode ?? activeFilters.mode,
+    type: typedFilters.type ?? activeFilters.type,
+    genres,
+    withoutGenres,
+    origin: typedFilters.origin ?? activeFilters.origin,
+    maxMinutes: typedFilters.maxMinutes ?? activeFilters.maxMinutes,
+    status: typedFilters.status ?? activeFilters.status,
+    year: typedFilters.year ?? activeFilters.year,
+    minRating: typedFilters.minRating ?? activeFilters.minRating,
+    watched: typedFilters.watched ?? activeFilters.watched,
+    downloaded: typedFilters.downloaded ?? activeFilters.downloaded,
+    release: typedFilters.release ?? activeFilters.release,
+    audio: typedFilters.audio ?? activeFilters.audio,
+    subtitles: typedFilters.subtitles ?? activeFilters.subtitles,
+    provider: typedFilters.provider ?? activeFilters.provider,
+    sort: typedFilters.sort ?? activeFilters.sort,
+  });
+
+  // Keep diagnostics separate from the canonical query. Replaying the raw
+  // tokens can reverse an override or leave the submitted draft looking dirty.
+  const link = parsePastedLink(textDraft);
+  const fullQuery = link ? textDraft.trim() : serializeFilterStateQuery(state);
+  const warnings = link ? [] : searchIntentWarnings(typed);
+  const hasTypedTokens =
+    !link && (filterStateToQueryTokens(typedFilters).length > 0 || warnings.length > 0);
+  return { state, fullQuery, hasTypedTokens, warnings };
+}
+
+/** Remove one active filter word (a single genre when genres has several). */
+export function removeFilterWordFromState(
+  state: FilterState,
+  word: StructuredFilterChip,
+): FilterState {
+  if (word.key === "genres") {
+    const raw = word.label.startsWith("not ") ? word.label.slice(4) : word.label;
+    return setFilterChoice(state, "genres", canonicalGenre(raw), "off");
   }
-
-  return chips;
+  return clearFilterStateKey(state, word.key);
 }

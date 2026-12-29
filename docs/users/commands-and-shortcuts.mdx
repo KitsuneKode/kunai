@@ -27,6 +27,25 @@ Type `/` in Kunai to see every command for the screen you are on. Press `?` for 
 
 The keys for sources, quality and episodes work while a video plays, in the terminal and in mpv.
 
+## Filters
+
+Press `Ctrl+F` on the first screen or over a list of results.
+
+| To                              | Press or type              |
+| ------------------------------- | -------------------------- |
+| Find a choice                   | Its name, such as `comedy` |
+| Turn a choice on or off         | `Space`                    |
+| Rule a genre out                | `Space` twice              |
+| Save what you ticked            | `Ctrl+S`                   |
+| Clear every filter              | `Ctrl+U`                   |
+| See the results                 | `Enter`                    |
+| Leave without changing anything | `Esc`                      |
+
+Pick several genres to find titles that have all of them. Filters work without a title too.
+
+You can also type them in the search box: `genre:horror year:1990s rating:8`. When a filter
+cannot be applied to a search, Kunai says so beside the number of results.
+
 ## Control the player from the terminal
 
 While a video plays in mpv or VLC, Kunai is its remote:
@@ -82,7 +101,9 @@ When the sleep timer runs out, the sound fades and the video stops. Kunai keeps 
 - `/bookmark` adds or removes the current title from Watchlist.
 - `/calendar` opens what is out today and this week, your titles first.
 - `/discover` and `/recommendation` open recommendation surfaces without autoplay.
-- `/filters` opens guided search facets (type, year, library, and more).
+- `/filters` or `Ctrl+F` opens the filters: type, genre, year, rating, length, language and more.
+- `/categories` lists genres, decades and your saved filters.
+- `/save-filter` saves the current filters to Categories.
 - `/share` copies a catalog-anchored HTTPS play link to the clipboard.
 - `/share --qr` shows a compact HTTPS QR and also copies the full link.
 - `/together` makes a room to watch in, joins one, or shows the one you are in.

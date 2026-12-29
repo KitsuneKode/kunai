@@ -36,6 +36,7 @@ export const GUIDE_SECTIONS: readonly GuideSection[] = [
       { command: "recommendation" },
       { command: "calendar" },
       { command: "random" },
+      { command: "categories" },
       { command: "filters" },
     ],
   },

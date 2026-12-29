@@ -42,6 +42,8 @@ export const SEARCH_BROWSE_COMMAND_IDS = [
   "welcome",
   "theme",
   "trending",
+  "categories",
+  "save-filter",
   "random",
   "surprise",
   "toggle-mode",

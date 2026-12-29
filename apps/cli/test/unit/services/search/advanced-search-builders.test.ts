@@ -34,10 +34,10 @@ describe("advanced search builders", () => {
       }),
     );
 
-    expect(plan.urls).toHaveLength(1);
+    expect(plan.urls).toHaveLength(2);
     expect(plan.evidence).toEqual({
-      upstream: ["type", "genre:drama", "rating", "year", "sort"],
-      unsupported: ["genre:slice-of-life"],
+      upstream: ["genres", "minRating", "year", "sort"],
+      unsupported: ["genres"],
     });
   });
 
@@ -66,9 +66,10 @@ describe("advanced search builders", () => {
     expect(request.variables).toEqual({
       page: 1,
       sort: ["SCORE_DESC"],
-      genres: ["Slice Of Life"],
-      score: 75,
-      seasonYear: 2022,
+      genres: ["Slice of Life"],
+      score: 74,
+      after: 20211231,
+      before: 20230101,
     });
   });
 
@@ -81,7 +82,7 @@ describe("advanced search builders", () => {
       }),
     );
 
-    expect(request.variables.genres).toEqual(["Action", "Slice Of Life"]);
+    expect(request.variables.genres).toEqual(["Action", "Slice of Life"]);
     expect(request.query).toContain("genre_in:$genres");
   });
 

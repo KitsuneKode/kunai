@@ -98,7 +98,7 @@ export function StageKeyRow({
 /** The way out of everything, in the same corner of every page. */
 export function StageHomeLink({ active = true }: { readonly active?: boolean }) {
   const press = usePressKey();
-  if (plainModeEnabled()) return null;
+  if (plainModeEnabled()) return <Text>Home</Text>;
   return (
     <MouseTarget
       id="stage:home"
