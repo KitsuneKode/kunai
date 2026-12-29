@@ -12,7 +12,6 @@ import { z } from "zod";
 
 import { resolveAnimeAudioIntent } from "../shared/anime-audio-intent";
 import { formatAnimeEpisodeLabel } from "../shared/anime-metadata";
-import { firstThenSoon } from "../shared/first-then-soon";
 import { markupToPlainText } from "../shared/markup-text";
 import {
   resolveMultiSourceProvider,
@@ -30,31 +29,57 @@ import { matchProviderCatalogTitle } from "../shared/provider-title-match";
 import { normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { CHROME_137_USER_AGENT } from "../shared/user-agent";
 import { ANILIGHT_PROVIDER_ID, anilightManifest } from "./manifest";
+import { anilightApiFetch } from "./transport";
 
 export { ANILIGHT_PROVIDER_ID };
 
 const API_BASE = "https://api.anilight.live/api";
 const SITE_ORIGIN = "https://anilight.live";
 const FETCH_TIMEOUT_MS = 20_000;
+const PRIMARY_SOURCES_TIMEOUT_MS = 5_000;
 const WATCH_CACHE_TTL_MS = 5 * 60_000;
 const WATCH_CACHE_MAX_ENTRIES = 64;
+const SESSION_FALLBACK_TTL_MS = 5 * 60_000;
+const SESSION_MAX_TTL_MS = 24 * 60 * 60_000;
+const SESSION_EXPIRY_HEADROOM_MS = 60_000;
 const USER_AGENT = CHROME_137_USER_AGENT;
 
-const watchCacheByContext = new WeakMap<
-  ProviderRuntimeContext,
-  TTLCache<string, AniLightWatchPayload>
->();
+function nowMs(context: ProviderRuntimeContext): number {
+  return Date.parse(context.now()) || Date.now();
+}
+
+function cacheScopeFor(context: ProviderRuntimeContext): object {
+  return context.fetch ?? context;
+}
+
+const watchCacheByScope = new WeakMap<object, TTLCache<string, AniLightWatchPayload>>();
 
 function watchCacheFor(context: ProviderRuntimeContext): TTLCache<string, AniLightWatchPayload> {
-  let cache = watchCacheByContext.get(context);
+  const scope = cacheScopeFor(context);
+  let cache = watchCacheByScope.get(scope);
   if (!cache) {
     cache = new TTLCache<string, AniLightWatchPayload>(WATCH_CACHE_TTL_MS, {
       maxEntries: WATCH_CACHE_MAX_ENTRIES,
-      now: () => Date.parse(context.now()) || Date.now(),
+      now: () => nowMs(context),
     });
-    watchCacheByContext.set(context, cache);
+    watchCacheByScope.set(scope, cache);
   }
   return cache;
+}
+
+type CachedSession = {
+  readonly token: string;
+  readonly expiresAt: number;
+};
+
+const sessionCacheByScope = new WeakMap<object, CachedSession>();
+const sessionInflightByScope = new WeakMap<object, Promise<string>>();
+
+function invalidateSourceSession(context: ProviderRuntimeContext, token: string): void {
+  const scope = cacheScopeFor(context);
+  if (sessionCacheByScope.get(scope)?.token === token) {
+    sessionCacheByScope.delete(scope);
+  }
 }
 
 type AniLightTitle = {
@@ -237,43 +262,76 @@ async function fetchWatch(
 }
 
 function playerNetworkContext(context: ProviderRuntimeContext): ProviderRuntimeContext {
-  const probeFetch = context.fetch?.probeFetch;
-  if (!probeFetch || !context.fetch) return context;
-  const fallbackFetch = context.fetch.fetch.bind(context.fetch);
-  const boundProbe = probeFetch.bind(context.fetch);
+  const fetchPort = context.fetch;
+  if (!fetchPort) return context;
+  const fallbackFetch = fetchPort.fetch.bind(fetchPort);
+  const boundProbe = fetchPort.probeFetch?.bind(fetchPort);
+  const doFetch = async (input: string | URL | Request, init?: RequestInit) => {
+    if (!boundProbe) return fallbackFetch(input, init);
+    try {
+      return await boundProbe(input, init);
+    } catch (error) {
+      if (init?.signal?.aborted || context.signal?.aborted) throw error;
+      return fallbackFetch(input, init);
+    }
+  };
   return {
     ...context,
     fetch: {
-      ...context.fetch,
-      fetch: async (input, init) => {
-        try {
-          return await boundProbe(input, init);
-        } catch (error) {
-          if (init?.signal?.aborted || context.signal?.aborted) throw error;
-          return fallbackFetch(input, init);
-        }
-      },
+      ...fetchPort,
+      fetch: (input, init) => anilightApiFetch(context, input, init, doFetch),
     },
   };
 }
 
-async function createSourceSession(context: ProviderRuntimeContext): Promise<string> {
-  const data = await fetchJson<{ sessionToken?: string }>(
-    playerNetworkContext(context),
-    `${API_BASE}/sources/session`,
-    "source session",
-    { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } },
-  );
-  if (!data?.sessionToken) {
-    throw new ProviderHttpError({
-      providerId: ANILIGHT_PROVIDER_ID,
-      stage: "source session",
-      message: "AniLight source session response carried no sessionToken",
-      code: "parse-failed",
-      retryable: false,
-    });
+async function createSourceSession(
+  context: ProviderRuntimeContext,
+  forceRefresh = false,
+): Promise<string> {
+  const scope = cacheScopeFor(context);
+  const now = nowMs(context);
+  if (!forceRefresh) {
+    const cached = sessionCacheByScope.get(scope);
+    if (cached && cached.expiresAt - SESSION_EXPIRY_HEADROOM_MS > now) {
+      return cached.token;
+    }
+    const inflight = sessionInflightByScope.get(scope);
+    if (inflight) return inflight;
   }
-  return data.sessionToken;
+
+  const request = (async () => {
+    const data = await fetchJson<{ sessionToken?: string; expiresAt?: number }>(
+      playerNetworkContext(context),
+      `${API_BASE}/sources/session`,
+      "source session",
+      { method: "POST", body: "{}", headers: { "Content-Type": "application/json" } },
+    );
+    if (!data?.sessionToken) {
+      throw new ProviderHttpError({
+        providerId: ANILIGHT_PROVIDER_ID,
+        stage: "source session",
+        message: "AniLight source session response carried no sessionToken",
+        code: "parse-failed",
+        retryable: false,
+      });
+    }
+    const rawExpiry =
+      typeof data.expiresAt === "number" && Number.isFinite(data.expiresAt)
+        ? data.expiresAt
+        : now + SESSION_FALLBACK_TTL_MS;
+    const expiresAt = Math.min(rawExpiry, now + SESSION_MAX_TTL_MS);
+    sessionCacheByScope.set(scope, { token: data.sessionToken, expiresAt });
+    return data.sessionToken;
+  })();
+
+  sessionInflightByScope.set(scope, request);
+  try {
+    return await request;
+  } finally {
+    if (sessionInflightByScope.get(scope) === request) {
+      sessionInflightByScope.delete(scope);
+    }
+  }
 }
 
 async function fetchSources(
@@ -387,15 +445,15 @@ function collectSources(
   return sourceKey;
 }
 
-type MirrorLookup = {
-  stop: AbortController;
-  pending?: Promise<MultiSourceResolvePayload | null>;
+type BackupState = {
+  askBackup: () => Promise<MultiSourceResolvePayload | null>;
+  triedBackup: boolean;
 };
 
 async function fetchAnilightPayload(
   input: ProviderResolveInput,
   context: ProviderRuntimeContext,
-  lookup: MirrorLookup,
+  backupState: BackupState,
 ): Promise<MultiSourceResolvePayload | null> {
   const show = await resolveShow(input.title, context);
   if (!show) return null;
@@ -432,68 +490,121 @@ async function fetchAnilightPayload(
     });
   }
 
-  const sessionToken = await createSourceSession(context);
-  const { stop } = lookup;
-  const signal = context.signal ? AbortSignal.any([context.signal, stop.signal]) : stop.signal;
-  const ask = async (backup: boolean) => {
+  let sessionToken = await createSourceSession(context);
+  const externalIds = {
+    anilistId: input.title.externalIds?.anilistId ?? input.title.anilistId,
+    malId: input.title.externalIds?.malId ?? input.title.malId,
+    providerNativeIds: { [ANILIGHT_PROVIDER_ID]: show.slug },
+  };
+  const ask = async (backup: boolean, timeoutMs?: number) => {
     const streams: MultiSourceStreamInput[] = [];
     const subtitles: MultiSourceSubtitleInput[] = [];
+    const callSignal =
+      timeoutMs !== undefined
+        ? context.signal
+          ? AbortSignal.any([context.signal, AbortSignal.timeout(timeoutMs)])
+          : AbortSignal.timeout(timeoutMs)
+        : context.signal;
+    const callContext =
+      callSignal === context.signal ? context : { ...context, signal: callSignal };
     try {
-      const payload = await fetchSources(
-        { ...context, signal },
-        {
+      let payload: AniLightSourcesPayload | null;
+      try {
+        payload = await fetchSources(callContext, {
           slug: show.slug,
           episode: requestedEpisode,
           language: mode,
           backup,
           sessionToken,
-        },
-      );
+        });
+      } catch (error) {
+        // Refresh a cached session token once on 401/403 (never on 429).
+        if (
+          error instanceof ProviderHttpError &&
+          (error.status === 401 || error.status === 403) &&
+          !context.signal?.aborted
+        ) {
+          invalidateSourceSession(context, sessionToken);
+          sessionToken = await createSourceSession(context, true);
+          payload = await fetchSources(callContext, {
+            slug: show.slug,
+            episode: requestedEpisode,
+            language: mode,
+            backup,
+            sessionToken,
+          });
+        } else {
+          throw error;
+        }
+      }
       collectSources(payload, { mode, backup, episode: requestedEpisode }, streams, subtitles);
       return { streams, subtitles };
     } catch (error) {
       return { streams: [], subtitles: [], error };
     }
   };
-  // Keep the full inventory for a specific selection. On automatic starts,
-  // a stalled mirror must not cost a working answer the entire startup budget.
-  const both = [ask(false), ask(true)];
+
+  // Expose lazy backup lookup so a failed resolve-gate probe on the primary
+  // stream can still fall back to backup without issuing two /sources calls
+  // on every healthy start.
+  backupState.askBackup = async () => {
+    if (backupState.triedBackup || context.signal?.aborted) return null;
+    backupState.triedBackup = true;
+    const backup = await ask(true);
+    if (!backup.streams.length) return null;
+    return { streams: backup.streams, subtitles: backup.subtitles, externalIds };
+  };
+
   const complete =
     input.intent === "refresh" ||
     input.preferredSourceId ||
     input.preferredStreamId ||
     input.favoriteSourceNames?.length ||
     input.startupPriority === "quality-first";
-  const results = await (complete
-    ? Promise.all(both)
-    : firstThenSoon(both, (result) => result.streams.length > 0));
-  context.signal?.throwIfAborted();
-  const streams = results.flatMap((result) => result?.streams ?? []);
-  const subtitles = results.flatMap((result) => (result?.streams.length ? result.subtitles : []));
-  if (!streams.length) {
-    const [primary, backup] = results;
-    if (primary?.error) throw primary.error;
-    if (
-      backup?.error &&
-      !(backup.error instanceof ProviderHttpError && backup.error.code === "not-found")
-    )
-      throw backup.error;
+  if (complete) {
+    backupState.triedBackup = true;
+    const results = await Promise.all([ask(false), ask(true)]);
+    context.signal?.throwIfAborted();
+    const streams = results.flatMap((result) => result.streams);
+    const subtitles = results.flatMap((result) => (result.streams.length ? result.subtitles : []));
+    if (!streams.length) {
+      const [primary, backup] = results;
+      if (primary?.error) throw primary.error;
+      if (
+        backup?.error &&
+        !(backup.error instanceof ProviderHttpError && backup.error.code === "not-found")
+      ) {
+        throw backup.error;
+      }
+    }
+    return { streams, subtitles, externalIds };
   }
 
-  const externalIds = {
-    anilistId: input.title.externalIds?.anilistId ?? input.title.anilistId,
-    malId: input.title.externalIds?.malId ?? input.title.malId,
-    providerNativeIds: { [ANILIGHT_PROVIDER_ID]: show.slug },
-  };
-  // The grace period starts probing. Only a verified win can retire the other request.
-  const pending = both.find((_, index) => !results[index]);
-  if (pending)
-    lookup.pending = pending.then((mirror) =>
-      mirror.streams.length
-        ? { streams: mirror.streams, subtitles: mirror.subtitles, externalIds }
-        : null,
-    );
-  return { streams, subtitles, externalIds };
+  // Ask primary first so healthy starts send only one /sources request.
+  const primary = await ask(false, PRIMARY_SOURCES_TIMEOUT_MS);
+  context.signal?.throwIfAborted();
+  if (primary.streams.length > 0) {
+    return { streams: primary.streams, subtitles: primary.subtitles, externalIds };
+  }
+  // Never pile onto a 429 rate limit with a backup request.
+  if (primary.error instanceof ProviderHttpError && primary.error.status === 429) {
+    throw primary.error;
+  }
+
+  backupState.triedBackup = true;
+  const backup = await ask(true);
+  context.signal?.throwIfAborted();
+  if (backup.streams.length > 0) {
+    return { streams: backup.streams, subtitles: backup.subtitles, externalIds };
+  }
+  if (primary.error) throw primary.error;
+  if (
+    backup.error &&
+    !(backup.error instanceof ProviderHttpError && backup.error.code === "not-found")
+  ) {
+    throw backup.error;
+  }
+  return { streams: [], subtitles: [], externalIds };
 }
 
 export const anilightProviderModule: CoreProviderModule = {
@@ -582,7 +693,10 @@ export const anilightProviderModule: CoreProviderModule = {
   },
 
   async resolve(input, context) {
-    const lookup: MirrorLookup = { stop: new AbortController() };
+    const backupState: BackupState = {
+      askBackup: async () => null,
+      triedBackup: false,
+    };
     const resolve = (fetchPayload: () => Promise<MultiSourceResolvePayload | null>) =>
       resolveMultiSourceProvider({
         providerId: ANILIGHT_PROVIDER_ID,
@@ -595,14 +709,14 @@ export const anilightProviderModule: CoreProviderModule = {
         requireVerifiedStream: true,
         fetchPayload,
       });
-    try {
-      const first = await resolve(() => fetchAnilightPayload(input, context, lookup));
-      if (!lookup.pending || context.signal?.aborted) return first;
-      if (first.status === "resolved") return { ...first, inventoryIncomplete: true };
-      const late = await lookup.pending;
-      return late ? await resolve(async () => late) : first;
-    } finally {
-      lookup.stop.abort();
+    const first = await resolve(() => fetchAnilightPayload(input, context, backupState));
+    if (first.status === "resolved") {
+      return backupState.triedBackup ? first : { ...first, inventoryIncomplete: true };
     }
+    if (backupState.triedBackup || context.signal?.aborted) return first;
+    // Never pile onto a 429 rate limit with a backup request.
+    if (first.failures.some((failure) => failure.code === "rate-limited")) return first;
+    const late = await backupState.askBackup();
+    return late ? await resolve(async () => late) : first;
   },
 };

@@ -7,11 +7,16 @@ lastReviewed: "2026-12-29"
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
 
-## Not playing — 2026-12-29
+## Fixed with own Origin/Referer (2026-12-29)
 
-- `chad.anidap.lol/rest/api/sources` stopped sending `headers` for `nero` (`s-91.megavid.se`), which answers HTTP 403 without them. `beep`, `kite` and `yuki` now return opaque `v1.` tokens instead of addresses.
-- The site has closed these paths, so Kunai sends only the headers the API gives and skips the tokens. Do not supply another site's `Referer` or decode the tokens. If the API sends headers again, the source works without a change.
-- Baseline `providers:sweep anidap`: 0/12.
+- `chad.anidap.lol/rest/api/sources` stopped sending `headers` for `nero` (`s-91.megavid.se`), which answers HTTP 403 without them. `beep`, `kite`, and `yuki` now return opaque `v1.` tokens instead of addresses (still skipped).
+- Under the owner's 2026-12-29 decision, when the API omits `headers`, `packages/providers/src/anidap/direct.ts` now defaults to Anidap's own `{ Origin: "https://anidap.lol", Referer: "https://anidap.lol/" }` (never another site's referer).
+- Live probe confirmed `s-91.megavid.se` answers HTTP 200 `#EXTM3U` (1920x1080) and HTTP 206 MPEG-TS (`0x47`) segments with `anidap.lol` headers.
+- **Measured after fix:**
+  - `providers:sweep anidap` Round 1: **`12/12`**, median **`10.6 s`** (baseline `0/12`).
+  - `providers:sweep anidap` Round 2: **`12/12`**, median **`12.3 s`**.
+  - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`4/4`** (`9.4–14.1 s`).
+  - Frame check: `/var/tmp/kunai-anime-frames/anidap/00000001.png` (Jujutsu Kaisen E1) — real 1080p anime video (carries a subtle top-left `animepahe` encode mark on that episode).
 
 ## Identity and lane
 

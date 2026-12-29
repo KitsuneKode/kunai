@@ -7,6 +7,14 @@ lastReviewed: "2026-12-26"
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
+## Live verification (2026-12-29)
+
+- **Site status:** `www.animegg.org` is still up and at the same domain (not dead or moved), but remains intermittently slow/flaky. Direct probe returned HTTP 200 in `4.03 s` (plain curl) and `1.86 s` (`curl_chrome151`).
+- **`providers:sweep animegg` (two rounds):**
+  - Round 1: **`11/12`**, median **`10.6 s`** (only miss: `Solo Leveling` ambiguous match; `Attack on Titan` passed via the `/series/` fallback).
+  - Round 2: **`11/12`**, median **`10.1 s`** (only miss: `Solo Leveling`).
+- **Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`):** **`0/4`** (3× 12 s timeout during resolve, `Your Name.` unmatched). No frame captured from the extra run because all 4 failed during that burst; both 12-title sweeps passed 11/12 with full 10-frame `mpv` decode.
+
 ## Live latency measurement and fix (2026-12-25)
 
 - **Baseline sweep (`providers:sweep animegg`):** `10/12`, median `13.4 s`.

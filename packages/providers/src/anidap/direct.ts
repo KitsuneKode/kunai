@@ -388,7 +388,9 @@ function collectProviderPayload(
   const sourceKey = `${slot.mode}-${slot.id}`;
   const sourceLabel = `${slot.mode === "dub" ? "Dub" : "Sub"} ${slot.id}`;
   const headers =
-    payload?.headers && Object.keys(payload.headers).length > 0 ? payload.headers : undefined;
+    payload?.headers && Object.keys(payload.headers).length > 0
+      ? payload.headers
+      : { Origin: SITE_ORIGIN, Referer: `${SITE_ORIGIN}/` };
   const tracks = payload?.tracks ?? payload?.subtitles ?? [];
   const subtitleLanguages = [
     ...new Set(

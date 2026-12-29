@@ -45,6 +45,7 @@ type CliOptionMetadata = {
 
 const PROVIDER_ID_CONSTANTS: Record<string, string> = {
   ALLANIME_PROVIDER_ID: "allanime",
+  ANICLOVER_PROVIDER_ID: "aniclover",
   ANIDAP_PROVIDER_ID: "anidap",
   ANILIGHT_PROVIDER_ID: "anilight",
   ANIMEGG_PROVIDER_ID: "animegg",
