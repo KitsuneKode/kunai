@@ -6,7 +6,9 @@ import type { RootOwnedOverlay } from "../root-shell-state";
 /** The overlays that are lists of your own things. */
 export type ListOverlayState = Extract<
   RootOwnedOverlay,
-  { type: "history" | "queue" | "saved" | "library" | "notifications" | "calendar" }
+  {
+    type: "history" | "youtube-list" | "queue" | "saved" | "library" | "notifications" | "calendar";
+  }
 >;
 
 /** Everything else that covers the screen. */
@@ -20,6 +22,7 @@ export type ListOverlayProps = {
 
 const LIST_OVERLAYS: ReadonlySet<RootOwnedOverlay["type"]> = new Set([
   "history",
+  "youtube-list",
   "queue",
   "saved",
   "library",

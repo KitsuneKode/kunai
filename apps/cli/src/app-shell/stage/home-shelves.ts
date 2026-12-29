@@ -261,3 +261,46 @@ export function clampHomePosition(
   const card = Math.max(0, Math.min(position.card, (at?.cards.length ?? 0) - 1));
   return { shelf: shelfIndex, card, on: at?.id };
 }
+
+export function homeMovement(
+  shelves: readonly HomeShelf[],
+  homeAt: HomePosition,
+  homePosters: boolean,
+  setHomePosition: (position: HomePosition) => void,
+) {
+  /** Arrow keys on home. False hands the key on: ↑ from the top is search history. */
+  const moveHome = (key: {
+    readonly upArrow: boolean;
+    readonly downArrow: boolean;
+    readonly leftArrow: boolean;
+    readonly rightArrow: boolean;
+  }): boolean => {
+    const count = shelves[homeAt.shelf]?.cards.length ?? 0;
+    if (count === 0) return false;
+    const toShelf = (index: number, card = 0) => {
+      setHomePosition(clampHomePosition(shelves, { shelf: index, card }));
+      return true;
+    };
+    const toCard = (card: number) => toShelf(homeAt.shelf, card);
+    if (homePosters) {
+      if (key.leftArrow) return toCard(homeAt.card - 1);
+      if (key.rightArrow) return toCard(homeAt.card + 1);
+      if (key.downArrow)
+        return toShelf(homeAt.shelf + 1, homeAt.shelf + 1 < shelves.length ? 0 : homeAt.card);
+      if (key.upArrow && homeAt.shelf > 0) return toShelf(homeAt.shelf - 1);
+      return false;
+    }
+    // Cards stacked as rows: up and down walk them, and cross to the next shelf.
+    if (key.leftArrow) return homeAt.shelf > 0 ? toShelf(homeAt.shelf - 1) : true;
+    if (key.rightArrow) return homeAt.shelf + 1 < shelves.length ? toShelf(homeAt.shelf + 1) : true;
+    if (key.downArrow) {
+      if (homeAt.card + 1 < count) return toCard(homeAt.card + 1);
+      return homeAt.shelf + 1 < shelves.length ? toShelf(homeAt.shelf + 1) : true;
+    }
+    if (key.upArrow && homeAt.card > 0) return toCard(homeAt.card - 1);
+    if (key.upArrow && homeAt.shelf > 0) return toShelf(homeAt.shelf - 1, Number.MAX_SAFE_INTEGER);
+    return false;
+  };
+
+  return moveHome;
+}

@@ -48,6 +48,7 @@ export function browseStageKeys(
   stage: BrowseStage,
   mode: ShellMode,
   queued = false,
+  youtube?: "channel" | "playlist" | "author",
 ): readonly StageKey[] {
   const plain = plainModeEnabled();
   const down = plain ? "Down" : "↓";
@@ -56,6 +57,20 @@ export function browseStageKeys(
   const leftRight = plain ? "Left/Right" : "←→";
   const queue = queued ? { ...add, label: "remove from queue" } : add;
   const lane: StageKey = { key: "Tab", label: nextLane(mode), press: PRESS.tab };
+  if (youtube && ["results", "home", "details"].includes(stage.kind)) {
+    const channel = { key: "Ctrl+Y", label: "channel", press: "\x19" };
+    if (stage.kind === "results")
+      return [
+        enter(youtube === "author" ? "play" : "open " + youtube),
+        ...(youtube === "author" ? [queue, channel] : []),
+        { key: right, label: "details" },
+        esc("home"),
+        COMMANDS,
+        lane,
+      ];
+    const keys = browseStageKeys(stage, mode, queued);
+    return youtube === "author" ? [...keys.slice(0, 1), channel, ...keys.slice(1)] : keys;
+  }
   switch (stage.kind) {
     case "open":
       return [

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { CalendarList } from "@/app-shell/lists/calendar-list";
 import { DownloadsList } from "@/app-shell/lists/downloads-list";
 import { PlaylistsList } from "@/app-shell/lists/playlists-list";
+import { YoutubeList } from "@/app-shell/lists/youtube-list";
 import type { Container } from "@/container";
 import { QueueService } from "@/domain/queue/QueueService";
 import type { SessionUndoRevertResult } from "@/domain/undo/session-undo-journal";
@@ -249,6 +250,45 @@ describe("playlists", () => {
     } as unknown as Container;
     return { container, service, playlist, undo, db };
   }
+
+  test("queue two uploads and remove the second without leaving the channel", async () => {
+    const { container, db } = setup();
+    Object.assign(container, {
+      sessionUndo: undefined,
+      providerRegistry: {
+        get: () => ({
+          listEpisodes: async () =>
+            ["abcdefghijk", "12345678901"].map((youtubeId, index) => ({
+              name: "Upload " + (index + 1),
+              index: index + 1,
+              label: "#" + (index + 1),
+              externalIds: { youtubeId },
+            })),
+        }),
+      },
+    });
+    try {
+      const { press, see } = show(
+        <YoutubeList
+          container={container}
+          collection={{ title: "Field notes", id: "youtube-channel:@author" }}
+        />,
+      );
+      await see("Upload 1");
+      await press("\x0e", DOWN, "\x0e");
+      expect(container.queueService.getUnplayed().map((item) => item.titleId)).toEqual([
+        "youtube:abcdefghijk",
+        "youtube:12345678901",
+      ]);
+      await press("\x0e");
+      await see("Removed from Queue");
+      expect(container.queueService.getUnplayed().map((item) => item.mediaKind)).toEqual(["video"]);
+      await see("Field notes");
+    } finally {
+      unmount();
+      db.close();
+    }
+  });
 
   test("deleting one is one key, and undo brings its titles back in order", async () => {
     const { container, service, playlist, undo, db } = setup();

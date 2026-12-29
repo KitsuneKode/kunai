@@ -87,3 +87,19 @@ test.each([
     }).type,
   ).toBe(expected);
 });
+
+test("a YouTube search row stays in the video lane through queue and replay", () => {
+  const item = mediaItemFromSearchResult({
+    id: "youtube:abcdefghijk",
+    title: "Field notes",
+    type: "movie",
+    year: "",
+    overview: "",
+    posterPath: null,
+    externalIds: { youtubeId: "abcdefghijk" },
+    resolvedLane: "youtube",
+    resultKind: "video",
+  });
+  expect(item.mediaKind).toBe("video");
+  expect(item.externalIds?.youtubeId).toBe("abcdefghijk");
+});

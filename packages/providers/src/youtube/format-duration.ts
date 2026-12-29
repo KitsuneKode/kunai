@@ -57,3 +57,7 @@ export function formatRelativeTime(
   if (months < 12) return plural(months, "month");
   return plural(Math.floor(months / 12), "year");
 }
+
+export function formatEpisodeLabel(index: number, durationSeconds?: number): string {
+  return `#${index}${durationSeconds ? ` · ${formatDurationSeconds(durationSeconds)}` : ""}`;
+}
