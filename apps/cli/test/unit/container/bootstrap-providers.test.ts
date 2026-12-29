@@ -48,8 +48,8 @@ describe("production provider defaults", () => {
     );
     const ids = modules.map((module) => module.providerId);
 
-    expect(DEFAULT_CONFIG.provider).toBe("imovies");
-    expect(DEFAULT_CONFIG.animeProvider).toBe("kaizoku");
+    expect(DEFAULT_CONFIG.provider).toBe("vidrock");
+    expect(DEFAULT_CONFIG.animeProvider).toBe("aniclover");
     expect(ids).toContain(DEFAULT_CONFIG.provider);
     expect(ids).toContain(DEFAULT_CONFIG.animeProvider);
     expect(ids).toContain(DEFAULT_CONFIG.youtubeProvider);
@@ -83,6 +83,8 @@ describe("production provider defaults", () => {
       // Dec 29, Dune and Oppenheimer. At least the selected stream played.
       { id: "kaizoku-films", streams: 1, ms: 2_564 },
       { id: "punkflix", streams: 1, ms: 1_541 },
+      // Dec 29, middle of six anime through the phone server, opening included.
+      { id: "aniclover", streams: 1, ms: 3_385 },
     ];
     const qualified = new Set(
       resolved

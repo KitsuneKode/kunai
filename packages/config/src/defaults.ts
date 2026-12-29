@@ -40,35 +40,36 @@ export const DEFAULT_YOUTUBE_EXTRACTOR_ARGS = "youtube:player_client=visionos,we
 
 export const DEFAULT_CONFIG: KitsuneConfig = {
   defaultMode: "series",
-  // iMovies and Kaizoku played on both the December 29 hosted and desktop
-  // networks. The quick sources that passed two full rounds follow.
-  provider: "imovies",
-  animeProvider: "kaizoku",
+  // Chosen by playing the same 24 titles with each source first (December 29).
+  // VidRock's slowest film start was the shortest, and so was Aniclover's for anime.
+  provider: "vidrock",
+  animeProvider: "aniclover",
   youtubeProvider: "youtube",
   // The priority snapshot prepends the lane lead. Keep only the rest here.
   providerPriority: [
-    "vidrock",
-    "kaizoku-films",
+    "imovies",
+    "movy",
     "cineruv",
+    "kaizoku-films",
     "rivestream",
     "cyneva",
-    "punkflix",
-    "movy",
     "vumeto",
     "modiplay",
+    "punkflix",
     "vidlink",
   ],
   animeProviderPriority: [
+    "kaizoku",
     "hianime",
     "anizone",
-    "kickassanime",
-    "koianime",
     "anilight",
+    "koianime",
+    "kickassanime",
+    "anidap",
     "animelok",
     "piratexplay",
     "animesalt",
     "animegg",
-    "anidap",
     "allanime",
     "miruro",
   ],
@@ -105,7 +106,9 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // Revision 27 promotes sources with decoded playback on both networks.
   // Revision 28 puts the backups first that passed two independent rounds, and
   // AniLight later because it refuses after moderate use.
-  providerDefaultsRevision: 28,
+  // Revision 29 leads with VidRock and Aniclover, moves Movy up, and moves
+  // PunkFlix down because it once served the wrong film.
+  providerDefaultsRevision: 29,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

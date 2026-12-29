@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-29T12:10:00Z"
+lastReviewed: "2026-12-29T12:22:48Z"
 ---
 
 # Kunai — Provider Guide
@@ -454,8 +454,8 @@ Provider priority is user-configurable:
 
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
-  New profiles start with `imovies`. The fallback order in
-  `packages/config/src/defaults.ts` is `["vidrock", "kaizoku-films", "cineruv", "rivestream", "cyneva", "punkflix", "movy", "vumeto", "modiplay", "vidlink"]`.
+  New profiles start with `vidrock`. The fallback order in
+  `packages/config/src/defaults.ts` is `["imovies", "movy", "cineruv", "kaizoku-films", "rivestream", "cyneva", "vumeto", "modiplay", "punkflix", "vidlink"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
@@ -885,9 +885,9 @@ Use its reachability results to diagnose resolution and HTTP failures. For playb
 check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and require a successful
 decode of the requested frame count. Record a skipped player check as unverified.
 
-`kaizoku` is the **default** anime provider (`animeProvider: "kaizoku"`,
-`animeProviderPriority: ["hianime", "anizone", "kickassanime", "koianime", "anilight", "animelok", "piratexplay", "animesalt", "animegg", "anidap", "allanime", "miruro"]`,
-provider-defaults revision 28). HiAnime and AniZone lead anime fallback. The first film and TV alternatives are VidRock, Kaizoku Films and Cineruv. Cyneva uses its TMDB proxy and
+`aniclover` is the **default** anime provider (`animeProvider: "aniclover"`,
+`animeProviderPriority: ["kaizoku", "hianime", "anizone", "anilight", "koianime", "kickassanime", "anidap", "animelok", "piratexplay", "animesalt", "animegg", "allanime", "miruro"]`,
+provider-defaults revision 29). Kaizoku and HiAnime lead anime fallback. The first film and TV alternatives are iMovies, Movy and Cineruv. Cyneva uses its TMDB proxy and
 AnimeLok looks up a Ravok player by AniList episode. Aniclover (desktop only) hides its video origin and
 may share it with HiAnime. They share some upstream servers
 with other providers. Custom orders and disabled providers remain in effect.
