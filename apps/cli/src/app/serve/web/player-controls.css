@@ -543,3 +543,10 @@
 .counting .transport-center {
   visibility: hidden;
 }
+.subtitle-menu .find-subtitles {
+  margin-block: var(--s2);
+  width: 100%;
+}
+.subtitle-menu p:not(:empty) {
+  padding: 0 var(--edge) var(--s3);
+}

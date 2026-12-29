@@ -11,7 +11,7 @@ import { drawing, settle } from "./places.js";
 import { SLEEP_OPTIONS } from "./sleep.js";
 import { openSources } from "./sources.js";
 import { problem } from "./states.js";
-import { quality, soundtrack } from "./stream.js";
+import { quality, soundtrack, subtitleMenus } from "./stream.js";
 import { syncSection } from "./sync.js";
 import { app, ask, inside } from "./talk.js";
 import { updateSection } from "./updates.js";
@@ -331,31 +331,10 @@ export async function showSettings(view, signal) {
 export function playbackChoices(play, video, played, pick, swap, sleep) {
   const sound = soundtrack(video);
   const picture = quality(video);
-  const tracks = [...video.textTracks];
-  const shown = tracks.findIndex(({ mode }) => mode === "showing");
-  const chosen = video.readyState > 0 ? shown : play.showSubtitles ? 0 : -1;
-  // After the ones Kunai found come those the film brings itself.
-  const subtitleNames = tracks.flatMap(({ kind, label, language }, index) =>
-    kind === "metadata" || kind === "chapters"
-      ? []
-      : [
-          /** @type {const} */ ([
-            String(index),
-            play.subtitles[index]?.label || label || language || "In the video",
-          ]),
-        ],
-  );
   return h(
     "div",
     { class: "choices" },
-    subtitleNames.length > 0
-      ? choice("Subtitles", String(chosen), [["-1", "Off"], ...subtitleNames], (value) => {
-          for (const [index, track] of [...video.textTracks].entries()) {
-            if (track.kind !== "metadata")
-              track.mode = index === Number(value) ? "showing" : "disabled";
-          }
-        })
-      : null,
+    subtitleMenu(video),
     picture.levels.length > 1
       ? choice(
           "Quality",
@@ -458,4 +437,43 @@ export function playbackChoices(play, video, played, pick, swap, sleep) {
       "Try another version",
     ),
   );
+}
+
+/** @param {HTMLVideoElement} video */
+function subtitleMenu(video) {
+  const menu = subtitleMenus.get(video);
+  const picker = h("div");
+  const status = h("p", { class: "small dim", role: "status" });
+  const button = h("button", { class: "quiet find-subtitles", type: "button" }, "Find subtitles");
+  const refresh = () => {
+    const tracks = [...video.textTracks];
+    const options = tracks.flatMap(({ kind, label, language }, index) =>
+      kind === "metadata" || kind === "chapters"
+        ? []
+        : [/** @type {const} */ ([String(index), label || language || "In the video"])],
+    );
+    const selected = tracks.findIndex((track) => track.mode === "showing");
+    picker.replaceChildren(
+      ...(options.length
+        ? [
+            choice("Subtitles", String(selected), [["-1", "Off"], ...options], (value) => {
+              menu?.pick(Number(value));
+              status.textContent = "";
+            }),
+          ]
+        : []),
+    );
+  };
+  if (menu) menu.refresh = refresh;
+  refresh();
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    status.textContent = "Looking for subtitles…";
+    try {
+      status.textContent = (await menu?.search()) || "No subtitles found in this language.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  return h("div", { class: "subtitle-menu" }, picker, button, status);
 }

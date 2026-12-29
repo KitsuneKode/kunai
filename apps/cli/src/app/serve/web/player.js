@@ -15,7 +15,7 @@ import { watchSources, playbackPanel } from "./states.js";
 import { steady } from "./steady.js";
 import {
   canHelp,
-  loadTrack,
+  mountSubtitles,
   measureVideo,
   playInPieces,
   preferSoundtrack,
@@ -373,13 +373,7 @@ function open(play) {
   letGo();
   void findSkips(play);
   if (now) measureVideo(video, now.work.signal, took);
-  video.replaceChildren(
-    ...play.subtitles.map(({ src, label, language }) => {
-      const track = h("track", { kind: "subtitles", label, srclang: language });
-      queueMicrotask(() => void loadTrack(track, src).catch(() => {}));
-      return track;
-    }),
-  );
+  if (now) mountSubtitles(video, play, now.work.signal);
   const pieces = wantsPieces(play, video);
   video.addEventListener(
     "loadedmetadata",
@@ -389,8 +383,6 @@ function open(play) {
       if (play.start > 0) video.currentTime = play.start;
       // A remuxed file already picked its track before attaching.
       if (!pieces || play.kind === "hls") preferSoundtrack(video, play.audio);
-      const first = video.textTracks[0];
-      if (first && play.showSubtitles) first.mode = "showing";
       drawPlaying();
     },
     { once: true },

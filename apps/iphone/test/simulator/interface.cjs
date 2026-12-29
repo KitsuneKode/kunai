@@ -914,6 +914,7 @@ async function main() {
       await measureStart(page, width);
       if (width === 390) await require("./stalled.cjs")(page);
       if (width === 390) await require("./player.cjs")(page);
+      if (width === 390) await require("./subtitles.cjs")(page);
       await recoveryChecks(page);
       await exercise(page, width, height);
       await regressions(page, clip, width, height);

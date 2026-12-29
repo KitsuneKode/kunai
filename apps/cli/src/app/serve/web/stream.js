@@ -1,3 +1,6 @@
+import { h } from "./parts.js";
+import { ask } from "./talk.js";
+
 // Plays an HLS stream in a browser that cannot open one by itself: Firefox,
 // Android web views too old for streams cut into MP4 pieces, and an iPhone with
 // Kunai in the page.
@@ -115,15 +118,15 @@ export const canHelp = () => "MediaSource" in globalThis || "ManagedMediaSource"
 export const wantsPieces = ({ kind, direct }, video) =>
   !direct && (inside !== undefined || (kind === "hls" && !opensHls(video)));
 
-/** Here or in the phone's own player: both turn a track on by its mode. @param {HTMLTrackElement} track @param {TextTrackList} all */
-const chosen = ({ track }, all) =>
+/** Here or in the phone's own player: both turn a track on by its mode. @param {HTMLTrackElement} track @param {TextTrackList} all @param {AbortSignal} signal */
+const chosen = ({ track }, all, signal) =>
   new Promise((done) => {
     const look = () => {
       if (track.mode === "disabled") return;
       all.removeEventListener("change", look);
       done(true);
     };
-    all.addEventListener("change", look);
+    all.addEventListener("change", look, { signal });
     look();
   });
 
@@ -140,19 +143,21 @@ export function releaseTracks() {
 /**
  * @param {HTMLTrackElement} track
  * @param {string} address
+ * @param {AbortSignal} signal
  */
-export async function loadTrack(track, address) {
+async function loadTrack(track, address, signal, eager = false) {
   if (!inside) {
     track.src = address;
     return;
   }
   const film = track.parentElement;
   // A film can have twenty of them, and fetching them all holds up its picture.
-  if (film instanceof HTMLVideoElement && track.previousElementSibling)
-    await chosen(track, film.textTracks);
+  if (!eager && film instanceof HTMLVideoElement && track.previousElementSibling)
+    await chosen(track, film.textTracks, signal);
   if (!track.isConnected) return;
-  const answer = await fetch(address);
-  if (!answer.ok || !track.isConnected) return;
+  const answer = await fetch(address, { signal });
+  if (!answer.ok) throw new Error("Subtitles unavailable");
+  if (!track.isConnected) return;
   const blob = await answer.blob();
   if (!track.isConnected) return;
   const previous = trackUrlOf.get(track);
@@ -324,4 +329,91 @@ export function measureVideo(video, signal, took) {
     },
     { once: true },
   );
+}
+
+/** @type {WeakMap<HTMLVideoElement, {pick:(index:number)=>void, search:()=>Promise<string>, refresh:()=>void}>} */
+export const subtitleMenus = new WeakMap();
+
+/** Bind subtitle discovery and selection to one playback attempt.
+ * @param {HTMLVideoElement} video
+ * @param {PhonePlay} play
+ * @param {AbortSignal} signal
+ */
+export function mountSubtitles(video, play, signal) {
+  /** @type {Map<string, HTMLTrackElement>} */
+  const tracks = new Map();
+  let revision = 0;
+  let manual = false;
+  const shown = () => [...video.textTracks].find((t) => t.mode === "showing");
+  const choose = (/** @type {TextTrack | undefined} */ target) => {
+    for (const track of video.textTracks) {
+      if (track.kind !== "metadata" && track.kind !== "chapters")
+        track.mode = track === target ? "showing" : "disabled";
+    }
+  };
+  /** @param {PhonePlay["subtitles"][number]} sub */
+  function append({ src, label, language }) {
+    const track = h("track", { kind: "subtitles", label, srclang: language });
+    tracks.set(src, track);
+    video.append(track);
+    return track;
+  }
+  video.replaceChildren();
+  for (const sub of play.subtitles) {
+    if (!tracks.has(sub.src)) void loadTrack(append(sub), sub.src, signal).catch(() => {});
+  }
+  video.addEventListener(
+    "loadedmetadata",
+    () => {
+      if (!revision && play.showSubtitles && video.textTracks[0]) choose(video.textTracks[0]);
+    },
+    { once: true, signal },
+  );
+
+  async function search(more = false) {
+    const initial = shown();
+    const intent = revision;
+    const query = new URLSearchParams({ session: play.session });
+    if (more) query.set("more", "1");
+    const limit = AbortSignal.any([signal, AbortSignal.timeout(12_000)]);
+    const answer = await ask("/api/subtitles?" + query, undefined, limit).catch(() => null);
+    if (signal.aborted) return "";
+    /** @type {PhonePlay["subtitles"][number] | undefined} */
+    const sub = answer?.subtitles?.[0];
+    if (!sub || limit.aborted || !sub.src.startsWith("/s/" + play.session + "/"))
+      return "No subtitles found in this language.";
+    const existing = tracks.get(sub.src);
+    const track = existing ?? append(sub);
+    if (!existing) {
+      try {
+        await loadTrack(track, sub.src, limit, true);
+      } catch {
+        track.remove();
+        tracks.delete(sub.src);
+        menu.refresh();
+        return "Couldn’t load these subtitles. Try again.";
+      }
+    }
+    if (signal.aborted || !track.isConnected) return "";
+    // A manual search takes precedence over a background lookup. A later
+    // selection (including Off) wins over either, even while loading the VTT.
+    const select =
+      intent === revision && initial === shown() && (more || (!manual && !revision && !initial));
+    if (select) choose(track.track);
+    menu.refresh();
+    return select ? `${sub.label} subtitles on.` : `${sub.label} subtitles available.`;
+  }
+  const menu = {
+    pick(/** @type {number} */ index) {
+      revision++;
+      choose(video.textTracks[index]);
+    },
+    search() {
+      manual = true;
+      return search(true);
+    },
+    refresh() {},
+  };
+  subtitleMenus.set(video, menu);
+  video.addEventListener("playing", () => void search(), { once: true, signal });
 }
