@@ -144,29 +144,31 @@ const posterKeys = ({
   ...(ext?.anilistId ? [`${kind}:anilist:${ext.anilistId}`] : []),
 ];
 
+export type PosterLookup = ReadonlyMap<string, string> & { readonly complete?: boolean };
+
 export function posterLookupFromHistory(
   repo: Pick<Container["historyRepository"], "listLatestByTitle">,
-) {
+): PosterLookup {
+  const rows = repo.listLatestByTitle(500);
   const map = new Map<string, string>();
-  for (const row of repo.listLatestByTitle(500))
+  for (const row of rows)
     if (row.posterUrl)
       for (const id of posterKeys(row)) if (!map.has(id)) map.set(id, row.posterUrl);
-  return map;
+  return Object.assign(map, { complete: rows.length < 500 });
 }
 
 export function fromList(
   repo: Pick<Container["historyRepository"], "getLatestForTitle">,
   entry: ListItem | QueueEntry,
   keep: KeepKnownTitle,
-  posters?: ReadonlyMap<string, string>,
+  posters?: PosterLookup,
 ) {
   if (entry.mediaKind === "video" || entry.externalIds?.youtubeId) return null;
   const anime = entry.mediaKind === "anime";
-  const last = repo.getLatestForTitle(entry.titleId);
-  const posterUrl =
-    posterKeys(entry)
-      .map((id) => posters?.get(id))
-      .find(Boolean) ?? (last?.mediaKind === entry.mediaKind ? last.posterUrl : undefined);
+  const fromMap = posters ? posterKeys(entry).find((id) => posters.has(id)) : undefined;
+  const mapped = fromMap ? posters?.get(fromMap) : undefined;
+  const last = mapped || posters?.complete ? undefined : repo.getLatestForTitle(entry.titleId);
+  const posterUrl = mapped ?? (last?.mediaKind === entry.mediaKind ? last.posterUrl : undefined);
   return keep({
     lane: anime ? "anime" : "screen",
     title: {
@@ -243,29 +245,29 @@ export function queueItems(
   keep: KeepKnownTitle,
   now: number,
 ): readonly PhoneQueueItem[] {
-  return container.queueService
-    .getUnplayed()
-    .slice(0, ROW_LIMIT)
-    .flatMap((entry) => {
-      const found = fromList(container.historyRepository, entry, keep);
-      if (!found) return [];
-      const { key, known } = found;
-      const number = entry.episode ?? entry.absoluteEpisode;
-      const episode =
-        known.title.type === "series" && number
-          ? { season: entry.season ?? 1, episode: number }
-          : undefined;
-      return [
-        {
-          id: entry.id,
-          card: {
-            ...cardOf(key, known, now),
-            detail: episode && seasonEpisodeCode(episode.season, episode.episode),
-            episode,
-          },
+  const unplayed = container.queueService.getUnplayed().slice(0, ROW_LIMIT);
+  if (unplayed.length === 0) return [];
+  const posters = posterLookupFromHistory(container.historyRepository);
+  return unplayed.flatMap((entry) => {
+    const found = fromList(container.historyRepository, entry, keep, posters);
+    if (!found) return [];
+    const { key, known } = found;
+    const number = entry.episode ?? entry.absoluteEpisode;
+    const episode =
+      known.title.type === "series" && number
+        ? { season: entry.season ?? 1, episode: number }
+        : undefined;
+    return [
+      {
+        id: entry.id,
+        card: {
+          ...cardOf(key, known, now),
+          detail: episode && seasonEpisodeCode(episode.season, episode.episode),
+          episode,
         },
-      ];
-    });
+      },
+    ];
+  });
 }
 
 /* Search ranking & cross-catalog deduplication */

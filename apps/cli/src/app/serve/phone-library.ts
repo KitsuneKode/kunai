@@ -85,9 +85,23 @@ const MAX_TITLES = 2_000;
 const CAST_LIMIT = 12;
 const HOME_ROW_TTL_MS = 15 * 60_000;
 const CONTINUE_ART_LIMIT = 6;
-const LIST_POSTER_FETCH_LIMIT = 12;
-const LIST_POSTER_BUDGET_MS = 1_500;
+const CONTINUE_ART_BUDGET_MS = 600;
+const BECAUSE_BUDGET_MS = 800;
+const LIST_POSTER_FETCH_LIMIT = 8;
+const LIST_POSTER_BUDGET_MS = 500;
 const NO_LIST = "Episodes did not load. Check your connection and try again.";
+
+function withinBudget<T>(work: Promise<T>, signal: AbortSignal): Promise<T | null> {
+  if (signal.aborted) return Promise.resolve(null);
+  let stop: (() => void) | undefined;
+  const expired = new Promise<null>((done) => {
+    stop = () => done(null);
+    signal.addEventListener("abort", stop, { once: true });
+  });
+  return Promise.race([work.catch(() => null), expired]).finally(() => {
+    if (stop) signal.removeEventListener("abort", stop);
+  });
+}
 
 /** Catalog calls, so tests can answer them without the network. */
 export type PhoneCatalog = {
@@ -228,16 +242,18 @@ export class PhoneLibrary {
     cards: readonly PhoneCard[],
     signal: AbortSignal,
   ): Promise<readonly PhoneCard[]> {
+    const budget = AbortSignal.any([signal, AbortSignal.timeout(CONTINUE_ART_BUDGET_MS)]);
     const head = await Promise.all(
       cards.slice(0, CONTINUE_ART_LIMIT).map(async (card) => {
         const known = card.backdrop ? undefined : this.titles.get(card.key);
         if (!known) return card;
-        const detail = await this.catalog
-          .page(known.title.id, known.title.type, signal, {
+        const detail = await withinBudget(
+          this.catalog.page(known.title.id, known.title.type, budget, {
             externalIds: known.title.externalIds,
             isAnime: known.lane === "anime",
-          })
-          .catch(() => null);
+          }),
+          budget,
+        );
         const wide = poster(detail?.artwork?.backdrop, "w780");
         if (!wide) return card;
         this.remember({
@@ -319,7 +335,9 @@ export class PhoneLibrary {
       .map((row) => fromHistory(row, this.keepKnown))
       .find((found) => found?.known.lane === "screen");
     if (!last) return nothing;
-    const cards = await this.similarTo(last.known, last.known.title, signal).catch(() => []);
+    const budget = AbortSignal.any([signal, AbortSignal.timeout(BECAUSE_BUDGET_MS)]);
+    const cards =
+      (await withinBudget(this.similarTo(last.known, last.known.title, budget), budget)) ?? [];
     return { label: `Because you watched ${last.known.title.name}`, cards };
   }
 
@@ -727,12 +745,13 @@ export class PhoneLibrary {
             return cardOf(key, known, this.now());
           fetched += 1;
           const { title, lane } = known;
-          const detail = await this.catalog
-            .page(title.id, title.type, budget, {
+          const detail = await withinBudget(
+            this.catalog.page(title.id, title.type, budget, {
               externalIds: title.externalIds,
               isAnime: lane === "anime",
-            })
-            .catch(() => null);
+            }),
+            budget,
+          );
           if (!detail) return cardOf(key, known, this.now());
           const next = this.keepKnown({
             lane,
