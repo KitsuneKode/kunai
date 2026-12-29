@@ -76,13 +76,11 @@ function timedOutAnswer() {
 
 /**
  * @param {string} path
- * @param {object} [body]
+ * @param {RequestInit} init
  * @param {AbortSignal} [signal]
- * @param {number} [timeoutMs]
+ * @param {number} [limitMs]
  */
-export async function ask(path, body, signal, timeoutMs) {
-  const basePath = path.split("?")[0] ?? path;
-  const limitMs = timeoutMs ?? (NO_TIMEOUT_PATHS.has(basePath) ? 0 : ASK_TIMEOUT_MS);
+async function fetchTimed(path, init, signal, limitMs = ASK_TIMEOUT_MS) {
   const timer = limitMs > 0 ? new AbortController() : null;
   let timedOut = false;
   const limit = timer
@@ -92,22 +90,36 @@ export async function ask(path, body, signal, timeoutMs) {
       }, limitMs)
     : undefined;
   const requestSignal = timer ? anySignal([signal, timer.signal]) : (signal ?? null);
-  let answer;
   try {
-    answer = await fetch(path, {
-      method: body ? "POST" : "GET",
-      headers: body ? { "content-type": "application/json" } : {},
-      body: body && JSON.stringify(body),
-      signal: requestSignal,
-      // Where you stopped still arrives when the page closes.
-      keepalive: path === "/api/progress" || path === "/api/release",
-    });
+    return { answer: await fetch(path, { ...init, signal: requestSignal }), limit };
   } catch (error) {
     clearTimeout(limit);
     if (signal?.aborted) throw error;
-    if (timedOut) throw new Refused({ error: timedOutAnswer() });
-    throw new Refused({ error: noAnswer() });
+    throw new Refused({ error: timedOut ? timedOutAnswer() : noAnswer() });
   }
+}
+
+/**
+ * @param {string} path
+ * @param {object} [body]
+ * @param {AbortSignal} [signal]
+ * @param {number} [timeoutMs]
+ */
+export async function ask(path, body, signal, timeoutMs) {
+  const basePath = path.split("?")[0] ?? path;
+  const limitMs = timeoutMs ?? (NO_TIMEOUT_PATHS.has(basePath) ? 0 : ASK_TIMEOUT_MS);
+  const { answer, limit } = await fetchTimed(
+    path,
+    {
+      method: body ? "POST" : "GET",
+      headers: body ? { "content-type": "application/json" } : {},
+      body: body && JSON.stringify(body),
+      // Where you stopped still arrives when the page closes.
+      keepalive: path === "/api/progress" || path === "/api/release",
+    },
+    signal,
+    limitMs,
+  );
   const value = await answer
     .json()
     .catch(() => ({ error: "Kunai sent something this page could not read." }))
@@ -181,33 +193,11 @@ export function newHome(showLocal) {
   return coming;
 }
 
-/**
- * Fetches a raw response with the same timeout and offline/error wording as `ask`.
- *
- * @param {string} path
- * @param {AbortSignal} [signal]
- * @param {number} [timeoutMs]
- */
+/** @param {string} path @param {AbortSignal} [signal] @param {number} [timeoutMs] */
 export async function askRaw(path, signal, timeoutMs = ASK_TIMEOUT_MS) {
-  const timer = timeoutMs > 0 ? new AbortController() : null;
-  let timedOut = false;
-  const limit = timer
-    ? setTimeout(() => {
-        timedOut = true;
-        timer.abort();
-      }, timeoutMs)
-    : undefined;
-  const requestSignal = timer ? anySignal([signal, timer.signal]) : (signal ?? null);
-  try {
-    const answer = await fetch(path, { signal: requestSignal });
-    clearTimeout(limit);
-    return answer;
-  } catch (error) {
-    clearTimeout(limit);
-    if (signal?.aborted) throw error;
-    if (timedOut) throw new Refused({ error: timedOutAnswer() });
-    throw new Refused({ error: noAnswer() });
-  }
+  const { answer, limit } = await fetchTimed(path, {}, signal, timeoutMs);
+  clearTimeout(limit);
+  return answer;
 }
 
 /** @template T @param {Promise<T>} promise @param {AbortSignal} [signal] @returns {Promise<T>} */
