@@ -61,6 +61,25 @@ export const episodeBones = () =>
     ),
   );
 
+export const calendarBones = () =>
+  h(
+    "div",
+    { class: "bones" },
+    said("Loading calendar"),
+    h(
+      "ul",
+      { class: "calendar-list" },
+      ...times(6).map(() =>
+        h(
+          "li",
+          { class: "calendar-row" },
+          bone("calendar-poster"),
+          h("span", { class: "calendar-copy" }, bone("line"), bone("line short")),
+        ),
+      ),
+    ),
+  );
+
 /**
  * Something that did not load, and what to do about it.
  *

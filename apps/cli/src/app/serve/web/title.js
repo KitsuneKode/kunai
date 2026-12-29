@@ -11,7 +11,7 @@ import { dismiss, focusLayer, sheet } from "./layers.js";
 import { clock, code, flips, guardTap, h, icon, message, picture } from "./parts.js";
 import { start } from "./player.js";
 import { problem, titleBones } from "./states.js";
-import { art, ask, askKnown, cards, openOutside } from "./talk.js";
+import { art, ask, askKnown, cards, openOutside, similarRows, summaries } from "./talk.js";
 
 /** Long enough to tell reading a title from passing by. */
 const STAYS_MS = 400;
@@ -45,11 +45,19 @@ export async function showTitle(view, key, signal) {
   const panel = view.closest(".panel");
   const headerTitle = sheetRoot?.querySelector(".handle h2");
   if (headerTitle && card) headerTitle.textContent = card.title;
-  if (panel instanceof HTMLElement && sheetRoot instanceof HTMLElement) {
+  if (
+    panel instanceof HTMLElement &&
+    sheetRoot instanceof HTMLElement &&
+    !panel.dataset.headerSync
+  ) {
+    panel.dataset.headerSync = "1";
     // The header is clear over the art and turns solid before any words reach it.
     const syncHeader = () => {
       const header = panel.querySelector(".handle");
-      const clear = top.offsetHeight - (header instanceof HTMLElement ? header.offsetHeight : 0);
+      const hero = view.querySelector(".backdrop");
+      const clear =
+        (hero instanceof HTMLElement ? hero.offsetHeight : 0) -
+        (header instanceof HTMLElement ? header.offsetHeight : 0);
       sheetRoot.classList.toggle("scrolled", panel.scrollTop > Math.max(0, clear));
     };
     panel.addEventListener("scroll", syncHeader, { passive: true, signal });
@@ -162,6 +170,7 @@ function draw(view, key, title, top, signal) {
   let hidden = title.hidden === true;
   document.title = `${card.title} | Kunai`;
   cards.set(key, title.backdrop ? { ...card, backdrop: title.backdrop } : card);
+  if (title.overview) summaries.set(key, title.overview);
   if (title.backdrop && art.get(key) !== title.backdrop) {
     const backdrop = title.backdrop;
     const wide = picture(backdrop, true);
@@ -475,10 +484,10 @@ function draw(view, key, title, top, signal) {
               expanded = !expanded;
               text.classList.toggle("clamped", !expanded);
               toggle.setAttribute("aria-expanded", String(expanded));
-              toggle.textContent = expanded ? "Less" : "More";
+              toggle.textContent = expanded ? "Show less" : "Read more";
             },
           },
-          "More",
+          "Read more",
         );
         return h("div", { class: "synopsis-wrap" }, text, toggle);
       })()
@@ -558,6 +567,9 @@ async function addSimilar(place, key, signal) {
   const found = await ask(`/api/similar?${new URLSearchParams({ key })}`, undefined, signal).catch(
     () => null,
   );
-  if (!signal.aborted && found && found.cards.length > 0)
-    place.replaceChildren(row("More like this", found.cards));
+  if (!signal.aborted && found && found.cards.length > 0) {
+    const again = () => row("More like this", found.cards);
+    similarRows.set(key, again);
+    place.replaceChildren(again());
+  }
 }

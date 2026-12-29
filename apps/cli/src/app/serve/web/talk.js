@@ -5,7 +5,7 @@
  * @import { PhoneApp, PhoneCard, PhoneHome, PhoneInside } from "../phone-types"
  */
 
-import { Refused } from "./parts.js";
+import { anySignal, Refused } from "./parts.js";
 
 /** On an iPhone all of Kunai runs inside this page, so there is no computer to lose. */
 export const inside = "KunaiInside" in globalThis;
@@ -38,8 +38,27 @@ export const cards = new Map();
 /** The wide picture of a title that was opened, for the player. @type {Map<string, string>} */
 export const art = new Map();
 
+/** Cached title summaries so portrait film playback needs no extra request. @type {Map<string, string>} */
+export const summaries = new Map();
+
+/** Draws the "More like this" row a title page already fetched. @type {Map<string, () => Node>} */
+export const similarRows = new Map();
+
 /** What the page does when it is not connected. `app.js` fills it in. */
 export const unpaired = { show: () => {} };
+
+const ASK_TIMEOUT_MS = 10_000;
+/** Endpoints with their own longer deadlines or fire-and-forget semantics. */
+const NO_TIMEOUT_PATHS = new Set([
+  "/api/play",
+  "/api/elsewhere",
+  "/api/ready",
+  "/api/progress",
+  "/api/release",
+  "/api/subtitles",
+  "/api/downloads/add",
+  "/api/sync/connect",
+]);
 
 function noAnswer() {
   if (navigator.onLine === false) return "Your phone is offline. Connect it and try again.";
@@ -48,29 +67,51 @@ function noAnswer() {
     : "Kunai did not answer. Check that it is still running and that you are on the same Wi-Fi.";
 }
 
+function timedOutAnswer() {
+  if (navigator.onLine === false) return "Your phone is offline. Connect it and try again.";
+  return inside || app
+    ? "Taking too long to load. Check your connection and try again."
+    : "Kunai took too long to answer. Check your connection and try again.";
+}
+
 /**
  * @param {string} path
  * @param {object} [body]
  * @param {AbortSignal} [signal]
+ * @param {number} [timeoutMs]
  */
-export async function ask(path, body, signal) {
+export async function ask(path, body, signal, timeoutMs) {
+  const basePath = path.split("?")[0] ?? path;
+  const limitMs = timeoutMs ?? (NO_TIMEOUT_PATHS.has(basePath) ? 0 : ASK_TIMEOUT_MS);
+  const timer = limitMs > 0 ? new AbortController() : null;
+  let timedOut = false;
+  const limit = timer
+    ? setTimeout(() => {
+        timedOut = true;
+        timer.abort();
+      }, limitMs)
+    : undefined;
+  const requestSignal = timer ? anySignal([signal, timer.signal]) : (signal ?? null);
   let answer;
   try {
     answer = await fetch(path, {
       method: body ? "POST" : "GET",
       headers: body ? { "content-type": "application/json" } : {},
       body: body && JSON.stringify(body),
-      signal: signal ?? null,
+      signal: requestSignal,
       // Where you stopped still arrives when the page closes.
       keepalive: path === "/api/progress" || path === "/api/release",
     });
   } catch (error) {
+    clearTimeout(limit);
     if (signal?.aborted) throw error;
+    if (timedOut) throw new Refused({ error: timedOutAnswer() });
     throw new Refused({ error: noAnswer() });
   }
   const value = await answer
     .json()
-    .catch(() => ({ error: "Kunai sent something this page could not read." }));
+    .catch(() => ({ error: "Kunai sent something this page could not read." }))
+    .finally(() => clearTimeout(limit));
   if (answer.ok) {
     const queueAdd = path === "/api/queue" && body && "action" in body && body.action === "add";
     if (path === "/api/save" || path === "/api/favorite" || queueAdd)
@@ -84,7 +125,7 @@ export async function ask(path, body, signal) {
     return value;
   }
   if (value.pair) unpaired.show();
-  throw new Refused(value);
+  throw new Refused(value, answer.status);
 }
 
 /* The last home, so a start does not begin with an empty screen. */
@@ -160,7 +201,8 @@ export async function askKnown(path, signal) {
   try {
     return await ask(path, undefined, signal);
   } catch (error) {
-    if (signal.aborted || home.here) throw error;
+    if (signal.aborted || home.here || !(error instanceof Refused && error.status === 404))
+      throw error;
     await listed();
     return ask(path, undefined, signal);
   }

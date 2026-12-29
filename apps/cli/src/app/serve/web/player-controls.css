@@ -313,6 +313,9 @@
 :root:fullscreen .tools {
   padding-top: var(--s3);
 }
+:root:fullscreen #player .tools button[data-icon="settings"] {
+  display: grid;
+}
 
 #playing summary {
   min-height: var(--target);
@@ -466,6 +469,9 @@
   padding: var(--s4) var(--edge) 0;
   font-size: var(--row);
 }
+.player-about {
+  padding: var(--s2) var(--edge) 0;
+}
 #episodes .seasons {
   padding-top: var(--s3);
 }
@@ -489,6 +495,9 @@
   height: 56px;
 }
 @media (orientation: portrait) {
+  #player:not(.sideways) .tools button[data-icon="settings"] {
+    display: none;
+  }
   #player:not(.sideways) .transport-center button[data-icon="after"] {
     display: none;
   }

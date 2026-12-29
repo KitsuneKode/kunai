@@ -212,4 +212,107 @@ describe("phone shelf library features", () => {
     expect(await shelf.undoBulk(whole!.undoId, signal)).toBe(true);
     expect([...watched].sort()).toEqual(["1:1"]);
   });
+
+  test("undoBulk deletes newly-created season rows so Continue Watching stays on later season", async () => {
+    const { HistoryRepository } = await import("@kunai/storage");
+    const { ContinueWatchingService } =
+      await import("@/services/continuation/ContinueWatchingService");
+    const { createTempStoreRegistry } = await import("../../../helpers/temp-store");
+    const stores = createTempStoreRegistry();
+    try {
+      const db = stores.db(stores.dir("phone-shelf-undo"));
+      const historyRepository = new HistoryRepository(db);
+      const continueWatching = new ContinueWatchingService(historyRepository);
+      const titleIdentity = {
+        id: "tmdb:1396",
+        kind: "series" as const,
+        title: "Breaking Bad",
+        externalIds: { tmdbId: "1396" },
+      };
+      // User is mid-way through S2 E4 and had partial progress on S1 E2.
+      historyRepository.upsertProgress({
+        title: titleIdentity,
+        episode: { season: 1, episode: 2 },
+        positionSeconds: 500,
+        durationSeconds: 2900,
+        completed: false,
+        updatedAt: "2026-12-28T10:00:00.000Z",
+        lastWatchedAt: "2026-12-28T10:00:00.000Z",
+      });
+      historyRepository.upsertProgress({
+        title: titleIdentity,
+        episode: { season: 2, episode: 4 },
+        positionSeconds: 1420,
+        durationSeconds: 2900,
+        completed: false,
+        updatedAt: "2026-12-29T10:00:00.000Z",
+        lastWatchedAt: "2026-12-29T10:00:00.000Z",
+      });
+
+      const series: KnownTitle = {
+        lane: "screen",
+        title: {
+          id: "1396",
+          type: "series",
+          name: "Breaking Bad",
+          externalIds: { tmdbId: "1396" },
+        },
+      };
+      const shelf = new PhoneShelf(
+        {
+          listService: {
+            getWatchlist: () => [],
+            getFavorites: () => [],
+            addToWatchlist: (i) => makeTestListItem(i),
+            removeFromWatchlist: () => true,
+            addToFavorites: (i) => makeTestListItem(i),
+            removeFromFavorites: () => true,
+          },
+          historyRepository,
+        },
+        {
+          savedCards: async () => [],
+          watchedCards: () => [],
+          playable: async ({ title }, ref) => ({ title, episode: { ...ref } }),
+          episodes: async () => [
+            { season: 1, episode: 1, name: "Pilot" },
+            { season: 1, episode: 2, name: "Cat's in the Bag" },
+            { season: 1, episode: 3, name: "And the Bag's in the River" },
+          ],
+        },
+      );
+      const signal = new AbortController().signal;
+      const marked = await shelf.markBulk(
+        series,
+        "screen:series:1396",
+        { scope: "season", season: 1 },
+        signal,
+      );
+      expect(marked?.count).toBe(3);
+
+      expect(await shelf.undoBulk(marked!.undoId, signal)).toBe(true);
+      const projection = continueWatching.projectTitle({
+        id: "1396",
+        kind: "series",
+        title: "Breaking Bad",
+        externalIds: { tmdbId: "1396" },
+      });
+      // Must stay on S2 E4, NOT jump backward to S1 E3!
+      expect(projection.state).toBe("resume");
+      expect(projection.season).toBe(2);
+      expect(projection.episode).toBe(4);
+      // Newly created S1 E1 and S1 E3 rows must be removed; pre-existing S1 E2 partial progress restored.
+      const rows = historyRepository.listByTitleIdentity({
+        id: "1396",
+        kind: "series",
+        title: "Breaking Bad",
+        externalIds: { tmdbId: "1396" },
+      });
+      expect(
+        rows.map((r) => `S${r.season}E${r.episode}:${r.positionSeconds}:${r.completed}`).sort(),
+      ).toEqual(["S1E2:500:false", "S2E4:1420:false"]);
+    } finally {
+      stores.cleanup();
+    }
+  });
 });

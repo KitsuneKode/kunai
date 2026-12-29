@@ -1,6 +1,6 @@
-import { createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
+import { BAD_REQUEST, createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
 import { createPhoneBackup } from "@/app/serve/phone-backup";
-import { bodyOf } from "@/app/serve/phone-body";
+import { readJsonBody } from "@/app/serve/phone-body";
 import { createPhoneCalendar } from "@/app/serve/phone-calendar";
 import { createPhoneFollowing } from "@/app/serve/phone-following";
 import { PhoneLibrary } from "@/app/serve/phone-library";
@@ -30,6 +30,9 @@ import { hiddenSaved, written, librarySaved, retryWrites } from "./disk";
 import { settleAll, settleLibrary } from "./stand-ins/sqlite";
 
 const PHONE = "phone";
+const MAX_BODY_BYTES = 8 * 1_024;
+const MAX_BACKUP_BODY_BYTES = 4 * 1_024 * 1_024;
+const LARGE_BODY_PATHS = new Set(["/api/library/import", "/api/library/import/preview"]);
 
 /**
  * Sources whose streams opened in a phone's own player on 2026-12-26, the ones with
@@ -212,8 +215,15 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
           watched: library.watchedCards(),
         });
       if (pathname.startsWith("/g/")) return await playback.media(request);
-      const body = await bodyOf(request);
-      if (!body) return refuse("The page sent something Kunai could not read.", 400);
+      const maxBytes = LARGE_BODY_PATHS.has(pathname) ? MAX_BACKUP_BODY_BYTES : MAX_BODY_BYTES;
+      const read = await readJsonBody(request, maxBytes, signal);
+      if (!read.ok) {
+        if (read.reason === "aborted") return refuse("Stopped.", 499);
+        return read.reason === "too-large"
+          ? refuse("That file is too large.", 413)
+          : refuse(BAD_REQUEST, 400);
+      }
+      const { body } = read;
       if (pathname === "/api/play" && typeof body.key === "string" && !library.known(body.key)) {
         await refreshing;
         signal.throwIfAborted();

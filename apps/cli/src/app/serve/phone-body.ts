@@ -56,10 +56,3 @@ export async function readJsonBody(
     return { ok: false, reason: "invalid" };
   }
 }
-
-/** A request's JSON, or null when it is not an object. The iPhone app reads its own requests with this. */
-export async function bodyOf(request: Request): Promise<JsonObject | null> {
-  if (request.method !== "POST") return {};
-  const body: unknown = await request.json().catch(() => null);
-  return isJsonObject(body) ? body : null;
-}

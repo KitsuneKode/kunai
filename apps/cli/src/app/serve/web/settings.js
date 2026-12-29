@@ -383,7 +383,7 @@ export async function showSettings(view, signal) {
       h("h2", {}, "Playback"),
       toggle(
         "Find missing subtitles",
-        "Send the title’s IMDb ID, episode, language and release tags to TheSubtitleDB. No key needed.",
+        "Looks up missing subtitles for the title on TheSubtitleDB. No key needed.",
         now.subtitleAddon,
         (subtitleAddon) => save({ subtitleAddon }),
       ),
