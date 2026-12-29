@@ -69,6 +69,7 @@ export function harness(input: {
   /** `null` answers and then never sends a byte. */
   readonly files: Readonly<Record<string, string | readonly string[] | null>>;
   readonly wyzieApiKey?: string;
+  readonly subtitleAddon?: boolean;
   readonly openingLimitMs?: number;
   readonly direct?: PhonePlaybackOptions["direct"];
   /** What a source without a stream says went wrong. */
@@ -117,7 +118,11 @@ export function harness(input: {
       quitNearEndThresholdMode: "credits-or-90-percent",
       recoveryMode: "guided",
       startupPriority: "balanced",
-      getRaw: () => ({ ...DEFAULT_CONFIG, wyzieApiKey: input.wyzieApiKey ?? "" }),
+      getRaw: () => ({
+        ...DEFAULT_CONFIG,
+        subtitleAddon: input.subtitleAddon === true,
+        wyzieApiKey: input.wyzieApiKey ?? "",
+      }),
     },
     playbackResolveWork: {
       resolve: async (request) => {
