@@ -74,6 +74,15 @@ function makeFakeRepos() {
       return record;
     },
     get: (id: string) => jobs.get(id),
+    findBlockingEpisodeIntent: (input: { titleId: string; season?: number; episode?: number }) =>
+      [...jobs.values()].find(
+        (j) =>
+          j.titleId === input.titleId &&
+          j.season === input.season &&
+          j.episode === input.episode &&
+          j.status !== "failed" &&
+          j.status !== "aborted",
+      ),
     listQueued: () =>
       [...jobs.values()]
         .filter((j) => j.status === "queued")
@@ -160,6 +169,8 @@ function makeFakeRepos() {
   };
   const historyRepository = {
     getProgress: (title: { id: string; kind: string }) => history.get(`${title.kind}:${title.id}`),
+    getProgressForTitleIdentity: (title: { id: string; kind: string }) =>
+      history.get(`${title.kind}:${title.id}`),
     upsertProgress: (input: {
       title: { id: string; kind: string; title: string };
       positionSeconds: number;

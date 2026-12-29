@@ -87,6 +87,7 @@ final class Updater {
   private boolean playerOpen;
   private boolean smallWindow;
   private boolean busy;
+  private int activeJobRunId = -1;
   private boolean autoInstallPending;
 
   private String state = "idle";
@@ -317,7 +318,7 @@ final class Updater {
         readyApk = null;
         setLocked("idle", "", "", -1);
       }
-      cleanUpdatesDir();
+      cleanUpdatesDir(-2);
       notifyChanged();
       return;
     }
@@ -423,23 +424,49 @@ final class Updater {
     }
   }
 
+  void cancelActive() {
+    boolean changed = false;
+    synchronized (this) {
+      if (activeJobRunId < 0 || generation.get() != activeJobRunId) return;
+      generation.incrementAndGet();
+      activeJobRunId = -1;
+      if (MODE_OFF.equals(mode())) return;
+      if (!"checking".equals(state) && !"downloading".equals(state)) return;
+      if (pendingUpdate != null) {
+        setLocked("available", pendingUpdate.version, "", -1);
+      } else if (!availableVersion.isEmpty()) {
+        setLocked("available", availableVersion, "", -1);
+      } else {
+        setLocked("idle", "", "", -1);
+      }
+      changed = true;
+    }
+    if (changed) notifyChanged();
+  }
+
   void runJob(Runnable done) {
     if (MODE_OFF.equals(mode())) {
       done.run();
       return;
     }
-    checkAsync(false, done);
+    checkAsync(false, done, true);
   }
 
   private void checkAsync(boolean manual, Runnable done) {
+    checkAsync(manual, done, false);
+  }
+
+  private void checkAsync(boolean manual, Runnable done, boolean fromJob) {
+    final int runId;
     synchronized (this) {
       if (busy) {
         if (done != null) done.run();
         return;
       }
       busy = true;
+      runId = generation.incrementAndGet();
+      activeJobRunId = fromJob ? runId : -1;
     }
-    final int runId = generation.incrementAndGet();
     worker.execute(
         () -> {
           try {
@@ -447,6 +474,7 @@ final class Updater {
           } finally {
             synchronized (Updater.this) {
               busy = false;
+              if (activeJobRunId == runId) activeJobRunId = -1;
             }
             if (done != null) done.run();
           }
@@ -454,11 +482,13 @@ final class Updater {
   }
 
   private void startDownload(UpdateFile update, boolean manual) {
+    final int runId;
     synchronized (this) {
       if (busy) return;
       busy = true;
+      runId = generation.incrementAndGet();
+      activeJobRunId = -1;
     }
-    final int runId = generation.incrementAndGet();
     worker.execute(
         () -> {
           try {
@@ -545,7 +575,7 @@ final class Updater {
         readyApk = null;
         autoInstallPending = false;
       }
-      cleanUpdatesDir();
+      cleanUpdatesDir(-2);
       setState("up-to-date", "", "", -1);
       return;
     }
@@ -555,6 +585,7 @@ final class Updater {
     File existing = apkFileFor(found.versionCode);
     if (existing.isFile() && existing.length() == found.size) {
       try {
+        found.verifyFile(existing);
         verifyArchive(existing, found);
         synchronized (this) {
           readyApk = existing;
@@ -742,17 +773,16 @@ final class Updater {
       PackageInstaller.SessionParams params =
           new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
       params.setAppPackageName(context.getPackageName());
-      params.setSize(apk.length());
+      params.setSize(update.size);
       if (Build.VERSION.SDK_INT >= 31) {
         params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
       }
       sessionId = installer.createSession(params);
       try (PackageInstaller.Session session = installer.openSession(sessionId)) {
         try (InputStream in = new FileInputStream(apk);
-            OutputStream out = session.openWrite("kunai.apk", 0, apk.length())) {
-          byte[] buffer = new byte[64 * 1024];
-          int count;
-          while ((count = in.read(buffer)) >= 0) out.write(buffer, 0, count);
+            OutputStream out = session.openWrite("kunai.apk", 0, update.size)) {
+          // Hash and size-check the exact bytes entering the install session (closes TOCTOU gap).
+          update.copy(in, out, () -> true);
           session.fsync(out);
         }
         Intent callback = new Intent(context, UpdateReceiver.class);
@@ -1003,12 +1033,13 @@ final class Updater {
   private void cleanUpdatesDir(long keepVersionCode) {
     File[] files = updatesDir.listFiles();
     if (files == null) return;
+    boolean wipeAll = keepVersionCode == -2;
     long installed = ownVersionCode();
     for (File file : files) {
       String name = file.getName();
       if (keepVersionCode > 0 && name.equals("update-" + keepVersionCode + ".apk")) continue;
       if (name.endsWith(".part") || name.endsWith(".apk")) {
-        if (keepVersionCode <= 0 && name.startsWith("update-") && name.endsWith(".apk")) {
+        if (!wipeAll && keepVersionCode <= 0 && name.startsWith("update-") && name.endsWith(".apk")) {
           try {
             long code = Long.parseLong(name.substring(7, name.length() - 4));
             if (code > installed) continue;

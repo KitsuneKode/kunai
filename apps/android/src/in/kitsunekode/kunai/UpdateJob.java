@@ -13,6 +13,7 @@ public final class UpdateJob extends JobService {
 
   @Override
   public boolean onStopJob(JobParameters params) {
+    Updater.get(this).cancelActive();
     return true;
   }
 }

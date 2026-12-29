@@ -12,24 +12,29 @@ import {
 } from "@/services/download/StorageBudgetPolicy";
 import type { StreamReachabilityFetch } from "@kunai/core";
 import {
+  DownloadJobAdmissionConflictError,
   getKunaiPaths,
   type DownloadJobRecord,
   type DownloadJobsRepository,
+  type HistoryProgress,
   type HistoryRepository,
 } from "@kunai/storage";
 
 import { historyLookup, type KnownTitle } from "./phone-cards";
 import {
   availableDiskBytes,
+  buildDownloadItem,
   detectStreamFormat,
   directoryBytes as dirBytes,
   isLowSpaceError,
   loadDownloadPrefs,
   readDownloadMeta,
   readNetworkMeteredFile,
+  reconstructResolveTarget,
   sanitizeDownloadHeaders,
   saveDownloadPrefs,
   serveDownloadedFile,
+  sortDownloadJobsFifo as sortFifo,
   writeDownloadMeta,
   type DownloadMeta,
 } from "./phone-download-files";
@@ -47,18 +52,20 @@ import {
   type TransferContext,
 } from "./phone-download-transfer";
 import { phoneSubtitles } from "./phone-subtitles";
-import type {
-  PhoneDownloadItem,
-  PhoneDownloads,
-  PhoneDownloadState,
-  PhonePlay,
-  PhoneSubtitle,
-} from "./phone-types";
+import type { PhoneDownloads, PhonePlay, PhoneSubtitle } from "./phone-types";
 
 /** Leave at least 256 MB free on mobile storage so phones/emulators stay usable. */
 export const MOBILE_FREE_SPACE_RESERVE_BYTES = 256 * 1024 * 1024;
 export const WAITING_FOR_WIFI_MESSAGE = "Waiting for Wi-Fi.";
+export const PAUSED_ON_CLOSE_MESSAGE = "Paused when Kunai closed.";
+const LIST_QUEUED_LIMIT = 500;
 const NETWORK_POLL_MS = 1000;
+
+export type DownloadNoticeState = {
+  readonly active: number;
+  readonly title: string;
+  readonly progress: number;
+};
 
 export type PhoneDownloadsDeps = {
   readonly supported: boolean;
@@ -66,6 +73,7 @@ export type PhoneDownloadsDeps = {
     DownloadJobsRepository,
     | "enqueue"
     | "get"
+    | "findBlockingEpisodeIntent"
     | "listQueued"
     | "listRunning"
     | "listPaused"
@@ -83,7 +91,10 @@ export type PhoneDownloadsDeps = {
     | "requeue"
     | "delete"
   >;
-  readonly historyRepository: Pick<HistoryRepository, "getProgress" | "upsertProgress">;
+  readonly historyRepository: Pick<
+    HistoryRepository,
+    "getProgressForTitleIdentity" | "upsertProgress"
+  >;
   readonly resolveStream: (
     known: KnownTitle,
     title: TitleInfo,
@@ -100,59 +111,13 @@ export type PhoneDownloadsDeps = {
   readonly audioPreference?: () => string | undefined;
   /** Reads authoritative metered state (Android writes KUNAI_NETWORK_STATE_FILE). */
   readonly isMetered?: () => boolean;
-};
-
-function mapState(job: DownloadJobRecord): PhoneDownloadState {
-  if (job.status === "completed" || job.status === "completed-with-notes") return "completed";
-  if (job.status === "running") return "running";
-  if (job.status === "aborted") return "paused";
-  if (job.status === "queued") return job.failureKind === "interrupted" ? "paused" : "queued";
-  if (job.status === "failed" || job.status === "repairable") return "failed";
-  return "paused";
-}
-
-type ResolveTarget = {
-  readonly known: KnownTitle;
-  readonly title: TitleInfo;
-  readonly episode: EpisodeInfo;
-};
-
-type MutableDownloadItem = {
-  id: string;
-  titleId: string;
-  title: string;
-  kind: PhoneDownloadItem["kind"];
-  detail?: string;
-  state: PhoneDownloadState;
-  progress: number;
-  bytes: number;
-  error?: string;
-  hasSubtitles?: boolean;
+  /** Told after offline progress is saved, so tracker sync mirrors offline watches too. */
+  readonly onSaved?: (titleId: string, saved: HistoryProgress) => void;
+  /** Told when the active queue/progress changes so Android updates its notice directly. */
+  readonly onNotice?: (state: DownloadNoticeState) => void;
 };
 
 type ResumeDownloadResult = { readonly ok: true } | { readonly ok: false; readonly error: string };
-
-function reconstructResolveTarget(job: DownloadJobRecord): ResolveTarget {
-  const title: TitleInfo = {
-    id: job.titleId,
-    type: job.contentType === "series" ? "series" : "movie",
-    name: job.titleName,
-    posterUrl: job.posterUrl,
-    externalIds: job.externalIds,
-  };
-  const episode: EpisodeInfo = {
-    season: job.contentType === "series" ? (job.season ?? 1) : 1,
-    episode: job.contentType === "series" ? (job.episode ?? 1) : 1,
-  };
-  const lane = job.mode === "anime" || job.mediaKind === "anime" ? "anime" : "screen";
-  return { known: { lane, title }, title, episode };
-}
-
-function sortFifo(jobs: readonly DownloadJobRecord[]): DownloadJobRecord[] {
-  return [...jobs].sort(
-    (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
-  );
-}
 
 export class PhoneDownloadManager {
   private readonly dir: string;
@@ -163,6 +128,7 @@ export class PhoneDownloadManager {
   private readonly checkMetered: () => boolean;
   private readonly pausedIds = new Set<string>();
   private readonly deletingIds = new Set<string>();
+  private readonly lastOrderByJob = new Map<string, number>();
   private activeId: string | null = null;
   private activeController: AbortController | null = null;
   private activeTask: Promise<void> | null = null;
@@ -184,12 +150,40 @@ export class PhoneDownloadManager {
     if (deps.supported) {
       const ts = this.now();
       for (const job of sortFifo(deps.downloadJobs.listRunning())) {
-        this.deps.downloadJobs.pause(job.id, "Paused when Kunai closed.", ts, ts);
+        this.deps.downloadJobs.pause(job.id, PAUSED_ON_CLOSE_MESSAGE, ts, ts);
         this.deps.downloadJobs.requeue(job.id, ts);
+      }
+      for (const job of sortFifo(deps.downloadJobs.listQueued(LIST_QUEUED_LIMIT))) {
+        if (job.failureKind === "interrupted" && job.errorMessage === PAUSED_ON_CLOSE_MESSAGE) {
+          this.deps.downloadJobs.requeue(job.id, ts);
+        }
       }
       this.startNetworkMonitor();
       this.checkNetworkPolicy();
     }
+  }
+
+  private emitNotice(): void {
+    if (!this.deps.supported || !this.deps.onNotice) return;
+    const running = this.deps.downloadJobs.listRunning();
+    const queued = sortFifo(this.deps.downloadJobs.listQueued(LIST_QUEUED_LIMIT)).filter(
+      (job) => job.failureKind !== "interrupted",
+    );
+    const active = [...running, ...queued];
+    const first = active[0];
+    if (!first) {
+      this.deps.onNotice({ active: 0, title: "", progress: 0 });
+      return;
+    }
+    const detail =
+      first.contentType === "series" && first.episode !== undefined
+        ? ` ${seasonEpisodeCode(first.season ?? 1, first.episode)}`
+        : "";
+    this.deps.onNotice({
+      active: active.length,
+      title: `${first.titleName}${detail}`,
+      progress: Math.max(0, Math.min(100, Math.round(first.progressPercent))),
+    });
   }
 
   private startNetworkMonitor(): void {
@@ -212,15 +206,16 @@ export class PhoneDownloadManager {
       if (this.activeId && this.activeController) {
         this.activeController.abort();
       }
-      for (const job of this.deps.downloadJobs.listQueued()) {
+      for (const job of this.deps.downloadJobs.listQueued(LIST_QUEUED_LIMIT)) {
         if (job.failureKind !== "interrupted" || job.errorMessage !== WAITING_FOR_WIFI_MESSAGE) {
           this.deps.downloadJobs.pause(job.id, WAITING_FOR_WIFI_MESSAGE, ts, ts);
         }
       }
+      this.emitNotice();
       return;
     }
     this.meteredPaused = false;
-    for (const job of this.deps.downloadJobs.listQueued()) {
+    for (const job of this.deps.downloadJobs.listQueued(LIST_QUEUED_LIMIT)) {
       if (job.failureKind === "interrupted" && job.errorMessage === WAITING_FOR_WIFI_MESSAGE) {
         this.deps.downloadJobs.requeue(job.id, ts);
       }
@@ -250,36 +245,22 @@ export class PhoneDownloadManager {
     const jobs = this.deps.supported
       ? [
           ...this.deps.downloadJobs.listRunning(),
-          ...sortFifo(this.deps.downloadJobs.listQueued()),
+          ...sortFifo(this.deps.downloadJobs.listQueued(LIST_QUEUED_LIMIT)),
           ...this.deps.downloadJobs.listPaused(),
           ...this.deps.downloadJobs.listFailed(),
           ...this.deps.downloadJobs.listCompleted(200),
         ]
       : [];
     const seen = new Set<string>();
-    const items: PhoneDownloadItem[] = [];
-    for (const job of jobs) {
-      if (seen.has(job.id)) continue;
-      seen.add(job.id);
-      const meta = readDownloadMeta(this.metaPath(job.id));
-      const detail =
-        job.contentType === "series" && job.episode !== undefined
-          ? seasonEpisodeCode(job.season ?? 1, job.episode)
-          : undefined;
-      const item: MutableDownloadItem = {
-        id: job.id,
-        titleId: job.titleId,
-        title: job.titleName,
-        kind: job.mediaKind === "anime" ? "anime" : job.contentType === "movie" ? "film" : "series",
-        state: mapState(job),
-        progress: Math.max(0, Math.min(100, Math.round(job.progressPercent))),
-        bytes: job.fileSize ?? dirBytes(this.jobDir(job.id)),
-      };
-      if (detail) item.detail = detail;
-      if (job.errorMessage) item.error = job.errorMessage;
-      if (meta?.subtitleFile) item.hasSubtitles = true;
-      items.push(item);
-    }
+    const items = jobs
+      .filter((job) => {
+        if (seen.has(job.id)) return false;
+        seen.add(job.id);
+        return true;
+      })
+      .map((job) =>
+        buildDownloadItem(job, this.jobDir(job.id), readDownloadMeta(this.metaPath(job.id))),
+      );
     return {
       supported: this.deps.supported,
       wifiOnly: this.wifiOnly,
@@ -290,6 +271,7 @@ export class PhoneDownloadManager {
   }
 
   async setWifiOnly(on: boolean): Promise<PhoneDownloads> {
+    if (!this.deps.supported) return this.list();
     this.wifiOnly = on;
     await saveDownloadPrefs(this.prefsPath, this.wifiOnly);
     this.checkNetworkPolicy();
@@ -318,6 +300,22 @@ export class PhoneDownloadManager {
     const available = await availableDiskBytes(this.dir);
     if (!this.hasEnoughSpace(available)) {
       return { ok: false, error: "Not enough free storage space to save this title." };
+    }
+
+    const existingIntent = this.deps.downloadJobs.findBlockingEpisodeIntent({
+      titleId: input.title.id,
+      season: input.title.type === "series" ? input.episode.season : undefined,
+      episode: input.title.type === "series" ? input.episode.episode : undefined,
+      providerEpisodeIdentity: input.episode.providerEpisodeIdentity,
+    });
+    if (existingIntent) {
+      return {
+        ok: false,
+        error:
+          existingIntent.status === "completed" || existingIntent.status === "completed-with-notes"
+            ? "Already saved."
+            : "Already in Downloads.",
+      };
     }
 
     const found = await this.deps.resolveStream(
@@ -387,6 +385,7 @@ export class PhoneDownloadManager {
         contentType: input.title.type,
         season: input.title.type === "series" ? input.episode.season : undefined,
         episode: input.title.type === "series" ? input.episode.episode : undefined,
+        providerEpisodeIdentity: input.episode.providerEpisodeIdentity,
         providerId: found.providerId,
         mode: input.known.lane === "anime" ? "anime" : "series",
         streamUrl: found.stream.url,
@@ -400,24 +399,33 @@ export class PhoneDownloadManager {
       });
     } catch (error) {
       await rm(folder, { recursive: true, force: true });
+      if (error instanceof DownloadJobAdmissionConflictError) {
+        return { ok: false, error: "Already in Downloads." };
+      }
       throw error;
     }
 
+    this.emitNotice();
     this.pumpQueue();
     return { ok: true, id };
   }
 
   pause(id: string): boolean {
+    if (!this.deps.supported) return false;
     const job = this.deps.downloadJobs.get(id);
     if (!job) return false;
     this.pausedIds.add(id);
     if (this.activeId === id) this.activeController?.abort();
     this.deps.downloadJobs.abort(id, this.now());
+    this.emitNotice();
     this.pumpQueue();
     return true;
   }
 
   resume(id: string, metered: boolean): ResumeDownloadResult {
+    if (!this.deps.supported) {
+      return { ok: false, error: "Downloads are available in the Android app only." };
+    }
     const job = this.deps.downloadJobs.get(id);
     if (!job) return { ok: false, error: "Download not found." };
     if (this.wifiOnly && (metered || this.checkMetered())) {
@@ -428,11 +436,13 @@ export class PhoneDownloadManager {
     }
     this.pausedIds.delete(id);
     this.deps.downloadJobs.requeue(id, this.now());
+    this.emitNotice();
     this.pumpQueue();
     return { ok: true };
   }
 
   async remove(id: string): Promise<boolean> {
+    if (!this.deps.supported) return false;
     const job = this.deps.downloadJobs.get(id);
     if (!job) return false;
     this.deletingIds.add(id);
@@ -443,8 +453,10 @@ export class PhoneDownloadManager {
     }
     await rm(this.jobDir(id), { recursive: true, force: true });
     this.deps.downloadJobs.delete(id);
+    this.lastOrderByJob.delete(id);
     this.deletingIds.delete(id);
     this.pausedIds.delete(id);
+    this.emitNotice();
     this.pumpQueue();
     return true;
   }
@@ -459,13 +471,16 @@ export class PhoneDownloadManager {
   private pumpQueue(): void {
     if (!this.deps.supported || this.closing || this.activeId !== null) return;
     if (this.isBlockedByWifi()) return;
-    const next = sortFifo(this.deps.downloadJobs.listQueued()).find(
+    const next = sortFifo(this.deps.downloadJobs.listQueued(LIST_QUEUED_LIMIT)).find(
       (job) =>
         !this.pausedIds.has(job.id) &&
         !this.deletingIds.has(job.id) &&
         job.failureKind !== "interrupted",
     );
-    if (!next) return;
+    if (!next) {
+      this.emitNotice();
+      return;
+    }
     this.activeId = next.id;
     const controller = new AbortController();
     this.activeController = controller;
@@ -475,6 +490,7 @@ export class PhoneDownloadManager {
         this.activeController = null;
         this.activeTask = null;
       }
+      this.emitNotice();
       if (!this.closing) this.pumpQueue();
     });
     this.activeTask = task;
@@ -541,7 +557,10 @@ export class PhoneDownloadManager {
       folder: this.jobDir(id),
       signal: controller.signal,
       shouldPauseForMetered: () => this.isBlockedByWifi(),
-      onProgress: (pct) => this.deps.downloadJobs.updateProgress(id, pct, this.now(), claim),
+      onProgress: (pct) => {
+        this.deps.downloadJobs.updateProgress(id, pct, this.now(), claim);
+        this.emitNotice();
+      },
       qualityPreference: this.deps.qualityPreference,
       audioPreference: this.deps.audioPreference,
     });
@@ -607,7 +626,7 @@ export class PhoneDownloadManager {
       } else if (error instanceof MeteredPauseError || this.meteredPaused) {
         this.deps.downloadJobs.pause(id, WAITING_FOR_WIFI_MESSAGE, ts, ts, claim);
       } else if (controller.signal.aborted) {
-        this.deps.downloadJobs.pause(id, "Paused when Kunai closed.", ts, ts, claim);
+        this.deps.downloadJobs.pause(id, PAUSED_ON_CLOSE_MESSAGE, ts, ts, claim);
       } else if (error instanceof Error && isLowSpaceError(error)) {
         this.deps.downloadJobs.pause(id, "Stopped: low storage space.", ts, ts, claim);
       } else {
@@ -619,11 +638,15 @@ export class PhoneDownloadManager {
 
   /** Serves a downloaded local file with Range support for offline playback. */
   serveMedia(jobId: string, fileName: string, request: Request): Response {
-    return serveDownloadedFile(this.dir, jobId, fileName, request);
+    if (!this.deps.supported) return new Response("Not found", { status: 404 });
+    return serveDownloadedFile(this.dir, jobId, fileName, request, (id) =>
+      Boolean(this.deps.downloadJobs.get(id)),
+    );
   }
 
   /** Returns a PhonePlay pointing at local offline files so the shared player handles playback. */
   play(jobId: string): PhonePlay | null {
+    if (!this.deps.supported) return null;
     const job = this.deps.downloadJobs.get(jobId);
     if (!job || (job.status !== "completed" && job.status !== "completed-with-notes")) return null;
     const meta = readDownloadMeta(this.metaPath(jobId));
@@ -633,7 +656,8 @@ export class PhoneDownloadManager {
       ? join(this.jobDir(jobId), "index.m3u8")
       : join(this.jobDir(jobId), "video.mp4");
     if (!existsSync(localFile)) return null;
-    const savedProgress = this.deps.historyRepository.getProgress(
+    this.lastOrderByJob.delete(jobId);
+    const savedProgress = this.deps.historyRepository.getProgressForTitleIdentity(
       { id: job.titleId, kind: job.mediaKind, title: job.titleName, externalIds: job.externalIds },
       job.contentType === "movie"
         ? undefined
@@ -673,10 +697,21 @@ export class PhoneDownloadManager {
 
   recordProgress(
     jobId: string,
-    report: { readonly position: number; readonly duration: number; readonly state: string },
+    report: {
+      readonly position: number;
+      readonly duration: number;
+      readonly state: string;
+      readonly order?: number;
+    },
   ): boolean {
+    if (!this.deps.supported) return false;
     const job = this.deps.downloadJobs.get(jobId);
     if (!job) return false;
+    if (report.order !== undefined) {
+      const prevOrder = this.lastOrderByJob.get(jobId) ?? -1;
+      if (report.order <= prevOrder) return false;
+      this.lastOrderByJob.set(jobId, report.order);
+    }
     const completed =
       report.state === "ended" ||
       (report.duration > 0 &&
@@ -696,12 +731,13 @@ export class PhoneDownloadManager {
       job.contentType === "movie"
         ? undefined
         : { season: job.season ?? 1, episode: job.episode ?? 1 };
-    const existing = this.deps.historyRepository.getProgress(title, episode);
+    const existing = this.deps.historyRepository.getProgressForTitleIdentity(title, episode);
     const keepCompleted = completed || existing?.completed === true;
     const nowIso = this.now();
     this.deps.historyRepository.upsertProgress({
       title,
       episode,
+      providerId: job.providerId,
       positionSeconds: keepCompleted ? 0 : Math.max(0, report.position),
       durationSeconds: report.duration > 0 ? report.duration : existing?.durationSeconds,
       completed: keepCompleted,
@@ -710,6 +746,8 @@ export class PhoneDownloadManager {
       updatedAt: nowIso,
       posterUrl: job.posterUrl,
     });
+    const saved = this.deps.historyRepository.getProgressForTitleIdentity(title, episode);
+    if (saved) this.deps.onSaved?.(saved.titleId, saved);
     return keepCompleted;
   }
 
@@ -722,9 +760,10 @@ export class PhoneDownloadManager {
     const ts = this.now();
     if (this.activeId && this.activeController) {
       this.activeController.abort();
-      this.deps.downloadJobs.pause(this.activeId, "Paused when Kunai closed.", ts, ts);
+      this.deps.downloadJobs.pause(this.activeId, PAUSED_ON_CLOSE_MESSAGE, ts, ts);
     }
     this.activeId = null;
     this.activeController = null;
+    this.deps.onNotice?.({ active: 0, title: "", progress: 0 });
   }
 }

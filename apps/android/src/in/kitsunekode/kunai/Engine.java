@@ -26,10 +26,13 @@ final class Engine {
 
     /** @param trouble what Kunai said went wrong, or empty when it was only closed */
     void onStopped(String trouble);
+
+    void onDownloadNotice(String json);
   }
 
   static final String TAG = "Kunai";
   private static final Pattern LINK = Pattern.compile("http://127\\.0\\.0\\.1:\\d+/#\\S+");
+  private static final String DOWNLOAD_STATE_PREFIX = "KUNAI_DOWNLOAD_STATE:";
   private static final int LINES_KEPT = 8;
 
   private final Context context;
@@ -97,6 +100,11 @@ final class Engine {
           String found = link.group();
           main.post(() -> listener.onReady(found));
           continue; // The link holds the secret, so it stays out of the log.
+        }
+        if (line.startsWith(DOWNLOAD_STATE_PREFIX)) {
+          String payload = line.substring(DOWNLOAD_STATE_PREFIX.length());
+          main.post(() -> listener.onDownloadNotice(payload));
+          continue;
         }
         Log.i(TAG, line);
         if (last.size() == LINES_KEPT) last.removeFirst();

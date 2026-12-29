@@ -202,15 +202,22 @@ export async function serve(
     config: container.config,
     canSignIn: true,
   });
-  const downloads = new PhoneDownloadManager({
-    supported: process.env.KUNAI_ANDROID_APP === "1",
-    downloadJobs: new DownloadJobsRepository(container.dataDb),
-    historyRepository: container.historyRepository,
-    resolveStream: (known, title, episode, signal) =>
-      playback.resolveForDownload(known, title, episode, signal),
-    qualityPreference: () => container.config.seriesLanguageProfile.quality,
-    audioPreference: () => container.config.animeLanguageProfile.audio,
-  });
+  const downloads =
+    process.env.KUNAI_ANDROID_APP === "1"
+      ? new PhoneDownloadManager({
+          supported: true,
+          downloadJobs: new DownloadJobsRepository(container.dataDb),
+          historyRepository: container.historyRepository,
+          resolveStream: (known, title, episode, signal) =>
+            playback.resolveForDownload(known, title, episode, signal),
+          qualityPreference: () => container.config.seriesLanguageProfile.quality,
+          audioPreference: () => container.config.animeLanguageProfile.audio,
+          onSaved: (titleId, saved) => queueHistoryMirror(container, titleId, saved),
+          onNotice: (state) => {
+            process.stdout.write(`KUNAI_DOWNLOAD_STATE:${JSON.stringify(state)}\n`);
+          },
+        })
+      : undefined;
   const handler = createPhoneHandler({
     gate,
     hosts,
@@ -288,7 +295,7 @@ export async function serve(
   clearTimeout(next);
   say("\nStopping.");
   stopping.abort();
-  downloads.close();
+  downloads?.close();
   playback.close();
   await server.stop();
   return 0;

@@ -1,9 +1,12 @@
 package in.kitsunekode.kunai;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.PictureInPictureParams;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
@@ -43,8 +46,14 @@ public final class MainActivity extends Activity implements Engine.Listener {
   private static final int OLDEST_WEB_VIEW = 88;
   private static final int REQUEST_PICK_FILE = 1001;
   private static final int REQUEST_SAVE_FILE = 1002;
+  private static final int REQUEST_NOTIFICATIONS = 1003;
+  private static final String PREFS_DOWNLOAD_NOTICE = "kunai_download_notice";
+  private static final String KEY_ASKED_NOTIFICATIONS = "asked_notifications";
 
   private Engine engine;
+  private int lastDownloadActive;
+  private String lastDownloadTitle = "Downloading…";
+  private int lastDownloadProgress;
   private ValueCallback<Uri[]> pendingFileChoice;
   private String pendingSaveContent;
   private Updater updater;
@@ -281,24 +290,7 @@ public final class MainActivity extends Activity implements Engine.Listener {
 
     @JavascriptInterface
     public void downloading(String json) {
-      runOnUiThread(
-          () -> {
-            try {
-              JSONObject data = new JSONObject(json);
-              int active = data.optInt("active", 0);
-              if (active <= 0) {
-                DownloadNoticeService.stop(MainActivity.this);
-              } else {
-                DownloadNoticeService.update(
-                    MainActivity.this,
-                    data.optString("title", "Downloading…"),
-                    data.optInt("progress", 0),
-                    active);
-              }
-            } catch (JSONException ignored) {
-              DownloadNoticeService.stop(MainActivity.this);
-            }
-          });
+      runOnUiThread(() -> onDownloadNotice(json));
     }
 
     @JavascriptInterface
@@ -572,10 +564,61 @@ public final class MainActivity extends Activity implements Engine.Listener {
     updater.setOnScreen(false);
   }
 
+  private void maybeAskNotificationPermission() {
+    if (Build.VERSION.SDK_INT < 33 || !onScreen) return;
+    if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+        == PackageManager.PERMISSION_GRANTED) return;
+    SharedPreferences prefs = getSharedPreferences(PREFS_DOWNLOAD_NOTICE, MODE_PRIVATE);
+    if (prefs.getBoolean(KEY_ASKED_NOTIFICATIONS, false)) return;
+    prefs.edit().putBoolean(KEY_ASKED_NOTIFICATIONS, true).apply();
+    try {
+      requestPermissions(
+          new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
+    } catch (RuntimeException unavailable) {
+      Log.w(Engine.TAG, "Notification prompt unavailable: " + unavailable.getMessage());
+    }
+  }
+
+  @Override
+  public void onRequestPermissionsResult(
+      int requestCode, String[] permissions, int[] grantResults) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    if (requestCode != REQUEST_NOTIFICATIONS) return;
+    boolean granted =
+        grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+    if (granted && lastDownloadActive > 0) {
+      DownloadNoticeService.update(
+          this, true, lastDownloadTitle, lastDownloadProgress, lastDownloadActive);
+    }
+  }
+
+  @Override
+  public void onDownloadNotice(String json) {
+    try {
+      JSONObject data = new JSONObject(json);
+      int active = data.optInt("active", 0);
+      if (active <= 0) {
+        lastDownloadActive = 0;
+        DownloadNoticeService.stop(this);
+      } else {
+        lastDownloadActive = active;
+        lastDownloadTitle = data.optString("title", "Downloading…");
+        lastDownloadProgress = data.optInt("progress", 0);
+        maybeAskNotificationPermission();
+        DownloadNoticeService.update(
+            this, onScreen, lastDownloadTitle, lastDownloadProgress, lastDownloadActive);
+      }
+    } catch (JSONException ignored) {
+      lastDownloadActive = 0;
+      DownloadNoticeService.stop(this);
+    }
+  }
+
   @Override
   protected void onDestroy() {
     PlaybackService.remote = null;
     PlaybackService.end();
+    DownloadNoticeService.stop(this);
     updater.setPlayerOpen(false);
     updater.detach(this);
     engine.stop();

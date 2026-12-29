@@ -98,16 +98,39 @@ function stateText(item) {
   return item.error ?? "Failed";
 }
 
-/** @param {PhoneDownloads} data @param {HTMLElement} content @param {() => Promise<void>} reload */
-function renderDownloads(data, content, reload) {
-  const said = h("p", { class: "bad small", role: "alert", hidden: true });
-  /** @param {string} path @param {object} body */
-  const act = async (path, body) => {
+/** @param {HTMLElement} content */
+function focusedControlId(content) {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !content.contains(active)) return null;
+  return active.dataset.dlFocus ?? null;
+}
+
+/** @param {HTMLElement} content @param {string | null} focusId */
+function restoreControlFocus(content, focusId) {
+  if (!focusId) return;
+  const target = [...content.querySelectorAll("[data-dl-focus]")].find(
+    (el) => el instanceof HTMLElement && el.dataset.dlFocus === focusId,
+  );
+  if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+}
+
+/**
+ * @param {PhoneDownloads} data
+ * @param {HTMLElement} content
+ * @param {HTMLElement} said
+ * @param {() => Promise<void>} reload
+ */
+function renderDownloads(data, content, said, reload) {
+  const previousFocus = focusedControlId(content);
+  /** @param {string} path @param {object} body @param {() => void} [onFail] */
+  const act = async (path, body, onFail) => {
     said.hidden = true;
+    said.textContent = "";
     try {
       await ask(path, body);
       await reload();
     } catch (error) {
+      onFail?.();
       said.textContent = message(error);
       said.hidden = false;
     }
@@ -115,10 +138,19 @@ function renderDownloads(data, content, reload) {
   const wifiBox = h("input", {
     type: "checkbox",
     role: "switch",
+    "data-dl-focus": "wifi",
     checked: data.wifiOnly,
   });
   wifiBox.addEventListener("change", () => {
-    void act("/api/downloads/wifi-only", { on: wifiBox.checked });
+    const previous = data.wifiOnly;
+    const wish = wifiBox.checked;
+    wifiBox.disabled = true;
+    void act("/api/downloads/wifi-only", { on: wish }, () => {
+      wifiBox.checked = previous;
+      wifiBox.disabled = false;
+    }).finally(() => {
+      if (wifiBox.isConnected) wifiBox.disabled = false;
+    });
   });
   const spaceLine = h(
     "p",
@@ -149,6 +181,7 @@ function renderDownloads(data, content, reload) {
                   {
                     class: "quiet",
                     type: "button",
+                    "data-dl-focus": `${item.id}:play`,
                     click: () => {
                       dispatchEvent(new CustomEvent("playoffline", { detail: item.id }));
                     },
@@ -163,6 +196,7 @@ function renderDownloads(data, content, reload) {
                   {
                     class: "quiet",
                     type: "button",
+                    "data-dl-focus": `${item.id}:pause`,
                     click: () => void act("/api/downloads/pause", { id: item.id }),
                   },
                   "Pause",
@@ -175,6 +209,7 @@ function renderDownloads(data, content, reload) {
                   {
                     class: "quiet",
                     type: "button",
+                    "data-dl-focus": `${item.id}:resume`,
                     click: () =>
                       void act("/api/downloads/resume", { id: item.id, metered: isMetered() }),
                   },
@@ -188,6 +223,7 @@ function renderDownloads(data, content, reload) {
                 {
                   class: "quiet",
                   type: "button",
+                  "data-dl-focus": `${item.id}:delete`,
                   click: () => void act("/api/downloads/delete", { id: item.id }),
                 },
                 "Delete",
@@ -208,11 +244,13 @@ function renderDownloads(data, content, reload) {
           }),
         );
   content.replaceChildren(spaceLine, wifiToggle, list, said);
+  restoreControlFocus(content, previousFocus);
 }
 
 export function openDownloads() {
   if (!downloadsSupported()) return;
   const controller = new AbortController();
+  const said = h("p", { class: "bad small", role: "alert", hidden: true });
   const content = h(
     "div",
     { class: "source" },
@@ -220,13 +258,15 @@ export function openDownloads() {
   );
   /** @type {ReturnType<typeof setInterval> | undefined} */
   let timer;
+  let newest = 0;
   const load = async () => {
+    const requestId = ++newest;
     try {
       /** @type {PhoneDownloads} */
       const data = await ask("/api/downloads", undefined, controller.signal);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || requestId !== newest) return;
       notifyAndroid(data);
-      renderDownloads(data, content, load);
+      renderDownloads(data, content, said, load);
       const hasActive = data.items.some(
         (item) =>
           item.state === "running" ||
@@ -240,8 +280,10 @@ export function openDownloads() {
         timer = undefined;
       }
     } catch (error) {
-      if (!controller.signal.aborted) {
-        content.replaceChildren(h("p", { class: "bad small", role: "alert" }, message(error)));
+      if (!controller.signal.aborted && requestId === newest) {
+        said.textContent = message(error);
+        said.hidden = false;
+        if (!content.contains(said)) content.append(said);
       }
     }
   };
