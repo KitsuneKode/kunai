@@ -1,3 +1,5 @@
+import { brotliDecompressSync } from "node:zlib";
+
 import type { BunFile } from "bun";
 import streamPlayer from "hls.js/dist/hls.min.mjs" with { type: "file" };
 
@@ -110,8 +112,8 @@ const PAGE_HEADERS = { ...SAFE_HEADERS, "content-security-policy": PAGE_POLICY }
 
 /** Development imports are plain text. Release builds pack only the two browser entry points. */
 export function unpackPage(assetText: string): string {
-  if (!assetText.startsWith("gzip:")) return assetText;
-  return new TextDecoder().decode(Bun.gunzipSync(Buffer.from(assetText.slice(5), "base64")));
+  if (!assetText.startsWith("br:")) return assetText;
+  return brotliDecompressSync(Buffer.from(assetText.slice(3), "base64")).toString("utf8");
 }
 
 const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
