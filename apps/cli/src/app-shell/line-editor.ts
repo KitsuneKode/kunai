@@ -69,7 +69,7 @@ export function clampCursor(value: string, cursor: number): number {
   return Math.min(Math.max(0, Math.trunc(cursor)), value.length);
 }
 
-function previousGrapheme(value: string, cursor: number): number {
+export function previousGrapheme(value: string, cursor: number): number {
   const current = clampCursor(value, cursor);
   const boundaries = graphemeBoundaries(value);
   for (let index = boundaries.length - 1; index >= 0; index--) {

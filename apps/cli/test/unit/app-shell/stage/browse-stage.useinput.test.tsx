@@ -37,7 +37,10 @@ afterAll(async () => {
   }
 });
 
-function mount(props: Partial<BrowseShellProps<SearchResult>> = {}) {
+function mount(
+  props: Partial<BrowseShellProps<SearchResult>> = {},
+  viewport: { readonly columns?: number; readonly rows?: number } = {},
+) {
   const calls: string[] = [];
   const log = (name: string) => (value?: SearchResult) => {
     calls.push(`${name}:${value?.title ?? ""}`);
@@ -66,7 +69,7 @@ function mount(props: Partial<BrowseShellProps<SearchResult>> = {}) {
       onCancel={log("cancel")}
       {...props}
     />,
-    { columns: 100, rows: 32 },
+    { columns: viewport.columns ?? 100, rows: viewport.rows ?? 32 },
   );
   return {
     calls,
@@ -165,6 +168,18 @@ describe("nothing watched yet", () => {
     using shell = mount();
     await shell.press(ENTER);
     expect(shell.calls).toEqual([]);
+  });
+
+  test("narrow 60-column terminals keep all three mode tabs visible on opening and home", () => {
+    using openShell = mount({}, { columns: 60, rows: 24 });
+    expect(openShell.frame()).toContain("Series & films");
+    expect(openShell.frame()).toContain("Anime");
+    expect(openShell.frame()).toContain("YouTube");
+
+    using homeShell = mount({ idleContext: HOME_CONTEXT }, { columns: 60, rows: 24 });
+    expect(homeShell.frame()).toContain("Series & films");
+    expect(homeShell.frame()).toContain("Anime");
+    expect(homeShell.frame()).toContain("YouTube");
   });
 });
 
@@ -325,6 +340,13 @@ describe("palette", () => {
     using shell = mount({ idleContext: undefined });
     await shell.press("/", ..."favourite", ENTER);
     expect(shell.calls).toEqual([]);
+  });
+
+  test("pasting a YouTube or catalog URL keeps it in search instead of opening commands", async () => {
+    const url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    using shell = mount();
+    await shell.press(url, ENTER);
+    expect(shell.calls).toEqual([`search:${url}`]);
   });
 });
 

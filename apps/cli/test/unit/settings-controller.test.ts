@@ -436,3 +436,33 @@ test("pointer ignores hidden, section and unknown rows and never leaves the sele
     false,
   );
 });
+
+test("text input keeps non-ASCII characters and deletes whole graphemes on backspace", () => {
+  const draft = baseConfig();
+  const registryCtx = mockRegistryCtx(draft);
+  const ctx = { container: createContainerFixture().container, registryCtx };
+  const state = {
+    ...createSettingsUiState(draft),
+    inputMode: {
+      active: true as const,
+      settingId: "downloadPath",
+      seed: "",
+      buffer: "",
+    },
+  };
+
+  const typed = handleSettingsKey(
+    "\u001b[200~/home/josé/さくら🦊\n\u001b[201~",
+    inkKey({}),
+    state,
+    ctx,
+  );
+  expect(typed.state.inputMode.active).toBe(true);
+  if (!typed.state.inputMode.active) return;
+  expect(typed.state.inputMode.buffer).toBe("/home/josé/さくら🦊");
+
+  const deleted = handleSettingsKey("", inkKey({ backspace: true }), typed.state, ctx);
+  expect(deleted.state.inputMode.active).toBe(true);
+  if (!deleted.state.inputMode.active) return;
+  expect(deleted.state.inputMode.buffer).toBe("/home/josé/さくら");
+});

@@ -344,3 +344,32 @@ export function StageTabs<Id extends string>({
     </Box>
   );
 }
+
+/** Keep the result count beside the tabs when it fits, otherwise give it its own row. */
+export function StageTabRow({
+  width,
+  rows,
+  status,
+  children,
+}: {
+  readonly width: number;
+  readonly rows: number;
+  readonly status: string;
+  readonly children: React.ReactNode;
+}) {
+  const wide = width >= 72;
+  const count = status ? (
+    <Text color={palette.muted} wrap="truncate">
+      {truncateLine(status, wide ? width - 44 : width)}
+    </Text>
+  ) : null;
+  return (
+    <Box marginTop={rows >= 20 ? 1 : 0} flexDirection="column" flexShrink={0}>
+      <Box justifyContent="space-between" flexShrink={0}>
+        {children}
+        {wide ? count : null}
+      </Box>
+      {wide ? null : count}
+    </Box>
+  );
+}

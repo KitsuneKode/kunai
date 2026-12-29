@@ -101,6 +101,15 @@ test("a waiting download says what it is waiting for", () => {
   expect(facts({ errorMessage: "Not enough space" }, true)).toBe(
     "Waiting for more space on this disk",
   );
+  expect(
+    facts(
+      {
+        errorMessage:
+          "Download paused because the offline safety reserve needs 2.0GB available on the download volume.",
+      },
+      true,
+    ),
+  ).toBe("Waiting for more space on this disk");
 });
 
 test("a failed download says why in plain words and keeps the tool's own beside the list", () => {

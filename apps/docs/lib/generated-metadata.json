@@ -1413,7 +1413,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Tab, Shift+Tab",
-      "label": "Switch between series, anime and YouTube",
+      "label": "Switch series, anime, YouTube",
       "tier": "core",
       "order": 40
     },
@@ -1422,7 +1422,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Enter",
-      "label": "Play the highlighted title",
+      "label": "Play selected",
       "tier": "core",
       "order": 50
     },
@@ -1494,7 +1494,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Ctrl+O",
-      "label": "Show title details from the search box",
+      "label": "Title details from search",
       "tier": "surface",
       "order": 210
     },
@@ -1503,7 +1503,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Ctrl+D",
-      "label": "Download the highlighted title",
+      "label": "Download selected",
       "tier": "surface",
       "order": 220
     },
@@ -1512,7 +1512,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Ctrl+N",
-      "label": "Add or remove the highlighted title from Queue",
+      "label": "Add or remove from Queue",
       "tier": "surface",
       "order": 225
     },
@@ -1521,7 +1521,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Ctrl+S",
-      "label": "Save the highlighted title for later",
+      "label": "Save for later",
       "tier": "surface",
       "order": 230
     },
@@ -1530,7 +1530,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Ctrl+X",
-      "label": "Stop suggesting the highlighted title",
+      "label": "Hide suggestion",
       "tier": "surface",
       "order": 240
     },
@@ -1539,7 +1539,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Ctrl+T",
-      "label": "Reload trending results",
+      "label": "Reload trending",
       "tier": "surface",
       "order": 260
     },

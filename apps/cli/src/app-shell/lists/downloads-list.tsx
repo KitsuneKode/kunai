@@ -46,6 +46,13 @@ const PROGRESS_EVERY_MS = 250;
 
 type Jobs = readonly DownloadJobRecord[];
 
+function canRetry(job: DownloadJobRecord): boolean {
+  return (
+    jobGroup(job) === "Did not finish" ||
+    (job.status === "queued" && Boolean(job.nextRetryAt || job.errorMessage))
+  );
+}
+
 function readJobs(container: Container): Jobs {
   const active = container.downloadService.listActive(EVERY_DOWNLOAD);
   return [
@@ -244,7 +251,7 @@ export function DownloadsList({
   }
 
   if (tab === "queue") {
-    const stopped = jobs.filter((job) => jobGroup(job) === "Did not finish");
+    const retryable = jobs.filter(canRetry);
     return (
       <StageList
         name="Downloads"
@@ -259,8 +266,14 @@ export function DownloadsList({
         groupOf={jobGroup}
         actionsOf={(job) => jobActions(job)}
         tools={
-          stopped.length > 1
-            ? [{ id: "all", label: `Try all ${stopped.length} again`, run: () => again(stopped) }]
+          retryable.length > 1
+            ? [
+                {
+                  id: "all",
+                  label: `Try all ${retryable.length} again`,
+                  run: () => again(retryable),
+                },
+              ]
             : undefined
         }
         notice={notice}
@@ -298,7 +311,7 @@ export function DownloadsList({
       omit: ["download", "favorite", "playlist", "save", "follow"],
     });
     return [
-      jobGroup(job) === "Did not finish"
+      canRetry(job)
         ? { id: "again", label: "Try again", run: () => again([job]) }
         : { id: "menu", label: "Choose what to do", opensMenu: true, run: () => undefined },
       ...rest,
