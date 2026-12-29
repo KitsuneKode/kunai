@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { mkdir, open, rename, rm, statfs, writeFile } from "node:fs/promises";
+import { existsSync, statSync } from "node:fs";
+import { mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
@@ -20,10 +20,18 @@ import {
 
 import { historyLookup, type KnownTitle } from "./phone-cards";
 import {
+  availableDiskBytes,
+  detectStreamFormat,
   directoryBytes as dirBytes,
+  isInvalidProgressiveHead,
   isLowSpaceError,
+  loadDownloadPrefs,
+  readDownloadMeta,
   sanitizeDownloadHeaders as sanitizeHeaders,
+  saveDownloadPrefs,
   serveDownloadedFile,
+  writeDownloadMeta,
+  type DownloadMeta,
 } from "./phone-download-files";
 import {
   buildLocalHlsPlaylist,
@@ -44,25 +52,6 @@ import type {
 export const MOBILE_FREE_SPACE_RESERVE_BYTES = 256 * 1024 * 1024;
 const MAX_PLAYLIST_BYTES = 2 * 1024 * 1024;
 const MAX_SUBTITLE_BYTES = 4 * 1024 * 1024;
-
-type DownloadMeta = {
-  readonly format: "mp4" | "hls";
-  readonly subtitleUrl?: string;
-  readonly subtitleFile?: string;
-  readonly subtitleLabel?: string;
-  readonly subtitleLanguage?: string;
-  readonly hlsSegments?: readonly {
-    readonly uri: string;
-    readonly duration: number;
-    readonly file: string;
-  }[];
-  readonly hlsInitUri?: string;
-  readonly hlsTargetDuration?: number;
-};
-
-type DownloadPrefs = {
-  readonly wifiOnly: boolean;
-};
 
 export type PhoneDownloadsDeps = {
   readonly supported: boolean;
@@ -142,46 +131,27 @@ export class PhoneDownloadManager {
   }
 
   private loadPrefs(): void {
-    try {
-      const parsed = JSON.parse(readFileSync(this.prefsPath, "utf8")) as Partial<DownloadPrefs>;
-      if (typeof parsed.wifiOnly === "boolean") this.wifiOnly = parsed.wifiOnly;
-    } catch {
-      this.wifiOnly = true;
-    }
+    this.wifiOnly = loadDownloadPrefs(this.prefsPath);
   }
 
   private async savePrefs(): Promise<void> {
-    await mkdir(join(this.prefsPath, ".."), { recursive: true });
-    await writeFile(this.prefsPath, JSON.stringify({ wifiOnly: this.wifiOnly }, null, 2));
+    await saveDownloadPrefs(this.prefsPath, this.wifiOnly);
   }
 
   private jobDir(id: string): string {
     return join(this.dir, id);
   }
 
-  private metaPath(id: string): string {
-    return join(this.jobDir(id), "meta.json");
+  private readMeta(id: string): DownloadMeta | null {
+    return readDownloadMeta(join(this.jobDir(id), "meta.json"));
   }
 
-  private readMeta(id: string): DownloadMeta | null {
-    try {
-      return JSON.parse(readFileSync(this.metaPath(id), "utf8")) as DownloadMeta;
-    } catch {
-      return null;
-    }
-  }
   private async writeMeta(id: string, meta: DownloadMeta): Promise<void> {
-    await mkdir(this.jobDir(id), { recursive: true });
-    await writeFile(this.metaPath(id), JSON.stringify(meta));
+    await writeDownloadMeta(join(this.jobDir(id), "meta.json"), meta);
   }
+
   private async freeBytes(): Promise<number> {
-    try {
-      await mkdir(this.dir, { recursive: true });
-      const stats = await statfs(this.dir);
-      return Number(stats.bavail) * Number(stats.bsize);
-    } catch {
-      return 0;
-    }
+    return availableDiskBytes(this.dir);
   }
   private hasEnoughSpace(availableBytes: number, estimateBytes = 0): boolean {
     return evaluateStorageAdmission({
@@ -280,7 +250,18 @@ export class PhoneDownloadManager {
     const lookup = historyLookup({ ...input.known, title: input.title });
     const nowIso = this.now();
     const folder = this.jobDir(id);
-    const isHls = /\.m3u8(?:$|\?)/i.test(found.stream.url);
+    const headers = sanitizeHeaders(found.stream.headers);
+    const format = await detectStreamFormat({
+      fetchImpl: this.fetchImpl,
+      url: found.stream.url,
+      headers,
+      signal: input.signal,
+      ...(this.deps.resolvesLocally ? { resolvesLocally: this.deps.resolvesLocally } : {}),
+    });
+    if (format === "invalid") {
+      return { ok: false, error: "Stream host returned a page instead of video." };
+    }
+    const isHls = format === "hls";
     const outputPath = join(folder, isHls ? "index.m3u8" : "video.mp4");
     const tempPath = join(folder, isHls ? "index.m3u8.part" : "video.part");
 
@@ -540,6 +521,9 @@ export class PhoneDownloadManager {
         const { done, value } = await reader.read();
         if (done) break;
         if (value && value.byteLength > 0) {
+          if (written === startOffset && isInvalidProgressiveHead(contentType, value)) {
+            throw new Error("Stream host returned a page or playlist instead of video.");
+          }
           if (written - lastSpaceCheck >= 256 * 1024 || written === startOffset) {
             const free = await this.freeBytes();
             if (free > 0 && free - value.byteLength < this.reserveBytes) {

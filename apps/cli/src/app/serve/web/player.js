@@ -560,7 +560,7 @@ function fail(words) {
   }
   app?.closed();
   unload();
-  if (navigator.onLine === false) words = "Your phone is offline. Connect it and try again.";
+  if (navigator.onLine === false && !now?.key.startsWith("offline:")) words = "Your phone is offline. Connect it and try again.";
   took(words);
   show("Did not play", icon("failed"));
   // One that had not answered yet did not say that it has nothing.

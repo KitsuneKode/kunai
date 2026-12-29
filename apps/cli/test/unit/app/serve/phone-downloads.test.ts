@@ -324,6 +324,58 @@ describe("phone-downloads", () => {
     expect(localPlaylist).toContain("#EXT-X-ENDLIST");
   });
 
+  test("sniffs extensionless HLS playlists instead of saving them as video.mp4", async () => {
+    const root = makeTemp();
+    const { downloadJobs, historyRepository } = makeFakeRepos();
+    const segData = new Uint8Array(188).fill(0x47);
+    const downloads = new PhoneDownloadManager({
+      supported: true,
+      downloadJobs,
+      historyRepository,
+      downloadsDir: join(root, "downloads"),
+      prefsFile: join(root, "prefs.json"),
+      reserveBytes: 1024,
+      resolvesLocally: () => false,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.includes("/proxy?")) {
+          return new Response(
+            "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\nhttps://cdn.example.com/seg1.ts\n#EXT-X-ENDLIST\n",
+            { status: 200, headers: { "content-type": "application/octet-stream" } },
+          );
+        }
+        return new Response(segData, { status: 200, headers: { "content-type": "video/mp2t" } });
+      },
+      resolveStream: async () => ({
+        providerId: "test",
+        stream: {
+          url: "https://cdn.example.com/proxy?id=775",
+          quality: "720p",
+          isM3u8: false,
+          headers: {},
+          timestamp: Date.now(),
+        },
+      }),
+    });
+    const known = {
+      lane: "screen" as const,
+      title: { id: "775", type: "movie" as const, name: "Extensionless HLS" },
+    };
+    const added = await downloads.enqueue({
+      known,
+      title: known.title,
+      episode: { season: 1, episode: 1 },
+      metered: false,
+      signal: new AbortController().signal,
+    });
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    await downloads.waitForIdle();
+    const playInfo = downloads.play(added.id);
+    expect(playInfo?.kind).toBe("hls");
+    expect(playInfo?.media).toBe(`/d/${added.id}/index.m3u8`);
+  });
+
   test("refuses encrypted HLS streams honestly", async () => {
     const root = makeTemp();
     const { downloadJobs, historyRepository } = makeFakeRepos();
