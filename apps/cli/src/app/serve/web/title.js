@@ -11,7 +11,7 @@ import { dismiss, focusLayer, sheet } from "./layers.js";
 import { clock, code, flips, guardTap, h, icon, message, picture } from "./parts.js";
 import { start } from "./player.js";
 import { problem, titleBones } from "./states.js";
-import { art, ask, askKnown, cards, openOutside } from "./talk.js";
+import { art, ask, askKnown, cards, openOutside, similarByKey, summaries } from "./talk.js";
 
 /** Long enough to tell reading a title from passing by. */
 const STAYS_MS = 400;
@@ -166,6 +166,7 @@ function draw(view, key, title, top, signal) {
   let hidden = title.hidden === true;
   document.title = `${card.title} | Kunai`;
   cards.set(key, title.backdrop ? { ...card, backdrop: title.backdrop } : card);
+  if (title.overview) summaries.set(key, title.overview);
   if (title.backdrop && art.get(key) !== title.backdrop) {
     const backdrop = title.backdrop;
     const wide = picture(backdrop, true);
@@ -562,6 +563,8 @@ async function addSimilar(place, key, signal) {
   const found = await ask(`/api/similar?${new URLSearchParams({ key })}`, undefined, signal).catch(
     () => null,
   );
-  if (!signal.aborted && found && found.cards.length > 0)
+  if (!signal.aborted && found && found.cards.length > 0) {
+    similarByKey.set(key, found.cards);
     place.replaceChildren(row("More like this", found.cards));
+  }
 }

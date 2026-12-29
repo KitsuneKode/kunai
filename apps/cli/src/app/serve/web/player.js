@@ -26,6 +26,7 @@ import { app, art, ask, begin, cards, inside, listed, releaseSession, took } fro
 import {
   createSkipOffer,
   fetchSkips,
+  fillFilmBody,
   loadEpisodeRail,
   skipNote,
   startNextCountdown,
@@ -188,6 +189,7 @@ export async function start(key, ref, from, offlineJobId) {
     whole: new AbortController(),
     outside: null,
   };
+  if (!ref) fillFilmBody(key, episodes);
   if (offlineJobId) {
     beginWait();
     show("Opening saved copy");
@@ -530,7 +532,11 @@ async function findSkips(play) {
 /** Fills in what is around this episode, once the video itself no longer needs the line. */
 function findEpisodes() {
   const mine = now;
-  if (!mine?.ref) return;
+  if (!mine) return;
+  if (!mine.ref) {
+    if (!episodes.firstChild) fillFilmBody(mine.key, episodes);
+    return;
+  }
   void loadEpisodeRail({
     key: mine.key,
     ref: mine.ref,

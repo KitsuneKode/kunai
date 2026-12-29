@@ -38,6 +38,12 @@ export const cards = new Map();
 /** The wide picture of a title that was opened, for the player. @type {Map<string, string>} */
 export const art = new Map();
 
+/** Cached title summaries so portrait film playback needs no extra request. @type {Map<string, string>} */
+export const summaries = new Map();
+
+/** Cached "More like this" lists already fetched on a title page. @type {Map<string, PhoneCard[]>} */
+export const similarByKey = new Map();
+
 /** What the page does when it is not connected. `app.js` fills it in. */
 export const unpaired = { show: () => {} };
 

@@ -4,10 +4,11 @@
  * @import { PhoneAround, PhoneEpisodeRef, PhoneSkip, PhoneTitle } from "../phone-types"
  */
 
+import { row } from "./cards.js";
 import { neighbours } from "./controls.js";
 import { around, episodeList, marksOf } from "./episodes.js";
 import { code, h } from "./parts.js";
-import { ask } from "./talk.js";
+import { ask, similarByKey, summaries } from "./talk.js";
 
 const NEXT_IN_SECONDS = 8;
 const SKIPS = { intro: "intro", recap: "recap", credits: "credits", preview: "preview" };
@@ -89,6 +90,25 @@ export function skipNote(key, { note, skipped, mark, after }, onStart) {
         )
       : "",
   ];
+}
+
+/**
+ * Fills the area below a film's title in portrait using only data the page already fetched.
+ *
+ * @param {string} key
+ * @param {HTMLElement} host
+ */
+export function fillFilmBody(key, host) {
+  const overview = summaries.get(key);
+  const similar = similarByKey.get(key);
+  const nodes = [];
+  if (overview) {
+    nodes.push(h("section", { class: "player-about" }, h("p", { class: "dim synopsis" }, overview)));
+  }
+  if (similar && similar.length > 0) {
+    nodes.push(row("More like this", similar));
+  }
+  if (nodes.length > 0) host.replaceChildren(...nodes);
 }
 
 /**

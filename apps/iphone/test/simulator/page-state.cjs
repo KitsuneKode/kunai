@@ -150,6 +150,15 @@ async function openPage(browser, html) {
             await new Promise((resolve) => setTimeout(resolve, delay));
             return Response.json(snapshot);
           }
+          if (url.pathname === "/api/similar") {
+            window.__testControl.similarCalls = (window.__testControl.similarCalls ?? 0) + 1;
+            return Response.json({
+              cards: [{ key: "sintel", title: "Sintel", kind: "series", year: "2010" }],
+            });
+          }
+          if (url.pathname === "/api/title") {
+            window.__testControl.titleCalls = (window.__testControl.titleCalls ?? 0) + 1;
+          }
           if (url.pathname === "/api/search" && window.__testControl.searchDelayMs > 0) {
             await new Promise((resolve, reject) => {
               const id = setTimeout(resolve, window.__testControl.searchDelayMs);
@@ -477,6 +486,31 @@ module.exports = async function pageState(browser, html) {
       0,
       "leaving Settings must clean up kunaisavefile listener via AbortSignal",
     );
+
+    // 6. Portrait film player shows cached summary and More like this with zero extra requests.
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.locator(".lead-picture").click();
+    await page.waitForSelector('.details .row h2:has-text("More like this")');
+    const beforePlay = await page.evaluate(() => ({
+      titleCalls: window.__testControl.titleCalls ?? 0,
+      similarCalls: window.__testControl.similarCalls ?? 0,
+    }));
+    await page.locator(".details .title .go").click();
+    await page.waitForSelector("#episodes .player-about .synopsis");
+    const filmBody = await page.evaluate(() => ({
+      hasSynopsis: Boolean(document.querySelector("#episodes .player-about .synopsis")?.textContent?.trim()),
+      hasSimilar: Boolean(document.querySelector('#episodes h2')?.textContent === "More like this"),
+      titleCalls: window.__testControl.titleCalls ?? 0,
+      similarCalls: window.__testControl.similarCalls ?? 0,
+    }));
+    assert.deepEqual(filmBody, {
+      hasSynopsis: true,
+      hasSimilar: true,
+      titleCalls: beforePlay.titleCalls,
+      similarCalls: beforePlay.similarCalls,
+    });
+    await page.goBack();
+    await page.waitForSelector("#player", { state: "hidden" });
 
     assert.deepEqual(errors, []);
     console.log(

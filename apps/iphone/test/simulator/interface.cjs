@@ -488,7 +488,10 @@ async function playerEdges(page, width, height) {
   await click(".lead .go");
   await page.waitForSelector("#skip button");
   await page.evaluate(() => document.querySelector("#video").pause());
-  await click('.tools [aria-label="Playback options"]');
+  // Portrait keeps one options button (beside the title), hiding the duplicate in .tools.
+  assert.equal(await page.locator('.tools button[data-icon="settings"]').isVisible(), false);
+  assert.equal(await page.locator("#playing .options-button").isVisible(), true);
+  await click("#playing .options-button");
   const tracks = page.getByRole("combobox", { name: "Audio track", exact: true });
   await tracks.selectOption({ label: "Hindi" });
   assert.equal(await page.evaluate(() => window.chosenTrack), 1);
