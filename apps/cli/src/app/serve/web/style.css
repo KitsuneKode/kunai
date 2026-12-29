@@ -686,6 +686,9 @@ img.in {
   opacity: 0.45;
   transition: opacity var(--quick) var(--out);
 }
+.old .found {
+  pointer-events: none;
+}
 .card strong {
   display: -webkit-box;
   overflow: hidden;

@@ -41,6 +41,7 @@ async function openPage(browser, html) {
         statsDelay: { "7d": 250, "30d": 10, all: 10 },
         emptyEpisodes: false,
         calendarDelay: { yours: 250, anime: 10, all: 10 },
+        searchDelayMs: 0,
         clearTimers: () => {
           for (const t of statsTimers) clearTimeout(t);
           statsTimers = [];
@@ -148,6 +149,20 @@ async function openPage(browser, html) {
             }
             await new Promise((resolve) => setTimeout(resolve, delay));
             return Response.json(snapshot);
+          }
+          if (url.pathname === "/api/search" && window.__testControl.searchDelayMs > 0) {
+            await new Promise((resolve, reject) => {
+              const id = setTimeout(resolve, window.__testControl.searchDelayMs);
+              statsTimers.push(id);
+              options?.signal?.addEventListener(
+                "abort",
+                () => {
+                  clearTimeout(id);
+                  reject(options.signal.reason ?? new DOMException("Aborted", "AbortError"));
+                },
+                { once: true },
+              );
+            });
           }
           if (url.pathname === "/api/episodes" && window.__testControl.emptyEpisodes) {
             return Response.json({ episodes: [] });
@@ -257,6 +272,32 @@ module.exports = async function pageState(browser, html) {
     );
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector(".filters-dialog"));
+
+    // 1b. Submitting a new search marks old results stale (dimmed + aria-busy) and blocks taps.
+    const searchBox = page.locator("input[type=search]");
+    await searchBox.fill("Sintel");
+    await searchBox.press("Enter");
+    await page.waitForSelector('.found .card:has-text("Sintel")');
+    await page.evaluate(() => (window.__testControl.searchDelayMs = 260));
+    await searchBox.fill("Spring");
+    await searchBox.press("Enter");
+    const staleState = await page.evaluate(() => {
+      const host = document.querySelector("#view > div");
+      const oldCard = document.querySelector(".found .card");
+      oldCard?.click();
+      return {
+        old: host?.classList.contains("old"),
+        busy: host?.getAttribute("aria-busy"),
+        openedTitle: Boolean(document.querySelector(".details")),
+      };
+    });
+    assert.deepEqual(staleState, { old: true, busy: "true", openedTitle: false });
+    await page.waitForFunction(
+      () =>
+        !document.querySelector("#view > div")?.classList.contains("old") &&
+        !document.querySelector("#view > div")?.hasAttribute("aria-busy"),
+    );
+    await page.evaluate(() => (window.__testControl.searchDelayMs = 0));
 
     // 2. Stats: range tabs keep focus, and slower 7d response must not overwrite newer All time.
     await page.locator('[data-tab="list"]').click();

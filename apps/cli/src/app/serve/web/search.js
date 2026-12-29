@@ -76,6 +76,8 @@ const body = h("div");
 
 /** Remember the lane last picked on Search so opening Filters stays in it. @type {PhoneLane} */
 let activeLane = "screen";
+/** True while a newly submitted search is in flight and prior results must not open. */
+let pendingSearch = false;
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let typing;
 /** @type {IntersectionObserver | undefined} */
@@ -139,6 +141,15 @@ const bar = h(
 body.addEventListener(
   "click",
   (event) => {
+    if (
+      pendingSearch &&
+      event.target instanceof Element &&
+      event.target.closest(".found .card, .load-more")
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.target instanceof Element && event.target.closest(".found .card")) {
       const q = here().query ?? input.value;
       if (q) rememberSearch(q);
@@ -557,19 +568,21 @@ export async function showSearch(view, place, signal) {
     return;
   }
 
-  // Keep prior results steady while typing; only dim or show skeletons if the catalog is slow.
+  // Mark prior results stale at once so a tap cannot open a title from the last search.
   const hadFound = Boolean(body.querySelector(".found"));
-  const waitHint = setTimeout(
-    () => {
-      if (signal.aborted) return;
-      if (hadFound) body.classList.add("old");
-      else body.replaceChildren(searchBones());
-    },
-    hadFound ? 180 : 120,
-  );
+  pendingSearch = true;
+  body.setAttribute("aria-busy", "true");
+  if (hadFound) body.classList.add("old");
+  const waitHint = hadFound
+    ? undefined
+    : setTimeout(() => {
+        if (!signal.aborted) body.replaceChildren(searchBones());
+      }, 120);
   const stopWait = () => {
     clearTimeout(waitHint);
+    pendingSearch = false;
     body.classList.remove("old");
+    body.removeAttribute("aria-busy");
   };
   signal.addEventListener("abort", stopWait, { once: true });
 
