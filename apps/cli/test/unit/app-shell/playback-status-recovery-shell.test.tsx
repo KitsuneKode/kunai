@@ -137,3 +137,20 @@ test("provider recovery picker can cover an error and return to it without dismi
   ).toBe("root-overlay");
   expect(resolveRootShellSurface(state, mount)).toBe("error");
 });
+
+test("root-content pickers (like /report-issue confirmation) cover an error and return to it on close", () => {
+  const state = playbackState("error");
+  expect(
+    resolveRootShellSurface(state, {
+      hasRootContent: true,
+      hasMountedScreen: false,
+      rootContentKind: "picker",
+    }),
+  ).toBe("root-content");
+  expect(
+    resolveRootShellSurface(state, {
+      hasRootContent: false,
+      hasMountedScreen: false,
+    }),
+  ).toBe("error");
+});

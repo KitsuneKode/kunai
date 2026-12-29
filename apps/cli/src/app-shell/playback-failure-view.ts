@@ -9,13 +9,22 @@ import type { ErrorDebugExcerpt } from "./error-debug-excerpt";
 import type { PlaybackFailureWaterfallModel } from "./playback-failure-waterfall";
 import { sanitizeTerminalText } from "./shell-text";
 
-export type FailureActionId = "retry" | "source" | "add-source" | "tracks" | "back";
+export type FailureActionId =
+  | "retry"
+  | "source"
+  | "add-source"
+  | "tracks"
+  | "report-issue"
+  | "export-diagnostics"
+  | "back";
 
 export type FailureView = {
   readonly headline: string;
   readonly line?: string;
   /** The one command that fixes this machine. */
   readonly command?: string;
+  /** Short plain hint shown below the recovery actions. */
+  readonly hint?: string;
   /** Best next step first; it is the one Enter runs. */
   readonly actions: readonly FailureActionId[];
 };
@@ -25,6 +34,8 @@ export const FAILURE_ACTION_LABELS = {
   source: "Another source",
   "add-source": "Add a source",
   tracks: "Pick a stream",
+  "report-issue": "Report issue",
+  "export-diagnostics": "Export diagnostics",
   back: "Back",
 } as const satisfies Record<FailureActionId, string>;
 
@@ -38,6 +49,8 @@ export type FailureViewInput = {
   readonly asked?: readonly string[];
   readonly can: Readonly<Record<"retry" | "source" | "tracks", boolean>> & {
     readonly "add-source"?: boolean;
+    readonly "report-issue"?: boolean;
+    readonly "export-diagnostics"?: boolean;
   };
   /** The single install command for this machine, per tool; absent when unknown. */
   readonly commands?: {
@@ -154,15 +167,29 @@ export function failureHeadline(problem: PlaybackProblem): string {
 export function buildFailureView(input: FailureViewInput): FailureView {
   const { sourceFirst = false, local = false, ...said } = words(input);
   const offerAddSource = input.problem?.cause === "no-stream" && input.can["add-source"] === true;
-  const order: readonly Exclude<FailureActionId, "back">[] = sourceFirst
-    ? ["source", ...(offerAddSource ? (["add-source"] as const) : []), "retry", "tracks"]
-    : ["retry", "source", ...(offerAddSource ? (["add-source"] as const) : []), "tracks"];
+  const offerReport = !local && input.can["report-issue"] === true;
+  const offerExport = !local && input.can["export-diagnostics"] === true;
+  const hint =
+    offerReport && offerExport
+      ? "Use /report-issue or /export-diagnostics. Nothing is sent automatically."
+      : offerReport
+        ? "Use /report-issue to report this. Nothing is sent automatically."
+        : offerExport
+          ? "Use /export-diagnostics to save a local report. Nothing is sent."
+          : undefined;
+  const order: readonly Exclude<FailureActionId, "back" | "report-issue" | "export-diagnostics">[] =
+    sourceFirst
+      ? ["source", ...(offerAddSource ? (["add-source"] as const) : []), "retry", "tracks"]
+      : ["retry", "source", ...(offerAddSource ? (["add-source"] as const) : []), "tracks"];
   return {
     headline: sanitizeTerminalText(said.headline),
     ...(said.line ? { line: sanitizeTerminalText(said.line) } : null),
     ...(said.command ? { command: said.command } : null),
+    ...(hint ? { hint } : null),
     actions: [
       ...order.filter((id) => Boolean(input.can[id]) && (id === "retry" || !local)),
+      ...(offerReport ? (["report-issue"] as const) : []),
+      ...(offerExport ? (["export-diagnostics"] as const) : []),
       "back",
     ],
   };
