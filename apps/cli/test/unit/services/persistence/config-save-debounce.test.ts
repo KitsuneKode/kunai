@@ -3,6 +3,7 @@ import { describe, expect, jest, test } from "bun:test";
 import { ConfigServiceImpl } from "@/services/persistence/ConfigServiceImpl";
 import { DEFAULT_CONFIG, type KitsuneConfig } from "@/services/persistence/ConfigStore";
 import { CREDENTIAL_KEYS, type CredentialVaultPort } from "@/services/persistence/credential-vault";
+import { parseCanonicalVersion } from "@/services/update/version";
 
 function createCountingStore() {
   let saves = 0;
@@ -66,6 +67,35 @@ describe("ConfigService.save debounce", () => {
     await service.flushPending();
 
     expect(store.saves).toBe(0);
+  });
+
+  test("shutdown waits for a version claim even without a pending settings save", async () => {
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const service = await ConfigServiceImpl.load({
+      load: async () => ({ ...DEFAULT_CONFIG }),
+      save: async () => {
+        started.resolve();
+        await release.promise;
+      },
+      reset: async () => {},
+    });
+
+    const claim = service.claimOpenedVersion(parseCanonicalVersion("0.7.2")!);
+    await started.promise;
+    let finished = false;
+    const shutdown = service.flushPending().then(() => {
+      finished = true;
+      return null;
+    });
+    try {
+      await drainMicrotasks();
+      expect(finished).toBe(false);
+    } finally {
+      release.resolve();
+      await Promise.all([claim, shutdown]);
+    }
+    expect(finished).toBe(true);
   });
 
   test("flushPending awaits a store write that is already in flight", async () => {
