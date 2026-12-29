@@ -65,7 +65,8 @@ export function langMatches(entryLang: string, preferred: string): boolean {
 }
 
 function subtitleHints(entry: SubtitleEntry): string[] {
-  const values = [entry.language, entry.display, entry.release, entry.url, entry.sourceName]
+  if (entry.language && normalizeIsoLanguageCode(entry.language)) return [entry.language];
+  const values = [entry.language, entry.display]
     .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
     .map((value) => value.toLowerCase().trim());
   return Array.from(new Set(values));
