@@ -11,7 +11,7 @@ the script can, so the script fetches for the page and keeps its files.
 
 | Part                     | What it does                                                                |
 | ------------------------ | --------------------------------------------------------------------------- |
-| `src/host/Kunai.js`      | Fetches, keeps four files, updates itself, draws the widget                 |
+| `src/host/Kunai.js`      | Fetches, keeps five files, updates itself, draws the widget                 |
 | `src/page/bridge.ts`     | Questions from the page to the script, and the answers                      |
 | `src/page/kunai.ts`      | Puts Kunai together without the terminal, mpv or downloads                  |
 | `src/page/plain-file.ts` | Plays an MP4 or MKV whose site only answers Kunai, a piece at a time        |

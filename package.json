@@ -93,6 +93,7 @@
     "test:live:android-handoff": "bun run --cwd apps/cli test:live:android-handoff",
     "test:live:allmanga-rotation": "bun run --cwd apps/cli test:live:allmanga-rotation",
     "test:live:allmanga-crypto": "bun run --cwd apps/cli test:live:allmanga-crypto",
+    "test:live:filters": "bun run --cwd apps/cli test:live:filters",
     "test:live:mobile-host-proof": "bun run --cwd apps/mobile test:live:mobile-host-proof",
     "test:live:analytics": "bun run --cwd apps/cli test:live:analytics",
     "test:live:tracker-sync": "bun run --cwd apps/cli test:live:tracker-sync",

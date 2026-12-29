@@ -2,10 +2,23 @@
 // Android web views too old for streams cut into MP4 pieces, and an iPhone with
 // Kunai in the page.
 
-/** @import { PhoneInside, PhonePlay, PhoneTracks } from "../phone-types" */
+/** @import { PhoneInside, PhonePlay, PhoneQualityMenu, PhoneTracks } from "../phone-types" */
 
 /** @type {WeakMap<HTMLVideoElement, PhoneTracks>} */
 const audio = new WeakMap();
+/** @type {WeakMap<HTMLVideoElement, PhoneQualityMenu>} */
+const qualities = new WeakMap();
+
+/** @param {HTMLVideoElement} video */
+export function quality(video) {
+  return (
+    qualities.get(video) ?? {
+      levels: [],
+      selected: -1,
+      choose: () => false,
+    }
+  );
+}
 
 /** @param {HTMLVideoElement} video */
 export function soundtrack(video) {
@@ -28,6 +41,18 @@ export function soundtrack(video) {
       return target.enabled;
     },
   };
+}
+
+/** Choose once at startup. A manual change after this belongs to the viewer.
+ * @param {HTMLVideoElement} video
+ * @param {PhonePlay["audio"]} preference
+ */
+export function preferSoundtrack(video, preference) {
+  if (!preference) return;
+  const menu = soundtrack(video);
+  const match = preference === "dub" ? /^(en|eng)(-|$)/i : /^(ja|jpn)(-|$)/i;
+  const index = menu.tracks.findIndex((track) => match.test(track.language));
+  if (index >= 0 && index !== menu.selected) void menu.choose(index);
 }
 
 /** Kept small on purpose: a phone has little memory, and the stream comes from this home. */
@@ -102,6 +127,16 @@ const chosen = ({ track }, all) =>
     look();
   });
 
+/** Blob addresses created for subtitle tracks, revoked when tracks are unloaded. @type {Set<string>} */
+const trackUrls = new Set();
+/** @type {WeakMap<HTMLTrackElement, string>} */
+const trackUrlOf = new WeakMap();
+
+export function releaseTracks() {
+  for (const url of trackUrls) URL.revokeObjectURL(url);
+  trackUrls.clear();
+}
+
 /**
  * @param {HTMLTrackElement} track
  * @param {string} address
@@ -117,7 +152,18 @@ export async function loadTrack(track, address) {
     await chosen(track, film.textTracks);
   if (!track.isConnected) return;
   const answer = await fetch(address);
-  if (answer.ok && track.isConnected) track.src = URL.createObjectURL(await answer.blob());
+  if (!answer.ok || !track.isConnected) return;
+  const blob = await answer.blob();
+  if (!track.isConnected) return;
+  const previous = trackUrlOf.get(track);
+  if (previous) {
+    URL.revokeObjectURL(previous);
+    trackUrls.delete(previous);
+  }
+  const url = URL.createObjectURL(blob);
+  trackUrls.add(url);
+  trackUrlOf.set(track, url);
+  track.src = url;
 }
 
 /**
@@ -128,14 +174,28 @@ export async function loadTrack(track, address) {
  * @param {AbortSignal} signal Cancels setup before a release callback is available.
  * @returns {Promise<() => void>} Lets go of the video and its memory.
  */
-export async function playInPieces(video, { media: address, kind }, start, onTrouble, signal) {
+export async function playInPieces(
+  video,
+  { media: address, kind, audio: preference },
+  start,
+  onTrouble,
+  signal,
+) {
   if (inside && kind === "file") {
     /** @type {PhoneTracks | undefined} */
     let current;
-    const release = await inside.playFile(video, address, start, onTrouble, signal, (menu) => {
-      current = menu;
-      audio.set(video, menu);
-    });
+    const release = await inside.playFile(
+      video,
+      address,
+      start,
+      onTrouble,
+      signal,
+      (menu) => {
+        current = menu;
+        audio.set(video, menu);
+      },
+      preference,
+    );
     return () => {
       if (audio.get(video) === current) audio.delete(video);
       release();
@@ -187,11 +247,44 @@ export async function playInPieces(video, { media: address, kind }, start, onTro
       return true;
     },
   };
+  /** @type {PhoneQualityMenu} */
+  const levels = {
+    get levels() {
+      const rows = hls.levels.map((level, index) => ({
+        index,
+        height: level.height || 0,
+        bitrate: level.bitrate || 0,
+      }));
+      const counts = new Map();
+      for (const row of rows) counts.set(row.height, (counts.get(row.height) ?? 0) + 1);
+      return rows
+        .sort((a, b) => b.height - a.height || b.bitrate - a.bitrate)
+        .map(({ index, height, bitrate }) => {
+          const base = height > 0 ? `${height}p` : `Level ${index + 1}`;
+          const dup = (counts.get(height) ?? 0) > 1 && bitrate > 0;
+          return {
+            index,
+            label: dup ? `${base} (${(bitrate / 1_000_000).toFixed(1)} Mbps)` : base,
+          };
+        });
+    },
+    get selected() {
+      return hls.autoLevelEnabled ? -1 : hls.currentLevel;
+    },
+    choose(index) {
+      if (over || signal.aborted) return false;
+      if (index !== -1 && !hls.levels[index]) return false;
+      hls.currentLevel = index;
+      return true;
+    },
+  };
   audio.set(video, menu);
+  qualities.set(video, levels);
   hls.attachMedia(video);
   hls.loadSource(address);
   return () => {
     if (audio.get(video) === menu) audio.delete(video);
+    if (qualities.get(video) === levels) qualities.delete(video);
     if (hls.media) hls.destroy();
     over = true;
   };

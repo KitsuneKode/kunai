@@ -1,4 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { readProgress } from "@/app/serve/phone-answers";
 import { createPhoneGate } from "@/app/serve/phone-gate";
@@ -8,6 +11,18 @@ import { changeSettings, readSettings } from "@/app/serve/phone-settings";
 import type { PhoneAsked, PhoneProgress } from "@/app/serve/phone-types";
 import type { TitleInfo } from "@/domain/types";
 import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
+import { createSavedFiltersStore } from "@/services/persistence/saved-filters";
+import { isJsonObject, isJsonString, type JsonValue } from "@kunai/types";
+
+import { readJsonObject } from "./phone-test-fixtures";
+
+const tempDirs: string[] = [];
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 const HOST = "192.168.1.20:8486";
 const FILM: TitleInfo = { id: "tmdb:9", type: "movie", name: "Demo Film" };
@@ -26,17 +41,20 @@ function harness(sourceResults: readonly PhoneAsked[] = []) {
   const reports: PhoneProgress[] = [];
   const errors: string[] = [];
   const changed: unknown[] = [];
+  const tempDir = mkdtempSync(join(tmpdir(), "kunai-phone-server-"));
+  tempDirs.push(tempDir);
+  const savedStore = createSavedFiltersStore(() => join(tempDir, "saved-filters.json"));
   const handle = createPhoneHandler({
     gate,
     hosts: new Set([HOST]),
     closing: new AbortController().signal,
     onError: (error) => errors.push(error),
+    savedFilters: savedStore,
     library: {
       home: async () => ({ rows: [] }),
       search: async () => {
         throw new Error("secret path /home/someone");
       },
-      genre: async () => null,
       similar: async () => null,
       title: async () => null,
       episodes: async () => null,
@@ -46,6 +64,7 @@ function harness(sourceResults: readonly PhoneAsked[] = []) {
       playable: async ({ title }, ref) => ({ title, episode: { ...ref } }),
       providerFor: () => "demo",
       resumeAt: () => 321,
+      currentYear: () => 2026,
     },
     playback: {
       play: async (request) => {
@@ -73,6 +92,7 @@ function harness(sourceResults: readonly PhoneAsked[] = []) {
         changed.push(["tick", title.name, ref, watched]);
       },
       forget: ({ title }) => changed.push(["forget", title.name]),
+      clearHistory: () => changed.push(["clear-history"]),
     },
     settings: {
       read: () => readSettings(config),
@@ -112,6 +132,7 @@ describe("before a phone connects", () => {
     expect((await ask("/")).status).toBe(200);
     for (const script of [
       "/app.js",
+      "/filters.js",
       "/media.js",
       "/layers.js",
       "/controls.js",
@@ -189,17 +210,23 @@ describe("after it connects", () => {
     ]);
   });
 
-  test("a setting is kept for every kind of title, and nonsense changes nothing", async () => {
+  test("a subtitle setting changes only its own kind, and nonsense changes nothing", async () => {
     const { ask, connect, settings } = harness();
     await connect();
-    const answer = await ask("/api/settings", { subtitles: "fr", animeAudio: "dub" });
-    expect(await answer.json()).toMatchObject({ subtitles: "fr", animeAudio: "dub" });
+    const answer = await ask("/api/settings", { movieSubtitles: "fr", animeAudio: "dub" });
+    expect(await answer.json()).toMatchObject({
+      movieSubtitles: "fr",
+      seriesSubtitles: DEFAULT_CONFIG.seriesLanguageProfile.subtitle,
+      animeSubtitles: DEFAULT_CONFIG.animeLanguageProfile.subtitle,
+      animeAudio: "dub",
+    });
     const { movieLanguageProfile, seriesLanguageProfile, animeLanguageProfile } = settings();
-    expect([movieLanguageProfile, seriesLanguageProfile].map(({ subtitle }) => subtitle)).toEqual([
-      "fr",
-      "fr",
-    ]);
-    expect(animeLanguageProfile).toMatchObject({ subtitle: "fr", audio: "dub" });
+    expect(movieLanguageProfile.subtitle).toBe("fr");
+    expect(seriesLanguageProfile.subtitle).toBe(DEFAULT_CONFIG.seriesLanguageProfile.subtitle);
+    expect(animeLanguageProfile).toMatchObject({
+      subtitle: DEFAULT_CONFIG.animeLanguageProfile.subtitle,
+      audio: "dub",
+    });
     for (const on of [true, false]) {
       const change = { skipFillerEpisodes: on, skipRecapEpisodes: on };
       expect(await (await ask("/api/settings", change)).json()).toMatchObject(change);
@@ -207,13 +234,63 @@ describe("after it connects", () => {
     }
     const before = settings();
     for (const [name, value] of [
-      ["subtitles", "../x"],
+      ["subtitles", "fr"],
+      ["movieSubtitles", "../x"],
+      ["seriesSubtitles", "123"],
+      ["animeSubtitles", "english"],
       ["animeAudio", "loud"],
       ["autoNext", "on"],
       ["skipFillerEpisodes", 1],
     ] as const)
       expect((await ask("/api/settings", { [name]: value })).status).toBe(400);
     expect(settings()).toEqual(before);
+  });
+
+  test("quality, audio, skip recap/credits, anime titles and clear history validate strictly", async () => {
+    const { ask, connect, settings, changed } = harness();
+    await connect();
+    const ok = await ask("/api/settings", {
+      movieQuality: "720p",
+      seriesQuality: "1080p",
+      animeQuality: "480p",
+      movieAudio: "es",
+      seriesAudio: "dub",
+      animeTitlePreference: "romaji",
+      skipRecap: true,
+      skipCredits: true,
+    });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({
+      movieQuality: "720p",
+      seriesQuality: "1080p",
+      animeQuality: "480p",
+      movieAudio: "es",
+      seriesAudio: "dub",
+      animeTitlePreference: "romaji",
+      skipRecap: true,
+      skipCredits: true,
+    });
+    expect(settings().movieLanguageProfile).toMatchObject({ quality: "720p", audio: "es" });
+    expect(settings().seriesLanguageProfile).toMatchObject({ quality: "1080p", audio: "dub" });
+    expect(settings().animeLanguageProfile.quality).toBe("480p");
+    expect(settings().animeTitlePreference).toBe("romaji");
+    const before = settings();
+    for (const [name, value] of [
+      ["movieQuality", "8k"],
+      ["seriesQuality", "auto"],
+      ["animeQuality", 1080],
+      ["movieAudio", "english"],
+      ["seriesAudio", "../bad"],
+      ["animeTitlePreference", "klingon"],
+      ["skipRecap", "yes"],
+      ["skipCredits", 1],
+    ] as const)
+      expect((await ask("/api/settings", { [name]: value })).status).toBe(400);
+    expect(settings()).toEqual(before);
+    expect((await ask("/api/clear-history", {})).status).toBe(400);
+    expect(changed).toEqual([]);
+    expect((await ask("/api/clear-history", { confirm: true })).status).toBe(200);
+    expect(changed).toEqual([["clear-history"]]);
   });
 
   test("a failure does not show the phone what broke inside", async () => {
@@ -238,6 +315,72 @@ describe("after it connects", () => {
     expect(readProgress({ ...good, state: "exploded" })).toBeNull();
     expect(readProgress({ ...good, order: 0 })).toBeNull();
     expect(readProgress({ ...good, duration: Number.NaN })).toBeNull();
+  });
+
+  test("filters, categories and saved filters validate input and round-trip", async () => {
+    const { ask, connect } = harness();
+    await connect();
+
+    // Invalid lanes, pages, and custom years are refused with 400.
+    expect((await ask("/api/filters?lane=youtube")).status).toBe(400);
+    expect((await ask("/api/filters?lane=screen&year=notayear")).status).toBe(400);
+    expect((await ask("/api/categories?lane=bogus")).status).toBe(400);
+    expect((await ask("/api/search?q=dune&page=0")).status).toBe(400);
+    expect((await ask("/api/search?q=dune&page=99")).status).toBe(400);
+    expect((await ask("/api/search?q=dune&lane=other")).status).toBe(400);
+
+    const filters = await readJsonObject(await ask("/api/filters?lane=screen&f=type:movie"));
+    const groupKeys = Array.isArray(filters.groups)
+      ? filters.groups.flatMap((g) => (isJsonObject(g) && isJsonString(g.key) ? [g.key] : []))
+      : [];
+    expect(groupKeys).toContain("maxMinutes");
+
+    // Save, list in categories, rename, remove — rejecting bogus values.
+    expect(
+      (await ask("/api/saved-filters", { lane: "screen", f: "genre:madeup", name: "Bad" })).status,
+    ).toBe(400);
+    expect(
+      (await ask("/api/saved-filters", { lane: "screen", f: "type:movie", name: "   " })).status,
+    ).toBe(400);
+    const created = await readJsonObject(
+      await ask("/api/saved-filters", {
+        lane: "screen",
+        f: "type:movie genre:horror,-comedy rating:8",
+        name: "Scary nights",
+      }),
+    );
+    const createdItem = isJsonObject(created.item) ? created.item : null;
+    expect(createdItem?.name).toBe("Scary nights");
+    const createdId = isJsonString(createdItem?.id) ? createdItem.id : "";
+    expect(createdId).not.toBe("");
+
+    const cats = await readJsonObject(await ask("/api/categories?lane=screen"));
+    const yours = Array.isArray(cats.sections)
+      ? cats.sections.find((s) => isJsonObject(s) && s.id === "yours")
+      : undefined;
+    const yoursItems =
+      isJsonObject(yours) && Array.isArray(yours.items)
+        ? yours.items.flatMap((item: JsonValue) =>
+            isJsonObject(item) && isJsonString(item.name) ? [item.name] : [],
+          )
+        : [];
+    expect(yoursItems).toEqual(["Scary nights"]);
+
+    const renamed = await readJsonObject(
+      await ask("/api/saved-filters/rename", { id: createdId, name: "Late horror" }),
+    );
+    expect(isJsonObject(renamed.item) ? renamed.item.name : undefined).toBe("Late horror");
+    expect((await ask("/api/saved-filters/rename", { id: "missing", name: "Other" })).status).toBe(
+      404,
+    );
+
+    expect((await ask("/api/saved-filters/remove", { id: createdId })).status).toBe(200);
+    expect((await ask("/api/saved-filters/remove", { id: createdId })).status).toBe(404);
+    const after = await readJsonObject(await ask("/api/categories?lane=screen"));
+    const afterHasYours =
+      Array.isArray(after.sections) &&
+      after.sections.some((s) => isJsonObject(s) && s.id === "yours");
+    expect(afterHasYours).toBe(false);
   });
 });
 
@@ -266,4 +409,101 @@ test("only paired devices can release a named media session", async () => {
   expect((await ask("/api/release", {})).status).toBe(400);
   expect((await ask("/api/release", { session: "first" })).status).toBe(200);
   expect(changed).toEqual([["release", "first"]]);
+});
+
+test("chunked POST bodies over 8 KiB are refused with 413 on /api/pair and /api/settings", async () => {
+  const gate = createPhoneGate({ port: () => 8486 });
+  const hosts = new Set<string>();
+  const raw = structuredClone(DEFAULT_CONFIG);
+  const config = {
+    getRaw: () => raw,
+    update: async () => {},
+    save: async () => {},
+  };
+  const handler = createPhoneHandler({
+    gate,
+    hosts,
+    closing: new AbortController().signal,
+    library: {
+      home: async () => ({ rows: [] }),
+      search: async () => ({ cards: [], failed: false }),
+      similar: async () => null,
+      title: async () => null,
+      episodes: async () => null,
+      marks: async () => null,
+      around: async () => null,
+      known: () => undefined,
+      playable: async ({ title }, ref) => ({ title, episode: { ...ref } }),
+      providerFor: () => "demo",
+      resumeAt: () => 0,
+    },
+    playback: {
+      play: async () => null,
+      ready: async () => {},
+      elsewhere: () => null,
+      media: async () => new Response("video"),
+      subtitle: async () => new Response("WEBVTT"),
+      asked: () => [],
+      skips: async () => [],
+      release: () => {},
+      progress: () => true,
+    },
+    shelf: {
+      all: async () => ({ saved: [], watched: [] }),
+      save: () => {},
+      tick: async () => {},
+      forget: () => {},
+      clearHistory: () => {},
+    },
+    settings: {
+      read: () => readSettings(config),
+      change: (body) => changeSettings(config, body),
+    },
+  });
+  const server = listenForPhones({
+    addresses: ["127.0.0.1"],
+    port: 0,
+    handler,
+  });
+  const host = `127.0.0.1:${server.port}`;
+  hosts.add(host);
+  const chunked = (payload: string) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        const encoded = new TextEncoder().encode(payload);
+        for (let offset = 0; offset < encoded.length; offset += 2048) {
+          controller.enqueue(encoded.subarray(offset, offset + 2048));
+        }
+        controller.close();
+      },
+    });
+  try {
+    const bigPair = JSON.stringify({ code: "123456", pad: "x".repeat(64 * 1024) });
+    const pairRes = await fetch(`http://${host}/api/pair`, {
+      method: "POST",
+      headers: { host, origin: `http://${host}`, "content-type": "application/json" },
+      body: chunked(bigPair),
+    });
+    expect(pairRes.status).toBe(413);
+    expect(await pairRes.json()).toEqual({ error: "That file is too large." });
+
+    const paired = await fetch(`http://${host}/api/pair`, {
+      method: "POST",
+      headers: { host, origin: `http://${host}`, "content-type": "application/json" },
+      body: JSON.stringify({ secret: gate.secret }),
+    });
+    expect(paired.status).toBe(200);
+    const cookie = paired.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+    const bigSettings = JSON.stringify({ movieSubtitles: "en", pad: "y".repeat(64 * 1024) });
+    const settingsRes = await fetch(`http://${host}/api/settings`, {
+      method: "POST",
+      headers: { host, origin: `http://${host}`, cookie, "content-type": "application/json" },
+      body: chunked(bigSettings),
+    });
+    expect(settingsRes.status).toBe(413);
+    expect(await settingsRes.json()).toEqual({ error: "That file is too large." });
+  } finally {
+    await server.stop();
+  }
 });

@@ -9,8 +9,11 @@ export function previewFile(host: string, page: string): string {
     )
     .replace('documentsDirectory(), "kunai"', 'documentsDirectory(), "kunai-preview"')
     .replace(/async function download[\s\S]*?(?=function onPoster)/, "")
-    .replace('if (!files.fileExists(at("page.html"))) await update();', "")
-    .replace('files.readString(at("page.html"))', "previewPage()")
+    .replace(
+      'if (!files.fileExists(at("page.html")) && !files.fileExists(at("page.html.new"))) await update();',
+      "",
+    )
+    .replace('kept("page.html").toRawString()', "previewPage()")
     .replace("https://kunai.invalid/", "https://preview.kunai.invalid/")
     .replace(/ *\/\/ Ready for the next start[^\n]*\n *await update\(\).+/, "");
   if (

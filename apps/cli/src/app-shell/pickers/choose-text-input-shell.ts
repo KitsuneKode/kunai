@@ -8,15 +8,17 @@ export async function chooseTextInputShell({
   title,
   subtitle,
   initialValue = "",
+  defaultValue,
   placeholder,
   label = "Name",
 }: {
   title: string;
   subtitle: string;
   initialValue?: string;
+  defaultValue?: string;
   placeholder?: string;
   label?: string;
 }): Promise<string | null> {
   const { openTextInputShell } = await import("@/app-shell/ink-shell");
-  return openTextInputShell({ title, subtitle, initialValue, placeholder, label });
+  return openTextInputShell({ title, subtitle, initialValue, defaultValue, placeholder, label });
 }

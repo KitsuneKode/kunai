@@ -172,6 +172,18 @@ export function controls(video, player, screen, options, next) {
   );
   screen.append(bar, status);
   video.controls = false;
+  video.tabIndex = -1;
+  function sleep() {
+    bar.classList.add("asleep");
+    const focused = document.activeElement;
+    if (
+      !player.hidden &&
+      !player.inert &&
+      (!focused || focused === document.body || focused === player || bar.contains(focused))
+    ) {
+      video.focus({ preventScroll: true });
+    }
+  }
   function reveal() {
     clearTimeout(hide);
     bar.classList.remove("asleep");
@@ -182,7 +194,7 @@ export function controls(video, player, screen, options, next) {
           focused &&
           bar.contains(focused) &&
           (!CSS.supports("selector(:focus-visible)") || focused.matches(":focus-visible"));
-        if (bubble.hidden && !keyboard) bar.classList.add("asleep");
+        if (bubble.hidden && !keyboard) sleep();
       }, 3200);
   }
   let last = 0,
@@ -204,7 +216,7 @@ export function controls(video, player, screen, options, next) {
     side = zone;
     last = time;
     if (bar.classList.contains("asleep")) reveal();
-    else bar.classList.add("asleep");
+    else sleep();
   });
   for (const event of ["play", "pause", "ended"]) video.addEventListener(event, state);
   for (const event of ["timeupdate", "durationchange", "loadedmetadata"])
@@ -233,6 +245,11 @@ export function controls(video, player, screen, options, next) {
   };
 }
 
+/** @type {{ before: (() => void) | null, after: (() => void) | null }} */
+const trackButtons = { before: null, after: null };
+document.addEventListener("kunai:previous", () => trackButtons.before?.());
+document.addEventListener("kunai:next", () => trackButtons.after?.());
+
 /**
  * What the phone's own previous and next buttons do. Left alone, they would
  * still lead to the series that played before this film.
@@ -241,6 +258,8 @@ export function controls(video, player, screen, options, next) {
  * @param {(() => void) | null} after
  */
 export function neighbours(before, after) {
+  trackButtons.before = before;
+  trackButtons.after = after;
   if (!("mediaSession" in navigator)) return;
   navigator.mediaSession.setActionHandler("previoustrack", before);
   navigator.mediaSession.setActionHandler("nexttrack", after);

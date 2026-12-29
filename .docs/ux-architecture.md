@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24"
+lastReviewed: "2026-12-29T03:48:27Z"
 ---
 
 # Kunai — UX Architecture
@@ -201,6 +201,21 @@ never waits for the network. The picture behind it is
 `stage/stage-scrim.ts`, because a terminal has no layer between text and a
 picture. Terminals without Kitty graphics get the same layout on flat ground.
 
+### Categories
+
+`/categories` (aliases: `browse`, `genres`, `genre`, `category`) opens a calm
+multi-column grid of `Good places to start`, `Yours` (saved filters), `Genres`
+and `Decades` (both read straight from `filterGroupsFor`). On `YouTube`, it
+shows YouTube's searchable catalog types (`Videos`, `Playlists`, `Channels`) and
+any saved YouTube filters. Picking any category runs the normal search with those filters —
+no second search path — so results, filter chips and `Esc` behave identically to
+a typed search. On filtered results, `/save-filter` asks for a name (offering
+the filter words). The prompt warns about invalid tokens. Kunai saves the valid
+choices in `saved-filters.json` under the config directory and confirms the save
+after the write succeeds. If the write fails, the list reloads from disk. Each
+lane, including YouTube, shows its saved filters under `Yours`. On `/categories`,
+`Del` removes a saved filter and `Ctrl+Z` restores it.
+
 ### Session undo (`Ctrl+Z`)
 
 - `Ctrl+Z` undoes on every surface. The strip advertises it (`added to queue · Ctrl+Z undo`), so there is no standing footer entry. Surfaces without a text field also accept a bare `z`.
@@ -342,6 +357,45 @@ implementation:
   `ResultEnrichmentService.enrichResults()` takes the same signal and refuses to seed its cache
   from an abandoned attempt.
 
+### Catalog filters
+
+The films and series lane includes both kinds, including when someone types `mode:series`.
+Discovery alternates films and series by default and for Most popular first. Best rated
+and Newest first rank them together. Best rated starts at 3,000 votes for films and 1,500
+for series. Narrower searches and a rating cutoff without rating order use lower thresholds.
+
+TMDB discovery can match a different runtime from the one shown on a film's page.
+Length searches check library filters first, then read up to twelve film details at once.
+They stop at twelve verified films, the end of the catalog or four pages. Failed runtime
+lookups leave a warning alongside verified results. If all fail, the search reports an error.
+With title text, TMDB returns genre IDs and original language but no runtime, so the results
+line marks length as ignored.
+
+AniList years use the start date, including both ends of a range. A rating of 8 includes 80.
+Genre choices must all match. AniList returns matches for any requested genre, so Kunai
+checks the returned genres. When local checks leave fewer than 12 titles, the search can
+read up to three more pages in one round under the same cancellation signal.
+
+Search records applied and unsupported filters by `FilterStateKey`. Browse uses the same
+words as the panel, marks ignored or partly ignored keys, and trusts earlier decisions even
+when a preview lacks a year or rating. Library filters use local facts before a numbered pick.
+YouTube needs search text to use a content type.
+
+Browse shares cancellation between Popular and submitted searches. Removing a filter
+while a search is loading starts a fresh search for the remaining words and filters.
+Clearing the last one cancels the pending request. A late answer cannot replace the
+current session results or enter search history.
+
+Startup and Enter store the full query including filter tokens. Offline, only the title
+words are matched against downloads and history. A completed search with no matches
+keeps its recovery actions when browse remounts, even if the user entered the filters
+in a different order from the panel. Changing the query clears the previous results
+before the new search runs.
+
+`-S --json` parses the same filter tokens. Its `filters` field lists applied and
+unsupported keys. Library filters appear under `unsupported` because this path has
+no library context. Parser warnings and partial runtime failures appear in `warnings`.
+
 ### Search type-ahead suggestion band
 
 The browse shell owns a bordered suggestion surface anchored between the query field and the
@@ -420,9 +474,7 @@ Mode and lifecycle seams:
 - `KUNAI_REDUCED_MOTION` / `NO_MOTION`: the band renders in the keystroke's frame and the
   catalog debounce drops to zero — no staged animation exists and none is simulated; the
   request gate still coalesces superseded drafts.
-- No 1-9 quick-pick: the band only exists while the draft is non-empty, so digits are query
-  characters, not shortcuts. The existing 1-9 chip-clear (which fires on the empty query) is
-  untouched by construction.
+- No 1-9 quick-pick: digits are always query characters, never filter or suggestion shortcuts. Active filters appear under the search box as plain words (never raw `genre:` tokens in the box); `Backspace` in an empty box or clicking a filter removes it. `Ctrl+F` and `/filters` open the same filter panel, where typing finds choices across groups or narrows loaded rows when opened over results.
 
 ### Title control is the one action policy
 

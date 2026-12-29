@@ -1,4 +1,5 @@
 import { activateCachedProviderHotfixManifest } from "@/app/providers/provider-definitions-actions";
+import { refreshSourcesAfterStartup } from "@/app/providers/source-refresh";
 import { CliUsageError } from "@/cli-args";
 import { createContainer, disposeContainer, type Container } from "@/container";
 import { openExternalUrl } from "@/infra/shell/open-external-url";
@@ -6,14 +7,24 @@ import {
   mirrorListMembershipChange,
   queueHistoryMirror,
 } from "@/services/media-actions/create-container-media-action-router";
+import type { parseNotificationMediaItem } from "@/services/notifications/notification-item";
+import { savedFilters } from "@/services/persistence/saved-filters";
+import { BACKGROUND_REFRESH_INTERVAL_MS } from "@/services/providers/provider-hotfix-manifest";
+import { DownloadJobsRepository } from "@kunai/storage";
 
 import { homeAddresses, type HomeAddress } from "./home-network";
+import { createPhoneBackup } from "./phone-backup";
+import { createPhoneCalendar } from "./phone-calendar";
+import { PhoneDownloadManager } from "./phone-downloads";
+import { createPhoneFollowing } from "./phone-following";
 import { createPhoneGate } from "./phone-gate";
 import { PhoneLibrary } from "./phone-library";
 import { PhonePlayback } from "./phone-playback";
 import { createPhoneHandler, listenForPhones } from "./phone-server";
 import { changeSettings, readSettings } from "./phone-settings";
 import { PhoneShelf } from "./phone-shelf";
+import { createPhoneStats } from "./phone-stats";
+import { createPhoneSync } from "./phone-sync";
 import { drawQrCode, qrCode } from "./qr-code";
 
 export const SERVE_PORT = 8486;
@@ -110,9 +121,20 @@ export async function runServe(argv: readonly string[]): Promise<number> {
   }
 }
 
-async function serve(container: Container, options: ServeOptions): Promise<number> {
+function waitForSignal(): Promise<void> {
+  return new Promise<void>((resolve) => {
+    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, resolve);
+  });
+}
+
+export async function serve(
+  container: Container,
+  options: ServeOptions,
+  waitForStop = waitForSignal,
+  say: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
+): Promise<number> {
   const stopping = new AbortController();
-  const say = (line: string) => process.stdout.write(`${line}\n`);
+
   const hosts = new Set<string>();
   let port = options.port;
   const gate = createPhoneGate({
@@ -125,19 +147,93 @@ async function serve(container: Container, options: ServeOptions): Promise<numbe
     onSaved: (titleId, saved) => queueHistoryMirror(container, titleId, saved),
   });
   const library = new PhoneLibrary(container);
-  const shelf = new PhoneShelf(container, library, (item, present) => {
-    void mirrorListMembershipChange(container, item, { list: "watchlist", present });
+  const registerNotification = (
+    item: NonNullable<ReturnType<typeof parseNotificationMediaItem>>,
+  ) => {
+    const lane = item.mediaKind === "anime" ? "anime" : "screen";
+    const base = {
+      id: item.titleId,
+      type: item.contentType ?? (item.mediaKind === "movie" ? "movie" : "series"),
+      title: item.title,
+      year: "",
+      overview: "",
+      posterPath: null,
+      metadataSource: "notifications",
+      externalIds: item.externalIds,
+    } as const;
+    return library.register(
+      item.mediaKind === "anime" ? { ...base, isAnime: true } : { ...base },
+      lane,
+    );
+  };
+  const following = createPhoneFollowing({
+    followedTitleRepository: container.followedTitleRepository,
+    notificationService: container.notificationService,
+    historyRepository: container.historyRepository,
+    updateService: container.updateService,
+    register: registerNotification,
   });
+  const shelf = new PhoneShelf(
+    container,
+    library,
+    (item, present) => {
+      void mirrorListMembershipChange(container, item, { list: "watchlist", present });
+    },
+    (item, present) => {
+      void mirrorListMembershipChange(container, item, { list: "favorite", present });
+    },
+    (titleId, saved) => queueHistoryMirror(container, titleId, saved),
+  );
+  const settings = {
+    read: () => readSettings(container.config),
+    change: (body: Parameters<typeof changeSettings>[1]) => changeSettings(container.config, body),
+  };
+  const backup = createPhoneBackup({
+    listService: container.listService,
+    historyRepository: container.historyRepository,
+    queueService: container.queueService,
+    savedFilters,
+    settings,
+    runTransaction: (work) => container.dataDb.transaction(work)(),
+  });
+  const sync = createPhoneSync({
+    syncService: container.syncService,
+    historyRepository: container.historyRepository,
+    config: container.config,
+    canSignIn: true,
+  });
+  const downloads =
+    process.env.KUNAI_ANDROID_APP === "1"
+      ? new PhoneDownloadManager({
+          supported: true,
+          downloadJobs: new DownloadJobsRepository(container.dataDb),
+          historyRepository: container.historyRepository,
+          resolveStream: (known, title, episode, signal) =>
+            playback.resolveForDownload(known, title, episode, signal),
+          qualityPreference: () => container.config.seriesLanguageProfile.quality,
+          audioPreference: () => container.config.animeLanguageProfile.audio,
+          onSaved: (titleId, saved) => queueHistoryMirror(container, titleId, saved),
+          onNotice: (state) => {
+            process.stdout.write(`KUNAI_DOWNLOAD_STATE:${JSON.stringify(state)}\n`);
+          },
+        })
+      : undefined;
   const handler = createPhoneHandler({
     gate,
     hosts,
     library,
     playback,
     shelf,
-    settings: {
-      read: () => readSettings(container.config),
-      change: (body) => changeSettings(container.config, body),
-    },
+    calendar: createPhoneCalendar({
+      container,
+      register: (result, lane) => library.register(result, lane),
+    }),
+    following,
+    backup,
+    downloads,
+    stats: createPhoneStats(container.statsService),
+    sync,
+    settings,
     closing: stopping.signal,
     onError: (message) =>
       container.diagnosticsService.record({
@@ -184,11 +280,22 @@ async function serve(container: Container, options: ServeOptions): Promise<numbe
   );
   if (!options.address && options.openBrowser && interactive) void openExternalUrl(link);
 
-  await new Promise<void>((resolve) => {
-    for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, resolve);
-  });
+  // A phone can leave this page open for days. Never overlap checks or hold up a request.
+  let next: ReturnType<typeof setTimeout> | undefined;
+  const refresh = async () => {
+    try {
+      await refreshSourcesAfterStartup(container, stopping.signal);
+    } catch {
+      if (!stopping.signal.aborted) container.logger.warn("Could not check for source updates");
+    }
+    if (!stopping.signal.aborted) next = setTimeout(refresh, BACKGROUND_REFRESH_INTERVAL_MS);
+  };
+  void refresh();
+  await waitForStop();
+  clearTimeout(next);
   say("\nStopping.");
   stopping.abort();
+  downloads?.close();
   playback.close();
   await server.stop();
   return 0;

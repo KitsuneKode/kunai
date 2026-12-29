@@ -3,27 +3,45 @@ import streamPlayer from "hls.js/dist/hls.min.mjs" with { type: "file" };
 
 import {
   BAD_REQUEST,
-  bodyOf,
   createPhoneAnswers,
   json,
   type PhoneAnswersDeps,
+  readJsonBody,
   refuse,
   SAFE_HEADERS,
   text,
 } from "./phone-answers";
 import { ELSEWHERE } from "./phone-elsewhere";
-import { isHomeAddress, isOwnRequest, type PairAttempt, type PhoneGate } from "./phone-gate";
+import {
+  isHomeAddress,
+  isLoopbackAddress,
+  isOwnRequest,
+  type PairAttempt,
+  type PhoneGate,
+} from "./phone-gate";
 import type { PhonePlayback } from "./phone-playback";
 // oxlint-disable-next-line import/default -- imported as text
 import pageScript from "./web/app.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageBackup from "./web/backup.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageCalendar from "./web/calendar.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageCards from "./web/cards.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageControls from "./web/controls.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pageDownloads from "./web/downloads.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageElsewhere from "./web/elsewhere.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageEpisodes from "./web/episodes.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageFilters from "./web/filters.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageFollowing from "./web/following.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageKeys from "./web/keys.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageLayers from "./web/layers.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
@@ -42,19 +60,33 @@ import pageSettings from "./web/settings.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageShelf from "./web/shelf.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pageSleep from "./web/sleep.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageSources from "./web/sources.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageStates from "./web/states.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageStats from "./web/stats.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageSteady from "./web/steady.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageStream from "./web/stream.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
+import pageSync from "./web/sync.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
 import pageTalk from "./web/talk.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageTitle from "./web/title.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageUpdates from "./web/updates.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as text
+import pageUpnext from "./web/upnext.js" with { type: "text" };
 
 import pageStyle from "./web/style.css" with { type: "text" };
 
 const MAX_BODY_BYTES = 8 * 1_024;
+const MAX_BACKUP_BODY_BYTES = 4 * 1_024 * 1_024;
+const LARGE_BODY_PATHS = new Set(["/api/library/import", "/api/library/import/preview"]);
 
 /**
  * The page may load its own files and posters, and show one other player in a closed frame.
@@ -86,20 +118,32 @@ const PAGE_SCRIPTS: ReadonlyMap<string, string> = new Map([
   ["/media.js", pageMedia],
   ["/layers.js", pageLayers],
   ["/controls.js", pageControls],
+  ["/downloads.js", pageDownloads],
   ["/parts.js", pageParts],
   ["/cards.js", pageCards],
+  ["/backup.js", pageBackup],
+  ["/calendar.js", pageCalendar],
   ["/elsewhere.js", pageElsewhere],
   ["/episodes.js", pageEpisodes],
+  ["/filters.js", pageFilters],
+  ["/keys.js", pageKeys],
+  ["/following.js", pageFollowing],
   ["/places.js", pagePlaces],
   ["/search.js", pageSearch],
   ["/settings.js", pageSettings],
   ["/shelf.js", pageShelf],
+  ["/sleep.js", pageSleep],
+  ["/sources.js", pageSources],
   ["/title.js", pageTitle],
   ["/player.js", pagePlayer],
   ["/states.js", pageStates],
+  ["/stats.js", pageStats],
   ["/steady.js", pageSteady],
   ["/stream.js", pageStream],
+  ["/sync.js", pageSync],
   ["/talk.js", pageTalk],
+  ["/updates.js", pageUpdates],
+  ["/upnext.js", pageUpnext],
 ]);
 
 export type PhoneServer = { readonly port: number; readonly stop: () => Promise<void> };
@@ -119,7 +163,7 @@ export function createPhoneHandler(
   const scriptBundle = unpackPage(pageScript);
   const style = phoneStyle(unpackPage(pageStyle));
 
-  async function answer(request: Request): Promise<Response> {
+  async function answer(request: Request, peer: string): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
     if (request.method === "GET") {
@@ -135,14 +179,22 @@ export function createPhoneHandler(
         return media;
       }
     }
-    const body = await bodyOf(request);
-    if (!body) return refuse(BAD_REQUEST, 400);
+    const maxBytes = LARGE_BODY_PATHS.has(pathname) ? MAX_BACKUP_BODY_BYTES : MAX_BODY_BYTES;
+    const signal = AbortSignal.any([request.signal, deps.closing]);
+    const read = await readJsonBody(request, maxBytes, signal);
+    if (!read.ok) {
+      if (read.reason === "aborted") return refuse("Stopped.", 499);
+      return read.reason === "too-large"
+        ? refuse("That file is too large.", 413)
+        : refuse(BAD_REQUEST, 400);
+    }
+    const { body } = read;
     if (request.method === "POST" && pathname === "/api/pair")
       return pair({ secret: text(body.secret), code: text(body.code) });
 
     const device = gate.deviceOf(request);
     if (!device) return refuse("Connect this phone first.", 401, { pair: true });
-    return answers(request, body, device, AbortSignal.any([request.signal, deps.closing]));
+    return answers(request, body, device, signal, { isLocal: isLoopbackAddress(peer) });
   }
 
   function pair(attempt: PairAttempt): Response {
@@ -172,7 +224,7 @@ export function createPhoneHandler(
     if (!peer || !isHomeAddress(peer)) return refuse("Not allowed.", 403);
     if (!isOwnRequest(request, deps.hosts)) return refuse("Not allowed.", 403);
     try {
-      return await answer(request);
+      return await answer(request, peer);
     } catch (error) {
       if (request.signal.aborted || deps.closing.aborted) return refuse("Stopped.", 499);
       deps.onError?.(error instanceof Error ? error.message : String(error));
@@ -204,7 +256,7 @@ export function listenForPhones(input: {
     Bun.serve({
       hostname,
       port,
-      maxRequestBodySize: MAX_BODY_BYTES,
+      maxRequestBodySize: MAX_BACKUP_BODY_BYTES,
       // Finding a stream can take most of a minute without a byte to show for it.
       idleTimeout: 120,
       fetch: (request, server) => input.handler(request, server.requestIP(request)?.address),

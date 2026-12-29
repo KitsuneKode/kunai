@@ -6,7 +6,7 @@
 // --debug lets test/device.ts look inside the page. Never publish such a build.
 //
 // Needs a JDK (JAVA_HOME) and the Android SDK (ANDROID_HOME). No Gradle and no
-// libraries: the app is four Java files, so Android's own tools are enough.
+// libraries. Android's own tools are enough.
 //
 // Android installs an update only when it is signed with the same key as the app
 // it replaces. KUNAI_ANDROID_KEYSTORE and KUNAI_ANDROID_KEYSTORE_PASSWORD name
@@ -18,6 +18,7 @@ import { parseArgs } from "node:util";
 
 import { $ } from "bun";
 
+import { getKunaiPaths } from "../../../packages/storage/src/paths";
 import cli from "../../cli/package.json";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -69,10 +70,17 @@ const { values } = parseArgs({
   options: {
     program: { type: "string" },
     out: { type: "string" },
+    version: { type: "string" },
+    "version-code": { type: "string" },
     debug: { type: "boolean", default: false },
   },
 });
 if (!values.program) throw new Error("[android] --program needs Kunai's Android program");
+if (!values.debug && (values.version || values["version-code"])) {
+  throw new Error("[android] test version overrides need --debug");
+}
+const appVersion = values.version ?? cli.version;
+const appVersionCode = values["version-code"] ?? versionCode(appVersion);
 const program = resolve(values.program);
 const processor = await processorOf(program);
 const out = resolve(values.out ?? join(DIST, `kunai-${processor}.apk`));
@@ -95,14 +103,25 @@ await $`${android("aapt2")} compile --dir ${join(ROOT, "res")} -o res.zip`;
 await $`${android("aapt2")} link -o app.apk --java generated -I ${platform} \
   --manifest ${join(ROOT, "AndroidManifest.xml")} \
   --min-sdk-version ${MIN_SDK} --target-sdk-version ${TARGET_SDK} \
-  --version-code ${versionCode(cli.version)} --version-name ${cli.version} \
+  --version-code ${appVersionCode} --version-name ${appVersion} \
   ${values.debug ? ["--debug-mode"] : []} res.zip`;
 
 const files = async (directory: string) =>
   (await readdir(directory)).map((name) => join(directory, name));
+async function writePathsJava() {
+  // Engine sets HOME to getFilesDir(). The job also runs when the engine is stopped.
+  const paths = getKunaiPaths({ platform: "linux", homeDir: "/app", env: {} });
+  await Bun.write(
+    join(WORK, "Paths.java"),
+    `package in.kitsunekode.kunai;
+final class Paths { static final String CONFIG = ${JSON.stringify(paths.configPath.slice("/app/".length))}; }
+`,
+  );
+}
+await writePathsJava();
 // Older phones need calls that newer Android versions deprecate, so that warning is off.
 await $`${java("javac")} --release 17 -Xlint:all,-options,-deprecation -Werror -encoding UTF-8 \
-  -classpath ${platform} -d classes generated/in/kitsunekode/kunai/R.java \
+  -classpath ${platform} -d classes Paths.java generated/in/kitsunekode/kunai/R.java \
   ${await files(join(ROOT, "src/in/kitsunekode/kunai"))}`;
 await $`${android("d8")} --release --min-api ${MIN_SDK} --lib ${platform} --output app \
   ${await files(join(WORK, "classes/in/kitsunekode/kunai"))}`;
@@ -118,4 +137,4 @@ await $`${android("apksigner")} sign --ks ${key.store} --ks-pass env:KEY_PASSWOR
 });
 await rm(WORK, { recursive: true, force: true });
 const size = (Bun.file(out).size / 1024 / 1024).toFixed(1);
-console.log(`[android] ${out} (${size} MiB, ${processor}, version ${cli.version})`);
+console.log(`[android] ${out} (${size} MiB, ${processor}, version ${appVersion})`);

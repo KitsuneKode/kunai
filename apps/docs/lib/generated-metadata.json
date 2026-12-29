@@ -1,7 +1,7 @@
 {
   "version": "0.7.1",
   "cliVersion": "0.7.1",
-  "commandCount": 95,
+  "commandCount": 97,
   "providerIds": [
     "vidlink",
     "vidrock",
@@ -459,6 +459,18 @@
       "label": "Filters",
       "aliases": ["filters", "advanced-search", "filter"],
       "description": "Narrow a search by year, genre, rating and more"
+    },
+    {
+      "id": "categories",
+      "label": "Categories",
+      "aliases": ["categories", "browse", "genres", "genre", "category"],
+      "description": "Browse by mood, genre, decade or saved filters"
+    },
+    {
+      "id": "save-filter",
+      "label": "Save Filter",
+      "aliases": ["save-filter", "save-filters"],
+      "description": "Save the current filters to Categories"
     },
     {
       "id": "trending",
@@ -1521,7 +1533,7 @@
       "scope": "browse",
       "group": "While browsing",
       "keys": "Ctrl+F",
-      "label": "Filter these results",
+      "label": "Open filters",
       "tier": "surface",
       "order": 270
     },

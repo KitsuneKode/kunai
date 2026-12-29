@@ -19,6 +19,8 @@ export type Question =
   | { readonly read: string }
   | { readonly write: string; readonly data: string }
   | { readonly open: string }
+  | { readonly exportFile: { readonly filename: string; readonly content: string } }
+  | { readonly pickFile: true }
   | { readonly closed: true };
 
 export type Answer = {

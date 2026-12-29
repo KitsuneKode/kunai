@@ -4,11 +4,32 @@
  * @import { PhoneAudio, PhonePlay, PhoneSettings } from "../phone-types"
  */
 
+import { backupSection } from "./backup.js";
+import { dismiss, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
 import { drawing, settle } from "./places.js";
+import { SLEEP_OPTIONS } from "./sleep.js";
+import { openSources } from "./sources.js";
 import { problem } from "./states.js";
-import { soundtrack } from "./stream.js";
-import { ask, inside } from "./talk.js";
+import { quality, soundtrack } from "./stream.js";
+import { syncSection } from "./sync.js";
+import { app, ask, inside } from "./talk.js";
+import { updateSection } from "./updates.js";
+
+const QUALITIES = /** @type {const} */ ([
+  ["best", "Best available"],
+  ["2160p", "2160p (4K)"],
+  ["1440p", "1440p"],
+  ["1080p", "1080p"],
+  ["720p", "720p"],
+  ["480p", "480p"],
+]);
+const ANIME_TITLES = /** @type {const} */ ([
+  ["english", "English"],
+  ["romaji", "Romaji"],
+  ["native", "Japanese"],
+  ["provider", "As source has it"],
+]);
 
 const LANGUAGES = "en es pt fr de it nl pl tr ru ar hi id vi th ja ko zh".split(" ");
 const names = new Intl.DisplayNames(["en"], { type: "language" });
@@ -28,11 +49,12 @@ export const languageName = (language) => {
  * @param {string} chosen
  * @param {readonly (readonly [string, string])[]} options
  * @param {(value: string) => unknown} change Answers false when it was not kept.
+ * @param {string} [ariaLabel]
  */
-export function choice(label, chosen, options, change) {
+export function choice(label, chosen, options, change, ariaLabel = label) {
   const select = h(
     "select",
-    { "aria-label": label },
+    { "aria-label": ariaLabel },
     ...options.map(([value, name]) => h("option", { value }, name)),
   );
   select.value = chosen;
@@ -93,28 +115,146 @@ export async function showSettings(view, signal) {
     /** @type {PhoneSettings} */
     const now = await ask("/api/settings", undefined, signal);
     if (signal.aborted) return;
-    const known = LANGUAGES.includes(now.subtitles) || now.subtitles === "none";
+    const subtitleOptions = (/** @type {string} */ current) => {
+      const known = LANGUAGES.includes(current) || current === "none";
+      return [
+        /** @type {const} */ (["none", "Off"]),
+        ...(known ? LANGUAGES : [current, ...LANGUAGES]).map(
+          (language) => /** @type {const} */ ([language, languageName(language)]),
+        ),
+      ];
+    };
+    const audioOptions = (/** @type {string} */ current) => {
+      const known = LANGUAGES.includes(current) || current === "original" || current === "dub";
+      return [
+        /** @type {const} */ (["original", "Original"]),
+        /** @type {const} */ (["dub", "Any dub"]),
+        ...(known ? LANGUAGES : [current, ...LANGUAGES]).map(
+          (language) => /** @type {const} */ ([language, languageName(language)]),
+        ),
+      ];
+    };
+    const clearButton = h(
+      "button",
+      {
+        class: "quiet",
+        type: "button",
+        click: () => {
+          const note = h(
+            "p",
+            { class: "small", role: "status" },
+            "Remove everything from your watch history and continue watching?",
+          );
+          const confirm = h(
+            "div",
+            { class: "source" },
+            note,
+            h(
+              "button",
+              {
+                class: "go",
+                type: "button",
+                click: async () => {
+                  try {
+                    await ask("/api/clear-history", { confirm: true });
+                    dispatchEvent(new Event("librarychange"));
+                    dismiss();
+                    said.className = "ok small";
+                    said.textContent = "Watch history cleared.";
+                  } catch (error) {
+                    note.classList.add("bad");
+                    note.textContent = message(error);
+                  }
+                },
+              },
+              "Clear history",
+            ),
+            h("button", { class: "quiet", type: "button", click: dismiss }, "Keep"),
+          );
+          sheet("Clear watch history?", confirm);
+        },
+      },
+      "Clear watch history",
+    );
     body.replaceChildren(
-      h("h2", {}, "Language"),
+      h("h2", {}, "Films"),
       choice(
-        "Subtitles",
-        now.subtitles,
-        [
-          ["none", "Off"],
-          ...(known ? LANGUAGES : [now.subtitles, ...LANGUAGES]).map(
-            (language) => /** @type {const} */ ([language, languageName(language)]),
-          ),
-        ],
-        (subtitles) => save({ subtitles }),
+        "Quality",
+        now.movieQuality,
+        QUALITIES,
+        (value) => save({ movieQuality: /** @type {PhoneSettings["movieQuality"]} */ (value) }),
+        "Film quality",
       ),
       choice(
-        "Anime audio",
+        "Audio",
+        now.movieAudio,
+        audioOptions(now.movieAudio),
+        (movieAudio) => save({ movieAudio }),
+        "Film audio",
+      ),
+      choice(
+        "Subtitles",
+        now.movieSubtitles,
+        subtitleOptions(now.movieSubtitles),
+        (value) => save({ movieSubtitles: value }),
+        "Film subtitles",
+      ),
+      h("h2", {}, "Series"),
+      choice(
+        "Quality",
+        now.seriesQuality,
+        QUALITIES,
+        (value) => save({ seriesQuality: /** @type {PhoneSettings["seriesQuality"]} */ (value) }),
+        "Series quality",
+      ),
+      choice(
+        "Audio",
+        now.seriesAudio,
+        audioOptions(now.seriesAudio),
+        (seriesAudio) => save({ seriesAudio }),
+        "Series audio",
+      ),
+      choice(
+        "Subtitles",
+        now.seriesSubtitles,
+        subtitleOptions(now.seriesSubtitles),
+        (value) => save({ seriesSubtitles: value }),
+        "Series subtitles",
+      ),
+      h("h2", {}, "Anime"),
+      choice(
+        "Quality",
+        now.animeQuality,
+        QUALITIES,
+        (value) => save({ animeQuality: /** @type {PhoneSettings["animeQuality"]} */ (value) }),
+        "Anime quality",
+      ),
+      choice(
+        "Audio",
         now.animeAudio,
         [
           ["original", "Japanese"],
           ["dub", "English dub"],
         ],
         (audio) => save({ animeAudio: audio === "dub" ? "dub" : "original" }),
+        "Anime audio",
+      ),
+      choice(
+        "Subtitles",
+        now.animeSubtitles,
+        subtitleOptions(now.animeSubtitles),
+        (value) => save({ animeSubtitles: value }),
+        "Anime subtitles",
+      ),
+      choice(
+        "Titles",
+        now.animeTitlePreference,
+        ANIME_TITLES,
+        (value) =>
+          save({
+            animeTitlePreference: /** @type {PhoneSettings["animeTitlePreference"]} */ (value),
+          }),
+        "Anime titles",
       ),
       h("h2", {}, "Playback"),
       toggle("Play the next episode", "Starts by itself when one ends", now.autoNext, (autoNext) =>
@@ -125,6 +265,18 @@ export async function showSettings(view, signal) {
         "Where Kunai knows when they start and end",
         now.skipIntro,
         (skipIntro) => save({ skipIntro }),
+      ),
+      toggle(
+        "Skip recaps",
+        "Where Kunai knows when they start and end",
+        now.skipRecap,
+        (skipRecap) => save({ skipRecap }),
+      ),
+      toggle(
+        "Skip credits",
+        "Where Kunai knows when they start and end",
+        now.skipCredits,
+        (skipCredits) => save({ skipCredits }),
       ),
       toggle(
         "Skip filler episodes",
@@ -138,13 +290,22 @@ export async function showSettings(view, signal) {
         now.skipRecapEpisodes,
         (skipRecapEpisodes) => save({ skipRecapEpisodes }),
       ),
+      h("h2", {}, "Sources"),
+      h("button", { class: "quiet", type: "button", click: openSources }, "Manage sources"),
+      ...backupSection(signal),
+      ...syncSection(signal),
+      h("h2", {}, "History"),
+      clearButton,
       said,
+      ...(updateSection(signal) ?? []),
       h(
         "p",
         { class: "small dim" },
         inside
           ? "Your list, history and settings stay on this iPhone."
-          : "These belong to the Kunai you are connected to, so they change there too.",
+          : app
+            ? "Your list, history and settings stay on this phone."
+            : "These belong to the Kunai you are connected to, so they change there too.",
       ),
     );
     settle();
@@ -159,9 +320,17 @@ export async function showSettings(view, signal) {
  * @param {string | undefined} played
  * @param {(wish: { source?: string, audio?: PhoneAudio }) => void} pick
  * @param {() => void} swap
+ * @param {{
+ *   minutes: number,
+ *   stopAfterCurrent: boolean,
+ *   hasEpisodes: boolean,
+ *   setMinutes: (minutes: number) => void,
+ *   setStopAfterCurrent: (on: boolean) => void,
+ * }} [sleep]
  */
-export function playbackChoices(play, video, played, pick, swap) {
+export function playbackChoices(play, video, played, pick, swap, sleep) {
   const sound = soundtrack(video);
+  const picture = quality(video);
   const tracks = [...video.textTracks];
   const shown = tracks.findIndex(({ mode }) => mode === "showing");
   const chosen = video.readyState > 0 ? shown : play.showSubtitles ? 0 : -1;
@@ -186,6 +355,19 @@ export function playbackChoices(play, video, played, pick, swap) {
               track.mode = index === Number(value) ? "showing" : "disabled";
           }
         })
+      : null,
+    picture.levels.length > 1
+      ? choice(
+          "Quality",
+          String(picture.selected),
+          [
+            ["-1", "Auto"],
+            ...picture.levels.map(
+              ({ index, label }) => /** @type {const} */ ([String(index), label]),
+            ),
+          ],
+          (value) => picture.choose(Number(value)),
+        )
       : null,
     sound.tracks.length > 1
       ? choice(
@@ -241,6 +423,32 @@ export function playbackChoices(play, video, played, pick, swap) {
         video.defaultPlaybackRate = video.playbackRate = Number(rate);
       },
     ),
+    sleep
+      ? choice("Sleep timer", String(sleep.minutes), SLEEP_OPTIONS, (value) => {
+          sleep.setMinutes(Number(value));
+        })
+      : null,
+    sleep?.hasEpisodes
+      ? (() => {
+          const box = h("input", {
+            type: "checkbox",
+            role: "switch",
+            checked: sleep.stopAfterCurrent,
+          });
+          box.addEventListener("change", () => sleep.setStopAfterCurrent(box.checked));
+          return h(
+            "label",
+            { class: "choice" },
+            h(
+              "span",
+              {},
+              "Stop after this episode",
+              h("small", { class: "dim" }, "Skip autoplay when it ends"),
+            ),
+            box,
+          );
+        })()
+      : null,
     h(
       "button",
       {

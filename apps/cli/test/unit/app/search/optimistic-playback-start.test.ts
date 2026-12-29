@@ -61,6 +61,7 @@ describe("optimistic playback start", () => {
         getState: () => ({ provider: "vidking" }),
         dispatch: (action: StateTransition) => recordTransition(dispatched, action),
       },
+      connectivity: { isOnline: () => true },
       workControl: { beginLaunch: () => {}, endLaunch: () => {} },
       config: {
         animeTitlePreference: "provider",
@@ -108,6 +109,7 @@ describe("optimistic playback start", () => {
         getState: () => ({ provider: "allanime" }),
         dispatch: (action: StateTransition) => recordTransition(dispatched, action),
       },
+      connectivity: { isOnline: () => true },
       workControl: { beginLaunch: () => {}, endLaunch: () => {} },
       config: {
         animeTitlePreference: "provider",

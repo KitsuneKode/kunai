@@ -15,6 +15,9 @@ type ActivePlaybackState = ReturnType<
   ActivePlaybackCommandDispatchDeps["stateManager"]["getState"]
 >;
 
+// A request nobody took would send the next Browse mounted in this process home.
+afterEach(clearHomeRequest);
+
 describe("dispatchActivePlaybackCommand", () => {
   afterEach(clearHomeRequest);
   test("fallback cancels active work before asking player control to fallback", async () => {

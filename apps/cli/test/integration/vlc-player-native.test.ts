@@ -85,7 +85,14 @@ async function playThroughVlc(path: string, extraArgs: readonly string[]) {
       ...defaultVlcRuntime,
       spawn: spawnVlc,
       // Headless: no window, no sound, the user's VLC interface not shown.
-      extraArgs: ["--intf=dummy", "--vout=dummy", "--aout=dummy", ...extraArgs],
+      // A graphics driver can hang while decoding for an output that draws nothing.
+      extraArgs: [
+        "--intf=dummy",
+        "--vout=dummy",
+        "--avcodec-hw=none",
+        "--aout=dummy",
+        ...extraArgs,
+      ],
       // Two clock seconds instead of ten keeps the run short.
       createPlaybackOutputGate: () => createPlaybackOutputGate(2),
     },
@@ -173,7 +180,7 @@ function headlessService(spawned: string[][]) {
         spawned.push([...argv]);
         return spawnVlc(argv);
       },
-      extraArgs: ["--intf=dummy", "--vout=dummy", "--aout=dummy"],
+      extraArgs: ["--intf=dummy", "--vout=dummy", "--avcodec-hw=none", "--aout=dummy"],
       createPlaybackOutputGate: () => createPlaybackOutputGate(2),
     },
   });

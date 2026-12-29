@@ -1,30 +1,16 @@
-import { episodeIdentityForHistory } from "@/app/playback/playback-history-identity";
 import {
   playbackAudioPreference,
   playbackQualityPreference,
   playbackSubtitlePreference,
   type PlaybackProfileContextInput,
 } from "@/app/playback/playback-profile-context";
-import { shouldAttemptLateSubtitleLookup } from "@/app/playback/subtitle-selection";
 import type { Container } from "@/container";
-import { resolveProvenNumericTmdbId } from "@/domain/catalog/tmdb-identity";
 import { seasonEpisodeCode } from "@/domain/media/spoken-episode";
-import { shouldPersistHistory, toHistoryTimestamp } from "@/domain/playback/playback-history";
-import {
-  didPlaybackReachCompletionThreshold,
-  shouldMarkEpisodeCompleted,
-} from "@/domain/playback/playback-policy";
-import {
-  evaluateProgressEngage,
-  trustedProgressFromPlaybackResult,
-} from "@/domain/playback/progress-engage-policy";
-import type { EpisodeInfo, PlaybackResult, StreamInfo, TitleInfo } from "@/domain/types";
-import { createStreamGateway, type StreamGateway } from "@/infra/player/stream-gateway";
+import type { EpisodeInfo, StreamInfo, TitleInfo } from "@/domain/types";
+import type { StreamGateway } from "@/infra/player/stream-gateway";
 import { AniSkipTimingSource } from "@/infra/timing/AniSkipTimingSource";
 import { IntroDbTimingSource } from "@/infra/timing/IntroDbTimingSource";
 import { PlaybackTimingAggregator } from "@/infra/timing/PlaybackTimingAggregator";
-import { PlaybackHistoryLedger } from "@/services/continuation/playback-history-ledger";
-import { readBoundedBody } from "@/services/network/bounded-body";
 import type {
   PlaybackResolveInput,
   PlaybackResolveOutput,
@@ -32,22 +18,41 @@ import type {
 import type { PlaybackResolveWorkRequest } from "@/services/playback/PlaybackResolveWorkService";
 import { orderAfterFailedStart } from "@/services/playback/provider-ordering";
 import { recordPlaybackStreamOutcome } from "@/services/playback/record-source-outcome";
-import {
-  mergeSubtitleTracks,
-  resolveSubtitlesByTmdbId,
-  resolveWyzieApiKey,
-  selectAutomaticSubtitle,
-} from "@/subtitle";
+import type { resolveSubtitlesByTmdbId } from "@/subtitle";
 import { isStremioAddonProviderId } from "@kunai/providers";
 import type { HistoryProgress } from "@kunai/storage";
 
 import { firstToPlay, type Look, type Pace } from "./first-to-play";
 import { elsewhere, NO_GATEWAY } from "./phone-elsewhere";
-import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
-import { type BrowserMedia, browserMedia, opensAlone } from "./phone-opens";
+import { modeOf, type KnownTitle } from "./phone-library";
+import { opensAlone } from "./phone-opens";
+import {
+  applySessionProgress,
+  attachLateSubtitles,
+  createSessionState,
+  finishSessionTracking,
+  openBrowserStream,
+  OPENING_LIMIT_MS,
+  readSubtitleVtt,
+  registerStream,
+  type OpenedStream,
+  type PlaybackSession,
+} from "./phone-playback-media";
 import { type Place, quickestPlace } from "./phone-quickest";
-import { bestFirst, browserSources, spoken, whyNothing } from "./phone-sources";
-import { phoneSubtitles, toWebVtt } from "./phone-subtitles";
+import {
+  bestFirst,
+  browserSources,
+  changeSources,
+  isAnimeBackup,
+  linkedSeason,
+  matchesAudio,
+  readSources,
+  resetSourceHealth,
+  spoken,
+  whyNothing,
+  withBackups,
+} from "./phone-sources";
+import { phoneSubtitles } from "./phone-subtitles";
 import type {
   PhoneAsked,
   PhoneAudio,
@@ -60,15 +65,8 @@ import type {
 
 /** Streams looked at for one Play before saying none of them suits a browser. */
 const MAX_STREAMS = 5;
-/** Enough to tell a playlist, an MP4 and a Matroska file apart. */
-const PROBE_BYTES = 1_024;
-/** A source that answers and then sends nothing is given up after this, for the next one. */
-const OPENING_LIMIT_MS = 10_000;
-/** How long a film may wait for subtitles its source did not send. */
-const SUBTITLE_SEARCH_MS = 5_000;
 /** How long a page that ended or closed can still play the same address. */
 const COME_BACK_MS = 30 * 60_000;
-const MAX_SUBTITLE_BYTES = 4 * 1_024 * 1_024;
 
 export type PhoneRequest = {
   readonly device: string;
@@ -88,31 +86,6 @@ export type PhoneRequest = {
   readonly signal: AbortSignal;
 };
 
-type Session = {
-  readonly id: string;
-  readonly known: KnownTitle;
-  readonly title: TitleInfo;
-  readonly episode: EpisodeInfo;
-  readonly providerId: string;
-  readonly streamUrl: string;
-  readonly gateway: Pick<StreamGateway, "respond" | "stop">;
-  readonly token: string;
-  readonly subtitleUrls: readonly string[];
-  readonly blocked: readonly string[];
-  /** Sources asked so far. Another version comes from the rest first. */
-  readonly askedSources: readonly string[];
-  readonly failedSources: readonly string[];
-  readonly ledger: PlaybackHistoryLedger;
-  tracking: boolean;
-  position: number;
-  duration: number;
-  paused: boolean;
-  /** The newest report taken from the page; an older one arriving late is dropped. */
-  heard: number;
-  /** When the page said it had ended or closed, until it plays again. */
-  leftAt?: number;
-};
-
 export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEventRepository"> & {
   readonly config: PlaybackProfileContextInput["config"] &
     Pick<
@@ -126,7 +99,8 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
       | "quitNearEndThresholdMode"
       | "recoveryMode"
       | "startupPriority"
-    >;
+    > &
+    Partial<Pick<Container["config"], "update" | "save">>;
   readonly playbackResolveWork: {
     readonly resolve: (
       input: PlaybackResolveInput,
@@ -136,9 +110,13 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
         Partial<Pick<PlaybackResolveOutput, "attempts">>
     >;
   };
+  readonly catalogIdentityService?: Pick<Container["catalogIdentityService"], "cachedAnime">;
   /** What was found out about each source before, here. */
-  readonly providerHealth?: Pick<Container["providerHealth"], "get" | "set">;
-  readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible" | "getMetadata">;
+  readonly providerHealth?: Pick<Container["providerHealth"], "get" | "set"> &
+    Partial<Pick<Container["providerHealth"], "delete" | "deleteMany">>;
+  readonly endpointHealth?: Partial<Pick<Container["endpointHealth"], "deleteByProvider">>;
+  readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible" | "getMetadata"> &
+    Partial<Pick<Container["providerRegistry"], "getAllRegistered" | "setPriority">>;
   readonly diagnosticsService: Pick<Container["diagnosticsService"], "record">;
 };
 
@@ -159,21 +137,13 @@ export type PhonePlaybackOptions = {
 };
 
 /** Sources asked at once, and how far apart they start, when the phone opens streams itself. */
-const RACE = { nextAfterMs: 500, patienceMs: 1_200, atOnce: 2 } as const;
+const RACE = { nextAfterMs: 650, patienceMs: 1_200, atOnce: 3 } as const;
 const READY_SOURCES = 2;
 
-/** A stream that was opened and answers with something this phone can play. */
-type Opened = {
-  readonly gateway: StreamGateway;
-  readonly mediaUrl: string;
-  readonly subtitleUrls: readonly string[];
-  readonly kind: BrowserMedia;
-  readonly token: string;
-};
 type Found = {
   readonly stream: StreamInfo;
   readonly providerId: string;
-  readonly opened: Opened;
+  readonly opened: OpenedStream;
   /** Its own address, when the phone's player can open that without Kunai. */
   readonly direct?: string;
 };
@@ -186,16 +156,6 @@ type Trail = {
 
 const communityTiming = new PlaybackTimingAggregator([IntroDbTimingSource, AniSkipTimingSource]);
 
-function resultOf(session: Session, ended: boolean): PlaybackResult {
-  return {
-    watchedSeconds: session.position,
-    duration: session.duration,
-    endReason: ended ? "eof" : "quit",
-    lastTrustedProgressSeconds: session.position,
-    lastReliableProgressSeconds: session.position,
-  };
-}
-
 /**
  * Plays for the phones, one stream each.
  *
@@ -205,7 +165,7 @@ function resultOf(session: Session, ended: boolean): PlaybackResult {
  * by the same rules for "started" and "finished".
  */
 export class PhonePlayback {
-  private readonly devices = new Map<string, Session>();
+  private readonly devices = new Map<string, PlaybackSession>();
   /** The newest Play per device: an older one still looking must not replace it. */
   private readonly newest = new Map<string, PhoneRequest>();
   private readonly looking = new Map<string, Map<string, PhoneAsked>>();
@@ -255,8 +215,8 @@ export class PhonePlayback {
       return null;
     }
     this.stop(device);
-    const session: Session = {
-      ...this.newSession(request, found.providerId),
+    const session: PlaybackSession = {
+      ...createSessionState(this.container, { ...request, providerId: found.providerId }),
       id: crypto.randomUUID(),
       streamUrl: stream.url,
       gateway: opened.gateway,
@@ -284,7 +244,10 @@ export class PhonePlayback {
         id,
         name: this.container.providerRegistry.getMetadata(id)?.name ?? id,
       })),
-      audio: request.known.lane === "anime" ? spoken(stream) : undefined,
+      audio:
+        request.known.lane === "anime"
+          ? spoken(stream, request.audio ?? this.container.config.animeLanguageProfile.audio)
+          : undefined,
       showSubtitles: Boolean(stream.subtitle),
       autoNext: this.container.config.autoNext,
       subtitles: phoneSubtitles(stream).map(({ label, language }, index): PhoneSubtitle => ({
@@ -310,7 +273,7 @@ export class PhonePlayback {
     this.stop(device);
     const id = crypto.randomUUID();
     this.devices.set(device, {
-      ...this.newSession(request, providerId),
+      ...createSessionState(this.container, { ...request, providerId }),
       id,
       streamUrl: address,
       gateway: NO_GATEWAY,
@@ -353,11 +316,34 @@ export class PhonePlayback {
   }
 
   /** Every source that may have a title. */
-  private sourcesOf({ title, known }: PhoneRequest): readonly string[] {
-    return this.container.providerRegistry
+  private sourcesOf(request: PhoneRequest): readonly string[] {
+    const { title, known } = request;
+    const registry = this.container.providerRegistry;
+    const own = registry
       .getCompatible(title, modeOf(known.lane))
       .map(({ metadata }) => metadata.id)
       .filter((id) => !isStremioAddonProviderId(id));
+    if (!linkedSeason(request, this.container.catalogIdentityService)) return own;
+    const backups = registry
+      .getCompatible(title, "series")
+      .filter(
+        ({ metadata }) =>
+          metadata.catalogIdentity === "tmdb" && isAnimeBackup(request, metadata.id),
+      )
+      .map(({ metadata }) => metadata.id);
+    return withBackups(own, backups);
+  }
+
+  sources() {
+    return readSources(this.container);
+  }
+
+  changeSources(body: import("@kunai/types").JsonObject) {
+    return changeSources(this.container, body);
+  }
+
+  resetSources(body: import("@kunai/types").JsonObject) {
+    return resetSourceHealth(this.container, body);
   }
 
   /** Asks a source and then the next, the way Kunai does for mpv. */
@@ -365,7 +351,10 @@ export class PhonePlayback {
     request: PhoneRequest,
     { blocked, asked, failed }: Trail,
   ): Promise<Found | null> {
-    const sources = browserSources(this.sourcesOf(request), request, asked, failed);
+    const compatible = this.sourcesOf(request);
+    const sources = browserSources(compatible, request, asked, failed);
+    if (!request.source && !asked.size && this.container.config.recoveryMode !== "manual")
+      sources.push(...compatible.filter((id) => isAnimeBackup(request, id)));
     const unplayable = new Set<string>();
     for (let tried = 0; tried < MAX_STREAMS; tried += 1) {
       request.signal.throwIfAborted();
@@ -378,20 +367,25 @@ export class PhonePlayback {
       if (!source) return null;
       this.tell(request.device, source, "asking");
       const found = await this.resolve({ ...request, providerId: source }, [...blocked], {
-        alone: last && source === request.providerId,
+        alone: isAnimeBackup(request, source) || (last && source === request.providerId),
         failed,
       });
       // Asked for one source, the finder may fall back to another.
       const askedBefore = !last && sources.length > 1 && asked.has(found.providerId);
       asked.add(source).add(found.providerId);
       if (!found.stream || askedBefore || blocked.includes(found.stream.url)) {
-        const why = found.stream ? "nothing" : whyNothing(found.attempts);
+        const why = found.stream ? "nothing" : found.miss;
         this.tell(request.device, source, unplayable.has(source) ? "unplayable" : why);
         sources.shift();
         continue;
       }
-      const stream = await this.withSubtitles(found.stream, request);
-      const opened = await this.open(stream, request.signal);
+      const stream = await attachLateSubtitles(
+        this.container,
+        found.stream,
+        request,
+        this.options.searchSubtitles,
+      );
+      const opened = await openBrowserStream(stream, request.signal, this.options);
       if (opened) return { stream, providerId: found.providerId, opened };
       blocked.push(stream.url);
       unplayable.add(source);
@@ -405,10 +399,22 @@ export class PhonePlayback {
     const { providerId, source } = request;
     const compatible = new Set(this.sourcesOf(request));
     const ids = [...new Set(source ? [source] : [...first, providerId, ...compatible])];
-    return bestFirst(
+    const ranked = bestFirst(
       ids.filter((id) => compatible.has(id)),
       first,
       this.container.providerHealth,
+    );
+    const backups = ranked.filter((id) => isAnimeBackup(request, id));
+    if (!backups.length) return ranked;
+    // A film source's success on films says little about its Japanese audio.
+    // Keep the dedicated providers first and start with the TV sources that
+    // actually advertised the requested language in the mapped episode checks.
+    const audio = request.audio ?? this.container.config.animeLanguageProfile.audio;
+    if (audio !== "dub" && audio !== "en")
+      backups.sort((a, b) => Number(a === "vidrock") - Number(b === "vidrock"));
+    return withBackups(
+      ranked.filter((id) => !isAnimeBackup(request, id)),
+      backups,
     );
   }
 
@@ -469,7 +475,7 @@ export class PhonePlayback {
         if (signal.aborted) return null;
         asked.add(id);
         const { stream: bare } = answer;
-        if (!bare) had = whyNothing(answer.attempts);
+        if (!bare) had = answer.miss;
         if (!bare || blocked.includes(bare.url)) return null;
         const limit = AbortSignal.any([
           signal,
@@ -478,12 +484,19 @@ export class PhonePlayback {
         const opens = (at: Place, probes: AbortSignal) =>
           opensAlone(at, AbortSignal.any([limit, probes]), get).catch(() => null);
         const [subtitled, { place, alone }] = await Promise.all([
-          this.withSubtitles(bare, { ...request, signal }),
+          attachLateSubtitles(
+            this.container,
+            bare,
+            { ...request, signal },
+            this.options.searchSubtitles,
+          ),
           quickestPlace(bare, blocked, opens),
         ]);
         if (signal.aborted) return null;
         const stream = place === bare ? subtitled : { ...subtitled, ...place };
-        const opened = alone ? this.register(stream, alone.kind) : await this.open(stream, signal);
+        const opened = alone
+          ? registerStream(stream, alone.kind, this.options.openGateway)
+          : await openBrowserStream(stream, signal, this.options);
         if (!opened) {
           if (signal.aborted) return null;
           had = "unplayable";
@@ -541,44 +554,14 @@ export class PhonePlayback {
     const session = this.devices.get(device);
     const path = session?.id === id ? session.subtitleUrls[index] : undefined;
     if (!session || !path) return new Response("not found", { status: 404 });
-    const answer = await session.gateway.respond(new Request(`http://phone.local${path}`));
-    if (!answer.ok || !answer.body) return new Response("subtitle unavailable", { status: 502 });
-    const bytes = await readBoundedBody(answer.body, MAX_SUBTITLE_BYTES);
-    const vtt = bytes && toWebVtt(new TextDecoder().decode(bytes));
-    if (!vtt) return new Response("subtitle unavailable", { status: 415 });
-    return new Response(vtt, { headers: { "content-type": "text/vtt; charset=utf-8" } });
+    return readSubtitleVtt(session, path);
   }
 
   /** What the page says happened. True when the episode or film was finished by it. */
   progress(device: string, report: PhoneProgress): boolean {
     const session = this.devices.get(device);
-    if (!session || session.id !== report.session || report.order <= session.heard) return false;
-    session.heard = report.order;
-    const { state } = report;
-    session.duration = report.duration;
-    session.leftAt = state === "ended" || state === "stopped" ? Date.now() : undefined;
-    if (!session.tracking) {
-      // Nothing to save until it plays; a page coming back from the background starts again here.
-      if (state !== "playing") return false;
-      this.track(session, report.position);
-    }
-    session.position = report.position;
-    if (state === "playing") {
-      if (session.paused) session.ledger.onResumed(report.position, report.duration);
-      else session.ledger.onProgress(report.position, report.duration);
-      session.paused = false;
-      return false;
-    }
-    if (state === "seeked") {
-      session.ledger.onSeek(report.position, report.duration);
-      return false;
-    }
-    if (state === "paused") {
-      session.ledger.onPaused(report.position, report.duration);
-      session.paused = true;
-      return false;
-    }
-    return this.finish(session, state === "ended");
+    if (!session) return false;
+    return applySessionProgress(this.container, session, report, this.options.onSaved);
   }
 
   /** A cancelled start can arrive after the device has selected another session. */
@@ -586,12 +569,55 @@ export class PhonePlayback {
     if (this.devices.get(device)?.id === id) this.stop(device);
   }
 
+  /** Resolves and probes a stream (through verifyCandidateStream) for offline saving. */
+  async resolveForDownload(
+    known: KnownTitle,
+    title: TitleInfo,
+    episode: EpisodeInfo,
+    signal: AbortSignal,
+  ): Promise<{ readonly stream: StreamInfo; readonly providerId: string } | null> {
+    const providerId =
+      known.lane === "anime"
+        ? this.container.config.getRaw().animeProvider
+        : this.container.config.getRaw().provider;
+    const request: PhoneRequest = {
+      device: "download",
+      known,
+      title,
+      episode,
+      providerId,
+      start: 0,
+      signal,
+    };
+    const sources = this.sourcesOf(request);
+    const ordered = [
+      ...(sources.includes(providerId) ? [providerId] : []),
+      ...sources.filter((id) => id !== providerId),
+    ];
+    for (const source of ordered.slice(0, MAX_STREAMS)) {
+      signal.throwIfAborted();
+      const found = await this.resolve({ ...request, providerId: source }, [], {
+        alone: true,
+      });
+      if (found.stream) {
+        const stream = await attachLateSubtitles(
+          this.container,
+          found.stream,
+          request,
+          this.options.searchSubtitles,
+        );
+        return { stream, providerId: found.providerId };
+      }
+    }
+    return null;
+  }
+
   /** Ends what a device was playing, keeping its place. */
   stop(device: string): void {
     const session = this.devices.get(device);
     if (!session) return;
     this.devices.delete(device);
-    this.finish(session, false);
+    finishSessionTracking(this.container, session, false, this.options.onSaved);
     session.gateway.stop();
   }
 
@@ -599,21 +625,23 @@ export class PhonePlayback {
     for (const device of this.devices.keys()) this.stop(device);
   }
 
-  private resolve(
-    { title, episode, known, providerId, source, audio, signal }: PhoneRequest,
+  private async resolve(
+    request: PhoneRequest,
     blocked: readonly string[],
     { alone = false, early = false, failed = new Set<string>() } = {},
   ) {
+    const { title, episode, known, providerId, source, audio, signal } = request;
     const { config } = this.container;
     const mode = modeOf(known.lane);
     const profile = { mode, title, config } as const;
-    return this.container.playbackResolveWork.resolve(
+    const audioPreference = audio ?? playbackAudioPreference(profile);
+    const answer = await this.container.playbackResolveWork.resolve(
       {
         title,
         episode,
         mode,
         providerId,
-        audioPreference: audio ?? playbackAudioPreference(profile),
+        audioPreference,
         subtitlePreference: playbackSubtitlePreference(profile),
         qualityPreference: playbackQualityPreference(profile),
         startupPriority: config.startupPriority,
@@ -630,171 +658,14 @@ export class PhonePlayback {
         ? { intentKind: "prefetch", budgetLane: "background" }
         : { intentKind: "playback", budgetLane: "user-blocking" },
     );
-  }
-
-  /**
-   * The subtitles the settings ask for, searched with the person's own Wyzie
-   * key when the source has none. A page cannot add them once it is playing, so
-   * this waits for them, but not for long.
-   */
-  private async withSubtitles(stream: StreamInfo, request: PhoneRequest): Promise<StreamInfo> {
-    const { title, episode, known, signal } = request;
-    const { config } = this.container;
-    const mode = modeOf(known.lane);
-    const language = playbackSubtitlePreference({ mode, title, config });
-    const tmdbId = resolveProvenNumericTmdbId(title, mode);
-    const apiKey = resolveWyzieApiKey(config.getRaw().wyzieApiKey);
-    const wanted = shouldAttemptLateSubtitleLookup({
-      stream,
-      requestedSubLang: language,
-      hasTmdbId: tmdbId !== null,
-    });
-    if (!wanted.attempt || !tmdbId || !apiKey) return stream;
-    const series = title.type === "series";
-    const found = await (this.options.searchSubtitles ?? resolveSubtitlesByTmdbId)({
-      tmdbId,
-      type: title.type,
-      season: series ? episode.season : undefined,
-      episode: series ? episode.episode : undefined,
-      preferredLang: language,
-      apiKey,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(SUBTITLE_SEARCH_MS)]),
-    }).catch(() => null);
-    if (!found || found.list.length === 0) return stream;
-    const subtitleList = mergeSubtitleTracks(stream.subtitleList, found.list);
-    const chosen = selectAutomaticSubtitle(subtitleList, language)?.url ?? found.selected;
-    return { ...stream, subtitleList, subtitle: chosen ?? stream.subtitle };
-  }
-
-  private register(stream: StreamInfo, kind: BrowserMedia): Opened | null {
-    const { gateway, mediaUrl, subtitleUrls } = this.mount(stream);
-    const token = mediaUrl.split("/")[2];
-    if (token) return { gateway, mediaUrl, subtitleUrls, kind, token };
-    gateway.stop();
-    return null;
-  }
-
-  private mount(stream: StreamInfo) {
-    const gateway = this.options.openGateway?.() ?? createStreamGateway({ mounted: true });
-    const session = gateway.registerSession({
-      url: stream.url,
-      headers: stream.headers,
-      subtitles: phoneSubtitles(stream).map(({ url }) => url),
-    });
-    return { gateway, ...session };
-  }
-
-  /** Opens a stream for a browser, or closes it again when a browser could not play it. */
-  private async open(stream: StreamInfo, signal: AbortSignal): Promise<Opened | null> {
-    // A generated document is always DASH, which no phone browser opens by itself.
-    if (stream.deferredLocator?.trim()) return null;
-    const { gateway, mediaUrl, subtitleUrls } = this.mount(stream);
-    const limit = AbortSignal.any([
-      signal,
-      AbortSignal.timeout(this.options.openingLimitMs ?? OPENING_LIMIT_MS),
-    ]);
-    const over = new Promise<never>((_, reject) => {
-      limit.addEventListener("abort", () => reject(limit.reason), { once: true });
-    });
-    const kind = await Promise.race([this.kindOf(gateway, mediaUrl, limit), over]).catch(
-      () => null,
-    );
-    const token = mediaUrl.split("/")[2];
-    if (kind && token) return { gateway, mediaUrl, subtitleUrls, kind, token };
-    gateway.stop();
-    return null;
-  }
-
-  private async kindOf(
-    gateway: StreamGateway,
-    mediaUrl: string,
-    signal: AbortSignal,
-  ): Promise<BrowserMedia | null> {
-    const answer = await gateway.respond(
-      new Request(`http://phone.local${mediaUrl}`, {
-        headers: { range: `bytes=0-${PROBE_BYTES - 1}` },
-        signal,
-      }),
-    );
-    if (!answer.ok || !answer.body) return null;
-    // The first chunk may be only a few bytes, too few to name the format.
-    const reader = answer.body.getReader();
-    const head: number[] = [];
-    while (head.length < PROBE_BYTES) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      head.push(...value.subarray(0, PROBE_BYTES - head.length));
-    }
-    await reader.cancel().catch(() => {});
-    return browserMedia(answer.headers.get("content-type") ?? "", Uint8Array.from(head));
-  }
-
-  private newSession({ known, title, episode, start }: PhoneRequest, providerId: string) {
-    const ledger = this.newLedger();
-    const quiet = { tracking: false, position: start, duration: 0, paused: false, heard: 0 };
-    // Bound unattended URLs even when a device disconnects before acknowledging Play.
-    return { known, title, episode, providerId, ledger, leftAt: Date.now(), ...quiet };
-  }
-
-  private newLedger(): PlaybackHistoryLedger {
-    return new PlaybackHistoryLedger(
-      this.container.historyRepository,
-      this.container.playbackEventRepository,
-      (error) =>
-        this.container.diagnosticsService.record({
-          category: "playback",
-          operation: "playback.history.persist",
-          level: "warn",
-          message: "Playback history write dropped after a persistence failure",
-          context: { error: error.message },
-        }),
-    );
-  }
-
-  private track(session: Session, start: number): void {
-    const { id, kind, title, externalIds } = historyLookup({
-      ...session.known,
-      title: session.title,
-    });
-    session.ledger.start(
-      {
-        title: { id, kind, title: title ?? session.title.name, externalIds },
-        episode: episodeIdentityForHistory(session.title, session.episode),
-        providerId: session.providerId,
-        posterUrl: session.title.posterUrl,
-        mediaKind: kind,
-      },
-      start,
-    );
-    session.tracking = true;
-    session.paused = false;
-    const health = this.container.providerHealth;
-    if (health) {
-      const at = new Date().toISOString();
-      recordPlaybackStreamOutcome(health, { providerId: session.providerId, survived: true, at });
-    }
-  }
-
-  private finish(session: Session, ended: boolean): boolean {
-    if (!session.tracking) return false;
-    session.tracking = false;
-    const result = resultOf(session, ended);
-    const threshold = this.container.config.quitNearEndThresholdMode;
-    if (!shouldPersistHistory(result, null, threshold)) {
-      session.ledger.discard();
-      return false;
-    }
-    const completed = shouldMarkEpisodeCompleted(result, null, threshold);
-    session.ledger.finalize({
-      positionSeconds: toHistoryTimestamp(result, null, threshold),
-      durationSeconds: session.duration,
-      completed,
-      bumpLastWatched: evaluateProgressEngage(trustedProgressFromPlaybackResult(result), {
-        reachedCompletionThreshold: didPlaybackReachCompletionThreshold(result, null, threshold),
-      }).shouldBumpLastWatched,
-    });
-    const saved = this.container.historyRepository.getLatestForTitle(session.title.id);
-    if (saved) this.options.onSaved?.(session.title.id, saved);
-    return completed;
+    // Never silently substitute a different soundtrack for an anime request.
+    if (
+      answer.stream &&
+      isAnimeBackup(request, providerId) &&
+      !matchesAudio(answer.stream, audioPreference) &&
+      (!source || audio)
+    )
+      return { ...answer, stream: null, miss: "audio" as const };
+    return { ...answer, miss: whyNothing(answer.attempts) };
   }
 }

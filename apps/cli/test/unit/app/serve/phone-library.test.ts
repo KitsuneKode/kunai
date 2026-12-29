@@ -8,6 +8,7 @@ import { QueueService } from "@/domain/queue/QueueService";
 import { createEpisodeMarksCache } from "@/services/catalog/episode-marks-cache";
 import { EpisodeMarksService } from "@/services/catalog/EpisodeMarksService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
+import type { SearchRoutingResult } from "@/services/search/SearchRoutingService";
 import { HistoryRepository, ListRepository, QueueRepository } from "@kunai/storage";
 
 import { createTempStoreRegistry } from "../../../helpers/temp-store";
@@ -329,20 +330,88 @@ test("a forgotten title leaves the history and Continue watching", async () => {
   expect((await shelf.all(quiet)).watched.map(({ title }) => title)).toEqual(["Seen"]);
 });
 
-test("a genre asks the catalog for that genre only, and what can be watched goes first", async () => {
+test("filtered search passes structured intent, honors explicit sort and reports caveats", async () => {
   const asked: unknown[] = [];
   const { phone } = library({
-    search: async (intent) => {
-      asked.push(intent);
+    search: async (intent, context) => {
+      asked.push({ intent, page: context.page });
       return {
         results: [film("1", "Not Yet", "2027-01-15"), film("2", "Been Out", "2020-06-01")],
+        evidence: { upstream: ["genres", "type"], local: [], unsupported: ["maxMinutes"] },
+        nextPage: 2,
       } as never;
     },
   });
-  const found = await phone.genre("horror", "screen", quiet);
-  expect(found?.cards.map(({ title }) => title)).toEqual(["Been Out", "Not Yet"]);
-  expect(asked).toMatchObject([{ query: "", filters: { genres: ["horror"], type: "movie" } }]);
-  expect(await phone.genre("made up", "screen", quiet)).toBeNull();
+  const popular = await phone.search("", "screen", quiet, {
+    f: "type:movie genre:horror,-comedy length:90",
+    page: 1,
+  });
+  expect(popular.cards.map(({ title }) => title)).toEqual(["Been Out", "Not Yet"]);
+  expect(popular.nextPage).toBe(2);
+  expect(popular.note).toBe("Length only filters films.");
+  expect(popular.chips?.find((chip) => chip.key === "maxMinutes")?.caveat).toBe("ignored");
+  expect(asked[0]).toMatchObject({
+    page: 1,
+    intent: {
+      query: "",
+      filters: { type: "movie", genres: ["horror"], withoutGenres: ["comedy"], maxMinutes: 90 },
+    },
+  });
+
+  // Explicit sort:rating must not reorder results with tonightFirst.
+  const rated = await phone.search("", "screen", quiet, { f: "type:movie sort:rating", page: 2 });
+  expect(rated.cards.map(({ title }) => title)).toEqual(["Not Yet", "Been Out"]);
+  expect(asked[1]).toMatchObject({ page: 2 });
+});
+
+test("watched filter narrows results locally from history across pages and forwards warnings", async () => {
+  const seenPages: number[] = [];
+  const { phone, watch } = library({
+    search: async (_intent, context) => {
+      seenPages.push(context.page ?? 1);
+      expect(context.filterLibrary).toBeDefined();
+      const rows =
+        context.page === 2
+          ? [
+              { ...film("3", "Page Two Watched", "2020-01-01"), type: "series" as const },
+              { ...film("4", "Page Two Fresh", "2020-01-01"), type: "series" as const },
+            ]
+          : [
+              { ...film("1", "Half Watched", "2020-01-01"), type: "series" as const },
+              { ...film("2", "Fresh Show", "2020-01-01"), type: "series" as const },
+            ];
+      const base: SearchRoutingResult = {
+        results: rows,
+        resolvedLane: "series",
+        sourceId: "tmdb",
+        sourceName: "TMDB",
+        strategy: "registry",
+        evidence: { upstream: ["type"], local: [], unsupported: ["watched"] },
+      };
+      return context.page === 1
+        ? { ...base, nextPage: 2, warnings: ["Some film lengths could not be checked."] }
+        : base;
+    },
+  });
+  watch("tmdb:1", "Half Watched", 1_800);
+  watch("tmdb:3", "Page Two Watched", 1_800);
+  const watching1 = await phone.search("", "screen", quiet, {
+    f: "type:series watched:watching",
+    page: 1,
+  });
+  expect(watching1.cards.map(({ title }) => title)).toEqual(["Half Watched"]);
+  expect(watching1.nextPage).toBe(2);
+  expect(watching1.note).toBe("Some film lengths could not be checked.");
+
+  const watching2 = await phone.search("", "screen", quiet, {
+    f: "type:series watched:watching",
+    page: 2,
+  });
+  expect(watching2.cards.map(({ title }) => title)).toEqual(["Page Two Watched"]);
+  expect(seenPages).toEqual([1, 2]);
+
+  const unwatched = await phone.search("", "screen", quiet, { f: "type:series watched:unwatched" });
+  expect(unwatched.cards.map(({ title }) => title)).toEqual(["Fresh Show"]);
 });
 
 test("a series still to come says so, and one that just started does not", async () => {

@@ -1,17 +1,27 @@
 import { bodyOf, createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
+import { createPhoneBackup } from "@/app/serve/phone-backup";
+import { createPhoneCalendar } from "@/app/serve/phone-calendar";
+import { createPhoneFollowing } from "@/app/serve/phone-following";
 import { PhoneLibrary } from "@/app/serve/phone-library";
 import { PhonePlayback } from "@/app/serve/phone-playback";
 import { changeSettings, readSettings } from "@/app/serve/phone-settings";
 import { PhoneShelf } from "@/app/serve/phone-shelf";
+import { createPhoneStats } from "@/app/serve/phone-stats";
+import { createPhoneSync } from "@/app/serve/phone-sync";
 import { bootstrapCoreInfra, bootstrapPersistence } from "@/container/bootstrap-persistence";
 import { bootstrapProviders } from "@/container/bootstrap-providers";
 import { fetchArmIdGraph } from "@/services/catalog/arm-client";
 import { CatalogIdentityService } from "@/services/catalog/CatalogIdentityService";
+import { createCatalogScheduleService } from "@/services/catalog/CatalogScheduleService";
 import { createEpisodeMarksService } from "@/services/catalog/create-episode-marks-service";
+import { TimelineService } from "@/services/catalog/TimelineService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
+import { NotificationService } from "@/services/notifications/NotificationService";
+import { savedFilters } from "@/services/persistence/saved-filters";
 import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
 import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
+import { reconcileSyncMutations } from "@/services/sync/reconcile-sync-mutations";
 
 import { ask, scriptSide, scriptStopped, toBase64 } from "./bridge";
 import { written, librarySaved, retryWrites } from "./disk";
@@ -73,17 +83,92 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       arm: { fetchIds: fetchArmIdGraph },
       cache: persistence.catalogCrosswalk,
     }),
+    timelineService: new TimelineService(createCatalogScheduleService(persistence.scheduleCache)),
   };
-  const playback = new PhonePlayback(container, { direct: { first: OPENS_ALONE } });
+  const mirror = () => {
+    void reconcileSyncMutations(container, {
+      scheduleContinuation: (task, delayMs = 0) => {
+        setTimeout(() => void task(), delayMs);
+      },
+    })
+      .then((result) => {
+        if (result.queued > 0) persistence.syncService.deliverSoon();
+        return undefined;
+      })
+      .catch((error) => {
+        persistence.diagnosticsService.record({
+          category: "sync",
+          message: "Change was saved locally but could not be reconciled for tracker sync",
+          context: { error: error instanceof Error ? error.name : "unknown" },
+        });
+      });
+  };
+  const playback = new PhonePlayback(container, {
+    direct: { first: OPENS_ALONE },
+    onSaved: mirror,
+  });
   const library = new PhoneLibrary(container);
+  const notificationService = new NotificationService({
+    repo: persistence.notificationRepository,
+    getMutedTitleIds: () =>
+      new Set(
+        persistence.followedTitleRepository.listByPreference("muted").map((item) => item.titleId),
+      ),
+  });
+  const following = createPhoneFollowing({
+    followedTitleRepository: persistence.followedTitleRepository,
+    notificationService,
+    historyRepository: persistence.historyRepository,
+    register: (item) => {
+      const base = {
+        id: item.titleId,
+        type: item.contentType ?? (item.mediaKind === "movie" ? "movie" : "series"),
+        title: item.title,
+        year: "",
+        overview: "",
+        posterPath: null,
+        metadataSource: "notifications",
+        externalIds: item.externalIds,
+      } as const;
+      return library.register(
+        item.mediaKind === "anime" ? { ...base, isAnime: true } : { ...base },
+        item.mediaKind === "anime" ? "anime" : "screen",
+      );
+    },
+  });
+  const settings = {
+    read: () => readSettings(persistence.config),
+    change: (body: Parameters<typeof changeSettings>[1]) =>
+      changeSettings(persistence.config, body),
+  };
+  const backup = createPhoneBackup({
+    listService: persistence.listService,
+    historyRepository: persistence.historyRepository,
+    queueService: persistence.queueService,
+    savedFilters,
+    settings,
+    runTransaction: (work) => persistence.dataDb.transaction(work)(),
+  });
+  const sync = createPhoneSync({
+    syncService: persistence.syncService,
+    historyRepository: persistence.historyRepository,
+    config: persistence.config,
+    canSignIn: false,
+    unavailableNote: "Sign-in isn’t available on iPhone yet.",
+  });
   const answers = createPhoneAnswers({
     library,
     playback,
-    shelf: new PhoneShelf(container, library),
-    settings: {
-      read: () => readSettings(persistence.config),
-      change: (body) => changeSettings(persistence.config, body),
-    },
+    shelf: new PhoneShelf(container, library, mirror, mirror, mirror),
+    calendar: createPhoneCalendar({
+      container,
+      register: (result, lane) => library.register(result, lane),
+    }),
+    following,
+    backup,
+    stats: createPhoneStats(persistence.statsService),
+    sync,
+    settings,
   });
 
   document.addEventListener("visibilitychange", () => {
@@ -107,13 +192,29 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
       if (request.method === "GET" && pathname === "/api/local-home")
         return Response.json(library.localHome());
       if (request.method === "GET" && pathname === "/api/shelf")
-        return Response.json({ saved: library.localSaved(), watched: library.watchedCards() });
+        return Response.json({
+          saved: library.localSaved(),
+          favorites: library.localFavorites(),
+          queue: library.queueItems(),
+          watched: library.watchedCards(),
+        });
       if (pathname.startsWith("/g/")) return await playback.media(request);
       const body = await bodyOf(request);
       if (!body) return refuse("The page sent something Kunai could not read.", 400);
       const answer = await answers(request, body, PHONE, signal);
       if (answer.ok && request.method === "POST") {
-        if (pathname === "/api/save" || pathname === "/api/watched" || pathname === "/api/forget") {
+        if (
+          pathname === "/api/save" ||
+          pathname === "/api/favorite" ||
+          pathname === "/api/queue" ||
+          pathname === "/api/watched" ||
+          pathname === "/api/watched-bulk" ||
+          pathname === "/api/watched-undo" ||
+          pathname === "/api/forget" ||
+          pathname === "/api/clear-history" ||
+          pathname === "/api/follow" ||
+          pathname === "/api/library/import"
+        ) {
           settleLibrary();
           retryWrites();
           if (!(await librarySaved()))

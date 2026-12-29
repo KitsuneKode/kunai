@@ -234,6 +234,21 @@ describe("TmdbAdapter.connect", () => {
     expect(await adapter.connect(signal())).toMatchObject({ ok: true });
     expect(adapter.getConnection()).toMatchObject({ state: "connected", username: "kitsune" });
   });
+
+  test("passes the TMDB authorization address to onAuthUrl when provided", async () => {
+    const urls: string[] = [];
+    const adapter = new TmdbAdapter(
+      tokenStore,
+      "test-key",
+      approving({ id: 12345, username: "kitsune" }),
+    );
+    const result = await adapter.connect({
+      ...signal(),
+      onAuthUrl: (url) => urls.push(url),
+    });
+    expect(result).toMatchObject({ ok: true });
+    expect(urls).toEqual(["https://www.themoviedb.org/authenticate/token"]);
+  });
 });
 
 describe("TmdbAdapter.disconnect", () => {

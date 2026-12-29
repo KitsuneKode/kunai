@@ -684,7 +684,8 @@ describe("PersistentMpvSession fake IPC lifecycle harness", () => {
       kitsuneConfig: {
         mpvInProcessStreamReconnect: false,
         mpvInProcessStreamReconnectMaxAttempts: 0,
-        mpvKunaiScriptOpts: { prompt_seconds: "1" },
+        // Long enough that a slow machine cannot end the prompt before the checks below.
+        mpvKunaiScriptOpts: { prompt_seconds: "60" },
       } as never,
       onControlReady: () => {},
       runtime: harness.runtime,

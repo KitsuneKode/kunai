@@ -130,6 +130,7 @@ module.exports = async function persistence(browser, html, clip) {
       () => faults++,
       new AbortController().signal,
       (value) => (menu = value),
+      "original",
     );
     try {
       const play = () =>
@@ -142,11 +143,13 @@ module.exports = async function persistence(browser, html, clip) {
       await play();
       video.pause();
       const was = video.currentTime;
-      const back = await Promise.all([menu.choose(1), menu.choose(0)]);
+      const initial = menu.selected;
+      const back = await Promise.all([menu.choose(0), menu.choose(1)]);
       const original = menu.selected;
-      const again = await Promise.all([menu.choose(1), menu.choose(1)]);
+      const again = await Promise.all([menu.choose(0), menu.choose(0)]);
       await play();
       return {
+        initial,
         faults,
         back,
         original,
@@ -164,15 +167,16 @@ module.exports = async function persistence(browser, html, clip) {
   }, clip.toString("base64"));
   assert.ok(
     switched.faults === 0 &&
-      switched.original === 0 &&
-      switched.selected === 1 &&
+      switched.initial === 1 &&
+      switched.original === 1 &&
+      switched.selected === 0 &&
       switched.before >= 11 &&
       Math.abs(switched.after - switched.before) < 1,
     JSON.stringify(switched),
   );
   assert.deepEqual(switched.back, [false, true]);
   assert.deepEqual(switched.again, [false, true]);
-  assert.deepEqual(switched.languages, ["jpn", "hin"]);
+  assert.deepEqual(switched.languages, ["hin", "jpn"]);
   console.log("Dual-track MP4 switched to Hindi and resumed at the same second");
   await reopened.close();
   console.log(

@@ -19,6 +19,7 @@ const library: PersistentFile = {
 const kept: PersistentFile[] = [
   library,
   { path: HOME + "/.config/kunai/config.json", name: "settings.json" },
+  { path: HOME + "/.config/kunai/saved-filters.json", name: "saved-filters.json" },
   { path: HOME + "/.cache/kunai/kunai-cache.sqlite", name: "cache.sqlite" },
 ];
 /** Losing it costs a slower next start, so a big one is not worth writing. */

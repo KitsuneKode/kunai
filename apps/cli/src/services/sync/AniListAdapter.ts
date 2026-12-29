@@ -299,7 +299,7 @@ export class AniListAdapter implements SyncAdapter {
    * fragment, so there is no token endpoint to authenticate against and Kunai
    * ships no credential that could leak.
    */
-  async connect({ signal, onPrompt }: SyncConnectOptions): Promise<SyncResult> {
+  async connect({ signal, onPrompt, onAuthUrl }: SyncConnectOptions): Promise<SyncResult> {
     const resolution = this.auth ?? resolveAniListAuth();
     const { availability, clientId } = resolution;
     if (!availability.available) {
@@ -336,7 +336,8 @@ export class AniListAdapter implements SyncAdapter {
         `${OAUTH_BASE}/authorize?client_id=${encodeURIComponent(clientId)}` +
         `&response_type=token&state=${encodeURIComponent(state)}`;
       onPrompt?.("Approve Kunai in your browser to finish connecting AniList.");
-      void openExternalUrl(authorizeUrl);
+      if (onAuthUrl) onAuthUrl(authorizeUrl);
+      else void openExternalUrl(authorizeUrl);
 
       const result = await callback.result;
       if (!result.ok) return { ok: false, error: aniListCallbackMessage(result.reason) };

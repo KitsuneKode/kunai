@@ -8,7 +8,17 @@ import { join } from "node:path";
 
 import { writeAtomicJson } from "@/infra/fs/atomic-write";
 import { getKunaiPaths } from "@/services/storage/storage-read-models";
+import type { ProviderExternalIds } from "@kunai/types";
 import { z } from "zod";
+
+export type StageArtworkSubject = {
+  readonly titleId?: string;
+  readonly titleType?: "movie" | "series";
+  readonly backdropUrl?: string;
+  readonly posterUrl?: string;
+  readonly externalIds?: ProviderExternalIds;
+  readonly isAnime?: boolean;
+};
 
 const STORED = z.record(
   z.string(),

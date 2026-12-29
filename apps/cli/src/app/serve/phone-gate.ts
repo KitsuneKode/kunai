@@ -115,6 +115,18 @@ export function isOwnRequest(request: Request, hosts: ReadonlySet<string>): bool
   return request.method === "GET" || request.method === "HEAD";
 }
 
+/** Addresses that belong to this device itself (computer loopback or on-device app). */
+export function isLoopbackAddress(address: string): boolean {
+  const plain = address.toLowerCase().replace(/^::ffff:/, "");
+  if (plain === "::1") return true;
+  const parts = plain.split(".").map(Number);
+  return (
+    parts.length === 4 &&
+    parts[0] === 127 &&
+    parts.every((part) => Number.isInteger(part) && part >= 0 && part <= 255)
+  );
+}
+
 /** Addresses that only exist on this computer or a home network. */
 export function isHomeAddress(address: string): boolean {
   const plain = address.toLowerCase().replace(/^::ffff:/, "");
