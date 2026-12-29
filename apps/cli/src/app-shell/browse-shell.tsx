@@ -650,7 +650,7 @@ export function BrowseShell<T>({
   // thread and Ink's frame writes, making navigation feel blocked and dropping
   // keypresses.
   // `selectedOption` stays live for input handlers (Enter/details/follow/queue);
-  // only the preview surface reads `settledOption`. The settle window (see
+  // only artwork waits. Text follows the highlighted row immediately (see
   // PREVIEW_SETTLE_MS) means a run of ↑/↓ presses spawns no poster subprocess
   // until navigation rests, keeping the event loop free to service keypresses.
   const settledOption = useSettledValue(selectedOption);
@@ -1500,7 +1500,7 @@ export function BrowseShell<T>({
         rows={stageBodyRows}
         split={splitResults}
         art={art}
-        synopsis={settledOption?.previewBody}
+        synopsis={selectedOption?.previewBody}
         active={pointerActive}
         isFavorite={isFavorite}
         isSaved={isSaved}

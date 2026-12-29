@@ -228,6 +228,14 @@ describe("suggestions", () => {
     };
   }
 
+  test("the synopsis follows the highlighted row while artwork is settling", async () => {
+    using shell = mount(results);
+    await shell.press(DOWN, DOWN);
+    expect(shell.frame()).toContain("Prophecy is here");
+    await shell.press(DOWN);
+    expect(shell.frame()).not.toContain("Prophecy is here");
+  });
+
   test("one key saves a pick, one key takes it off the list for good", async () => {
     const control = hiddenTitles();
     using shell = mount({ initialResults: RESULTS, hiddenTitles: control });
