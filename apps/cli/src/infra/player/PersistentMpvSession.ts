@@ -634,9 +634,6 @@ export class PersistentMpvSession {
     this.initialOptions.onPlaybackEvent?.({ type: "launching-player" });
 
     const includeStartArg = shouldApplyStartAtSeek(this.initialOptions.startAt);
-    // Persistent replacements always pass a file-local loadfile `start` option
-    // (`0` for normal navigation, resume seconds for direct continue). That
-    // clears any process-level --start used for the initial file.
     if (this.initialOptions.timing) {
       try {
         this.currentChaptersFilePath = await writeMpvChaptersFile(
@@ -1612,11 +1609,7 @@ export class PersistentMpvSession {
     const active = this.activeCycle;
     if (!active) return;
 
-    // The watchdog replaces a still-loaded file. mpv emits that old file's
-    // end-file(stop) before the replacement's file-loaded, so it must not
-    // retire the new load or resolve the watch cycle. Error/EOF reconnects
-    // already ended their old file; genuine reload errors and user close
-    // still follow normal teardown.
+    // Only a watchdog replacement stops a still-playing file before file-loaded.
     if (
       reason === "stop" &&
       !this.retired &&
@@ -1679,6 +1672,11 @@ export class PersistentMpvSession {
       }
     }
 
+    if (reason === "stop" && this.currentOptions.onMpvActionRequest) {
+      active.acceptPlaybackProperties = false;
+      await this.propertyRouter.finishNavigation(this.runtime.sleep ?? unrefSleep);
+      if (this.activeCycle !== active) return;
+    }
     this.quitting = reason === "quit";
     this.activeCycle = null;
     active.resolve(result);

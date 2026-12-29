@@ -573,6 +573,32 @@ describe("PersistentMpvSession addon relay lifecycle", () => {
     },
   );
 
+  test("mpv's last key reaches the app even when end-file arrives before the property", async () => {
+    const h = createMockSessionHarness();
+    const drain = Promise.withResolvers<void>();
+    h.runtime.sleep = () => drain.promise;
+    let action = "";
+    const session = await h.start({
+      onMpvActionRequest: (value) => {
+        action = value;
+      },
+    });
+    try {
+      const consumed = session.waitForCurrentPlayback().then(() => action);
+      const ipc = h.callbacks();
+      ipc.onFileLoaded?.({ observedAt: 1 });
+      ipc.onPropertyUpdate({ name: "user-data/kunai-request", value: "previous", observedAt: 2 });
+      ipc.onEndFile({ reason: "stop", observedAt: 3 });
+      await Promise.resolve();
+      ipc.onPropertyUpdate({ name: "user-data/kunai-request", value: "next", observedAt: 4 });
+      drain.resolve();
+      expect(await consumed).toBe("next");
+    } finally {
+      h.endProcess();
+      await session.close();
+    }
+  });
+
   test("start, next episode, reconnect, and stop only ever pass loopback URLs and clean up every relay", async () => {
     const h = createMockSessionHarness();
     const preflightUrls: string[] = [];
