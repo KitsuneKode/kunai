@@ -151,7 +151,7 @@ const face = ({ name, role, photo }) =>
   h(
     "div",
     { class: "face" },
-    h("span", { class: "photo" }, name.slice(0, 1), picture(photo)),
+    h("span", { class: "photo", "aria-hidden": "true" }, name.slice(0, 1), picture(photo)),
     h("strong", {}, name),
     role ? h("small", {}, role) : null,
   );

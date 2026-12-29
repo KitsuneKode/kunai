@@ -532,6 +532,37 @@ module.exports = async function pageState(browser, html) {
       "switching from Series to All must keep non-type filters",
     );
 
+    // 8. Episode buttons do not double-read the episode number from the decorative still.
+    await page.locator('[data-tab="home"]').click();
+    await page.waitForSelector(".lead .go");
+    await page.locator('.card:not(.wide):has-text("Sintel")').first().click();
+    await page.waitForSelector(".details .episode-play");
+    const epA11y = await page.evaluate(() => {
+      const btn = document.querySelector(".details .episode-play");
+      const still = btn?.querySelector(".still");
+      const photo = document.querySelector(".details .face .photo");
+      return {
+        stillHidden: still?.getAttribute("aria-hidden"),
+        photoHidden: photo ? photo.getAttribute("aria-hidden") : "n/a",
+        visibleText: [...(btn?.childNodes ?? [])]
+          .filter((n) => !(n instanceof Element && n.getAttribute("aria-hidden") === "true"))
+          .map((n) => n.textContent)
+          .join("")
+          .trim(),
+      };
+    });
+    assert.equal(epA11y.stillHidden, "true", "episode still fallback number must be aria-hidden");
+    assert.match(
+      epA11y.visibleText,
+      /^1\.\s/,
+      "episode button must not double-read episode number",
+    );
+    if (epA11y.photoHidden !== "n/a") {
+      assert.equal(epA11y.photoHidden, "true", "cast initial photo must be aria-hidden");
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".details", { state: "detached" });
+
     assert.deepEqual(errors, []);
     console.log(
       "Page state (focus retention, newest async wins, failed switch revert, listener cleanup) passed",

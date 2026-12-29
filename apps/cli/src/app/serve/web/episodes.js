@@ -94,7 +94,7 @@ function episodeRow(key, episode, mark, playing, click, ticked) {
       },
       h(
         "span",
-        { class: "still" },
+        { class: "still", "aria-hidden": "true" },
         String(episode.episode),
         picture(episode.still),
         meter(episode.finished ? 1 : episode.progress),
