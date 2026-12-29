@@ -27,10 +27,8 @@ async function exportLibrary(status, signal) {
   status.className = "small dim";
   status.textContent = "Preparing backup…";
   try {
-    const response = await askRaw("/api/library/export", signal);
-    if (!response.ok) throw new Error("Could not export your library.");
-    const content = await response.text();
-    const header = response.headers.get("content-disposition") ?? "";
+    const { content, headers } = await askRaw("/api/library/export", signal);
+    const header = headers.get("content-disposition") ?? "";
     const match = /filename="([^"]+)"/.exec(header);
     const filename = match?.[1] ?? `kunai-library-${new Date().toISOString().slice(0, 10)}.json`;
 

@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 
 import { library, quiet, stores } from "../../../support/phone-library-fixture";
 
@@ -60,15 +60,8 @@ test("a long list asks for few posters and reuses the ones from history", async 
 
 test("big library (500 saved, 200 history) avoids N+1 history queries and bounds slow poster lookups", async () => {
   const { phone, history, lists } = library({
-    page: async (_id, _type, signal) =>
-      await new Promise((_resolve, reject) => {
-        // Simulates a slow catalog fetch that ignores abort briefly or takes seconds.
-        const t = setTimeout(() => reject(new Error("slow")), 3_000);
-        signal?.addEventListener("abort", () => {
-          clearTimeout(t);
-          setTimeout(() => reject(new DOMException("Aborted", "AbortError")), 800);
-        });
-      }),
+    // Optional artwork may ignore its signal and never settle.
+    page: () => new Promise<never>(() => {}),
   });
   const poster = "https://image.tmdb.org/t/p/w342/fast.jpg";
   for (let i = 0; i < 200; i += 1) {
@@ -100,9 +93,15 @@ test("big library (500 saved, 200 history) avoids N+1 history queries and bounds
   expect(local).toHaveLength(500);
   expect(perItemLookups).toBe(0);
 
-  const started = performance.now();
-  const resolved = await phone.savedCards(quiet);
-  const elapsed = performance.now() - started;
-  expect(resolved).toHaveLength(500);
-  expect(elapsed).toBeLessThan(900);
+  const budget = new AbortController();
+  const timer = spyOn(AbortSignal, "timeout").mockReturnValue(budget.signal);
+  try {
+    const pending = phone.savedCards(quiet);
+    expect(timer).toHaveBeenCalledWith(500);
+    budget.abort();
+    expect(await pending).toHaveLength(500);
+    expect(perItemLookups).toBe(0);
+  } finally {
+    timer.mockRestore();
+  }
 });

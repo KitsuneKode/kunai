@@ -75,27 +75,25 @@ function timedOutAnswer() {
 }
 
 /**
- * @param {string} path
- * @param {RequestInit} init
- * @param {AbortSignal} [signal]
- * @param {number} [limitMs]
+ * One deadline for the whole operation, including retries and response bodies.
+ * @template T
+ * @param {AbortSignal | undefined} signal
+ * @param {number} ms
+ * @param {(active: AbortSignal) => Promise<T>} work
  */
-async function fetchTimed(path, init, signal, limitMs = ASK_TIMEOUT_MS) {
-  const timer = limitMs > 0 ? new AbortController() : null;
-  let timedOut = false;
-  const limit = timer
-    ? setTimeout(() => {
-        timedOut = true;
-        timer.abort();
-      }, limitMs)
-    : undefined;
-  const requestSignal = timer ? anySignal([signal, timer.signal]) : (signal ?? null);
+async function withDeadline(signal, ms, work) {
+  const timer = new AbortController();
+  const active = anySignal([signal, timer.signal]);
+  const limit = setTimeout(() => timer.abort(), ms);
   try {
-    return { answer: await fetch(path, { ...init, signal: requestSignal }), limit };
+    active.throwIfAborted();
+    return await waitWithSignal(work(active), active);
   } catch (error) {
-    clearTimeout(limit);
     if (signal?.aborted) throw error;
-    throw new Refused({ error: timedOut ? timedOutAnswer() : noAnswer() });
+    if (timer.signal.aborted) throw new Refused({ error: timedOutAnswer() });
+    throw error;
+  } finally {
+    clearTimeout(limit);
   }
 }
 
@@ -105,25 +103,29 @@ async function fetchTimed(path, init, signal, limitMs = ASK_TIMEOUT_MS) {
  * @param {AbortSignal} [signal]
  * @param {number} [timeoutMs]
  */
-export async function ask(path, body, signal, timeoutMs) {
+export function ask(path, body, signal, timeoutMs) {
   const basePath = path.split("?")[0] ?? path;
-  const limitMs = timeoutMs ?? (NO_TIMEOUT_PATHS.has(basePath) ? 0 : ASK_TIMEOUT_MS);
-  const { answer, limit } = await fetchTimed(
-    path,
-    {
-      method: body ? "POST" : "GET",
-      headers: body ? { "content-type": "application/json" } : {},
-      body: body && JSON.stringify(body),
-      // Where you stopped still arrives when the page closes.
-      keepalive: path === "/api/progress" || path === "/api/release",
-    },
+  const ms = timeoutMs ?? (NO_TIMEOUT_PATHS.has(basePath) ? 0 : ASK_TIMEOUT_MS);
+  return ms > 0
+    ? withDeadline(signal, ms, (active) => readAnswer(path, body, active))
+    : readAnswer(path, body, signal);
+}
+
+/** @param {string} path @param {object | undefined} body @param {AbortSignal} [signal] */
+async function readAnswer(path, body, signal) {
+  const answer = await fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: body ? { "content-type": "application/json" } : {},
+    body: body && JSON.stringify(body),
+    keepalive: path === "/api/progress" || path === "/api/release",
     signal,
-    limitMs,
-  );
-  const value = await answer
-    .json()
-    .catch(() => ({ error: "Kunai sent something this page could not read." }))
-    .finally(() => clearTimeout(limit));
+  }).catch((error) => {
+    if (signal?.aborted) throw error;
+    throw new Refused({ error: noAnswer() });
+  });
+  const value = await answer.json().catch(() => {
+    throw new Refused({ error: "Kunai sent something this page could not read." }, answer.status);
+  });
   if (answer.ok) {
     const queueAdd = path === "/api/queue" && body && "action" in body && body.action === "add";
     if (path === "/api/save" || path === "/api/favorite" || queueAdd)
@@ -194,10 +196,12 @@ export function newHome(showLocal) {
 }
 
 /** @param {string} path @param {AbortSignal} [signal] @param {number} [timeoutMs] */
-export async function askRaw(path, signal, timeoutMs = ASK_TIMEOUT_MS) {
-  const { answer, limit } = await fetchTimed(path, {}, signal, timeoutMs);
-  clearTimeout(limit);
-  return answer;
+export function askRaw(path, signal, timeoutMs = ASK_TIMEOUT_MS) {
+  return withDeadline(signal, timeoutMs, async (active) => {
+    const response = await fetch(path, { signal: active });
+    if (!response.ok) throw new Error("Could not export your library.");
+    return { content: await response.text(), headers: response.headers };
+  });
 }
 
 /** @template T @param {Promise<T>} promise @param {AbortSignal} [signal] @returns {Promise<T>} */
@@ -238,34 +242,18 @@ export async function listed(key, signal) {
  *
  * @param {string} path @param {AbortSignal} signal @param {number} [timeoutMs]
  */
-export async function askKnown(path, signal, timeoutMs = ASK_TIMEOUT_MS) {
-  const deadline = performance.now() + timeoutMs;
-  try {
-    return await ask(path, undefined, signal, timeoutMs);
-  } catch (error) {
-    if (signal.aborted || home.here || !(error instanceof Refused && error.status === 404))
-      throw error;
-    const leftForHome = Math.ceil(deadline - performance.now());
-    if (leftForHome <= 0) throw new Refused({ error: timedOutAnswer() });
-    const timer = new AbortController();
-    let timedOut = false;
-    const limit = setTimeout(() => {
-      timedOut = true;
-      timer.abort();
-    }, leftForHome);
+export function askKnown(path, signal, timeoutMs = ASK_TIMEOUT_MS) {
+  return withDeadline(signal, timeoutMs, async (active) => {
     try {
-      await listed(undefined, anySignal([signal, timer.signal]));
-    } catch (waitError) {
-      if (signal.aborted) throw waitError;
-      if (timedOut) throw new Refused({ error: timedOutAnswer() });
-      throw waitError;
-    } finally {
-      clearTimeout(limit);
+      return await readAnswer(path, undefined, active);
+    } catch (error) {
+      if (active.aborted || home.here || !(error instanceof Refused && error.status === 404))
+        throw error;
+      await listed(undefined, active);
+      active.throwIfAborted();
+      return readAnswer(path, undefined, active);
     }
-    const leftForRetry = Math.ceil(deadline - performance.now());
-    if (leftForRetry <= 0) throw new Refused({ error: timedOutAnswer() });
-    return ask(path, undefined, signal, leftForRetry);
-  }
+  });
 }
 
 /* Steps, for a report. They never leave the phone unless someone copies them. */

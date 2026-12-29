@@ -92,13 +92,14 @@ const LIST_POSTER_BUDGET_MS = 500;
 const NO_LIST = "Episodes did not load. Check your connection and try again.";
 
 function withinBudget<T>(work: Promise<T>, signal: AbortSignal): Promise<T | null> {
+  const result = work.catch(() => null);
   if (signal.aborted) return Promise.resolve(null);
   let stop: (() => void) | undefined;
   const expired = new Promise<null>((done) => {
     stop = () => done(null);
     signal.addEventListener("abort", stop, { once: true });
   });
-  return Promise.race([work.catch(() => null), expired]).finally(() => {
+  return Promise.race([result, expired]).finally(() => {
     if (stop) signal.removeEventListener("abort", stop);
   });
 }

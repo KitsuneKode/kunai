@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 
 import { ALLOWED_TRAILER_URL } from "@/app/serve/phone-library";
 
@@ -146,43 +146,29 @@ describe("phone bug regressions", () => {
       configurable: true,
       value: () => {},
     });
-    let homeTimer: ReturnType<typeof setTimeout> | undefined;
+    const home = Promise.withResolvers<Response>();
     let titleCalls = 0;
-    const stub = (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (url.includes("/api/home")) {
-        return new Promise<Response>((resolve, reject) => {
-          homeTimer = setTimeout(() => resolve(Response.json({ rows: [] })), 120);
-          init?.signal?.addEventListener("abort", () => {
-            clearTimeout(homeTimer);
-            reject(new DOMException("Aborted", "AbortError"));
-          });
-        });
-      }
-      titleCalls += 1;
-      if (titleCalls === 1) {
-        return Promise.resolve(Response.json({ error: "Not known yet" }, { status: 404 }));
-      }
-      return new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () =>
-          reject(new DOMException("Aborted", "AbortError")),
-        );
-      });
+    const stub = (input: string | URL | Request) => {
+      if (String(input).includes("/api/local-home"))
+        return Promise.resolve(Response.json({ rows: [] }));
+      if (String(input).includes("/api/home")) return home.promise;
+      titleCalls++;
+      return Promise.resolve(Response.json({ error: "Not known yet" }, { status: 404 }));
     };
     globalThis.fetch = Object.assign(stub, { preconnect: prevFetch.preconnect });
+    jest.useFakeTimers();
     try {
       const { askKnown, newHome } = await import("@/app/serve/web/talk.js");
-      const homePromise = newHome().catch(() => null);
-      const started = performance.now();
-      const ac = new AbortController();
-      // Single 60ms deadline must expire while waiting for Home (120ms), not wait 120ms + 10s.
-      await expect(askKnown("/api/title?key=test", ac.signal, 60)).rejects.toThrow(/too long/i);
-      const elapsed = performance.now() - started;
-      expect(elapsed).toBeLessThan(110);
-      clearTimeout(homeTimer);
-      await Promise.race([homePromise, new Promise((r) => setTimeout(r, 20))]);
+      const coming = newHome();
+      const lookup = askKnown("/api/title?key=test", new AbortController().signal, 60);
+      const check = expect(lookup).rejects.toThrow(/too long/i);
+      await jest.advanceTimersByTimeAsync(60);
+      home.resolve(Response.json({ rows: [] }));
+      await coming;
+      await check;
+      expect(titleCalls).toBe(1);
     } finally {
-      clearTimeout(homeTimer);
+      jest.useRealTimers();
       globalThis.fetch = prevFetch;
       Object.defineProperty(globalThis, "addEventListener", {
         configurable: true,
@@ -191,11 +177,35 @@ describe("phone bug regressions", () => {
     }
   });
 
-  test("backup export uses a timed fetch instead of an unbounded raw fetch", async () => {
-    const backupSource = await Bun.file(
-      new URL("../../../../../cli/src/app/serve/web/backup.js", import.meta.url),
-    ).text();
-    expect(backupSource).not.toMatch(/\bfetch\(["']\/api\/library\/export["']\)/);
+  test("the export deadline includes reading the body after headers arrive", async () => {
+    const prevFetch = globalThis.fetch;
+    const prevAdd = globalThis.addEventListener;
+    Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: () => {} });
+    let aborted = false;
+    const stub = async (_url: string | URL | Request, init?: RequestInit) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            init?.signal?.addEventListener("abort", () => {
+              aborted = true;
+              controller.error(new DOMException("Aborted", "AbortError"));
+            });
+          },
+        }),
+      );
+    globalThis.fetch = Object.assign(stub, { preconnect: prevFetch.preconnect });
+    jest.useFakeTimers();
+    try {
+      const { askRaw } = await import("@/app/serve/web/talk.js");
+      const result = askRaw("/api/library/export", undefined, 50).catch((error) => error);
+      await jest.advanceTimersByTimeAsync(50);
+      expect(aborted).toBe(true);
+      expect((await result).message).toMatch(/too long/i);
+    } finally {
+      jest.useRealTimers();
+      globalThis.fetch = prevFetch;
+      Object.defineProperty(globalThis, "addEventListener", { configurable: true, value: prevAdd });
+    }
   });
 
   test("WebKit 17.1 compatibility: no scrollTo behavior:'instant' and every scrollbar-width:none has ::-webkit-scrollbar fallback", async () => {
