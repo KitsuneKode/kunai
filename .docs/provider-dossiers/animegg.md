@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-26"
+lastReviewed: "2026-12-29"
 ---
 
 # Provider: AnimeGG

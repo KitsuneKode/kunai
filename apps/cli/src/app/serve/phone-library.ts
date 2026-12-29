@@ -442,7 +442,8 @@ export class PhoneLibrary {
         }))
         .catch((error) => {
           if (signal.aborted) throw error;
-          return { results: [] as SearchResult[], nextPage: undefined, failed: true };
+          const results: SearchResult[] = [];
+          return { results, nextPage: undefined, failed: true };
         });
     const [screen, anime] = await Promise.all([runLane("screen"), runLane("anime")]);
     const candidates: RankedSearchCandidate[] = [

@@ -144,7 +144,7 @@ export async function resolveHedgedCandidates(
     stalledHedge = null;
   };
 
-  const abortAll = (reason?: unknown): Promise<Settlement>[] => {
+  const abortAll = (reason?: Error): Promise<Settlement>[] => {
     const pending = [...inFlight.values()].map((entry) => entry.settled);
     for (const entry of inFlight.values()) entry.controller.abort(reason);
     inFlight.clear();

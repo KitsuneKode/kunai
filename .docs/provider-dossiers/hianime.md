@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-29"
 ---
 
 # Provider Research Dossier — HiAnime (`hianime`)

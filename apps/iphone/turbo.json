@@ -1,0 +1,12 @@
+{
+  "$schema": "https://v2-11-0.turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The page is built from the CLI's own source, which is not a package dependency.
+    "typecheck": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/cli/src/**", "$TURBO_ROOT$/packages/*/src/**"],
+      "outputs": []
+    }
+  }
+}

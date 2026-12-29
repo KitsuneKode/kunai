@@ -121,7 +121,7 @@ export function withAttemptResolveMs(
   return { ...result, healthDelta: { ...result.healthDelta, resolveMs: durationMs } };
 }
 
-function readProviderHttpError(error: unknown): {
+function readProviderHttpError(error: Error): {
   readonly code: ResolveErrorCode;
   readonly retryable: boolean;
   readonly message: string;
@@ -130,7 +130,6 @@ function readProviderHttpError(error: unknown): {
   // A source pack carries its own copy of @kunai/types, so recognize the class
   // shape structurally across bundle boundaries.
   if (
-    error instanceof Error &&
     error.name === "ProviderHttpError" &&
     "code" in error &&
     typeof error.code === "string" &&
@@ -138,6 +137,7 @@ function readProviderHttpError(error: unknown): {
     typeof error.retryable === "boolean"
   ) {
     return {
+      // SAFETY: only ProviderHttpError carries this name, and its code is a ResolveErrorCode.
       code: error.code as ResolveErrorCode,
       retryable: error.retryable,
       message: error.message,
@@ -152,7 +152,7 @@ export function failureFromResolveError(
   at: string,
 ): ProviderFailure {
   if (error instanceof ProviderResolveFailureError) return error.failure;
-  const httpError = readProviderHttpError(error);
+  const httpError = error instanceof Error ? readProviderHttpError(error) : null;
   if (httpError) {
     return {
       providerId,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
+import type { LooseJsonValue, ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
 
 import { anicloverProviderModule, anicloverSubtitleLanguage } from "../src/aniclover/direct";
 import fixture from "./fixtures/aniclover/frieren.json";
@@ -27,7 +27,7 @@ function transportStream(): Uint8Array {
 }
 
 function makeSite(
-  answer: unknown,
+  answer: LooseJsonValue,
   options: {
     readonly requireCookie?: boolean;
     readonly deadMedia?: boolean;

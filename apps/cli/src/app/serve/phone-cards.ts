@@ -649,7 +649,7 @@ export function composePhoneHome(input: {
   readonly failed: boolean;
   readonly defaultMode: string;
   readonly isSaved: (key: string) => boolean;
-}): { readonly home: PhoneHome; readonly topKeys: Set<string> } {
+}) {
   const continueKeys = new Set(input.continuing.map((card) => card.key));
   const featuredBase = pickFeaturedCard(input.popularRows, continueKeys);
   const featured = featuredBase
@@ -685,7 +685,7 @@ export function composePhoneHome(input: {
       rows,
       ...(input.popularRows.length > 0 ? { more: homeMoreRows(input.defaultMode) } : {}),
       failed: input.failed || undefined,
-    },
+    } satisfies PhoneHome,
     topKeys,
   };
 }

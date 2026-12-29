@@ -195,10 +195,7 @@ async function fetchPayload(
   const streamUrl = resolveAnicloverUrl(parsed.data.streamUrl);
   if (!streamUrl) return null;
 
-  const mediaHeaders: Record<string, string> = {
-    ...BASE_HEADERS,
-    ...(cookie ? { Cookie: cookie } : {}),
-  };
+  const mediaHeaders = cookie ? { ...BASE_HEADERS, Cookie: cookie } : BASE_HEADERS;
 
   const { qualityClass, audioLanguages } = await describeHlsPlaylist(context, streamUrl, {
     timeoutMs: PLAYLIST_TIMEOUT_MS,
