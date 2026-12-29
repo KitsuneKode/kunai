@@ -444,7 +444,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
           );
 
           stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-          stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "ready" });
         }
 
         // Read fresh: a bootstrap search above has already dispatched its results,
@@ -696,6 +695,9 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             const searchIntent = createSearchIntentEngine().fromText(query, {
               currentMode: stateManager.getState().mode,
             });
+            if (query !== stateManager.getState().searchQuery) {
+              stateManager.dispatch({ type: "RESET_SEARCH" });
+            }
             stateManager.dispatch({ type: "SET_SEARCH_QUERY", query });
             stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "loading" });
 
@@ -722,8 +724,8 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
               ) {
                 throw error;
               }
-              const failure = containSearchFailure(error, "search.query.failed");
-              throw new Error(failure.note, { cause: error });
+              initialSearchError = containSearchFailure(error, "search.query.failed").note;
+              throw new Error(initialSearchError, { cause: error });
             } finally {
               searchAbort.dispose();
             }
@@ -764,8 +766,6 @@ export class SearchPhase implements Phase<SearchPhaseInput | void, TitleInfo> {
             );
 
             stateManager.dispatch({ type: "SET_SEARCH_RESULTS", results });
-            stateManager.dispatch({ type: "SET_SEARCH_STATE", state: "ready" });
-
             return response;
           },
           ...browseLists({

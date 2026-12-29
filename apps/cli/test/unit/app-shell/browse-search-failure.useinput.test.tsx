@@ -52,7 +52,9 @@ test("failed bootstrap search keeps its query and offline recovery visible", asy
 
     expect(queries).toEqual(["Bojack Horseman"]);
     // Observe the writer completing instead of racing a wall-clock deadline.
-    await flushSearchHistory();
+    await act(async () => {
+      await flushSearchHistory();
+    });
     expect(JSON.parse(readFileSync(historyFile, "utf8"))).toEqual(["Bojack Horseman"]);
     expect(existsSync(join(kunaiConfigDir(), "search-history-youtube.json"))).toBe(false);
   } finally {
