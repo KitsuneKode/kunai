@@ -1,5 +1,7 @@
 # Kunai 0.8.0
 
+Released 2026-12-30
+
 Find subtitles without an API key, from Tracks or automatically once you turn it on in Settings. A subtitle that finishes downloading later leaves your newer track selection in place.
 
 The phone app has simpler Home, search, title and settings screens, and a new player with playback controls on the picture.
