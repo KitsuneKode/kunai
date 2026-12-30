@@ -157,7 +157,7 @@ describe("docs codegen drift", () => {
     expect(content).toContain(
       '`animeProviderPriority: ["kaizoku", "hianime", "anizone", "anilight", "koianime", "kickassanime", "anidap", "animelok", "piratexplay", "animesalt", "animegg", "allanime", "miruro"]`',
     );
-    expect(content).toContain("provider-defaults revision 29");
+    expect(content).toContain("provider-defaults revision 30");
   });
 
   test("command count matches registry parse", () => {

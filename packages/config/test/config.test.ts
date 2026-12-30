@@ -102,10 +102,10 @@ describe("@kunai/config parse boundary", () => {
     );
   });
 
-  test("defaults put VidRock first in the series automatic lane", () => {
-    expect(DEFAULT_CONFIG.provider).toBe("vidrock");
+  test("defaults put iMovies first in the series automatic lane", () => {
+    expect(DEFAULT_CONFIG.provider).toBe("imovies");
     expect(DEFAULT_CONFIG.providerPriority).toEqual([
-      "imovies",
+      "vidrock",
       "movy",
       "cineruv",
       "kaizoku-films",
@@ -145,7 +145,7 @@ describe("@kunai/config parse boundary", () => {
     // Load migrates an inherited old default only when the on-disk revision is
     // behind this one. Changing a default without bumping it strands every user
     // who saved a setting on the previous default.
-    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(29);
+    expect(DEFAULT_CONFIG.providerDefaultsRevision).toBe(30);
   });
 
   test("no providers are disabled by default", () => {

@@ -649,6 +649,50 @@ describe("ConfigServiceImpl", () => {
       expect((await ConfigServiceImpl.load(custom)).animeProviderPriority).toEqual(customOrder);
     });
 
+    test("only an inherited revision 29 film order changes, preserving anime and disabled choices", async () => {
+      const saved = {
+        providerDefaultsRevision: 29,
+        provider: "vidrock",
+        providerPriority: [
+          "imovies",
+          "movy",
+          "cineruv",
+          "kaizoku-films",
+          "rivestream",
+          "cyneva",
+          "vumeto",
+          "modiplay",
+          "punkflix",
+          "vidlink",
+        ],
+        animeProvider: "hianime",
+        animeProviderPriority: ["kaizoku", "anilight"],
+        disabledProviders: ["movy"],
+      };
+      const store = new MemoryConfigStore(saved);
+      const loaded = await ConfigServiceImpl.load(store);
+      expect(loaded.getRaw()).toMatchObject({
+        provider: "imovies",
+        providerPriority: DEFAULT_CONFIG.providerPriority,
+        animeProvider: saved.animeProvider,
+        animeProviderPriority: saved.animeProviderPriority,
+        disabledProviders: saved.disabledProviders,
+      });
+      expect((await store.load()).providerDefaultsRevision).toBe(
+        DEFAULT_CONFIG.providerDefaultsRevision,
+      );
+      for (const custom of [
+        { ...saved, provider: "punkflix" },
+        { ...saved, providerPriority: saved.providerPriority.toReversed() },
+      ]) {
+        const kept = await ConfigServiceImpl.load(new MemoryConfigStore(custom));
+        expect(kept.getRaw()).toMatchObject({
+          provider: custom.provider,
+          providerPriority: custom.providerPriority,
+        });
+      }
+    });
+
     test("only unchanged revision 23 fallback lists inherit the latest order", async () => {
       const shipped = {
         provider: "vidrock",
@@ -724,7 +768,7 @@ describe("ConfigServiceImpl", () => {
       const store = new MemoryConfigStore(shipped);
       const moved = await ConfigServiceImpl.load(store);
       expect(moved.getRaw()).toMatchObject({
-        provider: "vidrock",
+        provider: DEFAULT_CONFIG.provider,
         providerPriority: DEFAULT_CONFIG.providerPriority,
         animeProvider: "aniclover",
         animeProviderPriority: DEFAULT_CONFIG.animeProviderPriority,

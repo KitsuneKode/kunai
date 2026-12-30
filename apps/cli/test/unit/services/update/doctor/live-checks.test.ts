@@ -50,14 +50,19 @@ describe("the live half of kunai doctor", () => {
   test("names the source that had the video", async () => {
     const [catalogs, films, anime] = await check();
     expect(catalogs?.state).toBe("ok");
-    expect(films).toMatchObject({ state: "ok", detail: "VidRock found a video in 0.1 s" });
+    expect(films).toMatchObject({ state: "ok", detail: "iMovies found a video in 0.1 s" });
     expect(anime?.detail).toStartWith("Aniclover");
   });
 
   test("a backup counts when the first source is down", async () => {
-    const [, films] = await check({ engine: engineWith(["imovies"]) });
+    const asked: string[] = [];
+    const [, films] = await check({ engine: engineWith(["vidrock"], asked) });
+    expect(asked.filter((id) => id === "imovies" || id === "vidrock")).toEqual([
+      "imovies",
+      "vidrock",
+    ]);
     expect(films).toMatchObject({ state: "ok" });
-    expect(films?.detail).toStartWith("iMovies");
+    expect(films?.detail).toStartWith("VidRock");
   });
 
   test("follows the user's order and skips sources they turned off", async () => {
