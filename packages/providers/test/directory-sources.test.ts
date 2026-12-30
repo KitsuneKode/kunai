@@ -318,6 +318,73 @@ test("AnimeLok refuses unrelated embeds and missing AniList identity", async () 
   expect((await resolve(anime)).status).toBe("exhausted");
   expect(paths).toHaveLength(1);
 });
+test("Cyneva rejects an APNG-wrapped TS decoy and resolves the clean TS sibling", async () => {
+  const apngWrappedTs = new Uint8Array(2048);
+  apngWrappedTs.set([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  ]);
+  apngWrappedTs[122] = 0x47;
+  apngWrappedTs[122 + 188] = 0x47;
+  apngWrappedTs[122 + 376] = 0x47;
+
+  const cleanTs = new Uint8Array(2048);
+  cleanTs[0] = 0x47;
+  cleanTs[188] = 0x47;
+  cleanTs[376] = 0x47;
+
+  const entry = SOURCE_ROSTER.find((row) => row.id === "cyneva");
+  if (!entry) throw new Error("missing cyneva");
+  const result = await (
+    await entry.load()
+  ).resolve(movie, {
+    now: () => new Date(0).toISOString(),
+    fetch: {
+      runtime: "direct-http",
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname.startsWith("/api/v1/streams/")) {
+          return Response.json({
+            ...film,
+            sources: [
+              {
+                providerId: "vidrock",
+                kind: "hls",
+                url: "/api/v1/proxy/hls/apng?token=test",
+                quality: "1080p",
+              },
+              {
+                providerId: "vidrock",
+                kind: "hls",
+                url: "/api/v1/proxy/hls/clean?token=test",
+                quality: "720p",
+              },
+            ],
+          });
+        }
+        if (url.pathname.endsWith("/apng"))
+          return new Response("#EXTM3U\n#EXTINF:5,\napng-seg.png\n");
+        if (url.pathname.endsWith("/clean"))
+          return new Response("#EXTM3U\n#EXTINF:5,\nclean-seg.jpg\n");
+        if (url.pathname.endsWith("apng-seg.png")) {
+          return new Response(apngWrappedTs, {
+            status: 206,
+            headers: { "content-type": "image/png" },
+          });
+        }
+        if (url.pathname.endsWith("clean-seg.jpg")) {
+          return new Response(cleanTs, {
+            status: 206,
+            headers: { "content-type": "image/jpeg" },
+          });
+        }
+        return new Response("miss", { status: 404 });
+      },
+    },
+  });
+  expect(result.status).toBe("resolved");
+  expect(result.streams[0]?.url).toContain("/clean?token=test");
+});
+
 test("new sources never resolve denied video segments", async () => {
   for (const [source, catalog, input] of [
     ["cyneva", film, movie],

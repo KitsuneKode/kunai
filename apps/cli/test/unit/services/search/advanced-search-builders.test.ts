@@ -132,6 +132,7 @@ test("series pagination keeps the mixed catalog after a typed outage", async () 
     mode: "series",
     filters: { type: "series" },
   });
+  // SAFETY: the search only calls fetch; it never touches the helpers on it.
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const mixed = url.pathname.endsWith("/search/multi");

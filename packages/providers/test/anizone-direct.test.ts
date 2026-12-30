@@ -379,6 +379,41 @@ describe("anizoneProviderModule", () => {
   });
 });
 
+test("retries HTML fetches once on ECONNRESET but never on HTTP 404", async () => {
+  let searchCalls = 0;
+  const resetCtx = contextReturning((url) => {
+    if (url.includes("/anime?search=")) {
+      searchCalls += 1;
+      if (searchCalls === 1) throw new Error("read ECONNRESET");
+      return new Response(SEARCH_HTML, { headers: { "content-type": "text/html" } });
+    }
+    if (url === "https://anizone.to/anime/47tr68c3/1") {
+      return new Response(EPISODE_HTML, { headers: { "content-type": "text/html" } });
+    }
+    if (url.endsWith("/master.m3u8")) return new Response(MULTI_AUDIO_MASTER);
+    if (url.endsWith("/playlist.m3u8")) return new Response(MEDIA_PLAYLIST);
+    return new Response(new Uint8Array(2048), {
+      status: 206,
+      headers: { "content-type": "video/mp2t", "content-range": "bytes 0-2047/2048" },
+    });
+  });
+  const ok = await anizoneProviderModule.resolve(INPUT, resetCtx);
+  expect(ok.status).toBe("resolved");
+  expect(searchCalls).toBe(2);
+
+  let notFoundCalls = 0;
+  const notFoundCtx = contextReturning((url) => {
+    if (url.includes("/anime?search=")) {
+      notFoundCalls += 1;
+      return new Response("missing", { status: 404 });
+    }
+    return new Response("miss", { status: 404 });
+  });
+  const missing = await anizoneProviderModule.resolve(INPUT, notFoundCtx);
+  expect(missing.status).toBe("exhausted");
+  expect(notFoundCalls).toBe(1);
+});
+
 test("an unfinished list of escapes is refused at once", () => {
   // Reading each escape two ways doubled the work with every one: 40 took hours.
   const page = `items: JSON.parse('${"\\!".repeat(5000)}`;

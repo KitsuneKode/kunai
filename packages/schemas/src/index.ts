@@ -372,6 +372,7 @@ export const providerHealthSchema = z.object({
   subtitleSuccessRate: z.number().min(0).max(1).optional(),
   streamSurvivalRate: z.number().min(0).max(1).optional(),
   streamObservedAt: z.string().optional(),
+  lastStreamFailed: z.boolean().optional(),
 }) satisfies z.ZodType<ProviderHealth>;
 
 export const providerEndpointHealthSchema = z.object({

@@ -47,7 +47,11 @@ import {
 import { setBrowseIdleRefreshListener } from "./browse-idle-context";
 import { browseFilterPlaceholder, browseIdleHint } from "./browse-placeholder-copy";
 import { browseResultStatusLine, filterBrowseOptionsByResultFilter } from "./browse-preview-rail";
-import { isQueryDirty, normalizeBrowseCommandInput } from "./browse-search-state";
+import {
+  isBrowseLinkInput,
+  isQueryDirty,
+  normalizeBrowseCommandInput,
+} from "./browse-search-state";
 import type { BrowseShellProps } from "./browse-shell-props";
 import { formatBrowseShellError } from "./browse-shell-view";
 import { momentForBrowseEmpty } from "./companion-moment";
@@ -98,7 +102,7 @@ import { browseStageKeys, LANES, type BrowseStage } from "./stage/stage-browse-k
 import { StageEmpty } from "./stage/stage-empty";
 import { homeCardOption, homeUsesPosters, StageHome } from "./stage/stage-home";
 import { OPEN_EXAMPLES, StageOpen, useOpenArtwork } from "./stage/stage-open";
-import { StageKeyRow, stageMargin, StageTabs } from "./stage/stage-parts";
+import { StageKeyRow, stageMargin, StageTabRow, StageTabs } from "./stage/stage-parts";
 import { resultRowHeight, StageResults } from "./stage/stage-results";
 import { useStageMounted } from "./stage/stage-store";
 import { useStageArtwork } from "./stage/use-stage-artwork";
@@ -1010,7 +1014,9 @@ export function BrowseShell<T>({
     };
   });
 
-  const homePosters = !viewport.zen && homeUsesPosters(shelves, stageRows - 5);
+  const inlineHomeLanes = onHome && !opening && stageWidth >= 66;
+  const homeRows = stageRows - (inlineHomeLanes ? 5 : 7);
+  const homePosters = !viewport.zen && homeUsesPosters(shelves, homeRows);
   const moveHome = homeMovement(shelves, homeAt, homePosters, setHomePosition);
   activatePaletteRowRef.current = (row) => {
     if (row.kind === "command" && row.command.enabled) {
@@ -1069,11 +1075,10 @@ export function BrowseShell<T>({
     setFocusZone("query");
     updateQuery(typedBeforePaint.current);
   };
-  const laneCarry = (): BrowseLaneCarry | undefined => {
+  laneCarryRef.current = () => {
     const words = fullQuery.trim();
     return words ? { query: words, run: !queryDirty && searchState !== "idle" } : undefined;
   };
-  laneCarryRef.current = laneCarry;
   const noMatch =
     searchState === "ready" && displayOptions.length === 0 && lastSearchedQuery.length > 0;
   const typeGenreConflict = findTypeGenreConflict(effectiveFilterState, filterLaneForMode(mode));
@@ -1107,6 +1112,15 @@ export function BrowseShell<T>({
     if (step?.id === "clear-filters") clearAllActiveFilters();
   };
 
+  const opensPalette = (input: string, key: { ctrl?: boolean; meta?: boolean }) => {
+    if (!input.startsWith("/") || key.ctrl || key.meta) return false;
+    return (
+      !!details ||
+      !isBrowseQueryFocused(focusZone) ||
+      !isBrowseLinkInput(textDraftRef.current + input)
+    );
+  };
+
   useInput((input, key) => {
     pointer.forget();
     if (rootContentSuspended || filterPanelOpen) return;
@@ -1117,7 +1131,7 @@ export function BrowseShell<T>({
 
     if (handlePaletteKey(input, key)) return;
 
-    if (input.startsWith("/") && !key.ctrl && !key.meta) {
+    if (opensPalette(input, key)) {
       const tail = input.slice(1).replaceAll("/", "");
       openPalette(tail.length > 0 ? tail : undefined);
       return;
@@ -1436,26 +1450,14 @@ export function BrowseShell<T>({
       tabs={LANES}
       selected={mode}
       active={pointerActive}
-      width={onHome ? Math.max(16, stageWidth - 36) : undefined}
-      onSelect={(lane) => switchToLane(lane)}
+      width={inlineHomeLanes ? Math.max(16, stageWidth - 36) : undefined}
+      onSelect={switchToLane}
     />
   );
   const lanes = (
-    <Box marginTop={stageRows >= 20 ? 1 : 0} flexDirection="column" flexShrink={0}>
-      <Box justifyContent="space-between" flexShrink={0}>
-        {laneTabs}
-        {resultStatusText && stageWidth >= 72 ? (
-          <Text color={palette.muted} wrap="truncate">
-            {truncateLine(resultStatusText, stageWidth - 44)}
-          </Text>
-        ) : null}
-      </Box>
-      {narrowStatusShown ? (
-        <Text color={palette.muted} wrap="truncate">
-          {truncateLine(resultStatusText, stageWidth)}
-        </Text>
-      ) : null}
-    </Box>
+    <StageTabRow width={stageWidth} rows={stageRows} status={resultStatusText}>
+      {laneTabs}
+    </StageTabRow>
   );
 
   const stageBody = commandMode ? (
@@ -1468,7 +1470,7 @@ export function BrowseShell<T>({
         shelves={shelves}
         position={homeAt}
         width={stageWidth}
-        rows={stageRows - 5}
+        rows={homeRows}
         posters={homePosters}
         art={art}
         online={!offlineMode.active}
@@ -1590,9 +1592,7 @@ export function BrowseShell<T>({
               cursorRef={queryCursorRef}
               maxWidth={stageWidth - 16}
               ignoreInput={(input, key) => {
-                if (commandModeRef.current || (input.startsWith("/") && !key.ctrl && !key.meta)) {
-                  return true;
-                }
+                if (commandModeRef.current || opensPalette(input, key)) return true;
                 // Space opens details on home; a search never starts with one.
                 if (input === " " && textDraftRef.current.length === 0) return true;
                 if (
@@ -1628,7 +1628,7 @@ export function BrowseShell<T>({
           </MouseTarget>
           {offlineMode.active ? (
             <Text color={palette.warn}>Offline</Text>
-          ) : onHome && !opening ? (
+          ) : inlineHomeLanes ? (
             laneTabs
           ) : null}
         </Box>
@@ -1648,7 +1648,7 @@ export function BrowseShell<T>({
               />
             </Box>
           ) : null}
-          {onHome && !opening ? null : lanes}
+          {inlineHomeLanes ? null : lanes}
           {showResultFilterBar ? (
             <InputField
               line

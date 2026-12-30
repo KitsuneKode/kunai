@@ -152,11 +152,14 @@ export function ErrorShell({
   artworkUrl,
   view,
   details,
+  statusNote,
   onResolve,
   onRetry,
   onProviders,
   onAddSource,
   onOpenTracks,
+  onReportIssue,
+  onExportDiagnostics,
 }: {
   /** What was being played. */
   title?: string;
@@ -164,34 +167,47 @@ export function ErrorShell({
   view: FailureView;
   /** What Kunai tried, shown when asked for. */
   details: readonly string[];
+  /** Live feedback after an in-panel action (e.g. diagnostics export). */
+  statusNote?: string | null;
   onResolve: () => void;
   onRetry?: () => void;
   onProviders?: () => void;
   onAddSource?: () => void;
   onOpenTracks?: () => void;
+  onReportIssue?: () => void;
+  onExportDiagnostics?: () => void;
 }) {
   const [selected, setSelected] = React.useState(0);
   const [detailed, setDetailed] = React.useState(false);
+  const safeSelected = Math.min(selected, Math.max(0, view.actions.length - 1));
+  const hasReport = Boolean(onReportIssue) && view.actions.includes("report-issue");
+  const hasExport = Boolean(onExportDiagnostics) && view.actions.includes("export-diagnostics");
   const run = (id: FailureActionId | undefined) => {
     if (id === "retry") onRetry?.();
     else if (id === "source") onProviders?.();
     else if (id === "add-source") onAddSource?.();
     else if (id === "tracks") onOpenTracks?.();
+    else if (id === "report-issue") onReportIssue?.();
+    else if (id === "export-diagnostics") onExportDiagnostics?.();
     else onResolve();
   };
 
   useInput((input, key) => {
     const { actions } = view;
     if (key.escape) onResolve();
-    else if (key.return) run(actions[selected]);
+    else if (key.return) run(actions[safeSelected]);
     else if (key.leftArrow || key.rightArrow || key.tab) {
       const step = key.leftArrow || (key.tab && key.shift) ? -1 : 1;
-      setSelected((at) => (at + step + actions.length) % actions.length);
+      setSelected(
+        (at) => (Math.min(at, actions.length - 1) + step + actions.length) % actions.length,
+      );
     } else if (input.toLowerCase() === "d") setDetailed((shown) => !shown);
     else if (input.toLowerCase() === "r") onRetry?.();
     else if (input.toLowerCase() === "p") onProviders?.();
     else if (input.toLowerCase() === "a") onAddSource?.();
     else if (input.toLowerCase() === "o") onOpenTracks?.();
+    else if (input.toLowerCase() === "i" && hasReport) onReportIssue?.();
+    else if (input.toLowerCase() === "e" && hasExport) onExportDiagnostics?.();
   });
 
   useStageMounted(true);
@@ -201,6 +217,8 @@ export function ErrorShell({
   const textWidth = Math.min(width, MAX_TEXT_COLUMNS);
   const keys: readonly StageKey[] = [
     ...(view.actions.length > 1 ? [{ key: "←→", label: "choose" }] : []),
+    ...(hasReport ? [{ key: "i", label: "report", press: "i" }] : []),
+    ...(hasExport ? [{ key: "e", label: "save", press: "e" }] : []),
     { key: "Esc", label: "back", press: PRESS.escape },
     ...(details.length > 0
       ? [{ key: "d", label: detailed ? "hide details" : "details", press: "d" }]
@@ -233,11 +251,29 @@ export function ErrorShell({
           <StageActions
             id="failure:action"
             labels={view.actions.map((id) => FAILURE_ACTION_LABELS[id])}
-            selected={selected}
+            selected={safeSelected}
             active
             onRun={(index) => run(view.actions[index])}
           />
         </Box>
+        {view.hint ? (
+          <Box flexDirection="column" marginTop={1} flexShrink={0}>
+            {wrapText(view.hint, textWidth, 3).map((line) => (
+              <Text key={line} color={palette.muted}>
+                {line}
+              </Text>
+            ))}
+          </Box>
+        ) : null}
+        {statusNote ? (
+          <Box flexDirection="column" marginTop={1} flexShrink={0}>
+            {wrapText(statusNote, textWidth, 2).map((line) => (
+              <Text key={line} color={palette.accent}>
+                {line}
+              </Text>
+            ))}
+          </Box>
+        ) : null}
         {detailed ? (
           <Box flexDirection="column" marginTop={1} overflow="hidden">
             {details.map((line) => (

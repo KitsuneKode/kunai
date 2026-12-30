@@ -202,13 +202,15 @@ export function controls(video, player, screen, options, next, picture) {
   });
   const mini = button("Picture in picture", "mini", async () => {
     try {
-      if (document.pictureInPictureEnabled) await video.requestPictureInPicture();
+      if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
+      else if (document.pictureInPictureEnabled) await video.requestPictureInPicture();
       else system.webkitSetPresentationMode?.("picture-in-picture");
     } catch {
       tell("Mini player unavailable");
     }
   });
   const more = button("Playback options", "settings", options);
+  more.title = "Audio, subtitles and playback options";
   const bar = h(
     "div",
     { class: "transport" },
@@ -250,7 +252,7 @@ export function controls(video, player, screen, options, next, picture) {
   function reveal() {
     clearTimeout(hide);
     bar.classList.remove("asleep");
-    if (!video.paused || locked())
+    if ((!video.paused && video.readyState >= 2) || locked())
       hide = setTimeout(() => {
         const focused = document.activeElement;
         const keyboard =
@@ -287,7 +289,7 @@ export function controls(video, player, screen, options, next, picture) {
     if (bar.classList.contains("asleep")) reveal();
     else sleep();
   });
-  for (const event of ["play", "pause", "ended"]) video.addEventListener(event, state);
+  for (const event of ["play", "playing", "pause", "ended"]) video.addEventListener(event, state);
   for (const event of ["timeupdate", "durationchange", "loadedmetadata"])
     video.addEventListener(event, tick);
   bar.addEventListener("focusin", reveal);
@@ -335,6 +337,49 @@ export function neighbours(before, after) {
   trackButtons.before = before;
   trackButtons.after = after;
   if (!("mediaSession" in navigator)) return;
-  navigator.mediaSession.setActionHandler("previoustrack", before);
-  navigator.mediaSession.setActionHandler("nexttrack", after);
+  action("previoustrack", before);
+  action("nexttrack", after);
+}
+
+/** iOS supports different subsets of actions in different hosts.
+ * @param {MediaSessionAction} name
+ * @param {MediaSessionActionHandler|null} handler
+ */
+function action(name, handler) {
+  try {
+    navigator.mediaSession.setActionHandler(name, handler);
+  } catch {
+    // The system player still handles its own controls.
+  }
+}
+
+/** @param {HTMLVideoElement} video @param {import("../phone-types").PhonePlay} [play] */
+export function lockScreen(video, play) {
+  if (!("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = play
+      ? new MediaMetadata({
+          title: play.detail ? `${play.title}, ${play.detail}` : play.title,
+          artist: "Kunai",
+          artwork: play.poster ? [{ src: play.poster }] : [],
+        })
+      : null;
+  } catch {
+    // Unavailable metadata or artwork must not prevent playback.
+  }
+  const seekTo = (/** @type {number} */ at) => {
+    if (Number.isFinite(video.duration))
+      video.currentTime = Math.max(0, Math.min(at, video.duration));
+  };
+  action("play", play ? () => void video.play().catch(() => {}) : null);
+  action("pause", play ? () => video.pause() : null);
+  action("seekto", play ? ({ seekTime }) => seekTo(seekTime ?? video.currentTime) : null);
+  action(
+    "seekbackward",
+    play ? ({ seekOffset }) => seekTo(video.currentTime - (seekOffset ?? 10)) : null,
+  );
+  action(
+    "seekforward",
+    play ? ({ seekOffset }) => seekTo(video.currentTime + (seekOffset ?? 10)) : null,
+  );
 }

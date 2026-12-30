@@ -12,10 +12,10 @@ import {
   runProviderCycle,
   type CoreProviderModule,
 } from "@kunai/core";
+import { isJsonString } from "@kunai/types";
 import type {
   CachePolicy,
   ProviderCycleCandidate,
-  ProviderCycleFailure,
   ProviderFailure,
   ProviderResolveInput,
   ProviderRuntimeContext,
@@ -66,8 +66,21 @@ import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitl
 import { createTimeoutSignal } from "../shared/timeout-signal";
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
 import { CHROME_124_USER_AGENT } from "../shared/user-agent";
+import {
+  demoteRivestreamDeadBackends,
+  isRivestreamDemotedBackend,
+  promoteFastRivestreamBackends,
+  RIVESTREAM_STATIC_PROVIDER_SERVICES,
+} from "./backend-order";
 import { rivestreamManifest, RIVESTREAM_PROVIDER_ID } from "./manifest";
 import { parseRivestreamProxyHeaders, unwrapRivestreamProxyUrl } from "./proxy-url";
+import {
+  isRivestreamAbortOrTimeoutError,
+  isRivestreamScraperFetchTimeout,
+  isRivestreamScraperTimeout,
+  rivestreamScraperTimeoutFailure,
+  shouldStopRivestreamWalk,
+} from "./scraper-policy";
 import { generateSecretKey } from "./secret-key";
 import {
   displayRivestreamProviderLabel,
@@ -81,7 +94,10 @@ import {
   type RivestreamResolvedCandidate,
   type RivestreamSourceResponse,
 } from "./source-model";
-
+export {
+  shouldStopRivestreamWalk,
+  RIVESTREAM_CONSECUTIVE_SCRAPER_TIMEOUT_LIMIT,
+} from "./scraper-policy";
 export { RIVESTREAM_PROVIDER_ID };
 export const RIVESTREAM_REFERER = "https://www.rivestream.app/";
 /**
@@ -109,10 +125,10 @@ const USER_AGENT = CHROME_124_USER_AGENT;
 /** Live client adds `cb` only for these two providers (`Date.now()/3e6`). */
 const RIVESTREAM_CACHE_BUSTER_PROVIDERS = new Set(["primevids", "citadel"]);
 const RIVESTREAM_PROVIDER_SERVICES_TTL_MS = 24 * 60 * 60 * 1000;
-/**
- * `/api/providers` sometimes takes 2–3s; a tighter limit falls back to stale names.
- */
-const RIVESTREAM_DISCOVERY_TIMEOUT_MS = 3_000;
+const RIVESTREAM_PROVIDERS_CACHE_NAMESPACE = "rivestream:providers";
+// Short, so a stuck `/api/providers` soon gives way to the static list.
+// A list that did arrive is kept in `context.cache`.
+const RIVESTREAM_DISCOVERY_TIMEOUT_MS = 1_500;
 /**
  * The cycle is sequential and stops at the first playable server. Opening
  * more than that next server stalls scrapper.rivestream.app, so nothing else
@@ -120,64 +136,9 @@ const RIVESTREAM_DISCOVERY_TIMEOUT_MS = 3_000;
  */
 const RIVESTREAM_PREFETCH_WINDOW = 1;
 /**
- * Per-service deadline for `GET /api/provider`.
- *
- * A single slow backend on `scrapper.rivestream.app` can hang on one title
- * while other backends still answer in ~1-2s, so one timeout moves on to the
- * next service. Only {@link RIVESTREAM_CONSECUTIVE_SCRAPER_TIMEOUT_LIMIT}
- * consecutive timeouts with no HTTP response in between end the walk early.
- *
- * Must stay under the clamped candidate timeout (4.8s on fast). The cycle
- * timer raises the same failure class for a slow CDN probe; only this
- * deadline's rejection is marked as a scraper fetch timeout.
+ * Limit each scraper attempt so a slow backend leaves room for the next.
  */
 export const RIVESTREAM_SOURCE_TIMEOUT_MS = 3_500;
-/**
- * Consecutive `GET /api/provider` timeouts required before treating the shared
- * `scrapper.rivestream.app` front door as hung and ending the walk early.
- *
- * Live traces show individual backends (e.g. `kaizo`, `fortress`, `kismet`)
- * timing out on one title — sometimes two adjacent ones — while later services
- * still answer HTTP 200. Requiring three consecutive timeouts avoids aborting
- * on per-backend hangs while still bounding a truly dead scraper.
- */
-export const RIVESTREAM_CONSECUTIVE_SCRAPER_TIMEOUT_LIMIT = 3;
-/** Minimum remaining budget before retrying a transient socket reset on `/api/provider`. */
-const RIVESTREAM_SOCKET_RESET_MIN_REMAINING_MS = 800;
-/**
- * Last-resort list for when service discovery is unreachable.
- *
- * Captured from `GET /api/providers` on 2026-12-22, fastest live responders
- * first. Retired names cost a request each: `riven` led the old list and hung
- * the whole resolve. `horizon` (6s timeout) and `faye` (bumper only) are omitted.
- *
- * Exported for the prune regression test — a re-added dead name must fail
- * loudly here, not as wasted live attempts.
- */
-export const RIVESTREAM_STATIC_PROVIDER_SERVICES = [
-  "kaizo",
-  "citadel",
-  "vaultis",
-  "fortress",
-  "kismet",
-  "phantom",
-  "ridge",
-  "riona",
-  "auris",
-  "bellatrix",
-  "meteora",
-  "lumen",
-  "pulse",
-  "primetime",
-  "primevids",
-  "asiacloud",
-  "astron",
-  "cynis",
-  "ionis",
-  "nomis",
-  "cinevo",
-  "rune",
-] as const;
 let providerServicesCache:
   | {
       readonly scraperBase: string;
@@ -199,38 +160,7 @@ export function clearRivestreamCachesForTest(): void {
   providerServicesCache = undefined;
 }
 
-/**
- * Backends observed dead live: `savannah`, `prometheus`, `quasar`, and
- * `solstice` return no sources for titles other mirrors serve. `primevids`
- * answered 403 on 2026-10-14 and returned sources again on 2026-11-12, so it
- * is no longer demoted. Demoted names stay in the walk as a last resort —
- * upstream rotates backends, so a demoted name may recover — but sorted behind
- * every healthy mirror so the sequential cycle reaches a working lane (e.g.
- * citadel) before spending a single attempt on them. Matching is
- * case-insensitive; discovery casing is upstream-controlled.
- */
-export const RIVESTREAM_DEMOTED_BACKENDS: ReadonlySet<string> = new Set(
-  ["savannah", "prometheus", "quasar", "solstice"].map((name) => name.toLowerCase()),
-);
-
-export function isRivestreamDemotedBackend(provider: string): boolean {
-  return RIVESTREAM_DEMOTED_BACKENDS.has(provider.toLowerCase());
-}
-
-/**
- * Stable partition of a service list: healthy mirrors keep discovery order up
- * front, demoted backends trail in discovery order. Nothing is dropped — a
- * demoted backend that recovers still resolves when everything ahead of it
- * fails, and an explicitly pinned source still outranks the order via the
- * candidate priority in `buildRivestreamCycleCandidates`.
- */
-export function demoteRivestreamDeadBackends(providers: readonly string[]): readonly string[] {
-  const healthy = providers.filter((provider) => !isRivestreamDemotedBackend(provider));
-  if (healthy.length === providers.length) return [...providers];
-  const demoted = providers.filter((provider) => isRivestreamDemotedBackend(provider));
-  return [...healthy, ...demoted];
-}
-
+export * from "./backend-order";
 export { generateSecretKey };
 
 export const rivestreamProviderModule: CoreProviderModule = {
@@ -305,7 +235,9 @@ export const rivestreamProviderModule: CoreProviderModule = {
       // sequential cycle reaches a working lane before spending an attempt on
       // them. Nothing is dropped — a recovered mirror still resolves as the
       // last resort, and the working fallbacks keep their discovery order.
-      const providers = demoteRivestreamDeadBackends(discoveredProviders);
+      const providers = promoteFastRivestreamBackends(
+        demoteRivestreamDeadBackends(discoveredProviders),
+      );
       const demotedProviders = discoveredProviders.filter((provider) =>
         isRivestreamDemotedBackend(provider),
       );
@@ -373,16 +305,10 @@ export const rivestreamProviderModule: CoreProviderModule = {
         titleId: input.title.id,
         maxAttemptsPerCandidate: 1,
         candidateTimeoutMs,
-        // One shared front door: see shouldStopRivestreamWalk. Reset the streak
-        // whenever a service returns a non-timeout outcome so isolated slow
-        // backends do not abort the walk, while consecutive scraper timeouts
-        // still exit early if the shared host is genuinely down.
         shouldStopAfterFailure: (failure) => {
-          if (isRivestreamScraperTimeout(failure)) {
-            consecutiveScraperTimeouts += 1;
-          } else {
-            consecutiveScraperTimeouts = 0;
-          }
+          consecutiveScraperTimeouts = isRivestreamScraperTimeout(failure)
+            ? consecutiveScraperTimeouts + 1
+            : 0;
           return shouldStopRivestreamWalk(failure, consecutiveScraperTimeouts);
         },
         resolveCandidate: async (candidate, candidateContext) => {
@@ -815,6 +741,21 @@ async function getRivestreamProviderServices(
     return { providers: providerServicesCache.providers, origin: "cache" };
   }
 
+  const persisted = await context.cache
+    ?.read<readonly string[]>(RIVESTREAM_PROVIDERS_CACHE_NAMESPACE, scraperBase)
+    .catch(() => null);
+  if (Array.isArray(persisted) && persisted.length > 0) {
+    const valid = persisted.filter(isJsonString);
+    if (valid.length > 0) {
+      providerServicesCache = {
+        scraperBase,
+        providers: valid,
+        expiresAtMs: cacheNow + RIVESTREAM_PROVIDER_SERVICES_TTL_MS,
+      };
+      return { providers: valid, origin: "cache" };
+    }
+  }
+
   try {
     const servicesSignal = createTimeoutSignal(context.signal, RIVESTREAM_DISCOVERY_TIMEOUT_MS);
     const provData = await providerJson<RivestreamProviderServicesResponse>(
@@ -836,6 +777,14 @@ async function getRivestreamProviderServices(
         providers,
         expiresAtMs: cacheNow + RIVESTREAM_PROVIDER_SERVICES_TTL_MS,
       };
+      void context.cache
+        ?.write(
+          RIVESTREAM_PROVIDERS_CACHE_NAMESPACE,
+          scraperBase,
+          providers,
+          RIVESTREAM_PROVIDER_SERVICES_TTL_MS,
+        )
+        .catch(() => {});
       return { providers, origin: "discovery" };
     }
   } catch {
@@ -844,6 +793,8 @@ async function getRivestreamProviderServices(
 
   return { providers: RIVESTREAM_STATIC_PROVIDER_SERVICES, origin: "static" };
 }
+
+const RIVESTREAM_SOCKET_RESET_MIN_REMAINING_MS = 800;
 
 function isTransientRivestreamSocketReset(error: Error): boolean {
   if (error instanceof ProviderHttpError) return false;
@@ -915,66 +866,6 @@ async function fetchRivestreamSourceData(opts: {
   }
 }
 
-/**
- * Timeouts of `GET /api/provider` — the shared scraper — not of a later CDN probe.
- *
- * The cycle engine stamps `candidate-timeout` on whichever step was still
- * running when its own timer fired. Identity on the failure object is the
- * only way the stop predicate can tell those apart: the class is the same.
- */
-const rivestreamScraperTimeouts = new WeakSet<ProviderCycleFailure>();
-
-function isRivestreamScraperTimeout(failure: ProviderCycleFailure): boolean {
-  return rivestreamScraperTimeouts.has(failure);
-}
-
-function isRivestreamScraperFetchTimeout(
-  error: Error,
-  cancelSignal: AbortSignal | undefined,
-): boolean {
-  // A user cancel aborts the in-flight scraper fetch too. That is the
-  // engine's cancellation, not a hung front door.
-  if (cancelSignal?.aborted && isAbortError(error)) return false;
-  return isRivestreamAbortOrTimeoutError(error);
-}
-
-function rivestreamScraperTimeoutFailure(
-  candidate: ProviderCycleCandidate,
-  provider: string,
-  at: string,
-): ProviderCycleFailureError {
-  const error = createProviderCycleFailureError(candidate, {
-    failureClass: "candidate-timeout",
-    message: `Rivestream scraper timed out fetching ${provider}`,
-    retryable: true,
-    at,
-  });
-  rivestreamScraperTimeouts.add(error.failure);
-  return error;
-}
-
-/**
- * Whether a failure should end the whole Rivestream walk.
- *
- * A single `GET /api/provider` timeout can be one slow upstream backend while
- * other backends still answer HTTP 200, so scraper timeouts only stop the walk
- * once {@link RIVESTREAM_CONSECUTIVE_SCRAPER_TIMEOUT_LIMIT} happen in a row
- * without an intervening response. A `candidate-timeout` from the cycle timer
- * is one service's manifest or stream probe and never stops the walk. An
- * endpoint-scoped refusal names one service's own stream CDN, so it never ends
- * the walk.
- */
-export function shouldStopRivestreamWalk(
-  failure: ProviderCycleFailure,
-  consecutiveScraperTimeouts: number = RIVESTREAM_CONSECUTIVE_SCRAPER_TIMEOUT_LIMIT,
-): boolean {
-  return (
-    (isRivestreamScraperTimeout(failure) &&
-      consecutiveScraperTimeouts >= RIVESTREAM_CONSECUTIVE_SCRAPER_TIMEOUT_LIMIT) ||
-    (failure.failureClass === "candidate-blocked" && failure.endpointScoped !== true)
-  );
-}
-
 /** Warm the front of the walk so the first servers settle before later ones are opened. */
 function prefetchRivestreamServiceCandidates(opts: {
   readonly candidates: readonly ProviderCycleCandidate[];
@@ -1021,10 +912,6 @@ function prefetchRivestreamServiceCandidates(opts: {
     prefetched.set(provider, promise);
   }
   return prefetched;
-}
-
-function isRivestreamAbortOrTimeoutError(error: unknown): boolean {
-  return error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
 }
 
 export function resolveRivestreamStreamHeaders(sourceUrl: string): Record<string, string> {

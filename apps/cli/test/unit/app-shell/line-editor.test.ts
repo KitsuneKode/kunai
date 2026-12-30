@@ -111,4 +111,31 @@ describe("line editor", () => {
       cursor: 2,
     });
   });
+
+  test("measures viewport width in display columns without splitting graphemes", () => {
+    const cjk = "進撃の巨人進撃の巨人"; // 10 chars, 20 terminal columns
+    const tail = getLineEditorViewport(cjk, cjk.length, 9);
+    expect(Bun.stringWidth(tail.value)).toBeLessThanOrEqual(9);
+    expect(tail).toEqual({ value: "撃の巨人", cursor: 4 });
+
+    const head = getLineEditorViewport(cjk, 1, 9);
+    expect(Bun.stringWidth(head.value)).toBeLessThanOrEqual(9);
+    expect(head).toEqual({ value: "進撃の巨", cursor: 1 });
+
+    const emoji = "a🦊b🦊c"; // width 1+2+1+2+1 = 7
+    const emojiView = getLineEditorViewport(emoji, emoji.length, 4);
+    expect(Bun.stringWidth(emojiView.value)).toBeLessThanOrEqual(4);
+    expect(emojiView.value).toBe("b🦊c");
+    expect(emojiView.cursor).toBe(emojiView.value.length);
+  });
+
+  test("collapses pasted newlines into single-line spaces", () => {
+    let state = createLineEditorState("");
+    state = edit(state, "Dune\nLine2\r\nLine3\n", {});
+    expect(state.value).toBe("Dune Line2 Line3");
+    expect(state.cursor).toBe("Dune Line2 Line3".length);
+
+    state = edit(state, "\r\n", {});
+    expect(state.value).toBe("Dune Line2 Line3");
+  });
 });

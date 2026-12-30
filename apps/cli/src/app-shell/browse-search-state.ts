@@ -100,13 +100,18 @@ export function isQueryDirty(state: BrowseSearchUiState): boolean {
   return draft !== serializeFilterStateQuery(parseSearchIntentText(submitted).filterState);
 }
 
+export function isBrowseLinkInput(value: string): boolean {
+  const trimmed = value.trim();
+  return /^(?:https?|kunai):\/(?:\/|$)/iu.test(trimmed) || parsePastedLink(trimmed) !== null;
+}
+
 export function normalizeBrowseCommandInput(nextValue: string): {
   readonly value: string;
   readonly openCommandPalette: boolean;
   readonly commandInput?: string;
 } {
   const slashIndex = nextValue.indexOf("/");
-  if (slashIndex === -1) {
+  if (slashIndex === -1 || isBrowseLinkInput(nextValue)) {
     return { value: nextValue, openCommandPalette: false };
   }
   const commandInput = nextValue.slice(slashIndex + 1).replaceAll("/", "");

@@ -482,6 +482,49 @@ describe("PersistentMpvPropertyRouter", () => {
     const clears = commands.filter((command) => command[1] === "user-data/kunai-track-changed");
     expect(clears).toHaveLength(8);
   });
+
+  test("attaches normalized audioLanguage from track-list on audio track-changed", () => {
+    const { ipc } = createFakeIpc();
+    const events: unknown[] = [];
+    const subtitleManager = new PersistentSubtitleManager();
+    subtitleManager.updateTrackList([
+      { type: "audio", id: 1, lang: "eng" },
+      { type: "audio", id: 2, lang: "fre" },
+    ]);
+    const router = new PersistentMpvPropertyRouter({
+      getActiveCycle: () => null,
+      getIpcSession: () => ipc,
+      getCurrentOptions: () => ({
+        displayTitle: "Episode",
+        primarySubtitle: null,
+        onPlaybackEvent: (event) => events.push(event),
+      }),
+      subtitleManager,
+      notifyMpvActionRequest: () => {},
+      finishResumeChoiceWait: () => {},
+      handleResumeSeekFromMpv: async () => {},
+      notifyMpvKeyRequest: () => {},
+      handleCopyShareFromMpv: async () => {},
+      onSkipRequestFromMpv: async () => {},
+      setCurrentPositionSeconds: () => {},
+      maybeRearmSkippedSegmentsOnBackwardSeek: () => {},
+      getCurrentPositionSeconds: () => 0,
+      maybeEmitPlaybackProgress: () => {},
+      handleSegmentSkipProgress: async () => {},
+      fireNearEofIfNeeded: () => {},
+      observeWatchdog: () => {},
+    });
+
+    router.handlePropertyUpdate({
+      name: "user-data/kunai-track-changed",
+      value: "audio:2",
+      observedAt: 1,
+    });
+
+    expect(events).toEqual([
+      { type: "track-changed", trackType: "audio", id: 2, audioLanguage: "fr" },
+    ]);
+  });
 });
 
 function nextTurn(): Promise<void> {

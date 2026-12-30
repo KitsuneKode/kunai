@@ -115,7 +115,7 @@ when more than one of its shows could be the one you picked, it steps aside rath
 
 <ProviderDocSection id="movy" title="Movy">
 
-**Adapter role:** the default for movies and series. Each upstream lane is a separate source that
+**Adapter role:** the first backup for movies and series. Each upstream lane is a separate source that
 you can select with `/source`.
 
 **Config id:** `movy`.
@@ -139,7 +139,7 @@ stream authorization is out of date.
 
 <ProviderDocSection id="hianime" title="HiAnime">
 
-**Adapter role:** default anime source. HiAnime has its own catalog and
+**Adapter role:** the first anime backup. HiAnime has its own catalog and
 search. It resolves the ZokoAnime
 server for each episode, the same one ani-cli uses, and hands the HLS ladder and subtitle tracks
 to the player.
@@ -245,7 +245,7 @@ Finds films and TV episodes by TMDB ID and checks the video before handing it to
 
 <ProviderDocSection id="anilight" title="AniLight">
 
-**Adapter role:** the default anime provider. AniLight uses its own AniList-backed catalog and separate sub/dub source queries.
+**Adapter role:** an anime backup. AniLight uses its own AniList-backed catalog and separate sub/dub source queries.
 
 **Config id:** `anilight`.
 
@@ -354,12 +354,13 @@ Kunai builds a resolve request from your mode, language profiles, and any per-ti
 
 Your `provider` or `animeProvider` config key sets the session default. Startup priority policy may influence first pick.
 
-Two exceptions, both shown on the loading line:
+Kunai can try a source that worked for this title before. After a failed start,
+it gives healthy alternatives a head start for five minutes. If the source
+plays successfully again, it gets its place back. Repeated failures can move
+it to the end of the list for longer.
 
-- If your provider failed on this title before and another one worked, Kunai starts with the one that worked, then tries yours.
-- If your provider is currently down (repeated failures), Kunai tries it last instead of first.
-
-Neither applies right after you pick a provider yourself, after `/recompute`, or in the **Ask before switching** recovery mode: then your choice always goes first.
+When you pick a provider yourself, your choice goes first. With `/recompute`
+or **Ask before switching**, Kunai stays with that provider.
 
 Falling back to another provider can change the available source inventory (quality ladder, sub/dub
 mix). Title and catalog identity never silently cross to another catalog: an advanced search with no
@@ -375,7 +376,11 @@ Within one provider, Kunai may try multiple sources, servers, or variants before
 <Step>
 ### Global fallback
 
-If the active provider is exhausted, skipped, or unhealthy for this request, Kunai moves to the next id in your priority list.
+On desktop, Balanced starts a backup after 500 ms if the first source is still
+working. Fast waits 400 ms. Kunai checks a sample of the video and gives
+another source a brief chance to beat a slow stream or find your requested
+language. Once it chooses a stream, it stops the other attempts. Quality-first
+tries providers one at a time.
 
 </Step>
 <Step>
@@ -435,7 +440,7 @@ The anime client shows as **AllManga** in the UI; the config id remains `allanim
 registered anime provider is tried automatically when the selected one fails. The priority list
 sets the order, it does not decide who is included.
 
-On the first launch after updating, Kunai upgrades a saved anime order if the provider and
+On the first launch after updating, Kunai upgrades each saved provider order if the provider and
 priority list exactly match the defaults for that configuration's revision. Custom orders are
 preserved. Retired providers are removed from every list, and a mode that pointed at one returns to the current default.
 

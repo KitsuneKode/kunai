@@ -372,7 +372,12 @@ export async function launchPlayback(input: PlayerLaunchInput): Promise<Playback
       applyPlaybackStatusSignal: (signal) => applyPlaybackStatusSignal(context, signal),
       onTrackChanged: (event) => {
         const currentStream = stateManager.getState().stream;
-        if (currentStream && event.trackType === "sub" && event.subtitleState) {
+        if (event.trackType === "audio" && event.audioLanguage) {
+          stateManager.dispatch({
+            type: "SET_SESSION_TRACK_PREFERENCES",
+            preferences: { audio: event.audioLanguage },
+          });
+        } else if (currentStream && event.trackType === "sub" && event.subtitleState) {
           const observedStream = { ...currentStream, playbackSubtitle: event.subtitleState };
           if (event.id === 0) observedStream.subtitle = undefined;
           stateManager.dispatch({ type: "SET_STREAM", stream: observedStream });

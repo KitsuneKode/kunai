@@ -1,5 +1,6 @@
-import { bodyOf, createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
+import { BAD_REQUEST, createPhoneAnswers, refuse } from "@/app/serve/phone-answers";
 import { createPhoneBackup } from "@/app/serve/phone-backup";
+import { readJsonBody } from "@/app/serve/phone-body";
 import { createPhoneCalendar } from "@/app/serve/phone-calendar";
 import { createPhoneFollowing } from "@/app/serve/phone-following";
 import { PhoneLibrary } from "@/app/serve/phone-library";
@@ -17,6 +18,7 @@ import { createEpisodeMarksService } from "@/services/catalog/create-episode-mar
 import { TimelineService } from "@/services/catalog/TimelineService";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
 import { NotificationService } from "@/services/notifications/NotificationService";
+import { hiddenTitles } from "@/services/persistence/hidden-titles";
 import { savedFilters } from "@/services/persistence/saved-filters";
 import { RecommendationServiceImpl } from "@/services/recommendations/RecommendationServiceImpl";
 import { SEARCH_SERVICE_DEFINITIONS } from "@/services/search/definitions";
@@ -24,10 +26,13 @@ import { SearchRegistryImpl } from "@/services/search/SearchRegistry";
 import { reconcileSyncMutations } from "@/services/sync/reconcile-sync-mutations";
 
 import { ask, scriptSide, scriptStopped, toBase64 } from "./bridge";
-import { written, librarySaved, retryWrites } from "./disk";
+import { hiddenSaved, written, librarySaved, retryWrites } from "./disk";
 import { settleAll, settleLibrary } from "./stand-ins/sqlite";
 
 const PHONE = "phone";
+const MAX_BODY_BYTES = 8 * 1_024;
+const MAX_BACKUP_BODY_BYTES = 4 * 1_024 * 1_024;
+const LARGE_BODY_PATHS = new Set(["/api/library/import", "/api/library/import/preview"]);
 
 /**
  * Sources whose streams opened in a phone's own player on 2026-12-26, the ones with
@@ -105,6 +110,10 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
   };
   const playback = new PhonePlayback(container, {
     direct: { first: OPENS_ALONE },
+    onTiming: (findMs, checkMs, prepared) => {
+      performance.clearMarks("source-ready");
+      performance.mark("source-ready", { detail: { findMs, checkMs, prepared } });
+    },
     onSaved: mirror,
   });
   const library = new PhoneLibrary(container);
@@ -177,13 +186,20 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
   });
   window.addEventListener("pagehide", settleLibrary);
   // The page is about to go: stop what plays, then write everything down.
-  scriptSide.close = () => {
+  scriptSide.close = async () => {
+    const pending: Promise<unknown>[] = [];
+    dispatchEvent(new CustomEvent("kunai:closing", { detail: pending }));
+    await Promise.allSettled(pending);
+    await hiddenTitles.flush();
     playback.close();
     retryWrites();
     settleAll();
     void Promise.allSettled([tellWidget(library), written()]).then(() => ask({ closed: true }));
   };
 
+  // Taps on a known title don't depend on the popular titles request.
+  // A title from yesterday's Home may still need to be registered.
+  let refreshing: Promise<unknown> | undefined;
   return async (request) => {
     const stopped = scriptStopped();
     const signal = AbortSignal.any([request.signal, stopped]);
@@ -199,10 +215,28 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
           watched: library.watchedCards(),
         });
       if (pathname.startsWith("/g/")) return await playback.media(request);
-      const body = await bodyOf(request);
-      if (!body) return refuse("The page sent something Kunai could not read.", 400);
-      const answer = await answers(request, body, PHONE, signal);
+      const maxBytes = LARGE_BODY_PATHS.has(pathname) ? MAX_BACKUP_BODY_BYTES : MAX_BODY_BYTES;
+      const read = await readJsonBody(request, maxBytes, signal);
+      if (!read.ok) {
+        if (read.reason === "aborted") return refuse("Stopped.", 499);
+        return read.reason === "too-large"
+          ? refuse("That file is too large.", 413)
+          : refuse(BAD_REQUEST, 400);
+      }
+      const { body } = read;
+      if (pathname === "/api/play" && typeof body.key === "string" && !library.known(body.key)) {
+        await refreshing;
+        signal.throwIfAborted();
+      }
+      const pending = answers(request, body, PHONE, signal);
+      if (pathname === "/api/home") refreshing = pending.catch(() => undefined);
+      const answer = await pending;
       if (answer.ok && request.method === "POST") {
+        if (pathname === "/api/not-interested") {
+          await hiddenTitles.flush();
+          retryWrites();
+          if (!(await hiddenSaved())) return refuse("Couldn’t save that choice. Try again.", 503);
+        }
         if (
           pathname === "/api/save" ||
           pathname === "/api/favorite" ||
@@ -219,8 +253,11 @@ export async function startKunai(): Promise<(request: Request) => Promise<Respon
           retryWrites();
           if (!(await librarySaved()))
             return refuse("Couldn’t save to Scriptable. Keep Kunai open and try again.", 503);
-        } else if (pathname === "/api/progress" && (body.state !== "playing" || document.hidden)) {
+        } else if (pathname === "/api/progress") {
           settleLibrary();
+          retryWrites();
+          if (!(await librarySaved()))
+            return refuse("Couldn’t save your place. Reopen Kunai.", 503);
         }
       }
       // The home screen answers with what it has, and says so when the rest failed.

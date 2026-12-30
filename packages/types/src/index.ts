@@ -437,10 +437,7 @@ export type ProviderTraceEventType =
   | "retry:scheduled"
   | "retry:aborted"
   | "inventory:audio-modes"
-  // Emitted when a provider resolved a different audio presentation than the one
-  // requested (e.g. a dub was asked for but only a sub server answered). The
-  // downgrade is otherwise silent, so the shell cannot tell the user their
-  // language intent was not honoured.
+  // Tell the shell when the only available audio differs from what was requested.
   | "audio:fallback"
   // Emitted when HLS ladder expansion collapsed to the single `auto` row
   // (master unreachable, unparseable, or variant-less). Playback proceeds on
@@ -743,6 +740,8 @@ export interface ProviderRuntimeContext {
   readonly endpointHealth?: EndpointHealthPort;
   readonly titleBridge?: ProviderTitleBridgePort;
   readonly cache?: ProviderCachePort;
+  /** Automatic races only. Evidence stays local to this attempt. */
+  onStreamPace?(url: string, quick: boolean): void;
   now(): string;
   emit?(event: ProviderTraceEvent): void;
 }

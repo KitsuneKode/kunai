@@ -13,7 +13,7 @@
  */
 import { describe, expect, it } from "bun:test";
 
-import { onBrowse } from "./frame-match";
+import { keyRow, onBrowse } from "./frame-match";
 import { realMpvRequested, startRealMpvSession } from "./real-mpv";
 
 // Only opt-out skips. An explicit request with a missing binary fails in startRealMpvSession.
@@ -33,8 +33,18 @@ describe("agent driver · real mpv tier", () => {
       try {
         const s = rm.session;
         await s.waitFor(onBrowse, "browse shell");
-        await s.send("smoke", "\r");
-        await s.waitFor((f) => f.includes("Smoke Movie"), "fixture results");
+        await s.send("smoke");
+        // Keep the submit key out of the same terminal read as the pasted text.
+        await s.waitFor(
+          (f) => f.includes("❯ smoke") && keyRow(f).includes("Enter search"),
+          "search input ready to submit",
+        );
+        await s.send("\r");
+        // The title shows as a suggestion first, while Enter still means "search".
+        await s.waitFor(
+          (f) => keyRow(f).includes("Enter play") && f.includes("Smoke Movie"),
+          "fixture results",
+        );
         await s.send("\r");
 
         // Witness 1: mpv's IPC socket reports playback progress. Poll before

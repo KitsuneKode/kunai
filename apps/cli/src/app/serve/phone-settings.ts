@@ -49,6 +49,7 @@ export function isValidPhoneSettingValue(
       return isJsonString(value) && parseQuality(value) !== undefined;
     case "animeTitlePreference":
       return isJsonString(value) && parseAnimeTitle(value) !== undefined;
+    case "subtitleAddon":
     case "autoNext":
     case "skipIntro":
     case "skipRecap":
@@ -81,6 +82,7 @@ export function readSettings(config: Config): PhoneSettings {
     seriesQuality: readQuality(seriesLanguageProfile.quality),
     animeQuality: readQuality(animeLanguageProfile.quality),
     animeTitlePreference: readAnimeTitle(raw.animeTitlePreference),
+    subtitleAddon: raw.subtitleAddon === true,
     autoNext: raw.autoNext,
     skipIntro: raw.skipIntro,
     skipRecap: raw.skipRecap,
@@ -108,6 +110,7 @@ const QUALITY_PROFILES = [
 ] as const;
 
 const SWITCHES = [
+  "subtitleAddon",
   "autoNext",
   "skipIntro",
   "skipRecap",

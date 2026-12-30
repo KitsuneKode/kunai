@@ -4,15 +4,67 @@
  * @import { PhoneCard, PhoneQueueItem, PhoneShelf } from "../phone-types"
  */
 
-import { cardButton, grid } from "./cards.js";
+import { renderCalendar } from "./calendar.js";
+import { cardButton } from "./cards.js";
 import { downloadsSupported, openDownloads } from "./downloads.js";
 import { openNotifications } from "./following.js";
 import { dismiss, sheet } from "./layers.js";
 import { h, icon, keepFocus, message } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
-import { problem, searchBones } from "./states.js";
+import { problem, searchBones, showSlowWords } from "./states.js";
 import { openStats } from "./stats.js";
 import { ask } from "./talk.js";
+
+/** Initial batch size so a 500-title library paints fast and stays smooth on a phone. */
+const SHELF_CHUNK = 48;
+
+/**
+ * Renders a grid progressively in chunks, appending more on scroll or button tap.
+ *
+ * @template T
+ * @param {readonly T[]} items
+ * @param {(item: T) => HTMLElement} renderItem
+ * @param {string} className
+ * @param {AbortSignal} signal
+ */
+function chunkedGrid(items, renderItem, className, signal) {
+  let shown = Math.min(items.length, SHELF_CHUNK);
+  const gridEl = h("div", { class: className }, ...items.slice(0, shown).map(renderItem));
+  if (shown >= items.length) return [gridEl];
+  /** @type {IntersectionObserver | undefined} */
+  let observer;
+  const moreBtn = h("button", { class: "quiet load-more", type: "button" });
+  const sentinel = h("div", { class: "more-sentinel" }, moreBtn);
+  const updateLabel = () => {
+    const left = items.length - shown;
+    moreBtn.textContent = `Show more (${left} left)`;
+  };
+  const appendNext = () => {
+    if (signal.aborted || shown >= items.length) return;
+    const nextEnd = Math.min(items.length, shown + SHELF_CHUNK);
+    gridEl.append(...items.slice(shown, nextEnd).map(renderItem));
+    shown = nextEnd;
+    if (shown >= items.length) {
+      observer?.disconnect();
+      sentinel.remove();
+    } else {
+      updateLabel();
+    }
+  };
+  updateLabel();
+  moreBtn.addEventListener("click", appendNext);
+  if ("IntersectionObserver" in window) {
+    observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) appendNext();
+      },
+      { rootMargin: "320px" },
+    );
+    observer.observe(sentinel);
+    signal.addEventListener("abort", () => observer?.disconnect(), { once: true });
+  }
+  return [gridEl, sentinel];
+}
 
 /** Asks once more in its own place, because the history does not come back. @param {PhoneCard} card */
 function watchedCard(card) {
@@ -236,10 +288,12 @@ function drawQueue(items, section, state, focusFallbacks = []) {
 /**
  * @param {HTMLElement} view
  * @param {AbortSignal} signal
+ * @param {"library" | "calendar"} [section]
  */
-export async function showShelf(view, signal) {
-  document.title = "My list | Kunai";
+export async function showShelf(view, signal, section = "library") {
+  document.title = section === "calendar" ? "Calendar | Kunai" : "My list | Kunai";
   const body = h("div", {}, searchBones());
+  const stopSlow = showSlowWords(body, "Loading your list…", signal);
   const alertsBtn = h(
     "button",
     { class: "quiet", type: "button", click: openNotifications },
@@ -252,6 +306,36 @@ export async function showShelf(view, signal) {
     ? h("button", { class: "quiet", type: "button", click: openDownloads }, "Downloads")
     : null;
   const statsBtn = h("button", { class: "quiet", type: "button", click: openStats }, "Stats");
+  const switcher = h(
+    "div",
+    { class: "lane-switch shelf-switch", role: "tablist", "aria-label": "My list sections" },
+    h(
+      "button",
+      {
+        type: "button",
+        class: "lane-option",
+        role: "tab",
+        "aria-selected": String(section === "library"),
+        click: () => {
+          if (section !== "library") go({ view: "list" }, true);
+        },
+      },
+      "Saved & history",
+    ),
+    h(
+      "button",
+      {
+        type: "button",
+        class: "lane-option",
+        role: "tab",
+        "aria-selected": String(section === "calendar"),
+        click: () => {
+          if (section !== "calendar") go({ view: "calendar" }, true);
+        },
+      },
+      "Calendar",
+    ),
+  );
   view.replaceChildren(
     h(
       "header",
@@ -259,6 +343,7 @@ export async function showShelf(view, signal) {
       h("h1", { tabindex: "-1" }, "My list"),
       h("div", { class: "shelf-tools" }, downloadsBtn, statsBtn, alertsBtn),
     ),
+    switcher,
     body,
   );
   addEventListener(
@@ -274,6 +359,11 @@ export async function showShelf(view, signal) {
       return undefined;
     })
     .catch(() => {});
+  if (section === "calendar") {
+    stopSlow();
+    await renderCalendar(body, signal);
+    return;
+  }
   try {
     /** @type {PhoneShelf} */
     const {
@@ -282,20 +372,30 @@ export async function showShelf(view, signal) {
       queue = [],
       watched,
     } = await ask("/api/shelf", undefined, signal);
+    stopSlow();
     if (signal.aborted) return;
     const queueSection = h("section", { class: "row" });
     const queueState = { serial: 0 };
     if (queue.length > 0) drawQueue([...queue], queueSection, queueState);
     body.replaceChildren(
-      saved.length > 0
-        ? grid(saved)
-        : problem(
-            "Nothing saved yet. Open a title and tap My list to keep it here.",
-            () => go({ view: "search" }),
-            "Find something",
-          ),
+      ...(saved.length > 0
+        ? chunkedGrid(saved, (card) => cardButton(card), "grid found", signal)
+        : [
+            problem(
+              "Nothing saved yet. Open a title and tap My list to keep it here.",
+              () => go({ view: "search" }),
+              "Find something",
+            ),
+          ]),
       ...(favorites.length > 0
-        ? [h("section", { class: "row" }, h("h2", {}, "Favorites"), grid(favorites))]
+        ? [
+            h(
+              "section",
+              { class: "row" },
+              h("h2", {}, "Favorites"),
+              ...chunkedGrid(favorites, (card) => cardButton(card), "grid found", signal),
+            ),
+          ]
         : []),
       ...(queue.length > 0 ? [queueSection] : []),
       ...(watched.length > 0
@@ -304,13 +404,14 @@ export async function showShelf(view, signal) {
               "section",
               { class: "row" },
               h("h2", {}, "History"),
-              h("div", { class: "grid" }, ...watched.map(watchedCard)),
+              ...chunkedGrid(watched, watchedCard, "grid", signal),
             ),
           ]
         : []),
     );
     settle();
   } catch (error) {
+    stopSlow();
     if (!signal.aborted) body.replaceChildren(problem(message(error), drawing.show));
   }
 }

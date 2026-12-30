@@ -39,9 +39,9 @@ export function resolveProviderTotalDeadlineMs(startupPriority: StartupPriority)
 export function resolveProviderHedgeDelayMs(startupPriority: StartupPriority): number {
   switch (startupPriority) {
     case "fast":
-      return 500;
+      return 400;
     case "balanced":
-      return 850;
+      return 500;
     case "quality-first":
       return 0;
   }

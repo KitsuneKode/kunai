@@ -1,11 +1,23 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-29"
 ---
 
 # Provider: KickAssAnime
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Live verification & fixes (2026-12-29)
+
+- **Colon-joined titles fixed:** Searching `"Demon Slayer: Kimetsu no Yaiba"` returned only the 2023–2025 movies/arcs, while `"Demon Slayer"` and `"Kimetsu no Yaiba"` return `demon-slayer-kimetsu-no-yaiba-f28b` with `title: "Kimetsu no Yaiba"` and `title_en: "Demon Slayer"` (2019). `locateKaaShow` now includes colon-split halves (still capped at 3 queries), and `matchKaaShow` accepts a 2-part colon-joined title only when both halves exactly match `{title, englishTitle}` with year agreement and a unique hit.
+- **Episode-0 movies fixed:** Single-file movies (e.g. `a-silent-voice-3f3b`, `Your Name.`) are indexed as `episode_number: 0` with `pages[].eps: ["0"]`. `parseKaaEpisodePage` now accepts non-negative integer episode numbers/strings, and `resolve` maps episode 1 to `ep-0-<slug>` when the show's only listing entry is `0`.
+- **Measured after fix (`providers:sweep kickassanime`, two passes + 4 extra titles):**
+  - Pass 1: **`12/12`**, median **`10.7 s`** (baseline `10/12`, `9.3 s`).
+  - Pass 2: **`12/12`**, median **`10.4 s`**.
+  - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`4/4`** (`9.1–14.1 s`).
+- **Per-step timing (one source alone, 2026-12-29):**
+  - Frieren: `resolve=8906ms` (`master` 800ms + `media` 1646ms + `seg` 538ms + IPv4 aborted 139ms), `mat=1741ms` (re-fetching `master` 1034ms + `media` 523ms because `resolve-gate.ts` only calls `keepVerifiedPlaylist` when `context.onStreamPace` is set), `mpv=8716ms` (ttff `7867ms`).
+  - Jujutsu Kaisen: `resolve=5878ms` (`master` 470ms + `media` 513ms + `seg` 514ms), `mat=1242ms` (`master` 511ms + `media` 545ms), `mpv=6966ms` (ttff `5961ms`).
 
 ## Live verification & fixes (2026-12-22)
 

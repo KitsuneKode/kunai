@@ -23,6 +23,8 @@ test("a short automatic retry has room for two backups without changing quality-
   const fast = resolveProviderHedgeDelayMs("fast");
   expect(fast).toBeGreaterThan(0);
   expect(fast).toBeLessThan(balanced);
-  expect(2 * balanced).toBeLessThan(2000);
+  // One interval starts the first backup. Two more open the extra slot
+  // when both providers are still running.
+  expect(3 * balanced).toBeLessThan(2000);
   expect(resolveProviderHedgeDelayMs("quality-first")).toBe(0);
 });

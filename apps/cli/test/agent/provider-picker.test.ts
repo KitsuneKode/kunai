@@ -91,13 +91,17 @@ async function withPicker(
   label: string,
   columns: number,
   run: (s: AgentSession) => Promise<void>,
+  resolve?: Container["engine"]["resolve"],
 ): Promise<void> {
   const session = await createAgentSession({
     label,
     columns,
     providers: "production",
     seed: { ...onboardedConfig(), provider: "movy" },
-    beforeMount: ({ container }) => seedObservedHealth(container),
+    beforeMount: ({ container }) => {
+      seedObservedHealth(container);
+      if (resolve) container.engine.resolve = resolve;
+    },
   });
   try {
     await openProviderPicker(session);
@@ -167,12 +171,26 @@ describe("agent wiring · provider picker", () => {
   }, 30_000);
 
   it("Space tries the source in focus and shows how it went", async () => {
-    await withPicker("provider-picker-try", 160, async (s) => {
-      s.press(" ");
-      // This drive has no network, so an honest answer is the only right one.
-      await s.waitForFrame((f) => stateOf(f, "Movy").includes("no answer"), "Movy was tried");
-      expect(stateOf(s.frame(), "VidLink")).toMatch(/worked/);
-    });
+    // Keep the real roster and input path, but hold the answer until the
+    // pending state is visible. Provider retries can outlast the frame wait.
+    const answer = Promise.withResolvers<never>();
+    const tried: string[] = [];
+    await withPicker(
+      "provider-picker-try",
+      160,
+      async (s) => {
+        s.press(" ");
+        await s.waitForFrame((f) => stateOf(f, "Movy").includes("trying it"), "checking Movy");
+        expect(tried).toEqual(["movy"]);
+        answer.reject(new Error("offline"));
+        await s.waitForFrame((f) => stateOf(f, "Movy").includes("no answer"), "Movy was tried");
+        expect(stateOf(s.frame(), "VidLink")).toMatch(/worked/);
+      },
+      (_title, id) => {
+        tried.push(id);
+        return answer.promise;
+      },
+    );
   }, 30_000);
 
   it("typing narrows, Esc is advertised as clearing first, and then it closes", async () => {

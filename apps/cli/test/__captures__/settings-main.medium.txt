@@ -28,6 +28,7 @@
       YouTube audio                          Original
       YouTube subtitles                       English
       YouTube quality                           1080p
+      Find missing subtitles                      Off
       Subtitle search key                     Not set
       Anime title names                       English
 

@@ -184,7 +184,7 @@ test("public shortcuts lock Tab browse mode, Shift+F fallback, and one playback 
   // steps it back, so a three-mode cycle never has to be walked the long way.
   expect(browseMode?.keys).toBe("Tab, Shift+Tab");
   expect(browseMode?.tier).toBe("core");
-  expect(browseMode?.label).toBe("Switch between series, anime and YouTube");
+  expect(browseMode?.label).toBe("Switch series, anime, YouTube");
 
   const fallback = publicRows.find((row) => row.id === "player-fallback");
   expect(fallback?.keys).toBe("Shift+F");

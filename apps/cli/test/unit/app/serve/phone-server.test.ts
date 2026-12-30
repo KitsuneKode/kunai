@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { readProgress } from "@/app/serve/phone-answers";
 import { createPhoneGate } from "@/app/serve/phone-gate";
-import type { PhoneRequest } from "@/app/serve/phone-playback";
+import type { PhoneRequest } from "@/app/serve/phone-playback-types";
 import { createPhoneHandler, listenForPhones } from "@/app/serve/phone-server";
 import { changeSettings, readSettings } from "@/app/serve/phone-settings";
 import type { PhoneAsked, PhoneProgress } from "@/app/serve/phone-types";

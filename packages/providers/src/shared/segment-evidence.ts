@@ -13,9 +13,8 @@ export function hasTransportStreamSync(prefix: Uint8Array): boolean {
 }
 
 /**
- * A run of three TS packets starting anywhere in the first few KiB. Some CDNs
- * prepend a small image header to genuine TS so the segment passes as a
- * picture; ffmpeg's demuxer resyncs past it, so that is media, not a decoy.
+ * A TS run can start after a small prefix. An image container at byte zero
+ * still takes precedence when mpv chooses its demuxer.
  */
 export function hasTransportStreamSyncAnywhere(prefix: Uint8Array): boolean {
   const lastStart = Math.min(prefix.byteLength - 377, 4096);
@@ -25,6 +24,15 @@ export function hasTransportStreamSyncAnywhere(prefix: Uint8Array): boolean {
     }
   }
   return false;
+}
+
+/** mpv treats a leading image container as a still, even when TS packets follow. */
+export function isImageDecoy(prefix: Uint8Array): boolean {
+  return (
+    hasImageContainerMagic(prefix) &&
+    !hasTransportStreamSync(prefix) &&
+    !hasFragmentedMp4Prefix(prefix)
+  );
 }
 
 /**

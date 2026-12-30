@@ -103,6 +103,7 @@ export function resolveVidrockDirect(
     input,
     context,
     resolveGateProbe: true,
+    resolveGateMaxProbes: 5,
     fetchPayload: async ({ tmdbId, season, episode, input: resolveInput, context: ctx }) => {
       const path =
         resolveInput.mediaKind === "movie"

@@ -12,6 +12,8 @@ import type { PhoneEpisodeRef, PhoneQueueItem, PhoneShelf as Shelf } from "./pho
 type UndoEntry = {
   readonly known: KnownTitle;
   readonly episodes: readonly { readonly ref: PhoneEpisodeRef; readonly wasFinished: boolean }[];
+  readonly createdKeys: readonly string[];
+  readonly modifiedRows: readonly HistoryProgress[];
 };
 
 const MAX_UNDO = 20;
@@ -34,7 +36,8 @@ type PhoneShelfContainer = {
     | "getProgress"
     | "deleteTitle"
     | "clear"
-  >;
+  > &
+    Partial<Pick<Container["historyRepository"], "deleteProgressByKey" | "restoreProgressRow">>;
   readonly queueService?: Pick<
     Container["queueService"],
     "enqueueMediaItem" | "remove" | "getUnplayed" | "arrange" | "clear"
@@ -188,11 +191,18 @@ export class PhoneShelf {
         : list.filter((ep) => ep.season === input.season && ep.episode <= input.episode);
     if (targets.length === 0) return null;
 
+    const beforeRows = this.container.historyRepository.listByTitleIdentity(historyLookup(known));
+    const beforeByKey = new Map(beforeRows.map((row) => [row.key, row]));
     const existing = new Set(
-      this.container.historyRepository
-        .listByTitleIdentity(historyLookup(known))
+      beforeRows
         .filter((row) => isFinished(row))
         .map((row) => `${row.season ?? 1}:${row.episode ?? row.absoluteEpisode}`),
+    );
+    const targetNums = new Set(targets.map((ep) => `${ep.season}:${ep.episode}`));
+    const modifiedRows = beforeRows.filter(
+      (row) =>
+        !isFinished(row) &&
+        targetNums.has(`${row.season ?? 1}:${row.episode ?? row.absoluteEpisode}`),
     );
     const snapshot: { ref: PhoneEpisodeRef; wasFinished: boolean }[] = [];
     for (const ep of targets) {
@@ -201,8 +211,10 @@ export class PhoneShelf {
       snapshot.push({ ref, wasFinished });
       await this.tick(known, ref, true, signal);
     }
+    const afterRows = this.container.historyRepository.listByTitleIdentity(historyLookup(known));
+    const createdKeys = afterRows.filter((row) => !beforeByKey.has(row.key)).map((row) => row.key);
     const undoId = crypto.randomUUID();
-    this.undos.set(undoId, { known, episodes: snapshot });
+    this.undos.set(undoId, { known, episodes: snapshot, createdKeys, modifiedRows });
     while (this.undos.size > MAX_UNDO) {
       const oldest = this.undos.keys().next().value;
       if (oldest) this.undos.delete(oldest);
@@ -215,6 +227,14 @@ export class PhoneShelf {
     const entry = this.undos.get(undoId);
     if (!entry) return false;
     this.undos.delete(undoId);
+    const { deleteProgressByKey, restoreProgressRow } = this.container.historyRepository;
+    if (deleteProgressByKey && restoreProgressRow) {
+      for (const key of entry.createdKeys)
+        deleteProgressByKey.call(this.container.historyRepository, key);
+      for (const row of entry.modifiedRows)
+        restoreProgressRow.call(this.container.historyRepository, row);
+      return true;
+    }
     for (const item of entry.episodes) {
       if (!item.wasFinished) await this.tick(entry.known, item.ref, false, signal);
     }

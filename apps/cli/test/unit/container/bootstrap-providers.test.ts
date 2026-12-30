@@ -48,8 +48,8 @@ describe("production provider defaults", () => {
     );
     const ids = modules.map((module) => module.providerId);
 
-    expect(DEFAULT_CONFIG.provider).toBe("imovies");
-    expect(DEFAULT_CONFIG.animeProvider).toBe("kaizoku");
+    expect(DEFAULT_CONFIG.provider).toBe("vidrock");
+    expect(DEFAULT_CONFIG.animeProvider).toBe("aniclover");
     expect(ids).toContain(DEFAULT_CONFIG.provider);
     expect(ids).toContain(DEFAULT_CONFIG.animeProvider);
     expect(ids).toContain(DEFAULT_CONFIG.youtubeProvider);
@@ -80,6 +80,11 @@ describe("production provider defaults", () => {
       { id: "imovies", streams: 1, ms: 5_233 },
       // One Piece E1 on 2026-12-28: one verified stream decoded 32 frames.
       { id: "kaizoku", streams: 1, ms: 6_121 },
+      // Dec 29, Dune and Oppenheimer. At least the selected stream played.
+      { id: "kaizoku-films", streams: 1, ms: 2_564 },
+      { id: "punkflix", streams: 1, ms: 1_541 },
+      // Dec 29, middle of six anime through the phone server, opening included.
+      { id: "aniclover", streams: 1, ms: 3_385 },
     ];
     const qualified = new Set(
       resolved
@@ -122,6 +127,7 @@ describe("production provider defaults", () => {
     // so existing configs and cache keys keep resolving.
     expect(modules.map((module) => module.providerId).sort()).toEqual([
       "allanime",
+      "aniclover",
       "anidap",
       "anilight",
       "animegg",

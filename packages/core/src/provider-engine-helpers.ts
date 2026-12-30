@@ -1,10 +1,13 @@
-import type {
-  ProviderFailure,
-  ProviderFetchPort,
-  ProviderId,
-  ProviderResolveInput,
-  ProviderResolveResult,
-  ProviderTraceEvent,
+import {
+  ProviderHttpError,
+  type ProviderFailure,
+  type ProviderFetchPort,
+  type ProviderId,
+  type ProviderResolveInput,
+  type ProviderResolveResult,
+  type ProviderTraceEvent,
+  type ResolveErrorCode,
+  type StreamCandidate,
 } from "@kunai/types";
 
 import { ProviderResolveAbortError, ProviderResolveFailureError } from "./resolver";
@@ -118,12 +121,47 @@ export function withAttemptResolveMs(
   return { ...result, healthDelta: { ...result.healthDelta, resolveMs: durationMs } };
 }
 
+function readProviderHttpError(error: Error): {
+  readonly code: ResolveErrorCode;
+  readonly retryable: boolean;
+  readonly message: string;
+} | null {
+  if (error instanceof ProviderHttpError) return error;
+  // A source pack carries its own copy of @kunai/types, so recognize the class
+  // shape structurally across bundle boundaries.
+  if (
+    error.name === "ProviderHttpError" &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    "retryable" in error &&
+    typeof error.retryable === "boolean"
+  ) {
+    return {
+      // SAFETY: only ProviderHttpError carries this name, and its code is a ResolveErrorCode.
+      code: error.code as ResolveErrorCode,
+      retryable: error.retryable,
+      message: error.message,
+    };
+  }
+  return null;
+}
+
 export function failureFromResolveError(
   error: unknown,
   providerId: ProviderId,
   at: string,
 ): ProviderFailure {
   if (error instanceof ProviderResolveFailureError) return error.failure;
+  const httpError = error instanceof Error ? readProviderHttpError(error) : null;
+  if (httpError) {
+    return {
+      providerId,
+      code: httpError.code,
+      message: httpError.message,
+      retryable: httpError.retryable,
+      at,
+    };
+  }
   return {
     providerId,
     code: "unknown",
@@ -138,4 +176,34 @@ export function elapsedMs(startedAt: string, finishedAt: string): number {
   const finished = Date.parse(finishedAt);
   if (!Number.isFinite(started) || !Number.isFinite(finished)) return 0;
   return Math.max(0, finished - started);
+}
+
+/** Only explicit conflicts count. Missing track metadata is common on HLS. */
+export function conflictsWithLanguage(
+  input: ProviderResolveInput,
+  stream: StreamCandidate,
+): boolean {
+  const presentation = input.preferredPresentation;
+  if (
+    presentation &&
+    presentation !== "raw" &&
+    stream.presentation &&
+    stream.presentation !== presentation
+  )
+    return true;
+  const audio = input.preferredAudioLanguage;
+  const languages = stream.audioLanguages;
+  if (
+    audio &&
+    audio !== "original" &&
+    audio !== "dub" &&
+    languages?.length &&
+    !languages.some((language) => language.toLowerCase() === audio.toLowerCase())
+  )
+    return true;
+  return Boolean(
+    input.preferredSubtitleLanguage &&
+    stream.hardSubLanguage &&
+    stream.hardSubLanguage.toLowerCase() !== input.preferredSubtitleLanguage.toLowerCase(),
+  );
 }

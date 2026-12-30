@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24"
+lastReviewed: "2026-12-29"
 ---
 
 # Provider: PirateXPlay
@@ -33,3 +33,11 @@ lastReviewed: "2026-12-24"
 - **Burst sensitivity note:** An earlier back-to-back sweep immediately after direct probing saw transient `HTTP 403` across all 8 Ravok hits; waiting briefly cleared it to `7/12`.
 - **Streams & features:** Unencrypted `240p`–`1080p` HLS masters; multi-audio renditions observed live: `["ja","en","te","ta","hi"]` (Frieren, Naruto, Spy x Family, Death Note, Solo Leveling) and `["en","ja","hi"]` (Demon Slayer E19, A Silent Voice). Soft `WEBVTT` caption tracks (`.jpg`-masqueraded URLs sniffed on the first track) — 1–10 tracks depending on title.
 - **Second sweep, exact matching:** `6/12`, usually `13.0 s`. Two of the six misses were short-lived `HTTP 403` answers (Attack on Titan, Spy x Family) and One Piece now counts as no match, because the site lists the anime and the live-action series under one name.
+
+## Live verification (2026-12-29)
+
+- **Shared HTTP 403 root cause fixed:** Ravok signs HLS `md5=` URLs to the client IP family that called `POST /player/index.php?do=getVideo` (IPv6 on dual-stack Linux). `fetchProbeTarget` in `packages/core/src/stream-target-guard.ts` forced IPv4 first and stopped on nginx's 403. Retrying the alternate vetted IP family once on HTTP 403 (and remembering only non-403 answers) eliminated every 403 on all three Ravok sources.
+- **Measured after fix (`providers:sweep piratexplay`, two passes + 4 extra titles):**
+  - Pass 1: **`8/12`**, median **`8.3 s`** (baseline `0/12`, 8× HTTP 403).
+  - Pass 2: **`8/12`**, median **`6.7 s`** (0× HTTP 403; remaining 4 are One Piece ambiguous name, Cowboy Bebop movie-only, FMA:B 1x30 no Ravok embed, Mushi-Shi missing).
+  - Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`): **`3/4`** (`7.6–9.9 s`; Steins;Gate unmatched).

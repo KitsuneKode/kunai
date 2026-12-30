@@ -115,10 +115,17 @@ AniSkip for split-cour anime: when the only MAL mapping is TMDB season-1, Kunai 
 - Kunai passes preferred subtitle first when launching mpv.
 - Additional subtitle tracks attach when available; switch inside mpv without another lookup.
 - Press `s` during playback to reload subtitles.
-- Late subtitle search uses Wyzie only when you set your Wyzie key in Settings › General. Kunai ships no key. Like the TMDB key, it is kept in your system's credential store when one is available.
+- For one search, open **Tracks › Subtitles › Find subtitles** during playback. This works even with automatic search off. If you have no preferred language, pick one for this search. A successful search offers **Just this time** first. Choose **Always search when missing** to enable automatic searches and save the selected language for that kind of title.
+- **Settings › General › Find missing subtitles** starts off. When on, Kunai looks in the background when a stream lacks your language. Turning it off stops automatic search in the terminal. Manual searches still work.
+- A **Subtitle search key** is optional. Kunai tries Wyzie first when you provide one. A phone can also use that key automatically. Clear the key to stop using Wyzie.
+- [TheSubtitleDB’s addon](https://github.com/thesubtitledb/subtitledb-stremio) receives the title’s IMDb ID, season and episode for a series, language and any known release tags such as BluRay or 1080p. It also sees your connection’s IP address. Kunai leaves out raw filenames, media links and credentials. It may ask TMDB for the IMDb ID. Anime needs a confirmed catalog and season mapping. A missing map means no search.
 - Source/quality/language variants prefer cached stream inventory to avoid extra network calls.
 
 Use `/source` or `/tracks` during playback for the grouped media panel.
+
+### Subtitle attribution
+
+This product uses the TSDB API but is not endorsed by or affiliated with TSDB. [thesubtitledb.org](https://thesubtitledb.org)
 
 ## After the video ends
 

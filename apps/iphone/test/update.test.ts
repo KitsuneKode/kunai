@@ -331,3 +331,28 @@ test("stopping between removing the old file and moving .new still leaves a usab
   const next = await start({}, kept);
   expect(next).toMatchObject({ failed: "", shown: ["six"] });
 });
+
+test("an interrupted save cannot replace the only recovered library with partial bytes", () => {
+  const name = "/d/kunai/library.sqlite";
+  const kept = new Map([[name + ".new", "complete"]]);
+  const files = {
+    documentsDirectory: () => "/d",
+    joinPath: (a: string, b: string) => a + "/" + b,
+    fileExists: (path: string) => path === "/d/kunai" || kept.has(path),
+    read: (path: string) => ({ toBase64String: () => kept.get(path) }),
+    write: (path: string) => kept.set(path, "partial"),
+    remove: (path: string) => kept.delete(path),
+    move: (from: string, to: string) => {
+      if (kept.has(to)) throw new Error("already there");
+      kept.set(to, kept.get(from) ?? "");
+      kept.delete(from);
+    },
+  };
+  const context = vm.createContext({ FileManager: { local: () => files } });
+  const { save, load } = vm.runInContext(
+    source.slice(0, source.indexOf("async function download")) + "\n({save:keep,load:kept})",
+    context,
+  );
+  expect(() => save("library.sqlite", { toBase64String: () => "whole" })).toThrow();
+  expect(load("library.sqlite").toBase64String()).toBe("complete");
+});

@@ -342,19 +342,60 @@ export async function fetchProbeTarget(options: {
     let response: Response;
     try {
       // An address that refuses or hangs says nothing about the host's other one.
-      response = await firstAnswer(
+      const winner = await firstAnswer(
         requestTargets.map((requestTarget, index) => async (attemptSignal: AbortSignal) => {
           const answer = await options.fetchImpl(requestTarget, {
             ...requestInit,
             redirect: "manual",
             signal: attemptSignal,
           });
-          const address = triedAddresses[index];
-          if (address) rememberAnswered(new URL(target).hostname, address);
-          return answer;
+          return { answer, index };
         }),
-        { quietMs: QUIET_ADDRESS_MS, signal, discard: discardBody },
+        {
+          quietMs: QUIET_ADDRESS_MS,
+          signal,
+          discard: ({ answer }) => discardBody(answer),
+        },
       );
+      response = winner.answer;
+      const host = new URL(target).hostname;
+      const answeredAddress = triedAddresses[winner.index];
+      // Signed stream URLs (for example Ravok's md5 token) can be bound to the
+      // IP family that requested them. On dual-stack hosts, trying IPv4 first
+      // hits a 403 when the token was signed over IPv6, so give the other
+      // vetted family one chance before accepting 403 or caching the address.
+      if (
+        response.status === 403 &&
+        answeredAddress &&
+        !signal?.aborted &&
+        options.remaining() > 0
+      ) {
+        const altIndex = triedAddresses.findIndex(
+          (address) => address.includes(":") !== answeredAddress.includes(":"),
+        );
+        const altTarget = altIndex >= 0 ? requestTargets[altIndex] : undefined;
+        const altAddress = altIndex >= 0 ? triedAddresses[altIndex] : undefined;
+        if (altTarget && altAddress) {
+          try {
+            const altAnswer = await options.fetchImpl(altTarget, {
+              ...requestInit,
+              redirect: "manual",
+              signal,
+            });
+            if (altAnswer.status !== 403) {
+              discardBody(response);
+              response = altAnswer;
+              rememberAnswered(host, altAddress);
+            } else {
+              discardBody(altAnswer);
+            }
+          } catch {
+            // Keep the original 403 if the alternate family cannot be reached.
+          }
+        }
+      } else if (answeredAddress && response.status !== 403) {
+        rememberAnswered(host, answeredAddress);
+      }
     } catch (error) {
       if (error instanceof Error) probeFailureTargets.set(error, target);
       throw error;

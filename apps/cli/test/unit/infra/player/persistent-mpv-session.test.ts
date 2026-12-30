@@ -54,7 +54,7 @@ describe("persistent mpv start policy", () => {
     expect(target).toBe(562);
   });
 
-  test("loadfile start is 0 when resume prompt will handle the seek later", () => {
+  test("loadfile start is unset when resume prompt will handle the seek later", () => {
     const startAt = 0;
     const resumePromptAt = 562;
     const cmd = buildPersistentLoadfileCommand("https://cdn.example/e.m3u8", startAt);
@@ -64,15 +64,15 @@ describe("persistent mpv start policy", () => {
     );
 
     // loadfile loads at 0, seek target is 562 — they differ → seek IS needed (not redundant)
-    expect(cmd[4].start).toBe("0");
+    expect(cmd[4].start).toBe("none");
     expect(target).toBe(562);
   });
 
-  test("loadfile start is 0 when no resume position exists", () => {
+  test("loadfile start is unset when no resume position exists", () => {
     const cmd = buildPersistentLoadfileCommand("https://cdn.example/fresh.m3u8", 0);
     const target = resolvePersistentStartSeekTarget({ startAt: 0 });
 
-    expect(cmd[4].start).toBe("0");
+    expect(cmd[4].start).toBe("none");
     expect(target).toBeUndefined();
   });
 });

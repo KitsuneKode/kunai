@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
 
-import { cineruvProviderModule } from "../src/cineruv/direct";
+import { cineruvProviderModule, unwrapCineruvProxySource } from "../src/cineruv/direct";
 import fixture from "./fixtures/cineruv/stream-movie.json";
 
 const INPUT: ProviderResolveInput = {
@@ -196,5 +196,93 @@ describe("Cineruv direct resolver", () => {
     expect(result.status).toBe("resolved");
     const selected = result.streams.find((s) => s.id === result.selectedStreamId);
     expect(selected?.sourceId).toBe("source:cineruv:vidzee_v4_english");
+  });
+
+  test("unwraps proxy master URLs to direct upstream with bounded Referer/Origin and falls back on refusal", async () => {
+    const wrapped =
+      "https://api.cineruv.website/api/proxy/master.m3u8?url=" +
+      encodeURIComponent("https://cdn.example/hls/master.m3u8") +
+      "&headers=" +
+      encodeURIComponent(
+        JSON.stringify({
+          Origin: "https://upstream.example",
+          Referer: "https://upstream.example/",
+          Authorization: "Bearer secret",
+          Cookie: "session=abc",
+        }),
+      );
+    const unwrapped = unwrapCineruvProxySource(wrapped);
+    expect(unwrapped?.url).toBe("https://cdn.example/hls/master.m3u8");
+    expect(unwrapped?.headers.Origin).toBe("https://upstream.example");
+    expect(unwrapped?.headers.Referer).toBe("https://upstream.example/");
+    expect(unwrapped?.headers).not.toHaveProperty("Authorization");
+    expect(unwrapped?.headers).not.toHaveProperty("Cookie");
+
+    // Non-HTTPS, self-origin, and foreign proxy URLs are never unwrapped.
+    expect(
+      unwrapCineruvProxySource(
+        "https://api.cineruv.website/api/proxy/master.m3u8?url=http%3A%2F%2Fcdn.example%2Fm.m3u8",
+      ),
+    ).toBeUndefined();
+    expect(
+      unwrapCineruvProxySource(
+        "https://api.cineruv.website/api/proxy/master.m3u8?url=https%3A%2F%2Fapi.cineruv.website%2Floop.m3u8",
+      ),
+    ).toBeUndefined();
+
+    const apiResponse = {
+      success: true,
+      language: "en",
+      primarySources: [
+        {
+          id: "vidzee-v4",
+          name: "VidZee (1080p)",
+          url: wrapped.replace("cdn.example", "vidzee.example"),
+          type: "hls",
+          quality: "1080p",
+        },
+        {
+          id: "vpn84-1080p",
+          name: "VPN84 (1080p)",
+          url: wrapped,
+          type: "hls",
+          quality: "1080p",
+        },
+      ],
+    };
+
+    const directResult = await cineruvProviderModule.resolve(
+      INPUT,
+      contextWith((url) => {
+        if (url.startsWith("https://api.cineruv.website/api/stream")) {
+          return Response.json(apiResponse);
+        }
+        if (url === "https://cdn.example/hls/master.m3u8") {
+          return new Response(PLAYLIST, {
+            status: 200,
+            headers: { "content-type": "application/vnd.apple.mpegurl" },
+          });
+        }
+        return undefined;
+      }),
+    );
+    expect(directResult.status).toBe("resolved");
+    expect(directResult.streams[0]?.url).toBe("https://cdn.example/hls/master.m3u8");
+
+    // If direct upstream refuses with 403, the proxy candidate still rescues playback.
+    const fallbackResult = await cineruvProviderModule.resolve(
+      INPUT,
+      contextWith((url) => {
+        if (url.startsWith("https://api.cineruv.website/api/stream")) {
+          return Response.json({ ...apiResponse, primarySources: [apiResponse.primarySources[1]] });
+        }
+        if (url === "https://cdn.example/hls/master.m3u8") {
+          return new Response("blocked", { status: 403 });
+        }
+        return undefined;
+      }),
+    );
+    expect(fallbackResult.status).toBe("resolved");
+    expect(fallbackResult.streams[0]?.url).toBe(wrapped);
   });
 });

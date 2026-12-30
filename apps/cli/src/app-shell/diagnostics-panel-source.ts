@@ -54,6 +54,7 @@ export function buildDiagnosticsPanelInput(
     now: Date.now(),
     serviceKeys: {
       tmdb: tmdbCredentialStatus(),
+      subtitleAddon: container.config.subtitleAddon,
       wyzieConfigured: resolveWyzieApiKey(container.config.wyzieApiKey) !== "",
     },
     // Fresh consent read — the file is the truth, not the boot-time snapshot.

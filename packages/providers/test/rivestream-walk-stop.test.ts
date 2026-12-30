@@ -101,4 +101,58 @@ describe("rivestream prefetch order", () => {
     expect(result.status).toBe("resolved");
     expect(requestedServices).toEqual(["apollo"]);
   });
+
+  test("continues past a later mirror timeout once the scraper already answered", async () => {
+    const requestedServices: string[] = [];
+    const context: ProviderRuntimeContext = {
+      now: () => "2026-12-29T00:00:00.000Z",
+      signal: new AbortController().signal,
+      emit: () => {},
+      fetch: {
+        runtime: "direct-http",
+        fetch: async (input) => {
+          const url = String(input);
+          if (url.includes("/api/providers")) {
+            return Response.json({ data: ["citadel", "mirror-b", "lumen"] });
+          }
+          if (url.includes("/api/provider?")) {
+            const name = new URL(url).searchParams.get("provider") ?? "";
+            requestedServices.push(name);
+            if (name === "citadel") {
+              return Response.json({ data: { sources: [], captions: [] } });
+            }
+            if (name === "mirror-b") {
+              throw new DOMException("The operation timed out.", "TimeoutError");
+            }
+            if (name === "lumen") {
+              return Response.json({
+                data: {
+                  sources: [{ url: "https://cdn.example/video.mp4", quality: "1080" }],
+                  captions: [],
+                },
+              });
+            }
+          }
+          return new Response("ok", { status: 200 });
+        },
+      },
+    };
+
+    const resolve = rivestreamProviderModule.resolve;
+    if (!resolve) throw new Error("rivestream module must expose resolve");
+    const result = await resolve(
+      {
+        title: { id: "95396", tmdbId: "95396", kind: "series", title: "Severance" },
+        episode: { season: 2, episode: 1 },
+        mediaKind: "series",
+        startupPriority: "balanced",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      context,
+    );
+
+    expect(result.status).toBe("resolved");
+    expect(requestedServices).toEqual(["citadel", "mirror-b", "lumen"]);
+  });
 });

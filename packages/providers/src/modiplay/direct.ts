@@ -1,7 +1,6 @@
 import type { CoreProviderModule } from "@kunai/core";
 import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
 
-import { readBoundedTextBody } from "../shared/bounded-text-body";
 import { resolveTmdbCatalogId } from "../shared/catalog-id";
 import {
   inspectPlaybackPlaylist,
@@ -9,35 +8,21 @@ import {
   parseHlsMasterRenditions,
 } from "../shared/hls-ladder";
 import {
-  isHlsMasterPlaylist,
-  parseFirstHlsVariantPath,
-  resolveHlsPlaylistUrl,
-} from "../shared/hls-manifest";
-import {
   resolveMultiSourceProvider,
   type MultiSourceResolvePayload,
   type MultiSourceStreamInput,
 } from "../shared/multi-source-resolver";
 import type { ReadPlaylist } from "../shared/playlists-just-read";
 import { createDirectProviderResponseFetch } from "../shared/provider-json-fetch";
-import {
-  blockedLiteralTargetReason,
-  fetchGuardedStreamTarget,
-} from "../shared/stream-reachability";
+import { blockedLiteralTargetReason } from "../shared/stream-reachability";
 import { createTimeoutSignal } from "../shared/timeout-signal";
 import { CHROME_137_USER_AGENT } from "../shared/user-agent";
-import {
-  headersForTargetOrigin,
-  looksLikeHlsPlaylistText,
-  originOfUrl,
-} from "../shared/verified-media-evidence";
 import { MODIPLAY_PROVIDER_ID, modiplayManifest } from "./manifest";
 
 export { MODIPLAY_PROVIDER_ID };
 
 const MODIPLAY_ORIGIN = "https://rozgarlelo.modiplay.xyz";
 const VSEMBED_ORIGIN = "https://vsembed.com";
-const MIN_COMPLETE_PLAYLIST_SECONDS = 30;
 const MAX_SLOT_CANDIDATES = 4;
 const get = createDirectProviderResponseFetch(MODIPLAY_PROVIDER_ID, "ModiPlay", 10_000);
 
@@ -146,57 +131,6 @@ export function extractModiplayMaster(
   return { masterUrl: master.href, referer };
 }
 
-function isShortCompletePlaceholderPlaylist(playlistText: string): boolean {
-  if (!looksLikeHlsPlaylistText(playlistText)) return false;
-  if (!/^\s*#EXT-X-ENDLIST\s*$/m.test(playlistText)) return false;
-  let totalSeconds = 0;
-  for (const line of playlistText.split(/\r?\n/)) {
-    const match = /^\s*#EXTINF:\s*([0-9]+(?:\.[0-9]+)?)/.exec(line);
-    if (!match) continue;
-    const duration = Number.parseFloat(match[1] ?? "");
-    if (Number.isFinite(duration) && duration > 0) {
-      totalSeconds += duration;
-      if (totalSeconds >= MIN_COMPLETE_PLAYLIST_SECONDS) return false;
-    }
-  }
-  return true;
-}
-
-async function isPlaceholderPlaylist(
-  context: ProviderRuntimeContext,
-  playlist: ReadPlaylist,
-  streamUrl: string,
-  headers: Record<string, string>,
-): Promise<boolean> {
-  if (!isHlsMasterPlaylist(playlist.text)) {
-    return isShortCompletePlaceholderPlaylist(playlist.text);
-  }
-  const variantPath = parseFirstHlsVariantPath(playlist.text);
-  if (!variantPath) return false;
-  const variantUrl = resolveHlsPlaylistUrl(playlist.finalUrl, variantPath);
-  const port = context.fetch;
-  const fetchImpl = (port?.probeFetch ?? port?.fetch)?.bind(port) ?? fetch;
-  const deadline = createTimeoutSignal(context.signal, 4_000);
-  try {
-    const outcome = await fetchGuardedStreamTarget({
-      fetchImpl,
-      resolvesLocally: port?.resolvesLocally,
-      url: variantUrl,
-      init: { headers: headersForTargetOrigin(variantUrl, originOfUrl(streamUrl), headers) },
-      signal: deadline,
-    });
-    if (outcome.kind !== "response") return false;
-    if (!outcome.response.ok) {
-      await outcome.response.body?.cancel().catch(() => undefined);
-      return false;
-    }
-    const text = await readBoundedTextBody(outcome.response.body, undefined, deadline);
-    return text !== null && isShortCompletePlaceholderPlaylist(text);
-  } catch {
-    return false;
-  }
-}
-
 async function resolveSlotCandidate(
   slot: ModiplaySlot,
   embedUrl: string,
@@ -231,9 +165,6 @@ async function resolveSlotCandidate(
     },
   });
   if (readMaster) {
-    if (await isPlaceholderPlaylist(context, readMaster, extracted.masterUrl, headers)) {
-      return null;
-    }
     const maxHeight = parseHlsMasterMaxHeight(readMaster.text);
     if (maxHeight) qualityHint = `${maxHeight}p`;
     const renditions = parseHlsMasterRenditions(readMaster.text, readMaster.finalUrl);
@@ -324,6 +255,7 @@ export const modiplayProviderModule: CoreProviderModule = {
       supportedMediaKinds: ["movie", "series"],
       unsupportedMessage: "ModiPlay only supports movie and series titles",
       requireVerifiedStream: true,
+      minimumVodSeconds: 30,
       maxGateProbes: 4,
       resolveGateTimeoutMs: 8_000,
       fetchPayload: () => fetchPayload(input, context),

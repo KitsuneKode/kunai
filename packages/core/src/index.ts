@@ -23,3 +23,4 @@ export * from "./first-answer";
 export * from "./stream-target-guard";
 export * from "./doh-resolver";
 export * from "./timeout-signal";
+export * from "./video-pace";

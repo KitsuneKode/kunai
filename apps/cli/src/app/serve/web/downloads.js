@@ -6,6 +6,7 @@
 
 import { sheet } from "./layers.js";
 import { h, message } from "./parts.js";
+import { problem } from "./states.js";
 import { app, ask } from "./talk.js";
 
 /** True only inside the Android app where downloads work. */
@@ -281,9 +282,18 @@ export function openDownloads() {
       }
     } catch (error) {
       if (!controller.signal.aborted && requestId === newest) {
-        said.textContent = message(error);
-        said.hidden = false;
-        if (!content.contains(said)) content.append(said);
+        if (!content.querySelector(".dl-list, .choice")) {
+          content.replaceChildren(
+            problem(message(error), () => {
+              content.replaceChildren(h("p", { class: "small dim", role: "status" }, "Loading…"));
+              void load();
+            }),
+          );
+        } else {
+          said.textContent = message(error);
+          said.hidden = false;
+          if (!content.contains(said)) content.append(said);
+        }
       }
     }
   };

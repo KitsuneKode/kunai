@@ -543,4 +543,31 @@ describe("FileStorage", () => {
     const again = await storage.withLock("config", async () => "ok");
     expect(again).toBe("ok");
   });
+
+  test.each(["[]", '["not","an","object"]', "null", '"text"', "42"])(
+    "quarantines valid non-object JSON %s instead of overwriting it",
+    async (payload) => {
+      const dir = await mkdtemp(join(tmpdir(), "kunai-file-storage-"));
+      tempDirs.push(dir);
+      const configPath = join(dir, "config.json");
+      await writeFile(configPath, payload);
+
+      const warnings: string[] = [];
+      const storage = new FileStorage({ config: configPath }, (message) => warnings.push(message));
+      await expect(storage.read("config")).resolves.toBeNull();
+      expect(storage.needsRecovery).toBe(true);
+      expect(warnings).toHaveLength(1);
+
+      const [backup] = await corruptBackups(configPath);
+      expect(backup).toBeDefined();
+      await expect(readFile(join(dir, backup!), "utf8")).resolves.toBe(payload);
+
+      await storage.write("config", { provider: "videasy" });
+      await expect(readFile(configPath, "utf8")).resolves.toBe(payload);
+      const recovered = (await readdir(dir)).filter((name) =>
+        name.startsWith("config.json.recovered."),
+      );
+      expect(recovered).toHaveLength(1);
+    },
+  );
 });

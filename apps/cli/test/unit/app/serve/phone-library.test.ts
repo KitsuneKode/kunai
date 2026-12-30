@@ -1,76 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { PhoneLibrary, type PhoneCatalog } from "@/app/serve/phone-library";
-import { PhoneShelf } from "@/app/serve/phone-shelf";
-import type { Container } from "@/container";
-import { ListService } from "@/domain/lists/ListService";
-import { QueueService } from "@/domain/queue/QueueService";
+import { PhoneLibrary } from "@/app/serve/phone-library";
 import { createEpisodeMarksCache } from "@/services/catalog/episode-marks-cache";
 import { EpisodeMarksService } from "@/services/catalog/EpisodeMarksService";
-import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
 import type { SearchRoutingResult } from "@/services/search/SearchRoutingService";
-import { HistoryRepository, ListRepository, QueueRepository } from "@kunai/storage";
 
-import { createTempStoreRegistry } from "../../../helpers/temp-store";
-import { createContainerFixture } from "../../../support/container-fixture";
+import { library, quiet, stores, TODAY } from "../../../support/phone-library-fixture";
 
-const stores = createTempStoreRegistry();
 afterEach(() => stores.cleanup());
-
-const TODAY = Date.parse("2026-12-26T00:00:00Z");
-const quiet = new AbortController().signal;
-
-function library(
-  catalog: Partial<PhoneCatalog> = {},
-  similar: readonly object[] = [],
-  filler: { episodeMarks?: EpisodeMarksService; skipFillerEpisodes?: boolean } = {},
-) {
-  const db = stores.db(stores.dir("phone-library"));
-  const history = new HistoryRepository(db);
-  const queue = new QueueService(new QueueRepository(db), "test");
-  const { container } = createContainerFixture({
-    historyRepository: history,
-    continueWatchingService: new ContinueWatchingService(history),
-    queueService: queue,
-    episodeMarks: filler.episodeMarks ?? ({ peek: () => null } as never),
-    listService: new ListService(new ListRepository(db)),
-    recommendationService: {
-      getForTitle: async () => ({ label: "", reason: "similar", items: similar }),
-    } as never,
-    config: {
-      defaultMode: "series",
-      provider: "demo",
-      animeProvider: "demo-anime",
-      skipFillerEpisodes: filler.skipFillerEpisodes ?? false,
-      skipRecapEpisodes: false,
-    } as Container["config"],
-  });
-  const watch = (id: string, title: string, at: number, completed = false) =>
-    history.upsertProgress({
-      title: { id, kind: "series", title },
-      episode: { season: 2, episode: 3 },
-      positionSeconds: at,
-      durationSeconds: 3_000,
-      completed,
-      providerId: "demo",
-      updatedAt: "2026-12-01T10:00:00.000Z",
-      lastWatchedAt: "2026-12-01T10:00:00.000Z",
-    });
-  const answers: PhoneCatalog = {
-    search: async () => ({ results: [], providerSearchFailures: [] }) as never,
-    trending: async () => null as never,
-    page: async () => null as never,
-    seasons: async () => [1, 2],
-    episodes: async () => null as never,
-    ...catalog,
-  };
-  const phone = new PhoneLibrary(container, answers, () => TODAY);
-  const listed: unknown[] = [];
-  const shelf = new PhoneShelf(container, phone, ({ titleId }, present) => {
-    listed.push([titleId, present]);
-  });
-  return { phone, queue, watch, history, shelf, listed };
-}
 
 test("home starts with what you were watching, then Up Next", async () => {
   const { phone, queue, watch } = library();
@@ -88,18 +25,67 @@ test("home starts with what you were watching, then Up Next", async () => {
   expect(rows[1]?.cards[0]).toMatchObject({ title: "Waiting", kind: "film" });
 });
 
-test("a new home has a row of films and series and one of anime", async () => {
-  const popular = (id: string, title: string) => ({
-    results: [{ id, title, type: "series", year: "2026", overview: "", posterPath: null }],
-  });
-  const { rows } = await library({
+test("a new home features one watchable title and splits films, series, and anime rows", async () => {
+  const { featured, rows, more } = await library({
     trending: async (mode) =>
-      (mode === "anime" ? popular("9", "Drawn") : popular("8", "Filmed")) as never,
+      (mode === "anime"
+        ? {
+            results: [
+              {
+                id: "9",
+                title: "Drawn",
+                type: "series",
+                year: "2026",
+                overview: "",
+                posterPath: null,
+              },
+              {
+                id: "10",
+                title: "Drawn Two",
+                type: "series",
+                year: "2026",
+                overview: "",
+                posterPath: null,
+              },
+            ],
+          }
+        : {
+            results: [
+              {
+                id: "7",
+                title: "Big Movie",
+                type: "movie",
+                year: "2025",
+                overview: "",
+                posterPath: null,
+                artwork: { backdropUrl: "https://image.tmdb.org/t/p/w780/big.jpg" },
+              },
+              {
+                id: "11",
+                title: "Second Movie",
+                type: "movie",
+                year: "2025",
+                overview: "",
+                posterPath: null,
+              },
+              {
+                id: "8",
+                title: "Filmed",
+                type: "series",
+                year: "2025",
+                overview: "",
+                posterPath: null,
+              },
+            ],
+          }) as never,
   }).phone.home(quiet);
-  expect(rows.map(({ label, cards }) => [label, cards[0]?.title])).toEqual([
-    ["Popular films and series this week", "Filmed"],
-    ["Popular anime this week", "Drawn"],
+  expect(featured?.title).toBe("Big Movie");
+  expect(rows.map(({ label, cards }) => [label, cards.map((c) => c.title)])).toEqual([
+    ["Popular films this week", ["Second Movie"]],
+    ["Popular series this week", ["Filmed"]],
+    ["Popular anime this week", ["Drawn", "Drawn Two"]],
   ]);
+  expect(more?.length).toBeGreaterThan(0);
 });
 
 test("one catalog that does not answer leaves the other row", async () => {
@@ -138,17 +124,23 @@ test("films still in cinemas come after what can be watched, and say so", async 
                 film("1", "Just Out", "2026-12-18"),
                 film("2", "Not Yet", "2027-01-15"),
                 film("3", "Been Out", "2026-06-01"),
+                film("4", "Also Out", "2026-05-01"),
               ],
       }) as never,
   });
-  const cards = (await phone.home(quiet)).rows[0]?.cards ?? [];
+  const home = await phone.home(quiet);
+  expect(home.featured?.title).toBe("Been Out");
+  const cards = home.rows[0]?.cards ?? [];
   expect(cards.map(({ title, tooNew }) => [title, tooNew])).toEqual([
-    ["Been Out", undefined],
+    ["Also Out", undefined],
     ["Just Out", true],
     ["Not Yet", true],
   ]);
-  const notes = await Promise.all(cards.map(({ key }) => phone.title(key, quiet)));
+  const notes = await Promise.all(
+    [home.featured!, ...cards].map(({ key }) => phone.title(key, quiet)),
+  );
   expect(notes.map((title) => title?.note)).toEqual([
+    undefined,
     undefined,
     "Came out on Dec 18, 2026. Sources often do not have a film this new.",
     "Comes out on Jan 15, 2027, so sources do not have it yet.",
@@ -158,12 +150,12 @@ test("films still in cinemas come after what can be watched, and say so", async 
 test("only a list saved before today says how old it is", async () => {
   const saved = async (hours: number) => {
     const staleSince = TODAY - hours * 60 * 60_000;
-    const results = [film("3", "Been Out", "2026-06-01")];
+    const results = [film("3", "Been Out", "2026-06-01"), film("4", "Another", "2026-05-01")];
     const { phone } = library({ trending: async () => ({ results, staleSince }) as never });
     return (await phone.home(quiet)).rows[0]?.label;
   };
-  expect(await saved(1)).toBe("Popular films and series this week");
-  expect(await saved(72)).toBe("Popular films and series this week, saved 3d ago");
+  expect(await saved(1)).toBe("Popular films this week");
+  expect(await saved(72)).toBe("Popular films this week, saved 3d ago");
 });
 
 test("a film goes on from the second you left", async () => {
@@ -195,17 +187,23 @@ test("a title page opens on the episode and the second you left", async () => {
   expect(askedFor).toEqual(["1"]);
 });
 
-test("episodes show what is finished and how far the rest got", async () => {
+test("episodes show what is finished, air dates, and how far the rest got", async () => {
   const { phone, watch } = library({
     episodes: async () =>
-      [2, 3].map((number) => ({ number, name: "", overview: "", stillPath: null })) as never,
+      [2, 3].map((number) => ({
+        number,
+        name: "",
+        airDate: number === 2 ? "2023-10-01" : "",
+        overview: "",
+        stillPath: null,
+      })) as never,
   });
   watch("tmdb:1", "Half Watched", 1_800);
   const key = (await phone.home(quiet)).rows[0]?.cards[0]?.key ?? "";
   const episodes = await phone.episodes(key, 2, quiet);
-  expect(episodes?.map(({ name, progress }) => [name, progress])).toEqual([
-    ["Episode 2", undefined],
-    ["Episode 3", 0.6],
+  expect(episodes?.map(({ name, progress, airDate }) => [name, progress, airDate])).toEqual([
+    ["Episode 2", undefined, "Oct 1, 2023"],
+    ["Episode 3", 0.6, undefined],
   ]);
 });
 
@@ -424,12 +422,228 @@ test("a series still to come says so, and one that just started does not", async
   expect(await note("2026-12-20")).toBeUndefined();
 });
 
-test("the home page ends with titles like the last one watched", async () => {
+test("the home page includes titles like the last one watched without duplicates", async () => {
   const { phone, watch } = library({}, [film("8", "Close to It", "2020-01-01")]);
   watch("tmdb:1", "Half Watched", 1_800);
-  const last = (await phone.home(quiet)).rows.at(-1);
-  expect(last?.label).toBe("Because you watched Half Watched");
-  expect(last?.cards.map(({ title }) => title)).toEqual(["Close to It"]);
+  const because = (await phone.home(quiet)).rows.find((row) =>
+    row.label.startsWith("Because you watched"),
+  );
+  expect(because?.label).toBe("Because you watched Half Watched");
+  expect(because?.cards.map(({ title }) => title)).toEqual(["Close to It"]);
+});
+
+test("unified search ranks exact matches first across films, series, and anime, putting weak alt-title hits last", async () => {
+  const { phone } = library({
+    search: async (intent, ctx) => {
+      const q = typeof intent === "string" ? intent : intent.query;
+      if (q === "frieren") {
+        return (
+          ctx.mode === "anime"
+            ? {
+                results: [
+                  {
+                    id: "154587",
+                    type: "series",
+                    title: "Frieren: Beyond Journey's End",
+                    year: "2023",
+                    overview: "",
+                    posterPath: "/f.jpg",
+                    popularity: 420000,
+                    rating: 9.1,
+                    isAnime: true,
+                    metadataSource: "AniList search",
+                  },
+                ],
+              }
+            : {
+                results: [
+                  {
+                    id: "999",
+                    type: "movie",
+                    title: "Young Ones Are Even Cold in the Summer",
+                    year: "1978",
+                    overview: "",
+                    posterPath: null,
+                    popularity: 1.2,
+                  },
+                ],
+              }
+        ) as never;
+      }
+      if (q === "spirited away") {
+        return (
+          ctx.mode === "anime"
+            ? {
+                results: [
+                  {
+                    id: "199",
+                    type: "movie",
+                    title: "Spirited Away",
+                    year: "2001",
+                    overview: "",
+                    posterPath: "/sa.jpg",
+                    popularity: 500000,
+                    rating: 8.6,
+                    isAnime: true,
+                    metadataSource: "AniList search",
+                  },
+                ],
+              }
+            : {
+                results: [
+                  {
+                    id: "888",
+                    type: "movie",
+                    title: "The Art of 'Spirited Away'",
+                    year: "2003",
+                    overview: "",
+                    posterPath: "/art.jpg",
+                    popularity: 3.1,
+                  },
+                  {
+                    id: "129",
+                    type: "movie",
+                    title: "Spirited Away",
+                    year: "2001",
+                    overview: "",
+                    posterPath: "/sa-tmdb.jpg",
+                    popularity: 95,
+                    isAnime: true,
+                    externalIds: { tmdbId: "129" },
+                  },
+                ],
+              }
+        ) as never;
+      }
+      if (q === "one piece") {
+        return (
+          ctx.mode === "anime"
+            ? {
+                results: [
+                  {
+                    id: "21",
+                    type: "series",
+                    title: "One Piece",
+                    year: "1999",
+                    overview: "",
+                    posterPath: "/op.jpg",
+                    popularity: 650000,
+                    rating: 8.8,
+                    isAnime: true,
+                    metadataSource: "AniList search",
+                  },
+                ],
+              }
+            : {
+                results: [
+                  {
+                    id: "111110",
+                    type: "series",
+                    title: "ONE PIECE",
+                    year: "2023",
+                    overview: "",
+                    posterPath: "/op-la.jpg",
+                    popularity: 140,
+                    rating: 8.2,
+                    isAnime: false,
+                  },
+                  {
+                    id: "222220",
+                    type: "series",
+                    title: "ONE PIECE BONUS CONTENT",
+                    year: "2026",
+                    overview: "",
+                    posterPath: null,
+                    popularity: 2,
+                    isAnime: false,
+                  },
+                ],
+              }
+        ) as never;
+      }
+      return { results: [] } as never;
+    },
+  });
+
+  const frieren = await phone.searchAll("frieren", quiet);
+  expect(frieren.cards.map(({ title, kind }) => [title, kind])).toEqual([
+    ["Frieren: Beyond Journey's End", "anime"],
+    ["Young Ones Are Even Cold in the Summer", "film"],
+  ]);
+
+  // Deduplicates TMDB + AniList Spirited Away while ranking exact match above documentary.
+  const spirited = await phone.searchAll("spirited away", quiet);
+  expect(spirited.cards.map(({ title, kind }) => [title, kind])).toEqual([
+    ["Spirited Away", "anime"],
+    ["The Art of 'Spirited Away'", "film"],
+  ]);
+
+  // Keeps both the anime and live-action ONE PIECE at top, putting bonus content last.
+  const onePiece = await phone.searchAll("one piece", quiet);
+  expect(onePiece.cards.map(({ title, kind }) => [title, kind])).toEqual([
+    ["One Piece", "anime"],
+    ["ONE PIECE", "series"],
+    ["ONE PIECE BONUS CONTENT", "series"],
+  ]);
+});
+
+test("a search says which catalog did not answer, and never calls that nothing found", async () => {
+  const { phone } = library({
+    search: async (query, { mode }) => {
+      if (mode === "anime") throw new Error("offline");
+      const results = query === "dune" ? [film("1", "Dune", "2021-01-01")] : [];
+      // SAFETY: a partial answer; searchAll reads only the results here.
+      return { results } as never;
+    },
+  });
+  const some = await phone.searchAll("dune", quiet);
+  expect(some).toMatchObject({ failed: false, note: "Anime didn’t load. Search again to retry." });
+  expect(some.cards).toHaveLength(1);
+  const none = await phone.searchAll("nothing", quiet);
+  expect(none).toEqual({ cards: [], failed: true });
+});
+
+test("lazy home rows cache results and exclude titles already shown near the top", async () => {
+  let calls = 0;
+  const { phone } = library({
+    trending: async (mode) =>
+      ({
+        results:
+          mode === "anime"
+            ? []
+            : [film("1", "Top Hit", "2024-01-01"), film("2", "Second Hit", "2024-01-01")],
+      }) as never,
+    search: async () => {
+      calls += 1;
+      return {
+        results: [film("1", "Top Hit", "2024-01-01"), film("99", "Genre Pick", "2023-01-01")],
+      } as never;
+    },
+  });
+  await phone.home(quiet);
+  const loaded = await phone.homeRow("genre:screen:action", quiet);
+  const cached = await phone.homeRow("genre:screen:action", quiet);
+  expect(loaded?.cards.map((c) => c.title)).toEqual(["Genre Pick"]);
+  expect(cached?.cards.map((c) => c.title)).toEqual(["Genre Pick"]);
+  expect(calls).toBe(1);
+  expect(await phone.homeRow("genre:madeup", quiet)).toBeNull();
+});
+
+test("home deduplicates Continue watching and My list across tmdb-prefixed and bare ids", async () => {
+  const { phone, history, shelf } = library({
+    ...finds({ ...film("438631", "Dune", "2021-10-22"), externalIds: { tmdbId: "438631" } }),
+  });
+  const { known } = await first(phone);
+  shelf.save(known, true);
+  history.upsertProgress({
+    title: { id: "tmdb:438631", kind: "movie", title: "Dune", externalIds: { tmdbId: "438631" } },
+    positionSeconds: 1_500,
+    durationSeconds: 9_000,
+    completed: false,
+    providerId: "demo",
+  });
+  const home = await phone.home(quiet);
+  expect(home.rows.map((r) => r.label)).toEqual(["Continue watching"]);
 });
 
 describe("filler on the phone", () => {

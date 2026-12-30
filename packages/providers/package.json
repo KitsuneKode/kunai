@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./allmanga": "./src/allmanga/direct.ts",
     "./allmanga/crypto": "./src/allmanga/crypto.ts",
+    "./aniclover": "./src/aniclover/direct.ts",
     "./anidap": "./src/anidap/direct.ts",
     "./anilight": "./src/anilight/direct.ts",
     "./hianime": "./src/hianime/direct.ts",

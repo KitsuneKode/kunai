@@ -153,8 +153,13 @@ export function phonePagePlugin(root: string): BunPlugin {
       // Trees made for the tests of other build steps have no page.
       if (!existsSync(page)) return;
       const small = new Map<string, string>();
+      // Match phoneStyle's two inputs, but compress them as one stylesheet.
+      // The standalone player stylesheet import is then empty in this build.
+      const style = join(page, "style.css");
+      const playerStyle = join(page, "player-controls.css");
       const built = await Bun.build({
-        entrypoints: [join(page, "app.js"), join(page, "style.css")],
+        entrypoints: [join(page, "app.js"), style],
+        files: { [style]: (await Bun.file(style).text()) + (await Bun.file(playerStyle).text()) },
         minify: true,
         target: "browser",
         naming: "[name].[ext]",
@@ -170,7 +175,7 @@ export function phonePagePlugin(root: string): BunPlugin {
       const player = await squeezedStreamPlayer(root);
       build.onResolve({ filter: /^hls\.js\/dist\/hls\.min\.mjs$/ }, () => ({ path: player }));
       build.onLoad(
-        { filter: /[\\/]serve[\\/]web[\\/]\w+\.(?:js|css)$/ },
+        { filter: /[\\/]serve[\\/]web[\\/][\w-]+\.(?:js|css)$/ },
         // Nothing asks for the ones inside `app.js` any more.
         ({ path }) => ({ contents: small.get(basename(path)) ?? "", loader: "text" }),
       );
@@ -1141,7 +1146,17 @@ export function totalMetafileInputBytes(metafile: BunBuildMetafile): number {
 // library backup, TV remotes, and downloads on Android.
 // Bun 1.5.0 measured 3,838,495 bytes, no new dependency. 3749 KiB is the smallest
 // whole-KiB budget over that and leaves 481.
-export const NPM_BUNDLE_BUDGET_KB = 3_749;
+// Raised for sources that start sooner, more sources, subtitles without a key, and
+// the redesigned phone screens and player.
+// Bun 1.5.0 measured 3,894,721 bytes, no new dependency. 3804 KiB is the smallest
+// whole-KiB budget over that and leaves 575.
+// After merging update receipts and YouTube collection browsing, Bun 1.5.0
+// measured 3,896,663 bytes. 3806 KiB is the smallest whole-KiB budget that
+// fits and leaves 681 bytes. The published launcher limits are unchanged.
+// Phone and terminal fixes, subtitle selection and partial-response timing
+// bring the Bun 1.5.0 development bundle to 3,898,005 bytes. The smallest
+// whole-KiB limit is 3807 KiB, with 363 bytes left. No new dependencies.
+export const NPM_BUNDLE_BUDGET_KB = 3_807;
 
 /** Packed-size ratchet for the public Node launcher manifest, script, and license. */
 export const NPM_PACK_PACKED_BUDGET_BYTES = 32 * 1024;
@@ -1242,15 +1257,17 @@ export const COMPILED_BINARY_BUDGET_MIB = 120;
  * linux-arm64 68.3, windows-arm64 85.3, windows-x64 86.8; cross-compiled,
  * linux-arm64-musl 83.2, linux-x64-musl 86.7, android-arm64 88.2,
  * android-x64 94.4. The native ones were then given 8 MiB more: they keep Bun's
- * interpreter, 7.6 MiB, to run source packs. Shipped updaters refuse anything over 128 MiB. Raising one
+ * interpreter, 7.6 MiB, to run source packs. Measured again 2026-12-29 on native
+ * runners, plus about 4 MiB: darwin-arm64 69.1, darwin-x64 71.0, linux-x64 78.1,
+ * linux-arm64 79.4. Shipped updaters refuse anything over 128 MiB. Raising one
  * is a deliberate edit with a new measurement.
  */
 export const COMPILED_BINARY_BUDGET_MIB_BY_TARGET = new Map([
-  ["darwin-arm64", 69],
-  ["darwin-x64", 71],
-  ["linux-arm64", 80],
+  ["darwin-arm64", 73],
+  ["darwin-x64", 75],
+  ["linux-arm64", 84],
   ["linux-arm64-musl", 87],
-  ["linux-x64", 79],
+  ["linux-x64", 82],
   ["linux-x64-musl", 91],
   ["android-arm64", 92],
   ["android-x64", 98],

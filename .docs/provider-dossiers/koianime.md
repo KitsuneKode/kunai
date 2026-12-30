@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-26"
+lastReviewed: "2026-12-29"
 ---
 
 # KOIanime dossier
@@ -30,6 +30,18 @@ Plain HTTP GET with no CAPTCHA, Turnstile, proof of work, or login on `koianime.
 - `koianime.lol/robots.txt` returns the single-file SPA HTML (no `Disallow` rules).
 - No `/terms` page exists; the SPA ships `/dmca`, `/about`, and `/privacy` with no anti-automation clauses.
 - **Upstream note:** `hd1`'s response metadata (`raw.api`) reports that KOIanime itself resolves `animex.one` + `flixcloud.cc` (`fetch9.flixcloud.cc`). Direct fetches of `fetch9.flixcloud.cc` return an encrypted playlist body, while `koianime.lol` serves plain JSON and plain standard HLS `#EXTM3U`. Kunai talks only to `koianime.lol` and `lostdreamland.cc`.
+
+## Live verification, 2026-12-29
+
+- **Latency diagnosis:** `koianime.lol/api/koi/sources?provider=hd1` TTFB varied from `0.88 s` (`Attack on Titan`) to `3.94 s` (`Frieren`) to `5.81 s` (`One Piece E1000`), while proxied playlist/segment hops each took `0.53–0.95 s` (`master.m3u8` `0.53–0.90 s`, `video.m3u8` `0.95 s`, first segment `0.83 s`). The `all-0.log` result (`3/12`, `25.3 s`) was upstream latency/abort variance rather than a broken endpoint.
+- **`providers:sweep koianime` (two rounds):**
+  - Round 1: **`12/12`**, median **`10.3 s`**.
+  - Round 2: **`12/12`**, median **`10.7 s`**.
+- **Extra 4 titles (`Jujutsu Kaisen`, `Steins;Gate`, `Vinland Saga`, `Your Name.`):** **`4/4`** (`11.6–23.6 s`).
+- **Frame check:** `/var/tmp/kunai-anime-frames/koianime/00000001.png` (Jujutsu Kaisen E1) — crisp 1080p anime video, no watermark.
+- **Per-step timing (one source alone, 2026-12-29):**
+  - Frieren: `resolve=7862ms` (IPv6 master `1889ms` + IPv4 timeout `3391ms` + media `211ms` + seg `211ms`), `mat=527ms` (master fetched twice; playback now reuses the playlist the check read), `mpv=3579ms` (ttff `2755ms`).
+  - Jujutsu Kaisen: `resolve=4769ms` (master `188ms` + media `201ms` + seg `222ms`), `mat=366ms`, `mpv=8037ms` (ttff `7370ms`). Wait is mostly upstream proxy + `mpv` startup.
 
 ## Live verification, 2026-12-26
 

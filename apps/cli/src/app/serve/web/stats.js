@@ -6,6 +6,7 @@
 
 import { sheet } from "./layers.js";
 import { h, message } from "./parts.js";
+import { problem } from "./states.js";
 import { ask } from "./talk.js";
 
 /** @type {readonly { id: PhoneStatsRange, label: string }[]} */
@@ -137,7 +138,7 @@ export function openStats() {
       renderStats(stats, body);
     } catch (error) {
       if (sheetController.signal.aborted || signal.aborted || mine !== serial) return;
-      body.replaceChildren(h("p", { class: "bad small", role: "alert" }, message(error)));
+      body.replaceChildren(problem(message(error), () => void load()));
     }
   };
 

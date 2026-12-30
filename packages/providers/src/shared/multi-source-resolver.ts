@@ -96,6 +96,7 @@ export interface MultiSourceResolverOptions {
    * stay on the default lenient gate.
    */
   readonly requireVerifiedStream?: boolean;
+  readonly minimumVodSeconds?: number;
   /**
    * Maximum actual probe attempts the shared gate may make. Candidates skipped
    * because of prior host-scoped evidence do not consume this budget.
@@ -381,6 +382,7 @@ export async function resolveMultiSourceProvider(
       context,
       signal: context.signal,
       requireVerifiedStream: options.requireVerifiedStream,
+      minimumVodSeconds: options.minimumVodSeconds,
       maxProbes: options.maxGateProbes ?? 3,
       ...(options.resolveGateTimeoutMs === undefined
         ? null

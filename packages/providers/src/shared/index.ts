@@ -25,3 +25,4 @@ export * from "./subtitle-helpers";
 export * from "./remote-subtitle";
 export * from "./vdrk-subtitles";
 export * from "./legacy-provider-ids";
+export { takeVerifiedPlaylist, takeVerifiedPlaylists } from "./playlists-just-read";

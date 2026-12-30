@@ -105,6 +105,7 @@ export type PlayerPlaybackEvent =
       type: "track-changed";
       trackType: "audio" | "sub";
       id: number;
+      audioLanguage?: string;
       subtitleState?: PlaybackSubtitleObservation;
     }
   | {

@@ -32,6 +32,7 @@ const FORBIDDEN_SETTING_KEYS = new Set([
   "password",
   "cookies",
   "secret",
+  "stremioAddons",
 ]);
 
 export const SAFE_SETTINGS_KEYS = [
@@ -45,6 +46,7 @@ export const SAFE_SETTINGS_KEYS = [
   "seriesQuality",
   "animeQuality",
   "animeTitlePreference",
+  "subtitleAddon",
   "autoNext",
   "skipIntro",
   "skipRecap",

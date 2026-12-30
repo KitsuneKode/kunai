@@ -1,4 +1,4 @@
-import type { ProviderFetchPort, ProviderRuntimeContext } from "@kunai/types";
+import type { ProviderFetchPort, ProviderRuntimeContext, StreamCandidate } from "@kunai/types";
 
 /** A playlist as its server sent it, and the address it finally came from. */
 export type ReadPlaylist = { readonly text: string; readonly finalUrl: string };
@@ -47,4 +47,54 @@ function requestKey(url: string, headers: Readonly<Record<string, string>> | und
     .map(([name, value]) => `${name.toLowerCase()}:${value}`)
     .sort();
   return JSON.stringify([url, sent]);
+}
+
+type CheckedStream = Pick<StreamCandidate, "url">;
+
+export type VerifiedVariantPlaylist = {
+  readonly url: string;
+  readonly playlist: ReadPlaylist;
+};
+
+export type VerifiedPlaylists = {
+  readonly playlist: ReadPlaylist;
+  readonly variant?: VerifiedVariantPlaylist;
+};
+
+// Hand only a verified candidate its own guarded read. Object identity keeps
+// it out of saved inventories, other sessions and reselected sibling streams.
+const verified = new WeakMap<CheckedStream, { key: string; read: VerifiedPlaylists; at: number }>();
+
+export function keepVerifiedPlaylist(
+  candidate: CheckedStream,
+  url: string,
+  headers: Record<string, string> | undefined,
+  playlist: ReadPlaylist,
+  variant?: VerifiedVariantPlaylist,
+) {
+  verified.set(candidate, {
+    key: requestKey(url, headers),
+    read: variant ? { playlist, variant } : { playlist },
+    at: Date.now(),
+  });
+}
+
+export function takeVerifiedPlaylists(
+  candidate: CheckedStream | undefined,
+  url: string,
+  headers: Record<string, string>,
+): VerifiedPlaylists | undefined {
+  if (!candidate) return;
+  const entry = verified.get(candidate);
+  verified.delete(candidate);
+  if (entry && Date.now() - entry.at <= STILL_FRESH_MS && entry.key === requestKey(url, headers))
+    return entry.read;
+}
+
+export function takeVerifiedPlaylist(
+  candidate: CheckedStream | undefined,
+  url: string,
+  headers: Record<string, string>,
+): ReadPlaylist | undefined {
+  return takeVerifiedPlaylists(candidate, url, headers)?.playlist;
 }

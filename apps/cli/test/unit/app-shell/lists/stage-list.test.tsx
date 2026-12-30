@@ -421,4 +421,11 @@ describe("the whole list", () => {
     act(() => target?.run("details"));
     expect(calls).toEqual(["details:r1"]);
   });
+
+  test("typing on an empty list does not start a hidden filter", () => {
+    const empty = open({ items: [], empty: { title: "Nothing watched yet" } });
+    empty.press("a", "b", "c");
+    expect(empty.ui.lastFrame()).toContain("Nothing watched yet");
+    expect(empty.ui.lastFrame()).not.toContain("Nothing here called");
+  });
 });

@@ -8,6 +8,7 @@ import { gunzipSync } from "fflate";
 
 import { files, HOME } from "./disk";
 import { fetchOutside } from "./network";
+import { installWebKit171Polyfills } from "./webkit-compat";
 
 /** Answers the page's own addresses, once Kunai is ready. */
 type Within = (request: Request) => Promise<Response>;
@@ -45,6 +46,8 @@ function fetchFromPage(input: RequestInfo | URL, init?: RequestInit): Promise<Re
   if (answerWithin) return answerWithin(new Request(input, init));
   return Promise.resolve(new Response("not ready", { status: 503 }));
 }
+
+installWebKit171Polyfills();
 
 Object.assign(globalThis, {
   Buffer,

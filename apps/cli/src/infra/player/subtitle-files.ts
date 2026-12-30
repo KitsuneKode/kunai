@@ -10,6 +10,7 @@ import {
   type RemoteSubtitleFile,
   type SubtitleMediaRequest,
 } from "@/services/playback/remote-subtitle-download";
+import { addonFile, downloadAddonFile } from "@/services/playback/subtitle-addon";
 
 import { isAllowedMpvUrl, isLocalSubtitlePath, type MpvUrlKind } from "./mpv-playback-url";
 import { collectLaunchSubtitleFiles } from "./mpv-subtitle-tracks";
@@ -99,7 +100,11 @@ export class SubtitleFiles {
   private async localizeOnce(url: string, upstream: AbortSignal): Promise<string | null> {
     const signal = AbortSignal.any([this.abort.signal, upstream]);
     if (signal.aborted || this.closed) return null;
-    const file = await this.download(url, { signal, media: this.media }).catch(() => null);
+    const file = await (
+      addonFile(url)
+        ? downloadAddonFile(url, signal)
+        : this.download(url, { signal, media: this.media })
+    ).catch(() => null);
     if (!file || signal.aborted || this.closed) return null;
     // A temp-dir failure is just another refusal — the track skips.
     const dir = await this.dir().catch(() => null);

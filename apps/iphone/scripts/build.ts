@@ -51,9 +51,32 @@ for (const log of built.logs) console.error(String(log));
 const script = built.outputs[0];
 if (!built.success || !script) throw new Error("the page did not build");
 
+const home = await Bun.build({
+  entrypoints: [join(root, "src/page/home.ts")],
+  target: "browser",
+  format: "iife",
+  minify: true,
+});
+const shell = home.outputs[0];
+if (!shell) throw new Error("The Home screen did not build");
+const filePlayer = await Bun.build({
+  entrypoints: [join(root, "src/page/plain-file.ts")],
+  target: "browser",
+  format: "esm",
+  minify: true,
+});
+const file = filePlayer.outputs[0];
+if (!file) throw new Error("The file player did not build");
+const hls = await Bun.file(Bun.resolveSync("hls.js/dist/hls.min.mjs", root)).bytes();
+const packed = (id: string, bytes: Uint8Array) =>
+  `<script id="${id}" type="application/octet-stream">${gzipSync(bytes, { level: 9 }).toString("base64")}</script>\n`;
+const players =
+  packed("hls-player", hls) + packed("file-player", new Uint8Array(await file.arrayBuffer()));
+
 const style = phoneStyle(await Bun.file(join(repo, "apps/cli/src/app/serve/web/style.css")).text());
 const sqlite = await Bun.file(Bun.resolveSync("sql.js/dist/sql-wasm.wasm", root)).bytes();
 /** A script inside a page ends at the first closing tag, wherever it stands. */
+const early = (await shell.text()).replaceAll("</script", "<\\/script");
 const inline = (await script.text()).replaceAll("</script", "<\\/script");
 
 const page = pageHtml
@@ -61,7 +84,9 @@ const page = pageHtml
   .replace(
     '<script src="/app.js" type="module"></script>',
     () =>
-      `<script id="sqlite" type="application/octet-stream">${gzipSync(sqlite, { level: 9 }).toString("base64")}</script>\n` +
+      `<script>${early}</script>\n` +
+      packed("sqlite", sqlite) +
+      players +
       `<script type="module">${inline}</script>`,
   )
   .replace(
@@ -84,6 +109,6 @@ await Bun.write(
 );
 const megabytes = (size: number) => `${(size / 1e6).toFixed(2)} MB`;
 console.log(
-  `page.html ${megabytes(page.length)}, ${megabytes(gzipSync(page).length)} to download ` +
+  `page.html ${megabytes(Buffer.byteLength(page))}, ${megabytes(gzipSync(page).length)} to download ` +
     `(Kunai ${megabytes(script.size)}, SQLite ${megabytes(sqlite.length)})`,
 );

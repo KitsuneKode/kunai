@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-24T18:00:00Z"
+lastReviewed: "2026-12-29"
 ---
 
 # Title provider health, cache layers, and reset
@@ -44,7 +44,14 @@ leaving does not abort work still needed by another consumer.
 
 ### 2.1 Auto-fallback skip policy
 
-When building the fallback candidate list, providers with **effective** status `down` are omitted. Your **selected primary** provider is still attempted first.
+A provider marked `down` is omitted from automatic fallbacks. A down primary
+remains eligible at the end of the list. An explicit selection still leads.
+
+One recorded lookup or playback failure gives healthy alternatives the lead
+for five minutes. A clean lookup clears the lookup streak. The player records
+`lastStreamFailed` and `streamObservedAt` separately so that a fresh URL
+cannot erase a failed start. Successful playback clears that flag. The longer
+health thresholds below still apply to repeated failures.
 
 Manual escape hatches:
 
@@ -121,8 +128,8 @@ Rules that are easy to break:
 
 `planProviderCandidates` (`apps/cli/src/services/playback/ProviderCandidatePlanner.ts`)
 puts a title's `suggestedProviderId` first when the suggestion is about the
-selected provider and the suggested one is an eligible fallback here; the
-selected provider follows it, then the rest by health and priority. The loading
+selected provider and the suggested one is eligible and has no recent failure.
+The remaining candidates follow in health and priority order. The loading
 line says so (`orderNote`: "Trying Rivestream first: it worked for this title
 before."), so the reorder is never silent.
 

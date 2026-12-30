@@ -1,192 +1,12 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
+import { afterEach, describe, expect, test, setSystemTime } from "bun:test";
 
-import {
-  PhonePlayback,
-  type PhoneContainer,
-  type PhonePlaybackOptions,
-  type PhoneRequest,
-} from "@/app/serve/phone-playback";
-import type { StreamInfo, TitleInfo } from "@/domain/types";
-import { createStreamGateway } from "@/infra/player/stream-gateway";
-import { DEFAULT_CONFIG } from "@/services/persistence/ConfigStore";
-import type { PlaybackResolveInput } from "@/services/playback/PlaybackResolveService";
-import {
-  HistoryRepository,
-  PlaybackEventRepository,
-  ProviderHealthRepository,
-} from "@kunai/storage";
-import type { CatalogIdGraph, ResolveErrorCode, StreamCandidate } from "@kunai/types";
+import { VIDEO_SAMPLE_BYTES } from "@kunai/core";
+import type { CatalogIdGraph, StreamCandidate } from "@kunai/types";
 
-import { createTempStoreRegistry } from "../../../helpers/temp-store";
-import { makeStubProvider } from "./phone-test-fixtures";
-
-const stores = createTempStoreRegistry();
-afterEach(() => {
-  setSystemTime();
-  stores.cleanup();
-});
-
-const FAILED = { message: "no", retryable: false, at: "2026-12-26T00:00:00.000Z" } as const;
-const MP4 = "\0\0\0\x20ftypisom-and-the-rest";
-const MKV = "\x1aE\xdf\xa3matroska";
-const SHOW: TitleInfo = {
-  id: "tmdb:1",
-  type: "series",
-  name: "Demo Show",
-  externalIds: { tmdbId: "1" },
-};
-const PROFILE = { audio: "original", subtitle: "en", quality: "best" } as const;
-
-const stream = (url: string, extra: Partial<StreamInfo> = {}): StreamInfo => ({
-  url,
-  headers: { referer: "https://source.example/" },
-  timestamp: 0,
-  ...extra,
-});
-
-/** Sends the chunks one read at a time, as a network does. */
-function inChunks(chunks: readonly string[]): ReadableStream<Uint8Array> {
-  const left = [...chunks];
-  return new ReadableStream(
-    {
-      pull(controller) {
-        const next = left.shift();
-        if (next === undefined) controller.close();
-        else controller.enqueue(Uint8Array.from(next, (letter) => letter.charCodeAt(0)));
-      },
-    },
-    { highWaterMark: 0 },
-  );
-}
-
-/** Real gateway, history and rules; only the sources and the network are made up. */
-function harness(input: {
-  /** One with a `from` only comes from that source. */
-  readonly streams: readonly (StreamInfo & { readonly from?: string })[];
-  readonly sources?: readonly string[];
-  readonly screenSources?: readonly string[];
-  readonly graph?: CatalogIdGraph;
-  /** `null` answers and then never sends a byte. */
-  readonly files: Readonly<Record<string, string | readonly string[] | null>>;
-  readonly wyzieApiKey?: string;
-  readonly openingLimitMs?: number;
-  readonly direct?: PhonePlaybackOptions["direct"];
-  /** What a source without a stream says went wrong. */
-  readonly failures?: Readonly<Record<string, ResolveErrorCode>>;
-  readonly race?: PhonePlaybackOptions["race"];
-  readonly timing?: PhonePlaybackOptions["timing"];
-  /** Runs before a source answers, to hold it back. */
-  readonly beforeAnswer?: (request: PlaybackResolveInput) => Promise<void>;
-}) {
-  const db = stores.db(stores.dir("phone-playback"));
-  const history = new HistoryRepository(db);
-  const asked: PlaybackResolveInput[] = [];
-  const fetched: { url: string; referer: string | null }[] = [];
-  const saved: string[] = [];
-  const providerHealth = new ProviderHealthRepository(
-    stores.db(stores.dir("phone-health"), "cache"),
-  );
-  const container: PhoneContainer = {
-    historyRepository: history,
-    playbackEventRepository: new PlaybackEventRepository(db),
-    catalogIdentityService: { cachedAnime: () => input.graph },
-    providerRegistry: {
-      getMetadata: () => undefined,
-      getCompatible: (_, lane) => {
-        const screen = lane === "series" && input.screenSources;
-        return (screen || input.sources || ["demo"]).map((id) =>
-          makeStubProvider(id, {
-            isAnimeProvider: !screen,
-            catalogIdentity: screen ? "tmdb" : "anilist",
-          }),
-        );
-      },
-    },
-    providerHealth,
-    diagnosticsService: { record: () => {} },
-    config: {
-      animeLanguageProfile: PROFILE,
-      seriesLanguageProfile: PROFILE,
-      movieLanguageProfile: PROFILE,
-      youtubeLanguageProfile: PROFILE,
-      autoNext: true,
-      skipCredits: false,
-      skipIntro: true,
-      skipRecap: false,
-      favoriteSources: [],
-      quitNearEndThresholdMode: "credits-or-90-percent",
-      recoveryMode: "guided",
-      startupPriority: "balanced",
-      getRaw: () => ({ ...DEFAULT_CONFIG, wyzieApiKey: input.wyzieApiKey ?? "" }),
-    },
-    playbackResolveWork: {
-      resolve: async (request) => {
-        asked.push(request);
-        await input.beforeAnswer?.(request);
-        const blocked = new Set(request.blockedStreamUrls);
-        const { providerId } = request;
-        const code = input.failures?.[providerId];
-        return {
-          stream:
-            input.streams.find(
-              ({ url, from }) =>
-                !blocked.has(url) && (from === undefined || from === request.providerId),
-            ) ?? null,
-          providerId: request.providerId,
-          attempts: code
-            ? [{ providerId, stream: null, failure: { ...FAILED, providerId, code } }]
-            : [],
-        };
-      },
-    },
-  };
-  const phone = new PhonePlayback(container, {
-    openGateway: () =>
-      createStreamGateway({
-        mounted: true,
-        fetchImpl: async (url, init) => {
-          fetched.push({ url, referer: new Headers(init.headers).get("referer") });
-          const file = input.files[url];
-          if (file === null) return new Response(new ReadableStream());
-          return file === undefined
-            ? new Response("gone", { status: 404 })
-            : new Response(inChunks(typeof file === "string" ? [file] : file));
-        },
-      }),
-    onSaved: (titleId) => saved.push(titleId),
-    openingLimitMs: input.openingLimitMs,
-    direct: input.direct,
-    race: input.race,
-    timing: input.timing,
-    searchSubtitles: async () => ({
-      list: [{ url: "https://subs.example/en.srt", language: "en" }],
-      selected: "https://subs.example/en.srt",
-      failed: false,
-      outcome: "ok",
-    }),
-  });
-  const wanted = (request: Partial<PhoneRequest>): PhoneRequest => ({
-    device: "phone",
-    known: { title: SHOW, lane: "screen" },
-    title: SHOW,
-    episode: { season: 1, episode: 3 },
-    providerId: "demo",
-    start: 0,
-    signal: new AbortController().signal,
-    ...request,
-  });
-  const play = (request: Partial<PhoneRequest> = {}) => phone.play(wanted(request));
-  const ready = (request: Partial<PhoneRequest> = {}) => phone.ready(wanted(request));
-  const row = () =>
-    history.getProgressForTitleIdentity(
-      { id: SHOW.id, kind: "series", title: SHOW.name, externalIds: SHOW.externalIds },
-      { season: 1, episode: 3 },
-    );
-  const elsewhere = (request: Partial<PhoneRequest> = {}) => phone.elsewhere(wanted(request));
-  return { phone, play, elsewhere, ready, row, asked, fetched, saved, providerHealth };
-}
+import { cleanupPlayback, FAILED, MP4, MKV, SHOW, stream, harness } from "./phone-playback-harness";
 
 const A = "https://cdn.example/a.mkv";
+afterEach(cleanupPlayback);
 const B = "https://cdn.example/b.mp4";
 const C = "https://cdn.example/c.mp4";
 
@@ -340,6 +160,21 @@ describe("finding something a phone can play", () => {
     expect(asked[0]?.excludeStremioAddons).toBe(true);
   });
 
+  test("a matching stream track suppresses search until explicitly requested", async () => {
+    const { play, phone, fetched } = harness({
+      streams: [
+        stream(B, { subtitleList: [{ language: "en", url: "https://source.example/en.vtt" }] }),
+      ],
+      files: { [B]: MP4, "https://subs.example/en.srt": "1\n00:00:01,000 --> 00:00:02,000\nHi\n" },
+      wyzieApiKey: "fixture",
+    });
+    const id = (await play())?.session ?? "";
+    const signal = new AbortController().signal;
+    expect((await phone.subtitles("phone", id, signal)).subtitles).toEqual([]);
+    expect(fetched.some((item) => item.url.includes("subs.example"))).toBeFalse();
+    expect((await phone.subtitles("phone", id, signal, true)).subtitles).toHaveLength(1);
+    phone.stop("phone");
+  });
   test("subtitles the source lacks are searched for with the person's own key", async () => {
     const files = {
       [B]: MP4,
@@ -349,11 +184,18 @@ describe("finding something a phone can play", () => {
     expect(without).toMatchObject({ showSubtitles: false, subtitles: [] });
     const { play, phone } = harness({ streams: [stream(B)], files, wyzieApiKey: "key" });
     const playing = await play();
-    expect(playing?.subtitles.map(({ label }) => label)).toEqual(["English"]);
-    const answer = await phone.subtitle("phone", playing?.session ?? "", 0);
-    expect(await answer.text()).toStartWith("WEBVTT");
-    // Another device cannot read what this one is watching.
-    expect((await phone.subtitle("tablet", playing?.session ?? "", 0)).status).toBe(404);
+    expect(playing?.subtitles).toEqual([]);
+    const id = playing?.session ?? "";
+    const signal = new AbortController().signal;
+    expect((await phone.subtitles("tablet", id, signal)).subtitles).toEqual([]);
+    expect((await phone.subtitles("phone", id, signal)).subtitles).toEqual([
+      { label: "English", language: "en", src: `/s/${id}/99` },
+    ]);
+    const answer = await phone.subtitle("phone", id, 99);
+    expect(await answer.text()).toContain("Hi");
+    expect((await phone.subtitle("tablet", id, 99)).status).toBe(404);
+    phone.stop("phone");
+    expect((await phone.subtitle("phone", id, 99)).status).toBe(404);
   });
 });
 
@@ -484,12 +326,15 @@ test("what the web player plays is kept in the history", async () => {
 });
 
 describe("on the phone itself", () => {
+  // A header alone looks slow if the clock ticks during the read. Give the
+  // speed probe a full sample so these races exercise source order.
+  const quickFile = MP4.padEnd(VIDEO_SAMPLE_BYTES, "\0");
   const site = (answers: Readonly<Record<string, string>>) =>
     (async (input: string | URL | Request) => {
       const file = answers[String(input)];
       return file === undefined
         ? new Response("no", { status: 403 })
-        : new Response(file, { status: 206 });
+        : new Response(file === MP4 ? quickFile : file, { status: 206 });
     }) as typeof fetch;
   const race = { nextAfterMs: 5, patienceMs: 40, atOnce: 3 };
 
@@ -858,7 +703,95 @@ describe("on the phone itself", () => {
     expect(asked.map(({ providerId }) => providerId)).toEqual(["quick", "slow", "new", "cut-off"]);
   });
 
-  test("opening a title finds a stream ahead, from two sources at the most", async () => {
+  test("a source that just failed once or failed to open goes behind healthy ones on the phone, and heals when it plays", async () => {
+    const { play, phone, asked, providerHealth } = harness({
+      sources: ["flaky", "steady"],
+      streams: [
+        { ...stream(B), from: "flaky" },
+        { ...stream(C), from: "steady" },
+      ],
+      files: { [B]: MP4, [C]: MP4 },
+      direct: { first: ["flaky", "steady"], get: site({ [B]: MP4, [C]: MP4 }) },
+      race: { nextAfterMs: 25, patienceMs: 40, atOnce: 1 },
+    });
+    const checkedAt = new Date().toISOString();
+    providerHealth.set({
+      providerId: "flaky",
+      status: "healthy",
+      consecutiveFailures: 1,
+      checkedAt,
+    });
+    const first = await play({ providerId: "flaky" });
+    expect(first?.sourceId).toBe("steady");
+    expect(asked.map(({ providerId }) => providerId)).toEqual(["steady"]);
+
+    // A stream-level failure on steady also yields to flaky once flaky heals via a real play.
+    const manual = await play({ source: "flaky" });
+    expect(manual?.sourceId).toBe("flaky");
+    phone.progress("phone", {
+      session: manual!.session,
+      state: "playing",
+      position: 5,
+      duration: 600,
+      order: 1,
+    });
+    expect(providerHealth.get("flaky")?.consecutiveFailures).toBe(0);
+    expect(providerHealth.get("flaky")?.lastStreamFailed).toBe(false);
+    asked.length = 0;
+    const healed = await play({ providerId: "flaky" });
+    expect(healed?.sourceId).toBe("flaky");
+    expect(asked.map(({ providerId }) => providerId)).toEqual(["flaky"]);
+  });
+
+  test("Play uses the prepared stream and probe once, without borrowing another episode", async () => {
+    let hits = 0;
+    const get = site({ [B]: MP4 });
+    const { ready, play, asked } = harness({
+      streams: [stream(B)],
+      files: {},
+      direct: {
+        first: ["demo"],
+        get: Object.assign((...args: Parameters<typeof fetch>) => {
+          hits++;
+          return get(...args);
+        }, get),
+      },
+    });
+    await ready();
+    expect(hits).toBe(2);
+    expect(await play({ start: 73 })).toMatchObject({ start: 73, direct: B });
+    expect(asked).toHaveLength(1);
+    expect(hits).toBe(2);
+    await ready({ episode: { season: 1, episode: 5 } });
+    await play({ episode: { season: 1, episode: 4 } });
+    expect(asked).toHaveLength(3);
+  });
+
+  test("a quick Play beats the delayed title preview without a second request", async () => {
+    const { play, ready, asked } = harness({
+      streams: [stream(B)],
+      files: {},
+      direct: { first: ["demo"], get: site({ [B]: MP4 }) },
+    });
+    const playing = play();
+    await ready();
+    await playing;
+    expect(asked).toHaveLength(1);
+  });
+
+  test("two direct sources get a head start before a timer fires", async () => {
+    const { play, asked } = harness({
+      sources: ["demo", "next", "third"],
+      streams: [],
+      files: {},
+      direct: { first: ["demo", "next"], get: site({}) },
+    });
+    const result = play();
+    expect(asked.map((q) => q.providerId)).toEqual(["demo", "next"]);
+    await result;
+  });
+
+  test("opening a title asks just one source, even on a miss", async () => {
     const { ready, phone, asked } = harness({
       sources: ["empty", "without", "third"],
       streams: [{ ...stream(C), from: "third" }],
@@ -866,7 +799,7 @@ describe("on the phone itself", () => {
       direct: { first: ["empty", "without", "third"], get: site({}) },
     });
     await ready();
-    expect(asked.map(({ providerId }) => providerId)).toEqual(["empty", "without"]);
+    expect(asked.map(({ providerId }) => providerId)).toEqual(["empty"]);
     // Nothing is being played, so there is nothing to show either.
     expect(phone.asked("phone")).toEqual([]);
   });

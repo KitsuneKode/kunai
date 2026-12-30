@@ -10,6 +10,8 @@ test("source checks repeat after completion, respect offline mode and stop at sh
   const pending = Promise.withResolvers<void>();
   const sixHours = 6 * 60 * 60 * 1000;
   try {
+    // SAFETY: offline mode returns after ready() and getRaw(), before the
+    // refresh can reach the omitted engine, registry or notification service.
     const container = {
       config: { getRaw: () => ({ offlineMode: true, sourceUpdates: true }) },
       sourceUpdates: {
@@ -23,7 +25,6 @@ test("source checks repeat after completion, respect offline mode and stop at sh
           throw new Error("offline refresh tried the network");
         },
       },
-      // SAFETY: after loading the local pack the offline gate prevents network access.
     } as unknown as Parameters<typeof startSourceRefresh>[0];
     await startSourceRefresh(container, scheduler.closing);
     expect(loads).toBe(1);

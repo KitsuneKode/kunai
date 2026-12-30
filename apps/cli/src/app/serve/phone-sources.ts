@@ -1,3 +1,4 @@
+import { animeSeason } from "@/app/playback/subtitle-search";
 import type { Container } from "@/container";
 import { providerMetadataMatchesLane } from "@/domain/provider-lane";
 import { isProviderEnabled, setProviderEnabled } from "@/domain/provider/provider-switches";
@@ -10,9 +11,10 @@ import {
   orderAfterFailedStart,
   orderProviderCandidates,
 } from "@/services/playback/provider-ordering";
+import { justFailed } from "@/services/playback/ProviderCandidatePlanner";
 import { isJsonString, type JsonObject } from "@kunai/types";
 
-import type { PhoneContainer, PhoneRequest } from "./phone-playback";
+import type { PhoneContainer, PhoneRequest } from "./phone-playback-types";
 import type {
   PhoneAsked,
   PhoneAudio,
@@ -49,18 +51,7 @@ export function linkedSeason(
     return undefined;
   if (known.title.externalIds?.tmdbId && known.title.externalIds.tmdbId !== tmdbId)
     return undefined;
-  const map = catalog?.cachedAnime(anilistId);
-  if (
-    map?.confidence !== "high" ||
-    map.anilistId !== anilistId ||
-    map.tmdbId !== tmdbId ||
-    map.tmdbMedia === "movie" ||
-    !map.tmdbSeason ||
-    !Number.isSafeInteger(map.tmdbSeason) ||
-    map.tmdbSeason < 1
-  )
-    return undefined;
-  return map.tmdbSeason;
+  return animeSeason(title, episode, catalog?.cachedAnime(anilistId));
 }
 
 /** Give dedicated anime providers the first slots, then alternate independent catalogs. */
@@ -107,9 +98,15 @@ export function bestFirst(
   ids: readonly string[],
   opensAlone: readonly string[],
   health: Pick<Container["providerHealth"], "get"> | undefined,
+  now: Date = new Date(),
 ): readonly string[] {
   const known = ids.map((id) => {
-    const found = resolveEffectiveProviderHealth(health?.get(id));
+    const stored = health?.get(id);
+    const effective = resolveEffectiveProviderHealth(stored, now);
+    const found =
+      effective?.effectiveStatus === "healthy" && justFailed(stored, now)
+        ? { ...effective, effectiveStatus: "degraded" as const }
+        : effective;
     // A quick source that plays only through Kunai must not get ahead of these.
     return [
       id,

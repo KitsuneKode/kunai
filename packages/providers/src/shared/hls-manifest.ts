@@ -80,41 +80,55 @@ export function isHlsMasterPlaylist(manifestText: string): boolean {
   return false;
 }
 
-/** First nested playlist URI from a master playlist; prefers video/index-v variants. */
-export function parseFirstHlsVariantPath(manifestText: string): string | null {
+function parseHlsStreamInfEntries(manifestText: string) {
   const lines = manifestText.split(/\r?\n/);
-  // RFC 8216 puts the variant URI on the first non-tag line after
-  // `#EXT-X-STREAM-INF`. The extension is not part of the contract: Rivestream
-  // backends obfuscate playlists as `.m3u8.png`, so extension-based parsing
-  // misreads a valid master as having no variant at all.
-  const variants: { readonly uri: string; readonly hasResolution: boolean }[] = [];
+  const variants: {
+    readonly uri: string;
+    readonly hasResolution: boolean;
+    readonly bandwidth: number;
+  }[] = [];
   for (let index = 0; index < lines.length; index += 1) {
     const tag = lines[index]?.trim() ?? "";
     if (!tag.startsWith("#EXT-X-STREAM-INF")) continue;
+    const bw = /(?:^|[:,])BANDWIDTH=(\d+)/i.exec(tag)?.[1];
     for (let follow = index + 1; follow < lines.length; follow += 1) {
       const candidate = lines[follow]?.trim() ?? "";
       if (!candidate) continue;
       if (candidate.startsWith("#") && !candidate.startsWith("#EXT")) continue;
       if (candidate.startsWith("#EXT")) break;
-      variants.push({ uri: candidate, hasResolution: /RESOLUTION=/i.test(tag) });
+      variants.push({
+        uri: candidate,
+        hasResolution: /RESOLUTION=/i.test(tag),
+        bandwidth: bw ? Number.parseInt(bw, 10) : 0,
+      });
       break;
     }
   }
-  // A STREAM-INF entry can be audio-only, so the first one is not always
-  // video: prefer a declared resolution, then the filename heuristic.
+  return variants;
+}
+
+/** First nested playlist URI from a master playlist; prefers video/index-v variants. */
+export function parseFirstHlsVariantPath(manifestText: string): string | null {
+  const variants = parseHlsStreamInfEntries(manifestText);
   if (variants.length > 0) {
     return (
       variants.find((variant) => variant.hasResolution)?.uri ??
       preferVideoUri(variants.map((variant) => variant.uri))
     );
   }
-
-  // Some packagers emit a bare list of nested playlists without STREAM-INF.
   return preferVideoUri(
-    lines
+    manifestText
+      .split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => line && !line.startsWith("#") && isHlsPlaylistUrl(line)),
   );
+}
+
+/** Highest-bandwidth variant URI from a master playlist, matching quick-start playback selection. */
+export function parseHighestBandwidthHlsVariantPath(manifestText: string): string | null {
+  const variants = parseHlsStreamInfEntries(manifestText);
+  if (variants.length === 0) return parseFirstHlsVariantPath(manifestText);
+  return variants.reduce((best, next) => (next.bandwidth > best.bandwidth ? next : best)).uri;
 }
 
 function preferVideoUri(uris: readonly string[]): string | null {
@@ -186,4 +200,43 @@ export function shouldMaterializeHlsManifest(manifestUrl: string, manifestText: 
   }
   if (!manifestUsesHostRootSegmentPaths(manifestText)) return false;
   return manifestText.length > FFMPEG_HLS_PARTIAL_READ_BYTES || isKnownHostRootHlsCdn(manifestUrl);
+}
+
+/** Longest a real piece of video plausibly runs, whatever its playlist claims. */
+const LONGEST_SEGMENT_SECONDS = 300;
+
+/**
+ * Some servers answer apps with a short notice padded to a film's length: a few
+ * normal segments, then one "6896 seconds" long. HLS forbids a segment longer
+ * than the target duration, so a gap this wide is never a real recording.
+ */
+function hlsPlaylistIsPadded(playlist: string): boolean {
+  const target = Number(/#EXT-X-TARGETDURATION:(\d+)/.exec(playlist)?.[1]);
+  if (!target) return false;
+  const lengths = [...playlist.matchAll(/#EXTINF:([\d.]+)/g)].map((match) => Number(match[1]));
+  const limit = Math.max(LONGEST_SEGMENT_SECONDS, target * 10);
+  return lengths.length > 1 && lengths.some((seconds) => seconds > limit);
+}
+
+/** Why a media playlist cannot be a real video, judged from its text alone. */
+export function hlsMediaPlaylistRefusal(
+  playlist: string,
+  minimumVodSeconds = 0,
+): string | undefined {
+  // Empty media playlist with no URI lines: inconclusive, not healthy.
+  if (!parseFirstHlsMediaSegmentPath(playlist)) return "HLS media playlist has no segment URI";
+  if (minimumVodSeconds > 0 && playlist.includes("#EXT-X-ENDLIST")) {
+    let duration = 0;
+    for (const line of playlist.split("\n")) {
+      const tag = line.trim();
+      if (!tag.startsWith("#EXTINF:")) continue;
+      duration += Number(tag.slice(8).split(",", 1)[0]);
+      if (duration >= minimumVodSeconds) break;
+    }
+    if (duration > 0 && duration < minimumVodSeconds) return "HLS playlist is a short preview";
+  }
+  if (hlsPlaylistIsPadded(playlist)) {
+    return "HLS playlist is a short clip padded to look full length";
+  }
+  return undefined;
 }

@@ -549,7 +549,7 @@ async function handleClearHistory(container: Container): Promise<"handled"> {
 async function handleExportDiagnostics(container: Container): Promise<"handled"> {
   const { buildSupportBundleExportDiagnosticContext } =
     await import("@/app-shell/export-local-support-bundle");
-  const written = await exportLocalSupportBundle(container);
+  const written = await exportLocalSupportBundle(container, { notifyFeedback: true });
   container.diagnosticsService.record(
     buildUiDiagnosticEvent({
       operation: "export-diagnostics",
