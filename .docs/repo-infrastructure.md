@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-25T15:45:00Z"
+lastReviewed: "2026-12-30"
 ---
 
 # Kunai — Repo Infrastructure
@@ -98,7 +98,7 @@ An audit result identifies affected installed packages; it does not by itself
 prove an application exploit. Current versions, dependency paths and verification
 results belong in the release qualification record.
 
-`minimatch` 11.0.8, `qs` 6.17.1, `systeminformation` 5.33.19, `hono` 4.13.18,
+`minimatch` 11.0.31, `qs` 6.17.1, `systeminformation` 5.33.19, `hono` 4.13.18,
 and `@hono/node-server` 2.1.8 are overridden because those are the patched
 releases and the parents have not moved. The MCP SDK accepts
 `@hono/node-server` 2.x, so the 1.x advisories are fixed by the override, not
