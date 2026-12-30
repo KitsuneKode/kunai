@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, setSystemTime } from "bun:test";
 
+import { VIDEO_SAMPLE_BYTES } from "@kunai/core";
 import type { CatalogIdGraph, StreamCandidate } from "@kunai/types";
 
 import { cleanupPlayback, FAILED, MP4, MKV, SHOW, stream, harness } from "./phone-playback-harness";
@@ -325,12 +326,15 @@ test("what the web player plays is kept in the history", async () => {
 });
 
 describe("on the phone itself", () => {
+  // A header alone looks slow if the clock ticks during the read. Give the
+  // speed probe a full sample so these races exercise source order.
+  const quickFile = MP4.padEnd(VIDEO_SAMPLE_BYTES, "\0");
   const site = (answers: Readonly<Record<string, string>>) =>
     (async (input: string | URL | Request) => {
       const file = answers[String(input)];
       return file === undefined
         ? new Response("no", { status: 403 })
-        : new Response(file, { status: 206 });
+        : new Response(file === MP4 ? quickFile : file, { status: 206 });
     }) as typeof fetch;
   const race = { nextAfterMs: 5, patienceMs: 40, atOnce: 3 };
 
