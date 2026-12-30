@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { steady } from "../../../../src/app/serve/web/steady.js";
+import { onPlaybackStart, steady } from "../../../../src/app/serve/web/steady.js";
 
 function watched() {
   const video = { currentTime: 0, readyState: 4 };
@@ -54,4 +54,60 @@ test("a video someone paused is not stuck", () => {
   seconds(5, { moves: true });
   seconds(60, { shouldPlay: false });
   expect(told).toEqual([]);
+});
+
+test("an Android HLS start with no picture leaves the fallback player available", () => {
+  const video = Object.assign(new EventTarget(), { videoWidth: 0, paused: false });
+  const starts: number[] = [];
+  onPlaybackStart(
+    video,
+    () => true,
+    () => starts.push(video.videoWidth),
+  );
+  const fire = (event: string) => video.dispatchEvent(new Event(event));
+  fire("playing");
+  fire("timeupdate");
+  fire("error");
+  expect(starts).toEqual([]);
+  video.videoWidth = 720;
+  fire("resize");
+  expect(starts).toEqual([]);
+  fire("playing");
+  expect(starts).toEqual([720]);
+});
+
+test("a late first picture counts once and stale resizes cannot start another source", () => {
+  const video = Object.assign(new EventTarget(), { videoWidth: 0, paused: false });
+  let starts = 0;
+  onPlaybackStart(
+    video,
+    () => true,
+    () => starts++,
+  );
+  const fire = (event: string) => video.dispatchEvent(new Event(event));
+  for (const event of ["emptied", "pause", "ended"]) {
+    fire("playing");
+    fire(event);
+    video.videoWidth = 1280;
+    fire("resize");
+    video.videoWidth = 0;
+  }
+  expect(starts).toBe(0);
+  fire("playing");
+  video.videoWidth = 1280;
+  fire("resize");
+  fire("timeupdate");
+  expect(starts).toBe(1);
+});
+
+test("other playback paths keep native playing events without waiting for video dimensions", () => {
+  const video = Object.assign(new EventTarget(), { videoWidth: 0, paused: false });
+  let starts = 0;
+  onPlaybackStart(
+    video,
+    () => false,
+    () => starts++,
+  );
+  video.dispatchEvent(new Event("playing"));
+  expect(starts).toBe(1);
 });
