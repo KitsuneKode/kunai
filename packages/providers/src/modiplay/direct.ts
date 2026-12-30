@@ -99,9 +99,9 @@ export function extractModiplaySlots(html: string): readonly ModiplaySlot[] {
     add(match[1] ?? "", match[2] ?? "");
   }
 
-  for (const tagMatch of html.matchAll(/<[^>]+data-platform=["']([^"']+)["'][^>]*>/gi)) {
-    const tag = tagMatch[0];
-    const platform = tagMatch[1] ?? "";
+  for (const [tag] of html.matchAll(/<[^<>]*>/g)) {
+    const platform = /\bdata-platform=["']([a-z]+)["']/i.exec(tag)?.[1];
+    if (!platform) continue;
     const codeMatch = /\bdata-code=["']([A-Za-z0-9_-]{2,64})["']/i.exec(tag);
     if (codeMatch?.[1]) add(platform, codeMatch[1]);
   }

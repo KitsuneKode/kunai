@@ -15,7 +15,7 @@ export const FRONT_DOORS = {
   cyneva: "https://cyneva.space",
   animelok: "https://animelok.cc",
   vumeto: "https://vumeto.live",
-  animesalt: "https://animesalt.cx",
+  animesalt: "https://animesalt.pw",
   imovies: "https://imovies.st",
   hianime: "https://hianime.fm",
   miruro: "https://www.miruro.bz",

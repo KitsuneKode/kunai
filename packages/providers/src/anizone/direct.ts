@@ -25,6 +25,7 @@ import type {
 import { ProviderHttpError } from "@kunai/types";
 
 import { resolveAnimeAudioIntent } from "../shared/anime-audio-intent";
+import { animeCatalogQueries, matchAnimeCatalogRow } from "../shared/anime-catalog-match";
 import { formatAnimeEpisodeLabel } from "../shared/anime-metadata";
 import { formatAnimeSourceDetail } from "../shared/anime-source-presentation";
 import {
@@ -36,7 +37,6 @@ import {
 } from "../shared/hls-ladder";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
 import { createDirectProviderResponseFetch } from "../shared/provider-json-fetch";
-import { matchProviderCatalogTitle, normalizeTitleKey } from "../shared/provider-title-match";
 import { verifyCandidateStream } from "../shared/resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
 import { retryOnceAfterReset } from "../shared/retry-after-reset";
@@ -60,75 +60,13 @@ export { ANIZONE_PROVIDER_ID };
 const SITE = "https://anizone.to";
 const SAFE_SLUG = /^[a-z0-9]{4,24}$/i;
 const FETCH_TIMEOUT_MS = 10_000;
-const MAX_TITLE_SEARCHES = 5;
 const STREAM_HEADERS = {
   Referer: `${SITE}/`,
   Origin: SITE,
 } as const;
 
-const GENERIC_SUBTITLE_PART = /^(?:the\s+movie|movie|ova|ona|specials?|season\s+\d+|part\s+\d+)$/i;
-const MOVIE_SUFFIX = /(?:\s*[:\-–—]\s*the\s+movie|\s+the\s+movie)$/i;
-const TRAILING_YEAR = /\s*\((?:19|20)\d{2}\)\s*$/;
-
-function compactTitleKey(value: string): string {
-  return normalizeTitleKey(value).replace(/\s+/g, "");
-}
-
-function stripMovieQualifier(value: string): string {
-  return value.trim().replace(TRAILING_YEAR, "").replace(MOVIE_SUFFIX, "").trim();
-}
-
-function rowNames(row: AnizoneSearchResult): readonly string[] {
-  return [row.title, row.englishTitle, ...row.altNames].filter((name): name is string =>
-    Boolean(name),
-  );
-}
-
-function yearMatches(rowYear: number | undefined, queryYear: number | undefined): boolean {
-  return queryYear === undefined || rowYear === undefined || rowYear === queryYear;
-}
-
 export function buildAnizoneSearchQueries(title: TitleIdentity): string[] {
-  const primary = title.title.trim();
-  const candidates: string[] = [];
-  const push = (value: string | undefined) => {
-    const trimmed = value?.trim();
-    if (trimmed) candidates.push(trimmed);
-  };
-
-  push(primary);
-  for (const alias of title.aliases ?? []) push(alias);
-
-  const colonIdx = primary.indexOf(":");
-  if (colonIdx !== -1) {
-    const prefix = primary.slice(0, colonIdx).trim();
-    const suffix = primary.slice(colonIdx + 1).trim();
-    if (prefix.length >= 3) push(prefix);
-    if (suffix.length >= 3 && !GENERIC_SUBTITLE_PART.test(suffix)) push(suffix);
-  }
-
-  for (const base of [primary, ...(title.aliases ?? [])]) {
-    const trimmed = base.trim();
-    if (!/[A-Za-z0-9]-[A-Za-z0-9]/.test(trimmed)) continue;
-    const collapsed = trimmed.replace(
-      /([A-Za-z0-9])-([A-Za-z0-9])/g,
-      (_match, left: string, right: string) => `${left}${right.toLowerCase()}`,
-    );
-    if (collapsed.length >= 3 && collapsed !== trimmed) push(collapsed);
-    const spaced = trimmed.replace(/([A-Za-z0-9])-([A-Za-z0-9])/g, "$1 $2");
-    if (spaced.length >= 3 && spaced !== trimmed) push(spaced);
-  }
-
-  const seen = new Set<string>();
-  const unique: string[] = [];
-  for (const query of candidates) {
-    const key = query.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    unique.push(query);
-    if (unique.length >= MAX_TITLE_SEARCHES) break;
-  }
-  return unique;
+  return animeCatalogQueries(title, { spacedHyphens: true });
 }
 
 export function matchAnizoneShow(
@@ -139,64 +77,7 @@ export function matchAnizoneShow(
     readonly altNames?: readonly string[];
   },
 ): AnizoneSearchResult | null {
-  const wantedRaw = [query.title, ...(query.altNames ?? [])];
-  const wantedExact = new Set(wantedRaw.map(normalizeTitleKey).filter(Boolean));
-  if (wantedExact.size === 0) return null;
-
-  const exactHits = rows.filter((row) => {
-    const names = rowNames(row).map(normalizeTitleKey);
-    if (!names.some((name) => wantedExact.has(name))) return false;
-    return yearMatches(row.year, query.year);
-  });
-  if (exactHits.length > 1) return null;
-  if (exactHits.length === 1) {
-    return (
-      matchProviderCatalogTitle(
-        rows.map((row) => ({
-          slug: row.slug,
-          row,
-          title: row.title,
-          englishTitle: row.englishTitle,
-          altNames: row.altNames,
-          year: row.year,
-        })),
-        { title: query.title, year: query.year, altNames: query.altNames },
-      )?.row ?? null
-    );
-  }
-
-  // Fallback 1: collapse punctuation/space differences (e.g. "Mushi-Shi" vs "Mushishi").
-  const wantedCompact = new Set(wantedRaw.map(compactTitleKey).filter((key) => key.length >= 4));
-  if (wantedCompact.size > 0) {
-    const compactHits = rows.filter((row) => {
-      if (!yearMatches(row.year, query.year)) return false;
-      const names = rowNames(row).map(compactTitleKey);
-      return names.some((name) => name.length >= 4 && wantedCompact.has(name));
-    });
-    if (compactHits.length > 1) return null;
-    if (compactHits.length === 1) return compactHits[0] ?? null;
-  }
-
-  // Fallback 2: movie rows that append ": The Movie" or a trailing year (requires matching year).
-  if (query.year !== undefined) {
-    const movieHits = rows.filter((row) => {
-      const isMovie = row.type?.toLowerCase() === "movie" || row.episodeCount === 1;
-      if (!isMovie || row.year !== query.year) return false;
-      return rowNames(row).some((name) => {
-        const stripped = stripMovieQualifier(name);
-        if (stripped === name) return false;
-        const normalized = normalizeTitleKey(stripped);
-        const compact = normalized.replace(/\s+/g, "");
-        return (
-          (normalized.length >= 4 && wantedExact.has(normalized)) ||
-          (compact.length >= 4 && wantedCompact.has(compact))
-        );
-      });
-    });
-    if (movieHits.length === 1) return movieHits[0] ?? null;
-  }
-
-  return null;
+  return matchAnimeCatalogRow(rows, query, { singleEpisodeMovie: true });
 }
 
 const fetchPage = createDirectProviderResponseFetch(

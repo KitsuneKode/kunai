@@ -11,7 +11,7 @@ import { normalizeTitleKey } from "../shared/provider-title-match";
 import { retryOnceAfterReset } from "../shared/retry-after-reset";
 import { ANIMESALT_PROVIDER_ID, animesaltManifest } from "./manifest";
 
-const origin = "https://animesalt.cx";
+const origin = `https://${animesaltManifest.domain}`;
 const page = createDirectProviderResponseFetch(ANIMESALT_PROVIDER_ID, "Anime Salt", 5000);
 
 async function fetchEpisodePage(

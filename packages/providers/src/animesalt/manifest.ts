@@ -7,9 +7,9 @@ export const ANIMESALT_PROVIDER_ID = "animesalt" as const;
 export const animesaltManifest = defineProviderManifest({
   id: ANIMESALT_PROVIDER_ID,
   displayName: "Anime Salt",
-  aliases: ["animesalt.cx"],
+  aliases: ["animesalt.pw", "animesalt.cx"],
   description: "Anime matched by series name, season and episode with Ravok playback",
-  domain: "animesalt.cx",
+  domain: "animesalt.pw",
   recommended: false,
   mediaKinds: ["anime"],
   catalogIdentity: "anilist",

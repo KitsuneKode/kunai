@@ -12,7 +12,7 @@ const wanted: ProviderResolveInput = {
   allowedRuntimes: ["direct-http"],
 };
 const page =
-  '<meta property="og:url" content="https://animesalt.cx/episode/naruto-1x3/" /><h1>Naruto</h1><iframe src="https://ravok.buzz/video/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"></iframe>';
+  '<meta property="og:url" content="https://animesalt.pw/episode/naruto-1x3/" /><h1>Naruto</h1><iframe src="https://ravok.buzz/video/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"></iframe>';
 async function attempt(html: string, denied = false) {
   const requests: string[] = [];
   const context: ProviderRuntimeContext = {
@@ -22,7 +22,7 @@ async function attempt(html: string, denied = false) {
       fetch: async (input) => {
         const url = new URL(String(input));
         requests.push(url.pathname);
-        if (url.host === "animesalt.cx") return new Response(html);
+        if (url.host === "animesalt.pw") return new Response(html);
         if (url.pathname === "/player/index.php")
           return Response.json({ hls: true, videoSource: "https://cdn.example/master.m3u8" });
         if (url.pathname === "/master.m3u8") return new Response("#EXTM3U\n#EXTINF:6,\nseg.ts\n");
@@ -63,7 +63,7 @@ test("retries the episode fetch once on ECONNRESET but never on HTTP 404", async
       runtime: "direct-http",
       fetch: async (input) => {
         const url = new URL(String(input));
-        if (url.host === "animesalt.cx") {
+        if (url.host === "animesalt.pw") {
           resetCalls += 1;
           if (resetCalls === 1) throw new Error("read ECONNRESET");
           return new Response(page);
