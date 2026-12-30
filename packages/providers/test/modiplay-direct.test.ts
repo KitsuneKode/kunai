@@ -278,6 +278,7 @@ describe("ModiPlay direct resolver", () => {
   });
 });
 test("same master with distinct referers can recover after a segment refusal", async () => {
+  const acceptedReferer = "https://filesunny-play.com/9hl7";
   const attempts: string[] = [];
   const result = await modiplayProviderModule.resolve(TV_INPUT, {
     now: () => new Date(0).toISOString(),
@@ -299,13 +300,16 @@ test("same master with distinct referers can recover after a segment refusal", a
         if (url.pathname.endsWith("index-1080p.txt")) return new Response(CHILD);
         const ref = new Headers(init?.headers).get("referer") ?? "";
         attempts.push(ref);
-        return ref.includes("filesunny-play.com")
+        return ref === acceptedReferer
           ? new Response(SEGMENT, { status: 206 })
           : new Response("refused", { status: 403 });
       },
     },
   });
   expect(attempts).toContain("https://vsembed.com/9hl7");
-  expect(attempts).toContain("https://filesunny-play.com/9hl7");
+  expect(attempts).toContain(acceptedReferer);
+  expect(
+    result.streams.find((stream) => stream.id === result.selectedStreamId)?.headers?.Referer,
+  ).toBe(acceptedReferer);
   expect(result.streamReachabilityVerified).toBe(true);
 });
