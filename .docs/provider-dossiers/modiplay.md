@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-29"
+lastReviewed: "2026-12-30"
 ---
 
 # Modiplay dossier
@@ -16,6 +16,12 @@ Away also listed Vidara. The Lives of Others and Severance S2E1 also
 listed StreamHG. Even perfect coverage of the latter two alternatives
 would reach only 8/12. The [film intake](./2026-12-26-film-source-intake.md)
 records HDPlay4u’s sealed player URLs. No attempt was made to unpack them.
+
+## Direct slots (2026-12-30)
+
+The adapter now reads up to four VSEmbed, FileSunny and TodayFiles slots and checks the playlist and media before selection.
+The first two local sweeps with these slots still played 5 of 12. Several missing titles listed only unsupported players.
+The media probe rejects complete previews under 30 seconds without another request for the playlist.
 
 ## Identity and lane
 

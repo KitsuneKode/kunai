@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-29"
+lastReviewed: "2026-12-30"
 ---
 
 # Cyneva
@@ -23,7 +23,7 @@ lastReviewed: "2026-12-29"
 
 [FMHY](https://fmhy.net/video) lists Cyneva as a film and TV aggregator.
 The adapter requests JSON from the Cyneva API using a TMDB movie ID or a TV ID with season and episode.
-It checks the returned media coordinates, keeps only same-origin HLS proxy paths and uses the site origin, referer and user agent.
+It checks the returned media coordinates and sends site headers only to signed same-origin proxy paths. Direct HTTPS playlists receive only the user agent and go through the guarded media probe. Complete playlists shorter than 30 seconds are refused before the first segment.
 The API supplies signed playback and caption paths. Keep them out of diagnostics and fixtures.
 Only direct HTTP is enabled. No login, browser player or relay is required.
 
