@@ -113,3 +113,30 @@ export function startupTimer(video) {
   }
   return { arm, clear };
 }
+
+/**
+ * @param {EventTarget & Pick<HTMLVideoElement, "paused" | "videoWidth">} video
+ * @param {() => boolean} needsPicture
+ * @param {() => void} started
+ */
+export function onPlaybackStart(video, needsPicture, started) {
+  // Android WebView can emit playing before native HLS decodes a frame,
+  // then immediately fail. Keep the startup timer and recovery path armed.
+  let waiting = false;
+  video.addEventListener("playing", () => {
+    waiting = needsPicture() && video.videoWidth === 0;
+    if (!waiting) started();
+  });
+  function picture() {
+    if (!waiting || video.paused || !video.videoWidth) return;
+    waiting = false;
+    started();
+  }
+  video.addEventListener("resize", picture);
+  video.addEventListener("timeupdate", picture);
+  for (const event of ["emptied", "error", "pause", "ended"]) {
+    video.addEventListener(event, () => {
+      waiting = false;
+    });
+  }
+}

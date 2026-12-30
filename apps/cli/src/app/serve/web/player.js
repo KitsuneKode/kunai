@@ -12,7 +12,7 @@ import { code, h, icon, message, need, nowPlaying } from "./parts.js";
 import { playbackChoices, showQuality } from "./settings.js";
 import { createSleepTimer } from "./sleep.js";
 import { watchSources, playbackPanel, videoCover } from "./states.js";
-import { startupTimer, steady } from "./steady.js";
+import { onPlaybackStart, startupTimer, steady } from "./steady.js";
 import {
   canHelp,
   mountSubtitles,
@@ -713,7 +713,8 @@ async function offerNext() {
   });
 }
 
-video.addEventListener("playing", () => {
+const needsPicture = () => Boolean(app && now?.play?.kind === "hls" && !now.pieces);
+onPlaybackStart(video, needsPicture, () => {
   if (!now?.play || look.check()) return;
   if (stopCountdown) {
     // They went back into the episode that had ended, so the next one waits.

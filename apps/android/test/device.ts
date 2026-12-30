@@ -226,9 +226,12 @@ const NOTE_TRIES = `(() => {
     }
     return answer;
   };
-  for (const change of ["error", "loadedmetadata", "playing", "stalled"])
+  // Capture errors before the player unloads the failed stream. Never print signed URLs.
+  for (const change of ["error", "loadedmetadata", "playing", "resize", "stalled"])
     video.addEventListener(change, () =>
-      window.tries.push({ change, code: video.error?.code, words: video.error?.message, wide: video.videoWidth }),
+      window.tries.push({ change, code: video.error?.code, wide: video.videoWidth,
+        managed: video.currentSrc.startsWith("blob:") }),
+      { capture: true },
     );
   return true;
 })()`;
@@ -254,7 +257,10 @@ async function playSomething(title: string): Promise<void> {
     await until("its page", isTrue(`!!document.querySelector(".title .go")`));
     await page(NOTE_TRIES);
     await page(`document.querySelector(".title .go").click() ?? true`);
-    const moves = `document.getElementById("video").currentTime > 3`;
+    const moves = `(() => {
+      const video = document.getElementById("video");
+      return video.videoWidth > 0 && video.videoHeight > 0 && video.currentTime > 3;
+    })()`;
     try {
       await until(
         "a picture or a reason",
