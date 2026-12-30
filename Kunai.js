@@ -35,12 +35,30 @@ function replace(manager, path, data) {
 }
 
 function keep(name, data) {
-  replace(files, at(name), data);
+  if (!KEPT.has(name)) return replace(files, at(name), data);
+  // A crash can leave .new as the only complete copy. Never write into
+  // either recovery path. Verify the staged bytes before rotating files.
+  const path = at(name);
+  const next = path + ".new";
+  const staged = path + ".writing";
+  files.write(staged, data);
+  if (files.read(staged)?.toBase64String() !== data.toBase64String())
+    throw new Error("The phone could not save the whole file.");
+  if (files.fileExists(next)) {
+    if (!files.fileExists(path)) files.move(next, path);
+    else files.remove(next);
+  }
+  files.move(staged, next);
+  if (files.fileExists(path)) files.remove(path);
+  files.move(next, path);
 }
 
 function kept(name) {
   const place = [at(name), at(`${name}.new`)].find((path) => files.fileExists(path));
-  return place ? files.read(place) : null;
+  if (!place) return null;
+  const data = files.read(place);
+  if (!data) throw new Error("The phone could not read a saved file.");
+  return data;
 }
 
 async function download(name) {
