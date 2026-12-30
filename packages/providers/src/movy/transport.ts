@@ -1,4 +1,5 @@
 import { setBoundedMapEntry } from "@kunai/core";
+import { createKeyedJoiner, type KeyedJoiner } from "@kunai/core/keyed-joiner";
 import type { ProviderRuntimeContext } from "@kunai/types";
 
 import { providerFetch } from "../runtime/fetch";
@@ -17,7 +18,7 @@ const SEED_CACHE_MAX = 64;
 const SEED_EXPIRY_HEADROOM_MS = 5_000;
 const seedCache = new Map<string, { seed: string; expiresAt: number }>();
 // Only lanes of the same request share cancellation and transport ownership.
-const pendingByContext = new WeakMap<ProviderRuntimeContext, Map<string, Promise<string>>>();
+const pendingByContext = new WeakMap<ProviderRuntimeContext, KeyedJoiner<string>>();
 export function getMovyCachedSeed(cacheKey: string, now = Date.now()): string | undefined {
   const cached = seedCache.get(cacheKey);
   return cached && cached.expiresAt - SEED_EXPIRY_HEADROOM_MS > now ? cached.seed : undefined;
@@ -26,17 +27,15 @@ export function getMovyCachedSeed(cacheKey: string, now = Date.now()): string | 
 export function coalesceMovySeedFetch(
   context: ProviderRuntimeContext,
   cacheKey: string,
-  fetcher: () => Promise<string>,
+  fetcher: (upstream: AbortSignal) => Promise<string>,
+  signal?: AbortSignal,
 ): Promise<string> {
-  const inFlightSeeds = pendingByContext.get(context) ?? new Map<string, Promise<string>>();
-  pendingByContext.set(context, inFlightSeeds);
-  const existing = inFlightSeeds.get(cacheKey);
-  if (existing) return existing;
-  const promise = fetcher().finally(() => {
-    if (inFlightSeeds.get(cacheKey) === promise) inFlightSeeds.delete(cacheKey);
-  });
-  inFlightSeeds.set(cacheKey, promise);
-  return promise;
+  let pending = pendingByContext.get(context);
+  if (!pending) {
+    pending = createKeyedJoiner<string>();
+    pendingByContext.set(context, pending);
+  }
+  return pending.join(cacheKey, fetcher, { signal: signal ?? context.signal });
 }
 
 export function setMovyCachedSeed(cacheKey: string, seed: string, ttlMs: number): void {

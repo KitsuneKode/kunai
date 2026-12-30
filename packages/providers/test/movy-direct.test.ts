@@ -738,6 +738,24 @@ test("coalesceMovySeedFetch shares a single in-flight seed request", async () =>
   expect(calls).toBe(1);
 });
 
+test("a losing Movy lane detaches without cancelling a sibling's lookup", async () => {
+  const ctx = contextReturning(() => new Response());
+  const stop = new AbortController();
+  const pending = Promise.withResolvers<string>();
+  let upstream: AbortSignal | undefined;
+  const start = (signal: AbortSignal) => {
+    upstream = signal;
+    return pending.promise;
+  };
+  const first = coalesceMovySeedFetch(ctx, "shared", start, stop.signal);
+  const second = coalesceMovySeedFetch(ctx, "shared", start);
+  stop.abort();
+  expect(upstream?.aborted).toBe(false);
+  pending.resolve("result");
+  await expect(first).rejects.toThrow();
+  expect(await second).toBe("result");
+});
+
 test("Movy prioritizes portland and phoenix ahead of paris and miami", () => {
   expect(MOVY_LANES.indexOf("portland")).toBeLessThan(MOVY_LANES.indexOf("paris"));
   expect(MOVY_LANES.indexOf("phoenix")).toBeLessThan(MOVY_LANES.indexOf("miami"));

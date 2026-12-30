@@ -6,7 +6,7 @@ import { collectSourceFiles, readRepoFile, REPO_ROOT } from "../../support/repo-
 
 /**
  * "Join a running request by key" has one implementation:
- * `apps/cli/src/infra/concurrency/keyed-joiner.ts`. Hand-rolled copies kept
+ * `packages/core/src/keyed-joiner.ts`. Hand-rolled copies kept
  * re-growing the same cancellation and cache-poisoning bugs (#730, #731), so a
  * new one fails here. Use `createKeyedJoiner` instead.
  *
@@ -43,7 +43,7 @@ const ALLOWED_PROMISE_MAPS = new Map<string, string>([
   ],
 ]);
 
-const HELPER = "apps/cli/src/infra/concurrency/keyed-joiner.ts";
+const HELPER = "packages/core/src/keyed-joiner.ts";
 
 /**
  * Every workspace's `src` root, discovered rather than listed: a hand-written

@@ -118,42 +118,49 @@ async function fetchMovySeed(
   const cached = getMovyCachedSeed(cacheKey);
   if (cached) return cached;
 
-  return coalesceMovySeedFetch(context, cacheKey, async () => {
-    const response = await movyApiFetch(
-      context,
-      `${apiBase}/seed?mediaId=${mediaId}`,
-      { "User-Agent": USER_AGENT, Referer: MOVY_REFERER, Origin: MOVY_ORIGIN },
-      signal,
-    );
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-      const mappedCode = httpStatusToResolveErrorCode(response.status);
-      throw new ProviderHttpError({
-        message: `seed request failed: HTTP ${response.status}`,
-        providerId: MOVY_PROVIDER_ID,
-        stage: "seed",
-        status: response.status,
-        code:
-          mappedCode === "blocked" || mappedCode === "rate-limited" ? mappedCode : "network-error",
-        retryable: response.status >= 500 || response.status === 429,
-      });
-    }
-    // SAFETY: the seed envelope is untrusted — `seed` must be a non-empty string
-    // (a number/boolean decrypts to a TypeError), and `ttlMs` must be a finite
-    // positive number (a string concatenates onto Date.now() into an immortal
-    // entry). Either surprise fails closed and never reaches the cache.
-    const body = (await response.json()) as { seed?: unknown; ttlMs?: unknown } | null;
-    if (!body || !isJsonString(body.seed) || !body.seed) {
-      throw new MovyDecryptError("seed response carried no usable seed");
-    }
-    const ttlMs =
-      isJsonNumber(body.ttlMs) && Number.isFinite(body.ttlMs) && body.ttlMs > 0
-        ? body.ttlMs
-        : 30_000;
-    signal?.throwIfAborted();
-    setMovyCachedSeed(cacheKey, body.seed, ttlMs);
-    return body.seed;
-  });
+  return coalesceMovySeedFetch(
+    context,
+    cacheKey,
+    async (upstream) => {
+      const response = await movyApiFetch(
+        context,
+        `${apiBase}/seed?mediaId=${mediaId}`,
+        { "User-Agent": USER_AGENT, Referer: MOVY_REFERER, Origin: MOVY_ORIGIN },
+        upstream,
+      );
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        const mappedCode = httpStatusToResolveErrorCode(response.status);
+        throw new ProviderHttpError({
+          message: `seed request failed: HTTP ${response.status}`,
+          providerId: MOVY_PROVIDER_ID,
+          stage: "seed",
+          status: response.status,
+          code:
+            mappedCode === "blocked" || mappedCode === "rate-limited"
+              ? mappedCode
+              : "network-error",
+          retryable: response.status >= 500 || response.status === 429,
+        });
+      }
+      // SAFETY: the seed envelope is untrusted — `seed` must be a non-empty string
+      // (a number/boolean decrypts to a TypeError), and `ttlMs` must be a finite
+      // positive number (a string concatenates onto Date.now() into an immortal
+      // entry). Either surprise fails closed and never reaches the cache.
+      const body = (await response.json()) as { seed?: unknown; ttlMs?: unknown } | null;
+      if (!body || !isJsonString(body.seed) || !body.seed) {
+        throw new MovyDecryptError("seed response carried no usable seed");
+      }
+      const ttlMs =
+        isJsonNumber(body.ttlMs) && Number.isFinite(body.ttlMs) && body.ttlMs > 0
+          ? body.ttlMs
+          : 30_000;
+      upstream.throwIfAborted();
+      setMovyCachedSeed(cacheKey, body.seed, ttlMs);
+      return body.seed;
+    },
+    signal,
+  );
 }
 
 function invalidateMovySeed(mediaId: number): void {
@@ -175,9 +182,8 @@ async function fetchMovyLaneSources(
   // One seed retry on STREAMCRYPTO_SEED_INVALID — matches the site's own
   // "401 → drop cached seed, refetch, retry once" recovery.
   for (let attempt = 0; attempt < 2; attempt++) {
-    // Use the resolve-level signal for the shared seed fetch so a hedged lane
-    // aborting cannot cancel another lane's seed request.
-    const seed = await fetchMovySeed(context, mediaId, context.signal);
+    // The shared request survives until the last interested lane leaves.
+    const seed = await fetchMovySeed(context, mediaId, signal);
     if (signal?.aborted) {
       throw signal.reason instanceof Error
         ? signal.reason
