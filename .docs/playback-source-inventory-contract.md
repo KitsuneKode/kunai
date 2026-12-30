@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-25T15:20:00Z"
+lastReviewed: "2026-12-30T08:29:13Z"
 ---
 
 # Playback Source Inventory Contract
