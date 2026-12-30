@@ -56,9 +56,7 @@ for attempt in 1 2 3; do
   cp "$@" "$work/"
   printf '%s\n' 'Files that installed copies of Kunai and its website read.' \
     'Written by .github/scripts/publish-files.sh on main. Do not edit.' >"$work/README.md"
-  # Vercel builds every branch it is not told to leave alone.
-  mkdir -p "$work/apps/docs"
-  printf '{ "git": { "deploymentEnabled": false } }\n' | tee "$work/vercel.json" >"$work/apps/docs/vercel.json"
+  "$(dirname "${BASH_SOURCE[0]}")/stage-update-configs.sh" "$work"
   # An app that read the older manifest a moment ago still asks for its pack.
   find "$work" -maxdepth 1 -name 'sources-*.js.gz' | sort -r | tail -n "+$((keep_packs + 1))" |
     while read -r old; do rm "$old"; done

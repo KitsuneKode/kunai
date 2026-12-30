@@ -11,9 +11,7 @@ export const NATIVE_INSTALL_PS1 = "irm https://kunai.kitsunekode.in/install.ps1 
 
 export const NPM_PACKAGE_NAME = "@kitsunekode/kunai" as const;
 export const NPM_PACKAGE_URL = `https://www.npmjs.com/package/${NPM_PACKAGE_NAME}` as const;
-/** Its own release, made by the `Android release` workflow. Change it once a newer one is out. */
-export const ANDROID_APP_URL =
-  "https://github.com/KitsuneKode/kunai/releases/download/android-v0.7.1/Kunai.apk" as const;
+export const ANDROID_APP_URL = "/phone/android" as const;
 export const GITHUB_RELEASES_URL = "https://github.com/KitsuneKode/kunai/releases/latest" as const;
 
 export const BUN_GLOBAL_INSTALL = `bun install -g ${NPM_PACKAGE_NAME}` as const;

@@ -33,6 +33,8 @@ function status(generatedAt: string, providers = [{ id: "fixture", effectiveStat
   return JSON.stringify({ schemaVersion: 1, generatedAt, providers });
 }
 
+const VERCEL_CONFIGS = ["vercel.json", ...new Bun.Glob("apps/*/vercel.json").scanSync(ROOT)];
+
 const PACK_PUBLISHER = join(ROOT, ".github/scripts/publish-files.sh");
 
 /** A bare repository stands in for GitHub. */
@@ -94,9 +96,16 @@ describe.skipIf(process.platform === "win32")("publishing for installed apps", (
     const to = site();
     expect(to.status(NEWER)).toBe(0);
     expect(to.published("provider-status.json")).toBe(NEWER);
-    for (const config of ["vercel.json", "apps/docs/vercel.json"]) {
+    for (const config of VERCEL_CONFIGS) {
       expect(JSON.parse(to.published(config))).toEqual({ git: { deploymentEnabled: false } });
     }
+  });
+
+  test("the iPhone publisher stages the same Vercel exclusions with the signed files", () => {
+    const workflow = readFileSync(join(ROOT, ".github/workflows/iphone-release.yml"), "utf8");
+    const configure = workflow.indexOf('.github/scripts/stage-update-configs.sh "$target"');
+    expect(configure).toBeGreaterThan(workflow.indexOf("git clone"));
+    expect(configure).toBeLessThan(workflow.indexOf("git push"));
   });
 
   test("replaces an older observation and never a newer one", () => {

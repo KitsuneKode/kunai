@@ -76,6 +76,7 @@ jobs:
           git clone --quiet --depth 1 --branch iphone-page \
             "https://github.com/$GITHUB_REPOSITORY.git" "$target"
           cp apps/iphone/dist/{Kunai.js,page.html,version.txt,kunai.signed} "$target/"
+          .github/scripts/stage-update-configs.sh "$target"
           cd "$target"
           git add Kunai.js page.html version.txt kunai.signed
           git -c user.name="github-actions[bot]" \
