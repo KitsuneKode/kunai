@@ -110,6 +110,13 @@ function sourceKeyFromRow(row: CineruvSourceRow): string {
   return raw.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "cineruv";
 }
 
+function laneReliabilityRank(sourceKey: string): number {
+  if (sourceKey.startsWith("cinejoy-polaris")) return 3;
+  if (sourceKey.startsWith("vidzee")) return 2;
+  if (sourceKey.startsWith("cinejoy")) return 0;
+  return 1;
+}
+
 function collectSources(
   data: CineruvStreamResponse,
 ): Array<CineruvSourceRow & { readonly url: string }> {
@@ -162,12 +169,10 @@ async function fetchPayload(
     };
   });
 
-  // Prefer VidZee (clean MPEG-TS/HLS) ahead of obfuscated CineJoy playlists when quality ties.
-  streams.sort((a, b) => {
-    const aVidzee = a.sourceKey.startsWith("vidzee") ? 1 : 0;
-    const bVidzee = b.sourceKey.startsWith("vidzee") ? 1 : 0;
-    return bVidzee - aVidzee;
-  });
+  // Prefer clean MPEG-TS HLS lanes in order of playback reliability when quality
+  // ties: CineJoy Polaris (fast MPEG-TS) ahead of VidZee and other clean lanes,
+  // with CineJoy Ultra (fMP4/Nebula, prone to mpv stalls) as last-resort fallback.
+  streams.sort((a, b) => laneReliabilityRank(b.sourceKey) - laneReliabilityRank(a.sourceKey));
 
   const subtitles: MultiSourceSubtitleInput[] = [];
   for (const sub of data.subtitles ?? []) {

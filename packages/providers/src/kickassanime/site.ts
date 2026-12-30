@@ -63,7 +63,15 @@ function text<T>(value: T): string | undefined {
 }
 
 function positiveInteger<T>(value: T): number | undefined {
-  return isJsonNumber(value) && Number.isInteger(value) && value > 0 ? value : undefined;
+  if (isJsonNumber(value) && Number.isInteger(value) && value > 0) return value;
+  if (isJsonString(value)) {
+    const trimmed = value.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const parsed = Number.parseInt(trimmed, 10);
+      if (Number.isSafeInteger(parsed) && parsed > 0) return parsed;
+    }
+  }
+  return undefined;
 }
 
 /** `POST /api/fsearch` → `{ result: [...] }`. */
@@ -110,9 +118,9 @@ export function parseKaaEpisodePage<T>(body: T): KaaEpisodePage {
     if (!isRecord(page)) continue;
     const number = positiveInteger(page.number);
     if (!number) continue;
-    const eps = (Array.isArray(page.eps) ? page.eps : []).filter(
-      (ep: JsonValue): ep is number => isJsonNumber(ep) && Number.isInteger(ep) && ep > 0,
-    );
+    const eps = (Array.isArray(page.eps) ? page.eps : [])
+      .map((ep: JsonValue) => positiveInteger(ep))
+      .filter((ep: number | undefined): ep is number => ep !== undefined);
     pages.push({ number, eps });
   }
   const episodes: KaaEpisode[] = [];
@@ -136,7 +144,9 @@ export function parseKaaEpisodePage<T>(body: T): KaaEpisodePage {
 
 /** Every episode number the show lists, ascending and de-duplicated. */
 export function kaaEpisodeNumbers(page: KaaEpisodePage): number[] {
-  return [...new Set(page.pages.flatMap((p) => p.eps))].sort((a, b) => a - b);
+  const fromPages = page.pages.flatMap((p) => p.eps);
+  const source = fromPages.length > 0 ? fromPages : page.episodes.map((ep) => ep.number);
+  return [...new Set(source)].sort((a, b) => a - b);
 }
 
 /** Which listing page holds an episode, so its slug can be fetched. */
@@ -200,42 +210,38 @@ export function parseKaaPlayerPage(html: string): KaaPlayerPayload | null {
   // would reject a valid island whose props carry a literal bracket —
   // quoted attribute values may hold `<` and `>`.
   let pos = 0;
-  let propsAttr: string | undefined;
   while ((pos = indexOfTagName(html, "astro-island", pos)) !== -1) {
     const end = findTagEnd(html, pos);
     if (end === -1) break;
     const tagHtml = html.slice(pos, end + 1);
     pos = end + 1;
     const value = /\sprops="([^"]*)"/i.exec(tagHtml)?.[1];
-    if (value?.includes("manifest")) {
-      propsAttr = value;
-      break;
+    if (!value?.includes("manifest")) continue;
+    let raw: unknown;
+    try {
+      raw = JSON.parse(decodeEntities(value));
+    } catch {
+      continue;
     }
-  }
-  if (!propsAttr) return null;
-  let raw: unknown;
-  try {
-    raw = JSON.parse(decodeEntities(propsAttr));
-  } catch {
-    return null;
-  }
-  if (!isRecord(raw)) return null;
-  const props = Object.fromEntries(
-    Object.entries(raw).map(([key, tagged]) => [key, decodeAstroProp(tagged)]),
-  );
+    if (!isRecord(raw)) continue;
+    const props = Object.fromEntries(
+      Object.entries(raw).map(([key, tagged]) => [key, decodeAstroProp(tagged)]),
+    );
 
-  const manifest = normalizeHttpsUrl(text(props.manifest));
-  if (!manifest) return null;
+    const manifest = normalizeHttpsUrl(text(props.manifest));
+    if (!manifest) continue;
 
-  const subtitles: { language: string; name: string; src: string }[] = [];
-  for (const row of Array.isArray(props.subtitles) ? props.subtitles : []) {
-    if (!isRecord(row)) continue;
-    const src = normalizeHttpsUrl(text(row.src));
-    const language = text(row.language);
-    if (!src || !language) continue;
-    subtitles.push({ language, name: text(row.name) ?? language, src });
+    const subtitles: { language: string; name: string; src: string }[] = [];
+    for (const row of Array.isArray(props.subtitles) ? props.subtitles : []) {
+      if (!isRecord(row)) continue;
+      const src = normalizeHttpsUrl(text(row.src));
+      const language = text(row.language);
+      if (!src || !language) continue;
+      subtitles.push({ language, name: text(row.name) ?? language, src });
+    }
+    return { manifest, subtitles };
   }
-  return { manifest, subtitles };
+  return null;
 }
 
 function normalizeHttpsUrl(value: string | undefined): string | undefined {

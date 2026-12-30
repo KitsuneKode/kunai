@@ -2,7 +2,12 @@ import { describe, expect, test } from "bun:test";
 
 import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
 
-import { anizoneProviderModule, selectAnizoneAudio } from "../src/anizone/direct";
+import {
+  anizoneProviderModule,
+  buildAnizoneSearchQueries,
+  matchAnizoneShow,
+  selectAnizoneAudio,
+} from "../src/anizone/direct";
 import {
   decodeJsSingleQuotedString,
   parseAnizoneEpisodePayload,
@@ -378,4 +383,124 @@ test("an unfinished list of escapes is refused at once", () => {
   // Reading each escape two ways doubled the work with every one: 40 took hours.
   const page = `items: JSON.parse('${"\\!".repeat(5000)}`;
   expect(parseAnizoneSearchResults(page)).toEqual([]);
+});
+
+describe("AniZone title matching and query expansion", () => {
+  test("expands hyphenated and colon-split titles while keeping query order bounded", () => {
+    expect(
+      buildAnizoneSearchQueries({ id: "anilist:457", kind: "anime", title: "Mushi-Shi" }),
+    ).toEqual(["Mushi-Shi", "Mushishi", "Mushi Shi"]);
+
+    expect(
+      buildAnizoneSearchQueries({
+        id: "anilist:101922",
+        kind: "anime",
+        title: "Demon Slayer: Kimetsu no Yaiba",
+      }),
+    ).toEqual(["Demon Slayer: Kimetsu no Yaiba", "Demon Slayer", "Kimetsu no Yaiba"]);
+
+    expect(
+      buildAnizoneSearchQueries({
+        id: "anilist:154587",
+        kind: "anime",
+        title: "Frieren: Beyond Journey's End",
+        aliases: ["A1", "A2", "A3", "A4", "A5"],
+      }),
+    ).toHaveLength(5);
+  });
+
+  test("matches hyphen-collapsed names like Mushi-Shi to Mushishi without crossing years", () => {
+    const rows = [
+      {
+        slug: "mushishi1",
+        title: "Mushishi",
+        altNames: ["Mushishi"],
+        type: "TV Series",
+        year: 2005,
+        episodeCount: 26,
+      },
+      {
+        slug: "mushishi2",
+        title: "Mushishi",
+        altNames: ["Mushishi"],
+        type: "TV Series",
+        year: 2014,
+        episodeCount: 10,
+      },
+    ];
+    expect(matchAnizoneShow(rows, { title: "Mushi-Shi", year: 2005 })?.slug).toBe("mushishi1");
+    expect(matchAnizoneShow(rows, { title: "Mushi-Shi" })).toBeNull();
+    expect(matchAnizoneShow(rows, { title: "Mushi-Shi", year: 2020 })).toBeNull();
+  });
+
+  test("matches movie titles with ': The Movie' suffix only for matching-year movie rows", () => {
+    const movieRow = {
+      slug: "silentv1",
+      title: "Koe no Katachi",
+      englishTitle: "A Silent Voice: The Movie (2016)",
+      altNames: ["A Silent Voice: The Movie (2016)"],
+      type: "Movie",
+      year: 2016,
+      episodeCount: 1,
+    };
+    expect(matchAnizoneShow([movieRow], { title: "A Silent Voice", year: 2016 })?.slug).toBe(
+      "silentv1",
+    );
+    // Must not match without matching year or when row is a TV series.
+    expect(matchAnizoneShow([movieRow], { title: "A Silent Voice", year: 2020 })).toBeNull();
+    expect(matchAnizoneShow([movieRow], { title: "A Silent Voice" })).toBeNull();
+    expect(
+      matchAnizoneShow([{ ...movieRow, type: "TV Series", episodeCount: 12 }], {
+        title: "A Silent Voice",
+        year: 2016,
+      }),
+    ).toBeNull();
+  });
+
+  test("never lets fallback tiers override an ambiguous exact match", () => {
+    const twins = [
+      { slug: "dup1aaaa", title: "Mushi-Shi", altNames: [], year: 2005 },
+      { slug: "dup2bbbb", title: "Mushi-Shi", altNames: [], year: 2005 },
+    ];
+    expect(matchAnizoneShow(twins, { title: "Mushi-Shi", year: 2005 })).toBeNull();
+  });
+
+  test("resolves Mushi-Shi when search only succeeds on the collapsed query", async () => {
+    const queries: string[] = [];
+    const mushishiHtml = `<html><body><div x-data="{ items: JSON.parse('${escapeForJsSingleQuoted([
+      {
+        slug: "mush1234",
+        main_title: "Mushishi",
+        title_list: { "1": "Mushishi" },
+        type: "TV Series",
+        start_year: 2005,
+        episode_count: 26,
+      },
+    ])}') }"></div></body></html>`;
+    const ctx = contextReturning((url) => {
+      if (url.includes("/anime?search=")) {
+        const q = new URL(url).searchParams.get("search") ?? "";
+        queries.push(q);
+        return new Response(q === "Mushishi" ? mushishiHtml : "<html></html>");
+      }
+      if (url === "https://anizone.to/anime/mush1234/1") return new Response(EPISODE_HTML);
+      if (url.endsWith("/master.m3u8")) return new Response(SUB_ONLY_MASTER);
+      if (url.endsWith(".m3u8")) return new Response(MEDIA_PLAYLIST);
+      return new Response(new Uint8Array(2048).fill(0x47), {
+        status: 206,
+        headers: { "content-type": "video/mp2t", "content-range": "bytes 0-2047/2048" },
+      });
+    });
+
+    const res = await anizoneProviderModule.resolve(
+      {
+        ...INPUT,
+        title: { id: "anilist:457", kind: "anime", title: "Mushi-Shi", year: 2005 },
+      },
+      ctx,
+    );
+    expect(queries).toEqual(["Mushi-Shi", "Mushishi"]);
+    expect(res.status).toBe("resolved");
+    expect(res.externalIds?.providerNativeIds?.anizone).toBe("mush1234");
+  });
 });

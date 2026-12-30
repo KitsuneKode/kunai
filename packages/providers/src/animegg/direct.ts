@@ -31,8 +31,9 @@ import {
   formatAnimeSourceDetail,
 } from "../shared/anime-source-presentation";
 import { directStreamFetchSignal } from "../shared/direct-stream-source";
+import { ProviderHostsRetiredError } from "../shared/hotfix-runtime";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
-import { matchProviderCatalogTitle } from "../shared/provider-title-match";
+import { matchProviderCatalogTitle, normalizeTitleKey } from "../shared/provider-title-match";
 import { dropRefusedStreams, selectVerifiedStream } from "../shared/resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
 import {
@@ -41,6 +42,7 @@ import {
   createVariantCandidateFromStream,
 } from "../shared/source-inventory";
 import { selectReadyStream } from "../shared/startup-selection";
+import { isTimeoutError, sleepAbortable } from "../shared/timeout-signal";
 import { CHROME_124_USER_AGENT } from "../shared/user-agent";
 import { animeggManifest, ANIMEGG_PROVIDER_ID } from "./manifest";
 import {
@@ -49,20 +51,90 @@ import {
   animeggSearchPath,
   animeggSeriesPath,
   animeggStreamUrl,
+  effectiveAnimeggBaseUrls,
   parseAnimeggEmbedSources,
   parseAnimeggEpisodeNumbers,
   parseAnimeggEpisodePath,
   parseAnimeggEpisodeTabs,
   parseAnimeggSearchResults,
   type AnimeggEpisodeTab,
+  type AnimeggSearchResult,
 } from "./site";
 
 export { ANIMEGG_PROVIDER_ID };
 
 const ANIMEGG_FETCH_TIMEOUT_MS = 12_000;
+const ANIMEGG_TRANSIENT_RETRY_DELAYS_MS = [350, 900] as const;
+const ANIMEGG_MAX_RETRY_AFTER_MS = 3_000;
+const ANIMEGG_MIN_RETRY_BUDGET_MS = 1_500;
 const ANIMEGG_REDIRECT_MAX_HOPS = 4;
 const ANIMEGG_REDIRECT_TIMEOUT_MS = 6_000;
 const USER_AGENT = CHROME_124_USER_AGENT;
+
+let animeggRetrySleepImpl: (ms: number, signal?: AbortSignal) => Promise<void> = sleepAbortable;
+
+/** Test seam: replace retry backoff sleep (pass null to restore default). */
+export function setAnimeggRetrySleepForTest(sleep: typeof animeggRetrySleepImpl | null): void {
+  animeggRetrySleepImpl = sleep ?? sleepAbortable;
+}
+
+/**
+ * Parse a `Retry-After` header (delta-seconds or HTTP-date) into milliseconds.
+ * Returns `null` when absent or unparseable so callers can fall back to their
+ * default retry schedule while still distinguishing an explicit `Retry-After: 0`.
+ */
+export function parseAnimeggRetryAfterMs(
+  value: string | null,
+  nowMs: number = Date.now(),
+): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const deltaSeconds = Number(trimmed);
+  if (Number.isFinite(deltaSeconds) && deltaSeconds >= 0) {
+    return Math.floor(deltaSeconds * 1000);
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    return Math.max(dateMs - nowMs, 0);
+  }
+  return null;
+}
+
+function isTransientGatewayStatus(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
+}
+
+function buildAnimeggCandidateUrls(url: string): string[] {
+  const parsed = new URL(url);
+  let mirrors: readonly string[];
+  try {
+    mirrors = effectiveAnimeggBaseUrls();
+  } catch {
+    return [url];
+  }
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  const add = (candidate: string) => {
+    if (!seen.has(candidate)) {
+      seen.add(candidate);
+      urls.push(candidate);
+    }
+  };
+  const matchesMirror = mirrors.some((mirror) => {
+    try {
+      return new URL(mirror).origin === parsed.origin;
+    } catch {
+      return false;
+    }
+  });
+  if (!matchesMirror) return [url];
+  for (const mirror of mirrors) {
+    const mirrorUrl = new URL(mirror);
+    add(new URL(`${parsed.pathname}${parsed.search}${parsed.hash}`, mirrorUrl.origin).toString());
+  }
+  return urls.length > 0 ? urls : [url];
+}
 
 function isAnimeggPlayUrl(url: string): boolean {
   try {
@@ -144,22 +216,98 @@ async function fetchText(
   signal?: AbortSignal,
 ): Promise<string> {
   const requester = context.fetch?.fetch.bind(context.fetch) ?? fetch;
-  const response = await requester(url, {
-    headers: requestHeaders(),
-    signal: directStreamFetchSignal(signal ?? context.signal, ANIMEGG_FETCH_TIMEOUT_MS),
-  });
-  if (!response.ok) {
+  const callerSignal = signal ?? context.signal;
+  const candidates = buildAnimeggCandidateUrls(url);
+  const maxAttempts = Math.min(
+    Math.max(candidates.length, 1 + ANIMEGG_TRANSIENT_RETRY_DELAYS_MS.length),
+    4,
+  );
+  const deadlineMs = Date.now() + ANIMEGG_FETCH_TIMEOUT_MS;
+  const skippedUrls = new Set<string>();
+  let lastError: unknown;
+  let roundSleeps = 0;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    callerSignal?.throwIfAborted();
+    const candidateUrl = candidates[attempt % candidates.length];
+    if (!candidateUrl || skippedUrls.has(candidateUrl)) {
+      if (skippedUrls.size >= candidates.length) break;
+      continue;
+    }
+    const remainingMs = deadlineMs - Date.now();
+    if (attempt > 0 && remainingMs < ANIMEGG_MIN_RETRY_BUDGET_MS) break;
+
+    const perAttemptTimeoutMs = Math.max(1, Math.min(ANIMEGG_FETCH_TIMEOUT_MS, remainingMs));
+    let response: Response;
+    try {
+      response = await requester(candidateUrl, {
+        headers: requestHeaders(),
+        signal: directStreamFetchSignal(callerSignal, perAttemptTimeoutMs),
+      });
+    } catch (error) {
+      lastError = error;
+      if (callerSignal?.aborted) throw error;
+      const canFailOverMirror = candidates.length > 1 && attempt + 1 < maxAttempts;
+      if (!canFailOverMirror) throw error;
+      continue;
+    }
+
+    if (response.ok) return response.text();
+
+    const retryAfterMs = parseAnimeggRetryAfterMs(response.headers.get("retry-after"));
+    await response.body?.cancel().catch(() => undefined);
     // Carry the status: a 404 on a catalog miss must read as definitive
     // (not-found, non-retryable), not a retryable network-error that degrades
     // provider health and re-runs the whole resolve.
-    throw providerHttpErrorForStatus({
+    const httpError = providerHttpErrorForStatus({
       status: response.status,
       message: `AnimeGG returned HTTP ${response.status}`,
       providerId: "animegg",
       stage: "fetch",
     });
+    lastError = httpError;
+
+    if (!isTransientGatewayStatus(response.status)) throw httpError;
+
+    // Never shorten a server Retry-After into an earlier retry against the
+    // same host. If another configured mirror exists, skip only this host.
+    if (retryAfterMs !== null && retryAfterMs > ANIMEGG_MAX_RETRY_AFTER_MS) {
+      skippedUrls.add(candidateUrl);
+      if (skippedUrls.size >= candidates.length) throw httpError;
+      continue;
+    }
+
+    if (attempt + 1 >= maxAttempts) throw httpError;
+
+    const nextCandidate = candidates[(attempt + 1) % candidates.length];
+    const switchingMirror =
+      candidates.length > 1 &&
+      nextCandidate !== undefined &&
+      nextCandidate !== candidateUrl &&
+      !skippedUrls.has(nextCandidate) &&
+      attempt + 1 < candidates.length;
+
+    if (switchingMirror && retryAfterMs !== null && retryAfterMs > 0) {
+      // Do not loop back to a throttled mirror early during this request.
+      skippedUrls.add(candidateUrl);
+    }
+
+    if (!switchingMirror) {
+      const scheduledDelay =
+        ANIMEGG_TRANSIENT_RETRY_DELAYS_MS[roundSleeps] ??
+        ANIMEGG_TRANSIENT_RETRY_DELAYS_MS[ANIMEGG_TRANSIENT_RETRY_DELAYS_MS.length - 1] ??
+        350;
+      roundSleeps += 1;
+      const delayMs =
+        retryAfterMs !== null ? Math.max(retryAfterMs, scheduledDelay) : scheduledDelay;
+      const budgetAfterSleepMs = deadlineMs - Date.now() - delayMs;
+      if (budgetAfterSleepMs < ANIMEGG_MIN_RETRY_BUDGET_MS) throw httpError;
+      await animeggRetrySleepImpl(delayMs, callerSignal);
+      callerSignal?.throwIfAborted();
+    }
   }
-  return response.text();
+
+  throw lastError;
 }
 
 /**
@@ -186,6 +334,59 @@ export function resolveAnimeggSlug(title: TitleIdentity): string | null {
  * "Frieren: Beyond Journey's End". The answer is remembered against the AniList
  * id so later episodes cost nothing.
  */
+const FOREIGN_LANGUAGE_DUB_SLUG_SUFFIX =
+  /-(?:korean|chinese|mandarin|cantonese|spanish|french|german|italian|portuguese|russian|hindi|arabic|thai|vietnamese|indonesian|polish|turkish)-dub$/i;
+
+const FOREIGN_LANGUAGE_DUB_QUERY =
+  /\b(?:korean|chinese|mandarin|cantonese|spanish|french|german|italian|portuguese|russian|hindi|arabic|thai|vietnamese|indonesian|polish|turkish)\s+dub\b/i;
+
+function exactTitleMatches(
+  rows: readonly AnimeggSearchResult[],
+  query: { readonly title: string; readonly altNames: readonly string[] },
+): AnimeggSearchResult[] {
+  const wanted = new Set([query.title, ...query.altNames].map(normalizeTitleKey).filter(Boolean));
+  if (wanted.size === 0) return [];
+  return rows.filter((row) =>
+    [row.title, ...row.altNames].map(normalizeTitleKey).some((key) => wanted.has(key)),
+  );
+}
+
+/**
+ * Exact AnimeGG catalog match with one narrow disambiguation: when a show's
+ * original entry and an explicit foreign-language dub duplicate share the exact
+ * same alt title (e.g. `ore-dake-level-up-na-ken` alongside
+ * `ore-dake-level-up-na-ken-korean-dub`), choose the single base entry unless
+ * the query itself asked for that foreign-language dub.
+ */
+export function matchAnimeggCatalogTitle(
+  rows: readonly AnimeggSearchResult[],
+  query: { readonly title: string; readonly altNames: readonly string[] },
+): AnimeggSearchResult | null {
+  const unique = matchProviderCatalogTitle(rows, query);
+  if (unique) return unique;
+
+  const hits = exactTitleMatches(rows, query);
+  if (hits.length < 2) return null;
+
+  const wantsForeignDub = [query.title, ...query.altNames].some((name) =>
+    FOREIGN_LANGUAGE_DUB_QUERY.test(normalizeTitleKey(name)),
+  );
+  if (wantsForeignDub) return null;
+
+  const baseRows = hits.filter((row) => !FOREIGN_LANGUAGE_DUB_SLUG_SUFFIX.test(row.slug));
+  const dubRows = hits.filter((row) => FOREIGN_LANGUAGE_DUB_SLUG_SUFFIX.test(row.slug));
+  if (baseRows.length !== 1 || dubRows.length === 0) return null;
+
+  const base = baseRows[0];
+  if (!base) return null;
+  const allDuplicatesOfBase = dubRows.every((row) => {
+    if (!row.slug.startsWith(`${base.slug}-`)) return false;
+    const suffix = row.slug.slice(base.slug.length);
+    return FOREIGN_LANGUAGE_DUB_SLUG_SUFFIX.test(suffix);
+  });
+  return allDuplicatesOfBase ? base : null;
+}
+
 export async function locateAnimeggShow(
   title: TitleIdentity,
   context: ProviderRuntimeContext,
@@ -206,14 +407,22 @@ export async function locateAnimeggShow(
   const aliases = [...new Set((title.aliases ?? []).map((name) => name.trim()))].filter(
     (name) => name && name.toLowerCase() !== query.toLowerCase(),
   );
-  let rows = parseAnimeggSearchResults(await fetchText(animeggSearchPath(query), context));
-  // Retry one alternate spelling only on a genuine catalog miss. An ambiguous
-  // result, explicit refusal or transport failure is not an invitation to guess.
-  if (rows.length === 0 && aliases[0]) {
+  const rows = parseAnimeggSearchResults(await fetchText(animeggSearchPath(query), context));
+  const matchQuery = { title: query, altNames: aliases };
+  let match = matchAnimeggCatalogTitle(rows, matchQuery);
+  // Retry one alternate spelling only when the primary query produced no exact
+  // candidate (never to break a genuine multi-row ambiguity). Prefer a Latin
+  // alias over CJK script because AnimeGG indexes romaji/English spellings.
+  if (!match && exactTitleMatches(rows, matchQuery).length === 0 && aliases.length > 0) {
     context.signal?.throwIfAborted();
-    rows = parseAnimeggSearchResults(await fetchText(animeggSearchPath(aliases[0]), context));
+    const fallbackAlias = aliases.find((name) => /[a-z0-9]/i.test(name)) ?? aliases[0];
+    if (fallbackAlias) {
+      const aliasRows = parseAnimeggSearchResults(
+        await fetchText(animeggSearchPath(fallbackAlias), context),
+      );
+      match = matchAnimeggCatalogTitle(aliasRows, matchQuery);
+    }
   }
-  const match = matchProviderCatalogTitle(rows, { title: query, altNames: aliases });
   if (!match) return null;
 
   if (bridgeKey) context.titleBridge?.set({ ...bridgeKey, nativeId: match.slug });
@@ -310,12 +519,24 @@ export const animeggProviderModule: CoreProviderModule = {
     // An HTTP status is evidence, not a transport fault: surface the
     // classified code/retryability instead of a blanket retryable
     // network-error, so a catalog-miss 404 does not re-run the resolve or
-    // degrade provider health.
+    // degrade provider health. Check cancellation before timeout classification
+    // because AbortError matches timeout predicates.
     // oxlint-disable-next-line anti-slop/no-unknown-parameters -- catch-clause values arrive as unknown; instanceof narrows below.
-    const failFetch = (label: string, error: unknown) =>
-      error instanceof ProviderHttpError
-        ? fail(error.code, `AnimeGG ${label} failed: ${describe(error)}`, error.retryable)
-        : fail("network-error", `AnimeGG ${label} failed: ${describe(error)}`, true);
+    const failFetch = (label: string, error: unknown) => {
+      if (error instanceof ProviderHttpError) {
+        return fail(error.code, `AnimeGG ${label} failed: ${describe(error)}`, error.retryable);
+      }
+      if (context.signal?.aborted) {
+        return fail("cancelled", `AnimeGG ${label} was cancelled`, false);
+      }
+      if (error instanceof ProviderHostsRetiredError) {
+        return fail("provider-unavailable", `AnimeGG ${label} failed: ${describe(error)}`, false);
+      }
+      if (isTimeoutError(error)) {
+        return fail("timeout", `AnimeGG ${label} failed: ${describe(error)}`, true);
+      }
+      return fail("network-error", `AnimeGG ${label} failed: ${describe(error)}`, true);
+    };
 
     if (input.mediaKind !== "anime") {
       return fail("unsupported-title", "AnimeGG only supports anime");

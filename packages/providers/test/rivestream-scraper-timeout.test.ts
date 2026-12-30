@@ -7,6 +7,7 @@ import {
   clearRivestreamCachesForTest,
   rivestreamProviderModule,
   RIVESTREAM_CANDIDATE_TIMEOUT_MS,
+  RIVESTREAM_CONSECUTIVE_SCRAPER_TIMEOUT_LIMIT,
   RIVESTREAM_SOURCE_TIMEOUT_MS,
 } from "../src/rivestream/direct";
 
@@ -196,7 +197,7 @@ describe("rivestream scraper timeout vs CDN timeout", () => {
     expect(classes).toContain("candidate-timeout");
   });
 
-  test("a hung scraper stops the walk before the next service", async () => {
+  test("an isolated slow backend scraper timeout falls through to the next healthy service", async () => {
     jest.useFakeTimers({ now: Date.parse(NOW) });
     const recorded: RecordedFetch = { urls: [], providers: [] };
     const pending = rivestreamProviderModule.resolve(
@@ -208,11 +209,164 @@ describe("rivestream scraper timeout vs CDN timeout", () => {
     await advance(RIVESTREAM_SOURCE_TIMEOUT_MS);
     const result = await pending;
 
-    expect(recorded.providers).toEqual(["slowcdn"]);
+    expect(recorded.providers).toEqual(["slowcdn", "healthy"]);
+    expect(result.status).toBe("resolved");
+    expect(result.streams?.some((stream) => stream.url?.includes("healthy.example"))).toBe(true);
+  });
+
+  test("consecutive scraper timeouts stop the walk once the front-door quorum is reached", async () => {
+    jest.useFakeTimers({ now: Date.parse(NOW) });
+    const services = ["hang1", "hang2", "hang3", "unreached"];
+    const attempted: string[] = [];
+    const context: ProviderRuntimeContext = {
+      now: () => NOW,
+      emit: () => {},
+      fetch: {
+        runtime: "direct-http",
+        resolvesLocally: () => false,
+        fetch: async (input, init) => {
+          const url = String(input);
+          if (url.includes("/api/providers")) {
+            return jsonResponse(JSON.stringify({ data: services }));
+          }
+          if (url.includes("/api/provider?")) {
+            attempted.push(new URL(url).searchParams.get("provider") ?? "");
+            return hangUntilAbort(init?.signal);
+          }
+          return new Response("missing", { status: 404 });
+        },
+      },
+    };
+
+    const pending = rivestreamProviderModule.resolve(SERIES_INPUT, context);
+
+    await flushMicrotasks();
+    for (let step = 0; step < RIVESTREAM_CONSECUTIVE_SCRAPER_TIMEOUT_LIMIT; step += 1) {
+      await advance(RIVESTREAM_SOURCE_TIMEOUT_MS);
+    }
+    const result = await pending;
+
+    expect(attempted).toEqual(["hang1", "hang2", "hang3"]);
     expect(result.status).toBe("exhausted");
     expect(result.failures.some((failure) => failure.message.includes("scraper timed out"))).toBe(
       true,
     );
+  });
+
+  test("a non-timeout response resets the consecutive scraper timeout counter", async () => {
+    jest.useFakeTimers({ now: Date.parse(NOW) });
+    const services = ["hang1", "hang2", "empty", "hang3", "healthy"];
+    const attempted: string[] = [];
+    const context: ProviderRuntimeContext = {
+      now: () => NOW,
+      emit: () => {},
+      fetch: {
+        runtime: "direct-http",
+        resolvesLocally: () => false,
+        fetch: async (input, init) => {
+          const url = String(input);
+          if (url.includes("/api/providers")) {
+            return jsonResponse(JSON.stringify({ data: services }));
+          }
+          if (url.includes("/api/provider?")) {
+            const provider = new URL(url).searchParams.get("provider") ?? "";
+            attempted.push(provider);
+            if (provider.startsWith("hang")) return hangUntilAbort(init?.signal);
+            if (provider === "empty") {
+              return jsonResponse(JSON.stringify({ data: { sources: [], captions: [] } }));
+            }
+            return jsonResponse(
+              JSON.stringify(sourcePayload("https://healthy.example/index.m3u8")),
+            );
+          }
+          if (url.includes("healthy.example") && url.endsWith(".m3u8")) {
+            return new Response(MEDIA_PLAYLIST, { status: 200 });
+          }
+          if (url.includes("healthy.example")) {
+            return new Response(segmentBody(), {
+              status: 206,
+              headers: { "content-type": "video/mp2t" },
+            });
+          }
+          return new Response("missing", { status: 404 });
+        },
+      },
+    };
+
+    const pending = rivestreamProviderModule.resolve(SERIES_INPUT, context);
+
+    await flushMicrotasks();
+    await advance(RIVESTREAM_SOURCE_TIMEOUT_MS);
+    await advance(RIVESTREAM_SOURCE_TIMEOUT_MS);
+    await advance(RIVESTREAM_SOURCE_TIMEOUT_MS);
+    const result = await pending;
+
+    expect(attempted).toEqual(services);
+    expect(result.status).toBe("resolved");
+  });
+
+  test("retries once on a transient ECONNRESET socket drop without retrying offline errors", async () => {
+    let calls = 0;
+    const context: ProviderRuntimeContext = {
+      now: () => NOW,
+      emit: () => {},
+      fetch: {
+        runtime: "direct-http",
+        resolvesLocally: () => false,
+        fetch: async (input) => {
+          const url = String(input);
+          if (url.includes("/api/providers")) {
+            return jsonResponse(JSON.stringify({ data: ["citadel"] }));
+          }
+          if (url.includes("/api/provider?")) {
+            calls += 1;
+            if (calls === 1) {
+              throw new TypeError("ECONNRESET: The socket connection was closed unexpectedly.");
+            }
+            return jsonResponse(
+              JSON.stringify(sourcePayload("https://healthy.example/index.m3u8")),
+            );
+          }
+          if (url.includes("healthy.example") && url.endsWith(".m3u8")) {
+            return new Response(MEDIA_PLAYLIST, { status: 200 });
+          }
+          return new Response(segmentBody(), {
+            status: 206,
+            headers: { "content-type": "video/mp2t" },
+          });
+        },
+      },
+    };
+
+    const result = await rivestreamProviderModule.resolve(SERIES_INPUT, context);
+
+    expect(calls).toBe(2);
+    expect(result.status).toBe("resolved");
+
+    clearRivestreamCachesForTest();
+    let offlineCalls = 0;
+    const offlineContext: ProviderRuntimeContext = {
+      now: () => NOW,
+      emit: () => {},
+      fetch: {
+        runtime: "direct-http",
+        resolvesLocally: () => false,
+        fetch: async (input) => {
+          const url = String(input);
+          if (url.includes("/api/providers")) {
+            return jsonResponse(JSON.stringify({ data: ["citadel"] }));
+          }
+          if (url.includes("/api/provider?")) {
+            offlineCalls += 1;
+            throw new TypeError("getaddrinfo ENOTFOUND scrapper.rivestream.app");
+          }
+          return new Response("missing", { status: 404 });
+        },
+      },
+    };
+    const offlineResult = await rivestreamProviderModule.resolve(SERIES_INPUT, offlineContext);
+    expect(offlineCalls).toBe(1);
+    expect(offlineResult.status).toBe("exhausted");
   });
 });
 

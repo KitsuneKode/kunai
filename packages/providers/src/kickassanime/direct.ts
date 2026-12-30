@@ -35,6 +35,7 @@ import {
 } from "../shared/hls-ladder";
 import { getEffectiveProviderMirrors } from "../shared/hotfix-runtime";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
+import { normalizeTitleKey } from "../shared/provider-title-match";
 import { verifyCandidateStream } from "../shared/resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
 import {
@@ -67,8 +68,12 @@ const REDIRECTING_ALIAS = "https://kickass-anime.ro/";
 const KAA_FETCH_TIMEOUT_MS = 12_000;
 const USER_AGENT = CHROME_124_USER_AGENT;
 
-/** The only server whose stream played end to end; see the manifest notes. */
-const PLAYABLE_SERVERS = new Set(["VidStreaming", "CatStream"]);
+/** The only server names whose HLS cat-player stream played end to end; see the manifest notes. */
+const PLAYABLE_SERVERS = new Set(["vidstreaming", "catstream"]);
+
+function isPlayableServer(server: KaaServer): boolean {
+  return PLAYABLE_SERVERS.has(server.name.trim().toLowerCase());
+}
 
 const SUB_LOCALE = "ja-JP";
 const DUB_LOCALE = "en-US";
@@ -301,19 +306,76 @@ export function resolveKaaSlug(title: TitleIdentity): string | null {
 const KAA_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*-[0-9a-f]{4}$/;
 
 /** A title nobody lists must fail quickly, whatever the number of its other names. */
-const MAX_TITLE_SEARCHES = 3;
+const MAX_TITLE_SEARCHES = 5;
 
-function titleKey(value: string): string {
-  return (
-    value
-      .normalize("NFKD")
-      .replace(/\p{M}+/gu, "")
-      .toLowerCase()
-      // "Journey's" and "Journeys" are one word; other punctuation separates words.
-      .replace(/['\u2019`]/g, "")
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim()
-  );
+const GENERIC_SUBTITLE_PART = /^(?:the\s+movie|movie|ova|ona|specials?|season\s+\d+|part\s+\d+)$/i;
+const MOVIE_SUFFIX = /(?:\s*[:\-–—]\s*the\s+movie|\s+the\s+movie)$/i;
+const TRAILING_YEAR = /\s*\((?:19|20)\d{2}\)\s*$/;
+
+function compactTitleKey(value: string): string {
+  return normalizeTitleKey(value).replace(/\s+/g, "");
+}
+
+function stripMovieQualifier(value: string): string {
+  return value.trim().replace(TRAILING_YEAR, "").replace(MOVIE_SUFFIX, "").trim();
+}
+
+function parseKaaYear(value: number | string | undefined): number | undefined {
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) return value;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (/^\d{4}$/.test(trimmed)) return Number.parseInt(trimmed, 10);
+  }
+  return undefined;
+}
+
+function rowNames(row: KaaSearchResult): readonly string[] {
+  return [row.title, row.englishTitle].filter((name): name is string => Boolean(name));
+}
+
+function yearMatches(rowYear: number | undefined, queryYear: number | undefined): boolean {
+  return queryYear === undefined || rowYear === undefined || rowYear === queryYear;
+}
+
+export function buildKaaSearchQueries(title: TitleIdentity): string[] {
+  const normalizeQuery = (name: string) => name.replace(/[\u2018\u2019`]/g, "'").trim();
+  const primary = normalizeQuery(title.title);
+  const candidates: string[] = [];
+  const push = (value: string | undefined) => {
+    const trimmed = value?.trim();
+    if (trimmed) candidates.push(trimmed);
+  };
+
+  push(primary);
+  for (const alias of title.aliases ?? []) push(normalizeQuery(alias));
+
+  const colonIdx = primary.indexOf(":");
+  if (colonIdx !== -1) {
+    const prefix = primary.slice(0, colonIdx).trim();
+    const suffix = primary.slice(colonIdx + 1).trim();
+    if (prefix.length >= 3) push(prefix);
+    if (suffix.length >= 3 && !GENERIC_SUBTITLE_PART.test(suffix)) push(suffix);
+  }
+
+  for (const base of [primary, ...(title.aliases ?? []).map(normalizeQuery)]) {
+    if (!/[A-Za-z0-9]-[A-Za-z0-9]/.test(base)) continue;
+    const collapsed = base.replace(
+      /([A-Za-z0-9])-([A-Za-z0-9])/g,
+      (_match, left: string, right: string) => `${left}${right.toLowerCase()}`,
+    );
+    if (collapsed.length >= 3 && collapsed !== base) push(collapsed);
+  }
+
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const query of candidates) {
+    const key = query.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(query);
+    if (unique.length >= MAX_TITLE_SEARCHES) break;
+  }
+  return unique;
 }
 
 /**
@@ -330,16 +392,83 @@ export function matchKaaShow(
     readonly year?: number | string;
   },
 ): string | null {
-  const wanted = new Set([title.title, ...(title.aliases ?? [])].map(titleKey).filter(Boolean));
+  const wantedRaw = [title.title, ...(title.aliases ?? [])];
+  const wanted = new Set(wantedRaw.map(normalizeTitleKey).filter(Boolean));
   if (wanted.size === 0) return null;
+  const queryYear = parseKaaYear(title.year);
+
   const hits = rows.filter((row) => {
-    const names = [row.title, row.englishTitle].flatMap((name) => (name ? [titleKey(name)] : []));
+    const names = rowNames(row).map(normalizeTitleKey);
     if (!names.some((name) => wanted.has(name))) return false;
-    return (
-      title.year === undefined || row.year === undefined || String(row.year) === String(title.year)
-    );
+    return yearMatches(row.year, queryYear);
   });
-  return hits.length === 1 ? (hits[0]?.slug ?? null) : null;
+  if (hits.length > 1) return null;
+  if (hits.length === 1) return hits[0]?.slug ?? null;
+
+  // Fallback 1: collapse punctuation/space differences (e.g. "Mushi-Shi" vs "Mushishi").
+  const wantedCompact = new Set(wantedRaw.map(compactTitleKey).filter((key) => key.length >= 4));
+  if (wantedCompact.size > 0) {
+    const compactHits = rows.filter((row) => {
+      if (!yearMatches(row.year, queryYear)) return false;
+      const names = rowNames(row).map(compactTitleKey);
+      return names.some((name) => name.length >= 4 && wantedCompact.has(name));
+    });
+    if (compactHits.length > 1) return null;
+    if (compactHits.length === 1) return compactHits[0]?.slug ?? null;
+  }
+
+  // Fallback 2: paired colon-split title matching both catalog names (e.g.
+  // "Demon Slayer: Kimetsu no Yaiba" matching title="Kimetsu no Yaiba",
+  // englishTitle="Demon Slayer") in the exact same year.
+  if (queryYear !== undefined) {
+    const colonParts = wantedRaw
+      .map((raw) => {
+        const idx = raw.indexOf(":");
+        if (idx === -1) return null;
+        const left = raw.slice(0, idx).trim();
+        const right = raw.slice(idx + 1).trim();
+        if (
+          left.length < 4 ||
+          right.length < 4 ||
+          GENERIC_SUBTITLE_PART.test(left) ||
+          GENERIC_SUBTITLE_PART.test(right)
+        ) {
+          return null;
+        }
+        return [normalizeTitleKey(left), normalizeTitleKey(right)] as const;
+      })
+      .filter((pair): pair is readonly [string, string] =>
+        Boolean(pair && pair[0] && pair[1] && pair[0] !== pair[1]),
+      );
+    if (colonParts.length > 0) {
+      const pairedHits = rows.filter((row) => {
+        if (row.year !== queryYear) return false;
+        const nameSet = new Set(rowNames(row).map(normalizeTitleKey));
+        if (nameSet.size < 2) return false;
+        return colonParts.some(([left, right]) => nameSet.has(left) && nameSet.has(right));
+      });
+      if (pairedHits.length > 1) return null;
+      if (pairedHits.length === 1) return pairedHits[0]?.slug ?? null;
+    }
+
+    // Fallback 3: movie rows appending ": The Movie" or trailing year in the same year.
+    const movieHits = rows.filter((row) => {
+      if (row.type?.toLowerCase() !== "movie" || row.year !== queryYear) return false;
+      return rowNames(row).some((name) => {
+        const stripped = stripMovieQualifier(name);
+        if (stripped === name) return false;
+        const normalized = normalizeTitleKey(stripped);
+        const compact = normalized.replace(/\s+/g, "");
+        return (
+          (normalized.length >= 4 && wanted.has(normalized)) ||
+          (compact.length >= 4 && wantedCompact.has(compact))
+        );
+      });
+    });
+    if (movieHits.length === 1) return movieHits[0]?.slug ?? null;
+  }
+
+  return null;
 }
 
 /**
@@ -364,11 +493,8 @@ async function locateKaaShow(
 
   // The site's search takes a name literally: a curly apostrophe finds nothing,
   // and some shows only surface under their romaji name.
-  const queries = [title.title, ...(title.aliases ?? [])].map((name) =>
-    name.replace(/[\u2018\u2019`]/g, "'").trim(),
-  );
   let slug: string | null = null;
-  for (const query of [...new Set(queries)].filter(Boolean).slice(0, MAX_TITLE_SEARCHES)) {
+  for (const query of buildKaaSearchQueries(title)) {
     const rows = parseKaaSearchResults(
       await fetchJson(context, "/api/fsearch", { method: "POST", body: { query, page: 1 } }),
     );
@@ -522,211 +648,280 @@ export const kickassanimeProviderModule: CoreProviderModule = {
     // The locale picks the episode listing, not the audio: a dub is often a
     // rendition of the same file. Asking the dub listing first still matters —
     // where the two differ, its episode slug is the one with an English track.
+    // Only fetch the alternate locale when the first yields no verified stream,
+    // so happy-path resolves never pay an extra round-trip.
     const attempts =
       audio.catalogMode === "dub" ? [DUB_LOCALE, SUB_LOCALE] : [SUB_LOCALE, DUB_LOCALE];
-    let located: { locale: string; epSlug: string } | null = null;
-    try {
-      for (const locale of attempts) {
-        const first = parseKaaEpisodePage(
-          await fetchJson(context, `/api/show/${slug}/episodes?ep=1&lang=${locale}`),
-        );
+    const seenEpSlugs = new Set<string>();
+    let foundAnyEpisode = false;
+    let lastPlayerFailure: ProviderResolveResult | null = null;
+    let lastGateFailure: ProviderResolveResult | null = null;
+    let resolved: ProviderResolveResult | null = null;
+
+    const findEpisodeSlugForLocale = async (locale: string): Promise<string | null> => {
+      const first = parseKaaEpisodePage(
+        await fetchJson(context, `/api/show/${slug}/episodes?ep=1&lang=${locale}`),
+      );
+      let hit = first.episodes.find((row) => row.number === episode);
+      if (!hit) {
         const pageNumber = kaaPageForEpisode(first, episode);
-        if (!pageNumber) continue;
-        const page =
-          pageNumber === 1
-            ? first
-            : parseKaaEpisodePage(
-                await fetchJson(
-                  context,
-                  `/api/show/${slug}/episodes?page=${pageNumber}&lang=${locale}`,
-                ),
-              );
-        const hit = page.episodes.find((row) => row.number === episode);
-        if (hit) {
-          located = { locale, epSlug: hit.slug };
-          break;
+        if (pageNumber) {
+          const page = parseKaaEpisodePage(
+            await fetchJson(
+              context,
+              `/api/show/${slug}/episodes?page=${pageNumber}&lang=${locale}`,
+            ),
+          );
+          hit = page.episodes.find((row) => row.number === episode);
+        } else if (first.pages.length === 0) {
+          const fallbackPath =
+            episode === 1
+              ? `/api/show/${slug}/episodes?page=1&lang=${locale}`
+              : `/api/show/${slug}/episodes?ep=${episode}&lang=${locale}`;
+          const fallbackPage = parseKaaEpisodePage(await fetchJson(context, fallbackPath));
+          hit = fallbackPage.episodes.find((row) => row.number === episode);
         }
       }
-    } catch (error) {
-      return failRequest(error, "episode list");
-    }
-    if (!located) return fail("not-found", `KickAssAnime has no episode ${episode} for ${slug}`);
+      return hit?.slug ?? null;
+    };
 
-    let server: KaaServer | undefined;
-    let player: ReturnType<typeof parseKaaPlayerPage> = null;
-    try {
-      const servers = parseKaaServers(
-        await fetchJson(context, `/api/show/${slug}/episode/ep-${episode}-${located.epSlug}`),
-      );
-      server = servers.find((candidate) => PLAYABLE_SERVERS.has(candidate.name));
-      if (server) player = parseKaaPlayerPage(await fetchPlayerPage(context, server));
-    } catch (error) {
-      return failRequest(error, "player");
-    }
-    if (!server || !player) {
-      return fail("not-found", `KickAssAnime offered no playable server for ${slug} ${episode}`);
-    }
+    for (const locale of attempts) {
+      if (context.signal?.aborted) return fail("cancelled", "KickAssAnime resolve cancelled");
+      let epSlug: string | null;
+      try {
+        epSlug = await findEpisodeSlugForLocale(locale);
+      } catch (error) {
+        if (
+          context.signal?.aborted ||
+          (error instanceof ProviderHttpError &&
+            (error.code === "blocked" || error.code === "rate-limited")) ||
+          !foundAnyEpisode
+        ) {
+          return failRequest(error, "episode list");
+        }
+        continue;
+      }
+      if (!epSlug) continue;
+      foundAnyEpisode = true;
+      if (seenEpSlugs.has(epSlug)) continue;
+      seenEpSlugs.add(epSlug);
 
-    const headers = kaaStreamHeaders(server.src);
-    const master = await readPlaybackMaster(
-      context,
-      player.manifest,
-      headers,
-      KAA_FETCH_TIMEOUT_MS,
-    );
-    context.signal?.throwIfAborted();
-    const renditions = master ? parseHlsMasterAudioRenditions(master) : [];
-    const selected = selectKaaAudio(renditions, audio.catalogMode);
-    // The rendition group is the whole audio story: sub is the DEFAULT track,
-    // dub exists only when an English rendition does. Emitting the modes is
-    // what makes the panel's Sub/Dub rows selectable for this provider.
-    const availableModes: ("sub" | "dub")[] = ["sub"];
-    if (renditions.some((track) => /^en/i.test(track.language ?? ""))) {
-      availableModes.push("dub");
-    }
-    emitTraceEvent(events, context, {
-      type: "inventory:audio-modes",
-      providerId: KICKASSANIME_PROVIDER_ID,
-      message: `KickAssAnime episode exposes ${availableModes.join(" and ")} audio modes`,
-      attributes: { modes: availableModes.join(",") },
-    });
-    const presentation = selected.presentation;
-    if (presentation !== audio.catalogMode) {
-      emitTraceEvent(events, context, {
-        type: "audio:fallback",
-        providerId: KICKASSANIME_PROVIDER_ID,
-        message: `KickAssAnime has no ${audio.catalogMode} for episode ${episode}; playing ${presentation}`,
-      });
-    }
-    const sourceId = `source:${KICKASSANIME_PROVIDER_ID}:${server.name.toLowerCase()}:${presentation}`;
-    const maxHeight = master ? parseHlsMasterMaxHeight(master) : undefined;
-    const dynamicRange = master ? detectHlsMasterDynamicRange(master) : undefined;
-    const stream: StreamCandidate = {
-      id: createStreamId(KICKASSANIME_PROVIDER_ID, [slug, episode, presentation, player.manifest]),
-      providerId: KICKASSANIME_PROVIDER_ID,
-      sourceId,
-      url: player.manifest,
-      protocol: "hls",
-      container: "m3u8",
-      headers,
-      // The master is a ladder mpv picks from, and its variant playlists are
-      // video-only — the audio lives in the rendition group, so splitting the
-      // ladder into per-quality URLs would hand mpv silent video. Keep the
-      // whole master URL while reporting the ladder's true top resolution for
-      // cross-provider quality ranking.
-      qualityLabel: maxHeight ? `${maxHeight}p` : "auto",
-      qualityRank: maxHeight ?? 0,
-      dynamicRange,
-      presentation,
-      audioLanguages: [selected.language],
-      ...(selected.nativeLabel
-        ? {
-            languageEvidence: [
-              {
-                role: "audio" as const,
-                normalizedLanguage: selected.language,
-                nativeLabel: selected.nativeLabel,
-              },
-            ],
+      let servers: KaaServer[];
+      try {
+        servers = parseKaaServers(
+          await fetchJson(context, `/api/show/${slug}/episode/ep-${episode}-${epSlug}`),
+        );
+      } catch (error) {
+        if (
+          context.signal?.aborted ||
+          (error instanceof ProviderHttpError &&
+            (error.code === "blocked" || error.code === "rate-limited"))
+        ) {
+          return failRequest(error, "player");
+        }
+        lastPlayerFailure = failRequest(error, "player");
+        continue;
+      }
+
+      for (const candidateServer of servers.filter(isPlayableServer)) {
+        if (context.signal?.aborted) return fail("cancelled", "KickAssAnime resolve cancelled");
+        let player: ReturnType<typeof parseKaaPlayerPage>;
+        try {
+          player = parseKaaPlayerPage(await fetchPlayerPage(context, candidateServer));
+        } catch (error) {
+          if (
+            context.signal?.aborted ||
+            (error instanceof ProviderHttpError &&
+              (error.code === "blocked" || error.code === "rate-limited"))
+          ) {
+            return failRequest(error, "player");
           }
-        : {}),
-      flavorLabel: presentation === "dub" ? "Dub" : "Sub",
-      serverName: server.name,
-      ...(player.subtitles.length > 0 ? { subtitleDelivery: "external" as const } : {}),
-      confidence: 0.85,
-      cachePolicy,
-    };
+          lastPlayerFailure = failRequest(error, "player");
+          continue;
+        }
+        if (!player) continue;
 
-    // The guarded subtitle downloader scopes the player Origin to the caption CDN.
-    const subtitles: SubtitleCandidate[] = player.subtitles.map((track) => ({
-      id: `subtitle:${KICKASSANIME_PROVIDER_ID}:${Bun.hash(track.src).toString(36)}`,
-      providerId: KICKASSANIME_PROVIDER_ID,
-      sourceId,
-      url: track.src,
-      language: normalizeIsoLanguageCode(track.language) ?? track.language,
-      label: track.name,
-      format: inferSubtitleFormat(track.src),
-      source: "provider",
-      confidence: 0.85,
-      cachePolicy: { ...cachePolicy, ttlClass: "subtitle-list" },
-    }));
+        const server = candidateServer;
+        const headers = kaaStreamHeaders(server.src);
+        const master = await readPlaybackMaster(
+          context,
+          player.manifest,
+          headers,
+          KAA_FETCH_TIMEOUT_MS,
+        );
+        context.signal?.throwIfAborted();
+        const renditions = master ? parseHlsMasterAudioRenditions(master) : [];
+        const selected = selectKaaAudio(renditions, audio.catalogMode);
+        const presentation = selected.presentation;
+        const sourceId = `source:${KICKASSANIME_PROVIDER_ID}:${server.name.toLowerCase()}:${presentation}`;
+        const maxHeight = master ? parseHlsMasterMaxHeight(master) : undefined;
+        const dynamicRange = master ? detectHlsMasterDynamicRange(master) : undefined;
+        const stream: StreamCandidate = {
+          id: createStreamId(KICKASSANIME_PROVIDER_ID, [
+            slug,
+            episode,
+            presentation,
+            player.manifest,
+          ]),
+          providerId: KICKASSANIME_PROVIDER_ID,
+          sourceId,
+          url: player.manifest,
+          protocol: "hls",
+          container: "m3u8",
+          headers,
+          // The master is a ladder mpv picks from, and its variant playlists are
+          // video-only — the audio lives in the rendition group, so splitting the
+          // ladder into per-quality URLs would hand mpv silent video. Keep the
+          // whole master URL while reporting the ladder's true top resolution for
+          // cross-provider quality ranking.
+          qualityLabel: maxHeight ? `${maxHeight}p` : "auto",
+          qualityRank: maxHeight ?? 0,
+          dynamicRange,
+          presentation,
+          audioLanguages: [selected.language],
+          ...(selected.nativeLabel
+            ? {
+                languageEvidence: [
+                  {
+                    role: "audio" as const,
+                    normalizedLanguage: selected.language,
+                    nativeLabel: selected.nativeLabel,
+                  },
+                ],
+              }
+            : {}),
+          flavorLabel: presentation === "dub" ? "Dub" : "Sub",
+          serverName: server.name,
+          ...(player.subtitles.length > 0 ? { subtitleDelivery: "external" as const } : {}),
+          confidence: 0.85,
+          cachePolicy,
+        };
 
-    const selection = selectReadyStream([stream], {
-      startupPriority: input.startupPriority,
-      qualityPreference: input.qualityPreference,
-      preferredStreamId: input.preferredStreamId,
-      preferredSourceId: input.preferredSourceId,
-      favoriteSourceNames: input.favoriteSourceNames,
-    });
+        // The guarded subtitle downloader scopes the player Origin to the caption CDN.
+        const subtitles: SubtitleCandidate[] = player.subtitles.map((track) => ({
+          id: `subtitle:${KICKASSANIME_PROVIDER_ID}:${Bun.hash(track.src).toString(36)}`,
+          providerId: KICKASSANIME_PROVIDER_ID,
+          sourceId,
+          url: track.src,
+          language: normalizeIsoLanguageCode(track.language) ?? track.language,
+          label: track.name,
+          format: inferSubtitleFormat(track.src),
+          source: "provider",
+          confidence: 0.85,
+          cachePolicy: { ...cachePolicy, ttlClass: "subtitle-list" },
+        }));
 
-    // Resolve gate: KickAssAnime ships exactly one stream — the master URL —
-    // and a master that downloads still proves nothing about its media
-    // playlists, so the shipped stream is probed with its own headers either
-    // way. A definitive refusal is retryable: a re-resolve re-fetches the
-    // player page and mints a fresh signed manifest URL. A non-definitive
-    // answer (timeout, 5xx) passes, since mpv retries the identical request.
-    const verdict = await verifyCandidateStream({
-      stream: selection.selected,
-      context,
-      signal: context.signal,
-    });
-    if (context.signal?.aborted) {
-      return fail("cancelled", "KickassAnime resolve-gate probe was cancelled");
+        const selection = selectReadyStream([stream], {
+          startupPriority: input.startupPriority,
+          qualityPreference: input.qualityPreference,
+          preferredStreamId: input.preferredStreamId,
+          preferredSourceId: input.preferredSourceId,
+          favoriteSourceNames: input.favoriteSourceNames,
+        });
+
+        // Resolve gate: KickAssAnime ships one master URL per server, and a
+        // master that downloads still proves nothing about its media playlists,
+        // so each candidate is probed with its own headers before shipping.
+        const verdict = await verifyCandidateStream({
+          stream: selection.selected,
+          context,
+          signal: context.signal,
+        });
+        if (context.signal?.aborted) {
+          return fail("cancelled", "KickassAnime resolve-gate probe was cancelled");
+        }
+        if (!verdict.accepted) {
+          lastGateFailure = fail(
+            "not-found",
+            `KickAssAnime selected stream is unreachable (${verdict.reason})`,
+            true,
+          );
+          continue;
+        }
+
+        // The rendition group is the whole audio story: sub is the DEFAULT track,
+        // dub exists only when an English rendition does. Emitting the modes is
+        // what makes the panel's Sub/Dub rows selectable for this provider.
+        const availableModes: ("sub" | "dub")[] = ["sub"];
+        if (renditions.some((track) => /^en/i.test(track.language ?? ""))) {
+          availableModes.push("dub");
+        }
+        emitTraceEvent(events, context, {
+          type: "inventory:audio-modes",
+          providerId: KICKASSANIME_PROVIDER_ID,
+          message: `KickAssAnime episode exposes ${availableModes.join(" and ")} audio modes`,
+          attributes: { modes: availableModes.join(",") },
+        });
+        if (presentation !== audio.catalogMode) {
+          emitTraceEvent(events, context, {
+            type: "audio:fallback",
+            providerId: KICKASSANIME_PROVIDER_ID,
+            message: `KickAssAnime has no ${audio.catalogMode} for episode ${episode}; playing ${presentation}`,
+          });
+        }
+
+        const sources: ProviderSourceCandidate[] = [
+          createSourceCandidateFromStream({
+            providerId: KICKASSANIME_PROVIDER_ID,
+            stream,
+            label: `${server.name} · ${formatAnimeSourceDetail({
+              audio: presentation,
+              subtitleMode: subtitles.length > 0 ? "soft" : "unknown",
+            })}`,
+            selected: true,
+            cachePolicy,
+          }),
+        ];
+        const variants: ProviderVariantCandidate[] = [
+          createVariantCandidateFromStream({
+            providerId: KICKASSANIME_PROVIDER_ID,
+            stream,
+            subtitles,
+          }),
+        ];
+
+        resolved = {
+          status: "resolved",
+          providerId: KICKASSANIME_PROVIDER_ID,
+          selectedStreamId: selection.selected.id,
+          selectionDecision: selection.decision,
+          streamReachabilityVerified: verdict.verified || undefined,
+          sources,
+          streams: [stream],
+          variants,
+          subtitles,
+          failures: [],
+          release: input.episode?.release,
+          artwork: input.episode?.artwork,
+          externalIds: {
+            anilistId: input.title.externalIds?.anilistId ?? input.title.anilistId,
+            providerNativeIds: { [KICKASSANIME_PROVIDER_ID]: slug },
+          },
+          cachePolicy,
+          trace: createResolveTrace({
+            title: input.title,
+            episode: input.episode,
+            providerId: KICKASSANIME_PROVIDER_ID,
+            streamId: selection.selected.id,
+            cacheHit: false,
+            runtime: "direct-http",
+            startedAt,
+            endedAt: context.now(),
+            events,
+          }),
+        };
+        break;
+      }
+      if (resolved) break;
     }
-    if (!verdict.accepted) {
-      return fail(
-        "not-found",
-        `KickassAnime selected stream is unreachable (${verdict.reason})`,
-        true,
-      );
-    }
-    const sources: ProviderSourceCandidate[] = [
-      createSourceCandidateFromStream({
-        providerId: KICKASSANIME_PROVIDER_ID,
-        stream,
-        label: `${server.name} · ${formatAnimeSourceDetail({
-          audio: presentation,
-          subtitleMode: subtitles.length > 0 ? "soft" : "unknown",
-        })}`,
-        selected: true,
-        cachePolicy,
-      }),
-    ];
-    const variants: ProviderVariantCandidate[] = [
-      createVariantCandidateFromStream({ providerId: KICKASSANIME_PROVIDER_ID, stream, subtitles }),
-    ];
 
-    const resolved: ProviderResolveResult = {
-      status: "resolved",
-      providerId: KICKASSANIME_PROVIDER_ID,
-      selectedStreamId: selection.selected.id,
-      selectionDecision: selection.decision,
-      streamReachabilityVerified: verdict.verified || undefined,
-      sources,
-      streams: [stream],
-      variants,
-      subtitles,
-      failures: [],
-      release: input.episode?.release,
-      artwork: input.episode?.artwork,
-      externalIds: {
-        anilistId: input.title.externalIds?.anilistId ?? input.title.anilistId,
-        providerNativeIds: { [KICKASSANIME_PROVIDER_ID]: slug },
-      },
-      cachePolicy,
-      trace: createResolveTrace({
-        title: input.title,
-        episode: input.episode,
-        providerId: KICKASSANIME_PROVIDER_ID,
-        streamId: selection.selected.id,
-        cacheHit: false,
-        runtime: "direct-http",
-        startedAt,
-        endedAt: context.now(),
-        events,
-      }),
-    };
-    return resolved;
+    if (resolved) return resolved;
+    if (!foundAnyEpisode) {
+      return fail("not-found", `KickAssAnime has no episode ${episode} for ${slug}`);
+    }
+    if (lastGateFailure) return lastGateFailure;
+    if (lastPlayerFailure) return lastPlayerFailure;
+    return fail("not-found", `KickAssAnime offered no playable server for ${slug} ${episode}`);
   },
 };
 

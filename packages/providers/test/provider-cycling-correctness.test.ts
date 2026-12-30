@@ -211,7 +211,7 @@ describe("provider cycling correctness", () => {
     expect(messages.some((message) => message.includes("was cancelled"))).toBe(true);
   });
 
-  test("a scraper timeout stops the walk instead of opening the next service", async () => {
+  test("consecutive scraper timeouts stop the walk instead of opening later services", async () => {
     clearRivestreamCachesForTest();
     const { resolve: resolveStream } = rivestreamProviderModule;
     if (!resolveStream) throw new Error("rivestream module must expose resolve");
@@ -226,7 +226,7 @@ describe("provider cycling correctness", () => {
           const href = String(url);
           requested.push(href);
           if (href.includes("/api/providers")) {
-            return jsonResponse({ data: ["hung", "healthy"] });
+            return jsonResponse({ data: ["hung1", "hung2", "hung3", "healthy"] });
           }
           if (href.includes("provider=hung")) {
             throw new DOMException("The operation timed out.", "TimeoutError");
@@ -249,8 +249,9 @@ describe("provider cycling correctness", () => {
 
     const result = await resolveStream(buildInput(), context);
     expect(result.status).toBe("exhausted");
-    expect(requested.filter((href) => href.includes("/api/provider?"))).toHaveLength(1);
-    expect(requested.some((href) => href.includes("provider=hung"))).toBe(true);
+    expect(requested.filter((href) => href.includes("/api/provider?"))).toHaveLength(3);
+    expect(requested.some((href) => href.includes("provider=hung1"))).toBe(true);
+    expect(requested.some((href) => href.includes("provider=hung3"))).toBe(true);
     expect(requested.some((href) => href.includes("provider=healthy"))).toBe(false);
     expect(
       (result.trace?.events ?? []).some(

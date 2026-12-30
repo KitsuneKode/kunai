@@ -4,6 +4,7 @@ import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types"
 
 import {
   __testing,
+  buildKaaSearchQueries,
   discoverKaaBase,
   kaaStreamHeaders,
   kickassanimeProviderModule,
@@ -1088,5 +1089,224 @@ describe("discoverKaaBase", () => {
 
   test("a redirect back to the alias itself is no answer", async () => {
     expect(await discover("/")).toBeNull();
+  });
+});
+
+describe("KickAssAnime reliability improvements", () => {
+  afterEach(() => __testing.reset());
+
+  test("expands colon-split and hyphenated search queries within bound", () => {
+    expect(
+      buildKaaSearchQueries({
+        id: "anilist:101922",
+        kind: "anime",
+        title: "Demon Slayer: Kimetsu no Yaiba",
+      }),
+    ).toEqual(["Demon Slayer: Kimetsu no Yaiba", "Demon Slayer", "Kimetsu no Yaiba"]);
+
+    expect(
+      buildKaaSearchQueries({
+        id: "anilist:457",
+        kind: "anime",
+        title: "Mushi-Shi",
+      }),
+    ).toEqual(["Mushi-Shi", "Mushishi"]);
+  });
+
+  test("matches paired colon-split Demon Slayer row and movie/format qualifiers with year guards", () => {
+    const demonSlayerRows = [
+      {
+        slug: "kimetsu-no-yaiba-abcd",
+        title: "Kimetsu no Yaiba",
+        englishTitle: "Demon Slayer",
+        type: "tv",
+        year: 2019,
+        locales: ["ja-JP", "en-US"],
+      },
+      {
+        slug: "kimetsu-no-yaiba-mugen-1234",
+        title: "Kimetsu no Yaiba",
+        englishTitle: "Demon Slayer: Mugen Train Arc",
+        type: "tv",
+        year: 2021,
+        locales: ["ja-JP"],
+      },
+    ];
+    expect(
+      matchKaaShow(demonSlayerRows, {
+        title: "Demon Slayer: Kimetsu no Yaiba",
+        year: "2019",
+      }),
+    ).toBe("kimetsu-no-yaiba-abcd");
+    // Wrong year or missing second title part must not match.
+    expect(
+      matchKaaShow(demonSlayerRows, {
+        title: "Demon Slayer: Kimetsu no Yaiba",
+        year: "2020",
+      }),
+    ).toBeNull();
+    const [firstDemonSlayer] = demonSlayerRows;
+    if (!firstDemonSlayer) throw new Error("fixture rows empty");
+    expect(
+      matchKaaShow([{ ...firstDemonSlayer, englishTitle: undefined }], {
+        title: "Demon Slayer: Kimetsu no Yaiba",
+        year: 2019,
+      }),
+    ).toBeNull();
+
+    // Format qualifier (TV) and movie suffix ': The Movie'.
+    expect(
+      matchKaaShow(
+        [
+          {
+            slug: "a-silent-voice-3f3b",
+            title: "Koe no Katachi",
+            englishTitle: "A Silent Voice: The Movie",
+            type: "movie",
+            year: 2016,
+            locales: ["ja-JP"],
+          },
+        ],
+        { title: "A Silent Voice", year: "2016" },
+      ),
+    ).toBe("a-silent-voice-3f3b");
+    expect(
+      matchKaaShow(
+        [
+          {
+            slug: "mushishi-1111",
+            title: "Mushishi (TV)",
+            type: "tv",
+            year: 2005,
+            locales: ["ja-JP"],
+          },
+        ],
+        { title: "Mushi-Shi", year: 2005 },
+      ),
+    ).toBe("mushishi-1111");
+  });
+
+  test("parses positive string episode numbers and falls back to result rows when pages are empty", () => {
+    const page = parseKaaEpisodePage({
+      pages: [],
+      result: [
+        { slug: "movie1", episode_number: "1", title: "Full Movie" },
+        { slug: "half", episode_number: "1.5" },
+        { slug: "zero", episode_number: "0" },
+      ],
+    });
+    expect(page.episodes).toEqual([{ slug: "movie1", number: 1, title: "Full Movie" }]);
+    expect(kaaEpisodeNumbers(page)).toEqual([1]);
+  });
+
+  test("resolves episode 1 when pages is empty or ?ep=1 omits the row", async () => {
+    const requests: string[] = [];
+    const base = catalogRoute();
+    const res = await kickassanimeProviderModule.resolve(
+      resolveInput({
+        title: { id: "a-silent-voice-3f3b", kind: "anime", title: "A Silent Voice" },
+      }),
+      contextWith((url, init) => {
+        const parsed = new URL(url);
+        if (parsed.pathname === "/api/show/a-silent-voice-3f3b/episodes") {
+          return json({
+            pages: [],
+            result: [{ slug: "sv-ep1", episode_number: "1" }],
+          });
+        }
+        if (parsed.pathname === "/api/show/a-silent-voice-3f3b/episode/ep-1-sv-ep1") {
+          return json(SERVERS_BODY);
+        }
+        return base(url, init);
+      }, requests),
+    );
+    expect(res.status).toBe("resolved");
+    expect(requests).toContain(
+      "GET https://kaa.al/api/show/a-silent-voice-3f3b/episode/ep-1-sv-ep1",
+    );
+  });
+
+  test("skips a non-player astro-island that mentions manifest and reads the real one", () => {
+    const html = `<astro-island props="{&quot;manifest&quot;:[0,&quot;not-a-url&quot;]}"></astro-island>${playerHtml()}`;
+    expect(parseKaaPlayerPage(html)?.manifest).toContain("master.m3u8");
+  });
+
+  test("tries the second playable server and alternate locale when the first server fails", async () => {
+    const base = catalogRoute();
+    const res = await kickassanimeProviderModule.resolve(
+      resolveInput(),
+      contextWith((url, init) => {
+        const parsed = new URL(url);
+        if (parsed.pathname === "/api/show/sousou-no-frieren-2d15/episode/ep-1-f897b3") {
+          return json({
+            servers: [
+              {
+                name: "CatStream",
+                src: "https://krussdomi.com/cat-player/player?id=broken",
+              },
+              {
+                name: "vidstreaming",
+                src: "https://krussdomi.com/cat-player/player?id=working",
+              },
+            ],
+          });
+        }
+        if (parsed.hostname === "krussdomi.com" && parsed.searchParams.get("id") === "broken") {
+          return new Response("not found", { status: 404 });
+        }
+        return base(url, init);
+      }),
+    );
+    expect(res.status).toBe("resolved");
+    expect(res.streams[0]?.serverName).toBe("vidstreaming");
+
+    // Alternate locale fallback when the preferred locale's stream fails the gate.
+    const requests: string[] = [];
+    const altRes = await kickassanimeProviderModule.resolve(
+      resolveInput(),
+      contextWith((url, init) => {
+        const parsed = new URL(url);
+        if (parsed.pathname === "/api/show/sousou-no-frieren-2d15/episode/ep-1-f897b3") {
+          return json({ servers: [{ name: "BirdStream", src: "https://krussdomi.com/dash" }] });
+        }
+        if (parsed.pathname === "/api/show/sousou-no-frieren-2d15/episode/ep-1-aa83b7") {
+          return json(SERVERS_BODY);
+        }
+        return base(url, init);
+      }, requests),
+    );
+    expect(altRes.status).toBe("resolved");
+    expect(requests).toContain(
+      "GET https://kaa.al/api/show/sousou-no-frieren-2d15/episode/ep-1-aa83b7",
+    );
+  });
+
+  test("falls back to ?page=1 when ?ep=1 omits the episode rows on a single-page show", async () => {
+    const requests: string[] = [];
+    const base = catalogRoute();
+    const res = await kickassanimeProviderModule.resolve(
+      resolveInput({
+        title: { id: "a-silent-voice-3f3b", kind: "anime", title: "A Silent Voice" },
+      }),
+      contextWith((url, init) => {
+        const parsed = new URL(url);
+        if (parsed.pathname === "/api/show/a-silent-voice-3f3b/episodes") {
+          if (parsed.searchParams.get("page") === "1") {
+            return json(
+              episodePageBody([{ number: 1, eps: [1] }], [{ slug: "p1ep1", episode_number: 1 }]),
+            );
+          }
+          return json(episodePageBody([{ number: 1, eps: [1] }], []));
+        }
+        if (parsed.pathname === "/api/show/a-silent-voice-3f3b/episode/ep-1-p1ep1") {
+          return json(SERVERS_BODY);
+        }
+        return base(url, init);
+      }, requests),
+    );
+    expect(res.status).toBe("resolved");
+    expect(requests).toContain(
+      "GET https://kaa.al/api/show/a-silent-voice-3f3b/episodes?page=1&lang=ja-JP",
+    );
   });
 });
