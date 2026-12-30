@@ -21,8 +21,8 @@ import {
   type PhoneGate,
 } from "./phone-gate";
 import type { PhonePlayback } from "./phone-playback";
-// oxlint-disable-next-line import/default -- imported as text
-import pageScript from "./web/app.js" with { type: "text" };
+// oxlint-disable-next-line import/default -- imported as a file
+import pageScript from "./web/app.js" with { type: "file" };
 // oxlint-disable-next-line import/default -- imported as text
 import pageBackup from "./web/backup.js" with { type: "text" };
 // oxlint-disable-next-line import/default -- imported as text
@@ -155,7 +155,6 @@ export function createPhoneHandler(
 ): (request: Request, peer: string | undefined) => Promise<Response> {
   const { gate, playback } = deps;
   const answers = createPhoneAnswers(deps);
-  const scriptBundle = unpackText(pageScript);
   const style = phoneStyle(unpackText(pageStyle));
 
   async function answer(request: Request, peer: string): Promise<Response> {
@@ -163,9 +162,10 @@ export function createPhoneHandler(
     const { pathname } = url;
     if (request.method === "GET") {
       if (pathname === "/") return asset(pageHtml, "text/html");
-      const script = pathname === "/app.js" ? scriptBundle : PAGE_SCRIPTS.get(pathname);
+      if (pathname === "/app.js") return scriptAsset(pageScript);
+      const script = PAGE_SCRIPTS.get(pathname);
       if (script) return asset(script, "text/javascript");
-      if (pathname === "/hls.js") return streamPlayerScript();
+      if (pathname === "/hls.js") return scriptAsset(streamPlayer);
       if (pathname === "/style.css") return asset(style, "text/css");
       if (pathname.startsWith("/g/")) {
         // A source that answers with a web page must not get to run it as this one.
@@ -228,10 +228,10 @@ export function createPhoneHandler(
   };
 }
 
-/** The build squeezes this one, see `phonePagePlugin`. */
-function streamPlayerScript(): Response {
-  const answer = asset(Bun.file(streamPlayer), "text/javascript");
-  if (streamPlayer.endsWith(".gz")) answer.headers.set("content-encoding", "gzip");
+/** Only packaged scripts are compressed. See `phonePagePlugin`. */
+function scriptAsset(path: string): Response {
+  const answer = asset(Bun.file(path), "text/javascript");
+  if (path.endsWith(".gz")) answer.headers.set("content-encoding", "gzip");
   return answer;
 }
 
