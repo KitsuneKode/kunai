@@ -146,6 +146,7 @@ describe("phone-backup", () => {
     expect(json).not.toContain("ApiKey");
     expect(json).not.toContain("token");
     expect(json).not.toContain("analytics");
+    expect(json).not.toContain("stremioAddons");
     expect(exported.version).toBe(1);
     expect(exported.watchlist).toHaveLength(1);
   });
@@ -199,6 +200,7 @@ describe("phone-backup", () => {
         analyticsEnabled: true,
         tmdbApiKey: "secret-key",
         relayToken: "secret-token",
+        stremioAddons: [{ url: "https://addon.example/SECRET/manifest.json" }],
       },
     };
 
@@ -218,6 +220,7 @@ describe("phone-backup", () => {
         "analyticsEnabled",
         "tmdbApiKey",
         "relayToken",
+        "stremioAddons",
       ]),
     );
     // Preview must not mutate!

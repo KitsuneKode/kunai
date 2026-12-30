@@ -1,12 +1,16 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-29"
 ---
 
 # Provider Research Dossier — HiAnime (`hianime`)
 
 > Agent-facing (L3). Live material: responses recorded 2026-09-13 against
 > `hianime.at` with plain curl + Chrome 124 UA. No browser, no auth, no account.
+
+## Live verification (2026-12-29)
+
+- **`providers:sweep hianime` (re-sweep at `61371cd35`):** **`12/12`**, median **`6.5 s`**.
 
 ## Live verification (2026-12-22)
 

@@ -6,7 +6,7 @@
 
 import { h, message, picture } from "./parts.js";
 import { drawing, go, settle } from "./places.js";
-import { notice, problem, searchBones } from "./states.js";
+import { calendarBones, notice, problem, showSlowWords } from "./states.js";
 import { ask, cards } from "./talk.js";
 
 /** @type {readonly { id: PhoneCalendarTab, label: string }[]} */
@@ -34,6 +34,8 @@ const EMPTY_LABEL = {
 
 /** @type {PhoneCalendarTab} */
 let activeTab = "all";
+/** @type {AbortController | null} */
+let tabRequest = null;
 
 /** @param {PhoneCalendarItem} item @param {boolean} isYoursGroup */
 function calendarRow(item, isYoursGroup) {
@@ -68,12 +70,20 @@ function calendarRow(item, isYoursGroup) {
 }
 
 /**
- * @param {HTMLElement} view
+ * Draws the release calendar tabs and schedule inside `host` (used inside My list).
+ *
+ * @param {HTMLElement} host
  * @param {AbortSignal} signal
  */
-export async function showCalendar(view, signal) {
-  document.title = "Calendar | Kunai";
-  const body = h("div", { class: "calendar-body" }, searchBones());
+export async function renderCalendar(host, signal) {
+  tabRequest?.abort();
+  const mine = new AbortController();
+  tabRequest = mine;
+  const onAbort = () => mine.abort();
+  signal.addEventListener("abort", onAbort, { once: true });
+
+  const body = h("div", { class: "calendar-body" }, calendarBones());
+  const stopSlow = showSlowWords(body, "Loading calendar…", mine.signal);
   const tabBar = h(
     "div",
     { class: "calendar-tabs", role: "tablist", "aria-label": "Calendar filter" },
@@ -88,26 +98,23 @@ export async function showCalendar(view, signal) {
           click: () => {
             if (activeTab === id) return;
             activeTab = id;
-            void showCalendar(view, signal);
+            void renderCalendar(host, signal);
           },
         },
         label,
       ),
     ),
   );
-  view.replaceChildren(
-    h("header", { class: "heading" }, h("h1", { tabindex: "-1" }, "Calendar")),
-    tabBar,
-    body,
-  );
+  host.replaceChildren(tabBar, body);
   try {
     /** @type {PhoneCalendar} */
     const data = await ask(
       `/api/calendar?${new URLSearchParams({ tab: activeTab })}`,
       undefined,
-      signal,
+      mine.signal,
     );
-    if (signal.aborted) return;
+    stopSlow();
+    if (signal.aborted || mine.signal.aborted) return;
     const notes = [];
     if (data.stale) notes.push(notice("Offline. Showing your last saved calendar.", drawing.show));
     else if (data.missing && data.missing.length > 0)
@@ -138,6 +145,24 @@ export async function showCalendar(view, signal) {
     );
     settle();
   } catch (error) {
-    if (!signal.aborted) body.replaceChildren(problem(message(error), drawing.show));
+    stopSlow();
+    if (!signal.aborted && !mine.signal.aborted)
+      body.replaceChildren(problem(message(error), () => void renderCalendar(host, signal)));
+  } finally {
+    signal.removeEventListener("abort", onAbort);
   }
+}
+
+/**
+ * @param {HTMLElement} view
+ * @param {AbortSignal} signal
+ */
+export async function showCalendar(view, signal) {
+  document.title = "Calendar | Kunai";
+  const host = h("div");
+  view.replaceChildren(
+    h("header", { class: "heading" }, h("h1", { tabindex: "-1" }, "Calendar")),
+    host,
+  );
+  await renderCalendar(host, signal);
 }

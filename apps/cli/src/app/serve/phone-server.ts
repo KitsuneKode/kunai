@@ -7,11 +7,11 @@ import {
   createPhoneAnswers,
   json,
   type PhoneAnswersDeps,
-  readJsonBody,
   refuse,
   SAFE_HEADERS,
   text,
 } from "./phone-answers";
+import { readJsonBody } from "./phone-body";
 import { ELSEWHERE } from "./phone-elsewhere";
 import {
   isHomeAddress,

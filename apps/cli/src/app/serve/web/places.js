@@ -1,17 +1,21 @@
 /**
  * Where the page is. The address keeps it, so Back and a reload both work.
  *
- * @import { PhoneLane } from "../phone-types"
+ * @import { PhoneCard, PhoneLane } from "../phone-types"
  * @typedef {"home" | "search" | "calendar" | "list" | "settings"} Tab
  * @typedef {{ view: Tab | "title", key?: string, query?: string, filter?: string, lane?: PhoneLane }} Place
  */
 
 history.scrollRestoration = "manual";
-/** @type {Map<string,{y:number,rows:number[]}>} */
+/** @type {Map<string,{y:number,rows:number[],byLabel:Map<string,number>}>} */
 const scrolled = new Map();
 
 /** What draws a place. `app.js` fills it in. */
-export const drawing = { show: () => {}, title: (/** @type {string} */ _key) => {} };
+export const drawing = {
+  show: () => {},
+  title: (/** @type {string} */ _key) => {},
+  similar: (/** @type {readonly PhoneCard[]} */ _cards) => document.createElement("section"),
+};
 /** @type {Map<Tab,Place>} */
 const tabs = new Map();
 let current = here();
@@ -25,10 +29,18 @@ export function consumeKeepScroll() {
 
 export function remember() {
   if (current.view === "title") return;
-  tabs.set(current.view, current);
+  const tabKey = current.view === "calendar" ? "list" : current.view;
+  tabs.set(tabKey, current);
+  const strips = [...document.querySelectorAll("#view .strip")];
+  const byLabel = new Map();
+  for (const strip of strips) {
+    const label = strip.getAttribute("data-row-label");
+    if (label && strip.scrollLeft > 0) byLabel.set(label, strip.scrollLeft);
+  }
   scrolled.set(addressOf(current), {
     y: scrollY,
-    rows: [...document.querySelectorAll("#view .strip")].map((row) => row.scrollLeft),
+    rows: strips.map((row) => row.scrollLeft),
+    byLabel,
   });
   if (scrolled.size > 40) scrolled.delete(scrolled.keys().next().value ?? "");
 }
@@ -42,12 +54,12 @@ export function arrived(place = here()) {
 
 /** @param {Tab} tab */
 export function switchTab(tab) {
-  if (current.view !== tab) return go(tabs.get(tab) ?? { view: tab });
+  const activeTab = current.view === "calendar" ? "list" : current.view;
+  if (activeTab !== tab) return go(tabs.get(tab) ?? { view: tab });
+  if (current.view === "calendar") return go({ view: "list" }, true);
   if (current.query || current.filter) return returnToSearch(current.lane);
-  scrollTo({
-    top: 0,
-    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-  });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) scrollTo(0, 0);
+  else scrollTo({ top: 0, behavior: "smooth" });
 }
 
 /** @returns {Place} */
@@ -109,7 +121,9 @@ export function settle() {
   const saved = scrolled.get(addressOf(current));
   scrollTo(0, saved?.y ?? 0);
   if (saved)
-    document
-      .querySelectorAll("#view .strip")
-      .forEach((row, i) => (row.scrollLeft = saved.rows[i] ?? 0));
+    document.querySelectorAll("#view .strip").forEach((row, i) => {
+      const label = row.getAttribute("data-row-label");
+      const byLabel = label ? saved.byLabel.get(label) : undefined;
+      row.scrollLeft = byLabel ?? saved.rows[i] ?? 0;
+    });
 }

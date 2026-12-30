@@ -48,6 +48,7 @@ export type TracksPointerActions = {
 
 /** What the row says about itself, after its name. */
 export function trackWords(row: TrackCapability): string {
+  if (row.value === "subtitle:search") return row.detail ?? "";
   const facts = compactTrackDetail(row.detail);
   if (row.risk === "failed") {
     return [compactTrackFailureReason(row.reason), row.selected ? undefined : facts]
@@ -77,6 +78,22 @@ function TrackLine({
   const words = [favorite ? (plain ? "favorite" : "♥") : "", trackWords(row)]
     .filter(Boolean)
     .join(" ");
+  if (row.value === "subtitle:search")
+    return (
+      <Box
+        width={width}
+        flexDirection="column"
+        backgroundColor={selected && !plain ? palette.surfaceActive : undefined}
+      >
+        <Text color={palette.accent} bold={selected}>
+          {mark}
+          {label}
+        </Text>
+        <Box paddingLeft={2}>
+          <Text color={palette.muted}>{words}</Text>
+        </Box>
+      </Box>
+    );
   const room = Math.floor(width * 0.45);
   const end = width >= 34 ? truncateLine(words, room) : favorite ? "♥" : "";
   const nameWidth = Math.max(8, width - 2 - (end ? measureColumns(end) + 2 : 0));
@@ -144,14 +161,16 @@ export function TracksPanelShell({
   const listed = trackRows(group, favorites);
   const labels =
     group?.section === "subtitle" ? disambiguateSubtitleLabels(listed) : listed.map((r) => r.label);
-  const visible = Math.max(3, space - above - 9);
+  const listWidth = Math.min(width, 76);
+  const disclosure = listed.find((row) => row.value === "subtitle:search")?.detail;
+  const extra = disclosure ? Math.ceil(measureColumns(disclosure) / (listWidth - 2)) : 0;
+  const visible = Math.max(1, space - above - 9 - extra);
   const first = getWindowStart(nav.optionIndex, listed.length, visible);
   const shown = listed.slice(first, first + visible);
   const below = listed.length - first - shown.length;
   const more = [first > 0 ? `${first} above` : "", below > 0 ? `${below} more` : ""]
     .filter(Boolean)
     .join(", ");
-  const listWidth = Math.min(width, 76);
   const tabs = groups.map((item) => ({ id: item.section, label: item.title }));
   // On a narrow screen only the open tab is named; the arrows still reach the rest.
   const fits = fitStageKeys(

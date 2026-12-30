@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import { opensAlone } from "@/app/serve/phone-opens";
+import { VIDEO_SAMPLE_BYTES } from "@kunai/core";
 
 const MASTER = "https://cdn.example/master.m3u8";
 const PIECES = "https://cdn.example/hd/list.m3u8";
@@ -65,6 +66,16 @@ test("a file counts only when it can be read from the middle", async () => {
   const body = "\0\0\0\x20ftypisom";
   expect(await site({ [film]: { body } }).opens(film)).toEqual({ kind: "file", quick: true });
   expect(await site({ [film]: { body, status: 200 } }).opens(film)).toBeNull();
+});
+
+test("a capped file response stays playable but loses the speed race", async () => {
+  const film = "https://cdn.example/film.mp4";
+  const sample = (bytes: number) =>
+    site({
+      [film]: { body: "\0\0\0\x20ftypisom".padEnd(bytes, "\0"), takesMs: 400, whole: 100_000_000 },
+    }).opens(film);
+  expect(await sample(32 * 1024)).toEqual({ kind: "file", quick: false });
+  expect(await sample(VIDEO_SAMPLE_BYTES)).toEqual({ kind: "file", quick: true });
 });
 
 test("a server that sends video slower than it plays is told apart", async () => {

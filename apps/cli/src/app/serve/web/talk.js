@@ -5,7 +5,7 @@
  * @import { PhoneApp, PhoneCard, PhoneHome, PhoneInside } from "../phone-types"
  */
 
-import { Refused } from "./parts.js";
+import { anySignal, Refused } from "./parts.js";
 
 /** On an iPhone all of Kunai runs inside this page, so there is no computer to lose. */
 export const inside = "KunaiInside" in globalThis;
@@ -38,8 +38,27 @@ export const cards = new Map();
 /** The wide picture of a title that was opened, for the player. @type {Map<string, string>} */
 export const art = new Map();
 
+/** Cached title summaries so portrait film playback needs no extra request. @type {Map<string, string>} */
+export const summaries = new Map();
+
+/** Recommendations already fetched by the title page. @type {Map<string, readonly PhoneCard[]>} */
+export const similarCards = new Map();
+
 /** What the page does when it is not connected. `app.js` fills it in. */
 export const unpaired = { show: () => {} };
+
+const ASK_TIMEOUT_MS = 10_000;
+/** Endpoints with their own longer deadlines or fire-and-forget semantics. */
+const NO_TIMEOUT_PATHS = new Set([
+  "/api/play",
+  "/api/elsewhere",
+  "/api/ready",
+  "/api/progress",
+  "/api/release",
+  "/api/subtitles",
+  "/api/downloads/add",
+  "/api/sync/connect",
+]);
 
 function noAnswer() {
   if (navigator.onLine === false) return "Your phone is offline. Connect it and try again.";
@@ -48,29 +67,65 @@ function noAnswer() {
     : "Kunai did not answer. Check that it is still running and that you are on the same Wi-Fi.";
 }
 
+function timedOutAnswer() {
+  if (navigator.onLine === false) return "Your phone is offline. Connect it and try again.";
+  return inside || app
+    ? "Taking too long to load. Check your connection and try again."
+    : "Kunai took too long to answer. Check your connection and try again.";
+}
+
+/**
+ * One deadline for the whole operation, including retries and response bodies.
+ * @template T
+ * @param {AbortSignal | undefined} signal
+ * @param {number} ms
+ * @param {(active: AbortSignal) => Promise<T>} work
+ */
+async function withDeadline(signal, ms, work) {
+  const timer = new AbortController();
+  const active = anySignal([signal, timer.signal]);
+  const limit = setTimeout(() => timer.abort(), ms);
+  try {
+    active.throwIfAborted();
+    return await waitWithSignal(work(active), active);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    if (timer.signal.aborted) throw new Refused({ error: timedOutAnswer() });
+    throw error;
+  } finally {
+    clearTimeout(limit);
+  }
+}
+
 /**
  * @param {string} path
  * @param {object} [body]
  * @param {AbortSignal} [signal]
+ * @param {number} [timeoutMs]
  */
-export async function ask(path, body, signal) {
-  let answer;
-  try {
-    answer = await fetch(path, {
-      method: body ? "POST" : "GET",
-      headers: body ? { "content-type": "application/json" } : {},
-      body: body && JSON.stringify(body),
-      signal: signal ?? null,
-      // Where you stopped still arrives when the page closes.
-      keepalive: path === "/api/progress" || path === "/api/release",
-    });
-  } catch (error) {
+export function ask(path, body, signal, timeoutMs) {
+  const basePath = path.split("?")[0] ?? path;
+  const ms = timeoutMs ?? (NO_TIMEOUT_PATHS.has(basePath) ? 0 : ASK_TIMEOUT_MS);
+  return ms > 0
+    ? withDeadline(signal, ms, (active) => readAnswer(path, body, active))
+    : readAnswer(path, body, signal);
+}
+
+/** @param {string} path @param {object | undefined} body @param {AbortSignal} [signal] */
+async function readAnswer(path, body, signal) {
+  const answer = await fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: body ? { "content-type": "application/json" } : {},
+    body: body && JSON.stringify(body),
+    keepalive: path === "/api/progress" || path === "/api/release",
+    signal,
+  }).catch((error) => {
     if (signal?.aborted) throw error;
     throw new Refused({ error: noAnswer() });
-  }
-  const value = await answer
-    .json()
-    .catch(() => ({ error: "Kunai sent something this page could not read." }));
+  });
+  const value = await answer.json().catch(() => {
+    throw new Refused({ error: "Kunai sent something this page could not read." }, answer.status);
+  });
   if (answer.ok) {
     const queueAdd = path === "/api/queue" && body && "action" in body && body.action === "add";
     if (path === "/api/save" || path === "/api/favorite" || queueAdd)
@@ -84,7 +139,7 @@ export async function ask(path, body, signal) {
     return value;
   }
   if (value.pair) unpaired.show();
-  throw new Refused(value);
+  throw new Refused(value, answer.status);
 }
 
 /* The last home, so a start does not begin with an empty screen. */
@@ -140,30 +195,65 @@ export function newHome(showLocal) {
   return coming;
 }
 
+/** @param {string} path @param {AbortSignal} [signal] @param {number} [timeoutMs] */
+export function askRaw(path, signal, timeoutMs = ASK_TIMEOUT_MS) {
+  return withDeadline(signal, timeoutMs, async (active) => {
+    const response = await fetch(path, { signal: active });
+    if (!response.ok) throw new Error("Could not export your library.");
+    return { content: await response.text(), headers: response.headers };
+  });
+}
+
+/** @template T @param {Promise<T>} promise @param {AbortSignal} [signal] @returns {Promise<T>} */
+function waitWithSignal(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted)
+    return Promise.reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+        return undefined;
+      },
+      (error) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
 /** Kunai knows a title once it has listed it, and the last home is drawn before that. */
-/** @param {string} [key] */
-export async function listed(key) {
+/** @param {string} [key] @param {AbortSignal} [signal] */
+export async function listed(key, signal) {
   if (inside && key) {
-    const saved = await local;
+    const saved = await waitWithSignal(local, signal);
     if (saved?.rows.some((row) => row.cards.some((card) => card.key === key))) return;
   }
-  await home.coming;
+  await waitWithSignal(home.coming, signal);
 }
 
 /**
  * Asks about a title at once, and again when Kunai has listed it: most are known long
- * before the whole home is here.
+ * before the whole home is here. One deadline covers both tries and waiting on Home.
  *
- * @param {string} path @param {AbortSignal} signal
+ * @param {string} path @param {AbortSignal} signal @param {number} [timeoutMs]
  */
-export async function askKnown(path, signal) {
-  try {
-    return await ask(path, undefined, signal);
-  } catch (error) {
-    if (signal.aborted || home.here) throw error;
-    await listed();
-    return ask(path, undefined, signal);
-  }
+export function askKnown(path, signal, timeoutMs = ASK_TIMEOUT_MS) {
+  return withDeadline(signal, timeoutMs, async (active) => {
+    try {
+      return await readAnswer(path, undefined, active);
+    } catch (error) {
+      if (active.aborted || home.here || !(error instanceof Refused && error.status === 404))
+        throw error;
+      await listed(undefined, active);
+      active.throwIfAborted();
+      return readAnswer(path, undefined, active);
+    }
+  });
 }
 
 /* Steps, for a report. They never leave the phone unless someone copies them. */

@@ -3,6 +3,7 @@ import { beforeEach, expect, test } from "bun:test";
 import { secondsPlayedFrom, startAtResumePoint } from "@/app/playback/playback-start-intent";
 import { bindNetworkObserver } from "@/services/network/network-observation";
 import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
+import { planProviderCandidates } from "@/services/playback/ProviderCandidatePlanner";
 import {
   recordPlaybackStreamOutcome,
   recordSourceOutcome,
@@ -67,4 +68,34 @@ test("a good check hours later does not bring old player failures back", () => {
   expect(health.status(2)).toBe("degraded");
   recordSourceOutcome(health, { providerId: SITE, outcome: "success", at: at(122) });
   expect(health.status(122)).toBe("healthy");
+});
+
+test("one failed start yields briefly, even after a good lookup, until real playback heals it", () => {
+  const health = store();
+  const order = (minute: number, keepPrimaryFirst = false) =>
+    planProviderCandidates({
+      primaryProviderId: SITE,
+      mediaKind: "anime",
+      recoveryMode: "guided",
+      now: () => new Date(at(minute)),
+      keepPrimaryFirst,
+      getProviderHealth: (id) => (id === SITE ? health.get() : undefined),
+      modules: [SITE, "backup"].map((providerId) => ({
+        providerId,
+        manifest: { mediaKinds: ["anime"] },
+      })),
+    }).candidateIds;
+  recordPlaybackStreamOutcome(health, { providerId: SITE, survived: true, at: at(0) });
+  recordPlaybackStreamOutcome(health, { providerId: SITE, survived: false, at: at(1) });
+  expect(order(2)).toEqual(["backup", SITE]);
+  expect(order(2, true)).toEqual([SITE, "backup"]);
+  recordSourceOutcome(health, { providerId: SITE, outcome: "success", at: at(3) });
+  expect(order(4)).toEqual(["backup", SITE]);
+  expect(order(10)).toEqual([SITE, "backup"]);
+  recordPlaybackStreamOutcome(health, { providerId: SITE, survived: true, at: at(4) });
+  expect(order(4)).toEqual([SITE, "backup"]);
+  recordSourceOutcome(health, { providerId: SITE, outcome: "timeout", at: at(5) });
+  expect(order(6)).toEqual(["backup", SITE]);
+  recordSourceOutcome(health, { providerId: SITE, outcome: "success", at: at(6) });
+  expect(order(6)).toEqual([SITE, "backup"]);
 });

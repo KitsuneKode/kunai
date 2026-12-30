@@ -452,8 +452,7 @@ export class PlayerControlServiceImpl implements PlayerControlService {
   }
 
   async nextCurrentPlayback(reason = "user-requested"): Promise<boolean> {
-    if (!(await this.ensureEpisodeNavigationAllowed("next", reason))) return false;
-    return await this.deliverStopBackedIntent("next", reason, { stopCurrentFile: true });
+    return this.navigateEpisode("next", reason);
   }
 
   async pickSourceCurrentPlayback(reason = "user-requested"): Promise<boolean> {
@@ -477,8 +476,7 @@ export class PlayerControlServiceImpl implements PlayerControlService {
   }
 
   async previousCurrentPlayback(reason = "user-requested"): Promise<boolean> {
-    if (!(await this.ensureEpisodeNavigationAllowed("previous", reason))) return false;
-    return await this.deliverStopBackedIntent("previous", reason, { stopCurrentFile: true });
+    return this.navigateEpisode("previous", reason);
   }
 
   async returnToSearchFromPlayback(reason = "user-requested"): Promise<boolean> {
@@ -674,14 +672,11 @@ export class PlayerControlServiceImpl implements PlayerControlService {
     }
   }
 
-  private async ensureEpisodeNavigationAllowed(
-    action: "next" | "previous",
-    reason: string,
-  ): Promise<boolean> {
+  private async navigateEpisode(action: "next" | "previous", reason: string): Promise<boolean> {
     const availability = this.episodeNavigationAvailability;
-    if (!availability) return true;
-    const allowed = action === "next" ? availability.hasNext : availability.hasPrevious;
-    if (allowed) return true;
+    // Reserve a permitted action before yielding to another key in the same input burst.
+    if (!availability || (action === "next" ? availability.hasNext : availability.hasPrevious))
+      return this.deliverStopBackedIntent(action, reason, { stopCurrentFile: true });
 
     const active = this.active;
     const unavailableReason =

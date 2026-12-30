@@ -14,6 +14,7 @@ import {
   type MultiSourceSubtitleInput,
 } from "../shared/multi-source-resolver";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
+import { retryOnceAfterReset } from "../shared/retry-after-reset";
 import { normalizeIsoLanguageCode } from "../shared/subtitle-helpers";
 import { createKaizokuClient, KAIZOKU_API_ORIGIN } from "./client";
 import { KAIZOKU_PROVIDER_ID, kaizokuManifest } from "./manifest";
@@ -96,15 +97,16 @@ async function askForServer(
   anilistId: string,
   request: { readonly episode: number; readonly audio: "sub" | "dub"; readonly failed?: string },
 ): Promise<SourceAnswer | null> {
-  const body = await kaizoku.json<unknown>(
-    context,
-    `${KAIZOKU_API_ORIGIN}/api/streams/anime/sources/${anilistId}/resolve?sourceResponse=json`,
-    "sources",
-    {
-      method: "POST",
-      body: JSON.stringify(request),
-      headers: { "Content-Type": "application/json" },
-    },
+  const url = `${KAIZOKU_API_ORIGIN}/api/streams/anime/sources/${anilistId}/resolve?sourceResponse=json`;
+  const init = {
+    method: "POST",
+    body: JSON.stringify(request),
+    headers: { "Content-Type": "application/json" },
+  } as const;
+  // `POST` is not retried automatically after TLS handshake; Kaizoku's
+  // `/resolve` is a read-only lookup and frequently hits ECONNRESET.
+  const body = await retryOnceAfterReset(context, () =>
+    kaizoku.json<unknown>(context, url, "sources", init),
   );
   const parsed = sourceAnswerSchema.safeParse(body);
   return parsed.success && parsed.data.success ? parsed.data : null;

@@ -76,4 +76,19 @@ describe("normalizeBrowseCommandInput", () => {
       openCommandPalette: false,
     });
   });
+
+  test("preserves pasted URLs and share links instead of splitting them into commands", () => {
+    for (const url of [
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "youtu.be/dQw4w9WgXcQ",
+      "https://anilist.co/anime/21",
+      "https://www.themoviedb.org/movie/438631",
+      "kunai://open?type=movie&id=438631",
+    ]) {
+      expect(normalizeBrowseCommandInput(url)).toEqual({
+        value: url,
+        openCommandPalette: false,
+      });
+    }
+  });
 });

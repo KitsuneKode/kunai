@@ -3045,3 +3045,29 @@ test("a partial mirror inventory plays immediately but is not saved as a complet
   expect(cacheStore.setKeys).toEqual([]);
   expect(inventories).toBe(0);
 });
+
+test("an earlier prefetch cannot override a different stream picked on the same provider", async () => {
+  const service = new PlaybackResolveService({
+    engine: createMockEngine(createResolvedEngineOutput("primary")),
+    cacheStore: createMemoryCache(null),
+  });
+  const result = await service.resolve({
+    title,
+    episode: { season: 1, episode: 1 },
+    mode: "series",
+    providerId: "primary",
+    selectedStreamId: "stream:primary:1",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    prefetchedStream: {
+      ...stream,
+      timestamp: Date.now(),
+      providerResolveResult: {
+        ...createResolvedProviderResult("primary"),
+        selectedStreamId: "other",
+      },
+    },
+    signal: new AbortController().signal,
+  });
+  expect(result.stream?.providerResolveResult?.selectedStreamId).toBe("stream:primary:1");
+});

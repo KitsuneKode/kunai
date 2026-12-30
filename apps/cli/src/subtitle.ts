@@ -65,7 +65,8 @@ export function langMatches(entryLang: string, preferred: string): boolean {
 }
 
 function subtitleHints(entry: SubtitleEntry): string[] {
-  const values = [entry.language, entry.display, entry.release, entry.url, entry.sourceName]
+  if (entry.language && normalizeIsoLanguageCode(entry.language)) return [entry.language];
+  const values = [entry.language, entry.display]
     .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
     .map((value) => value.toLowerCase().trim());
   return Array.from(new Set(values));
@@ -222,69 +223,64 @@ export async function fetchSubtitlesFromWyzie(
     headerKeys: Object.keys(headers),
   });
 
-  for (const timeoutMs of [8_000, 12_000]) {
+  // Reserve time for the optional keyless fallback, even when Wyzie stalls.
+  const timeoutMs = 2500;
+  try {
+    const res = await observeOnlineIfBound("subtitle-error", () =>
+      fetch(searchUrl, {
+        signal: withTimeoutSignal(parentSignal, timeoutMs),
+        headers,
+        redirect: "manual",
+        credentials: "omit",
+      }),
+    );
+    dbg("subtitle", "wyzie response", {
+      status: res.status,
+      ok: res.ok,
+      contentType: res.headers.get("content-type"),
+      timeoutMs,
+    });
+
+    if (!res.ok) {
+      await res.body?.cancel();
+      return { list: [], selected: null, failed: true, outcome: "failed" };
+    }
+
+    const list = parseWyzieSubtitleList(await res.json());
+    if (list.length === 0) {
+      dbg("subtitle", "wyzie empty result", {
+        preferredLang,
+        url: redactWyzieKey(searchUrl),
+        timeoutMs,
+      });
+      return { list: [], selected: null, failed: false, outcome: "empty" };
+    }
+
+    const ranked = rankSubtitleCandidates(list, { preferredLang });
+    const pick = selectAutomaticSubtitle(list, preferredLang);
+
+    dbg("subtitle", "wyzie selected subtitle", {
+      preferredLang,
+      selectedLanguage: pick?.language ?? null,
+      selectedDisplay: pick?.display ?? null,
+      selectedScore: ranked.find((row) => row.entry.url === pick?.url)?.score ?? null,
+      selectedReasons: ranked.find((row) => row.entry.url === pick?.url)?.reasons ?? [],
+      total: list.length,
+      timeoutMs,
+    });
+
+    return { list, selected: pick?.url ?? null, failed: false, outcome: "ok" };
+  } catch (error) {
     if (parentSignal?.aborted) {
+      dbg("subtitle", "wyzie fetch cancelled", {
+        preferredLang,
+        url: redactWyzieKey(searchUrl),
+        timeoutMs,
+      });
       return { list: [], selected: null, failed: false, outcome: "cancelled" };
     }
-
-    try {
-      const res = await observeOnlineIfBound("subtitle-error", () =>
-        fetch(searchUrl, {
-          signal: withTimeoutSignal(parentSignal, timeoutMs),
-          headers,
-        }),
-      );
-      dbg("subtitle", "wyzie response", {
-        status: res.status,
-        ok: res.ok,
-        contentType: res.headers.get("content-type"),
-        timeoutMs,
-      });
-
-      if (!res.ok) {
-        continue;
-      }
-
-      const list = parseWyzieSubtitleList(await res.json());
-      if (list.length === 0) {
-        dbg("subtitle", "wyzie empty result", {
-          preferredLang,
-          url: redactWyzieKey(searchUrl),
-          timeoutMs,
-        });
-        return { list: [], selected: null, failed: false, outcome: "empty" };
-      }
-
-      const ranked = rankSubtitleCandidates(list, { preferredLang });
-      const pick = selectAutomaticSubtitle(list, preferredLang);
-
-      dbg("subtitle", "wyzie selected subtitle", {
-        preferredLang,
-        selectedLanguage: pick?.language ?? null,
-        selectedDisplay: pick?.display ?? null,
-        selectedScore: ranked.find((row) => row.entry.url === pick?.url)?.score ?? null,
-        selectedReasons: ranked.find((row) => row.entry.url === pick?.url)?.reasons ?? [],
-        total: list.length,
-        timeoutMs,
-      });
-
-      return { list, selected: pick?.url ?? null, failed: false, outcome: "ok" };
-    } catch (error) {
-      if (parentSignal?.aborted) {
-        dbg("subtitle", "wyzie fetch cancelled", {
-          preferredLang,
-          url: redactWyzieKey(searchUrl),
-          timeoutMs,
-        });
-        return { list: [], selected: null, failed: false, outcome: "cancelled" };
-      }
-      dbgErr("subtitle", "wyzie fetch attempt failed", { error, timeoutMs });
-      if (timeoutMs === 12_000) {
-        return { list: [], selected: null, failed: true, outcome: "failed" };
-      }
-    }
+    dbgErr("subtitle", "wyzie fetch attempt failed", { error, timeoutMs });
   }
-
   return { list: [], selected: null, failed: true, outcome: "failed" };
 }
 

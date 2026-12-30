@@ -199,12 +199,14 @@ export function jobRow(
     return { ...base, facts, progress: percent / 100, about: [facts] };
   }
   if (job.status === "queued") {
-    const facts = /space/i.test(job.errorMessage ?? "")
+    const lowSpace = /space|safety reserve|volume filled/i.test(job.errorMessage ?? "");
+    const facts = lowSpace
       ? "Waiting for more space on this disk"
       : online
         ? "Waiting its turn"
         : "Waiting for a connection";
-    return { ...base, facts, about: [facts] };
+    const said = job.errorMessage?.trim();
+    return { ...base, facts, about: said && said !== facts ? [facts, said] : [facts] };
   }
   const stopped = job.status === "aborted";
   const why = stopped ? "You stopped it" : whyItFailed(job);

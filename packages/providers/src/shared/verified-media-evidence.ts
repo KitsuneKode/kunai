@@ -9,15 +9,22 @@ export async function readPrefixBytes(
   body: ReadableStream<Uint8Array> | null,
   maxBytes: number,
   acceptPrefix?: (prefix: Uint8Array) => boolean,
+  signal?: AbortSignal,
 ): Promise<Uint8Array> {
   if (!body) return new Uint8Array(0);
   const reader = body.getReader();
+  const cancel = () => {
+    void reader.cancel("probe-aborted").catch(() => {});
+  };
+  signal?.addEventListener("abort", cancel, { once: true });
   const prefix = new Uint8Array(Math.min(maxBytes, MAX_PROBE_BODY_BYTES));
   let seen = 0;
   let nextCheck = HLS_SEGMENT_PROBE_MIN_BYTES;
   try {
     while (seen < prefix.byteLength) {
+      signal?.throwIfAborted();
       const { done, value } = await reader.read();
+      signal?.throwIfAborted();
       if (done) break;
       if (value) {
         const count = Math.min(value.byteLength, prefix.byteLength - seen);
@@ -35,6 +42,7 @@ export async function readPrefixBytes(
     await reader.cancel("probe-failed").catch(() => {});
     throw error;
   } finally {
+    signal?.removeEventListener("abort", cancel);
     reader.releaseLock();
   }
 }

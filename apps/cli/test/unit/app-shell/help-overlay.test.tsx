@@ -51,4 +51,12 @@ describe("help overlay is registry-driven (P0-5)", () => {
       expect(new Set(keys).size).toBe(keys.length);
     }
   });
+
+  test("browse help labels fit in a 60-column window without truncation", () => {
+    const browse = helpSections().find((section) => section.group === "While browsing");
+    expect(browse).toBeDefined();
+    for (const item of browse?.items ?? []) {
+      expect(item.label.length, item.label).toBeLessThanOrEqual(34);
+    }
+  });
 });

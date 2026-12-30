@@ -1,11 +1,53 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-29"
 ---
 
 # Provider: Movy
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Local playback check (2026-12-29)
+
+On the 12-title series sweep at `929465619`, 12/12 decoded in both rounds.
+Typical first picture was 7.5 s in both rounds, with maxima of 8.8 s and
+13.4 s. The Matrix, How I Met Your Mother S1E1, Inception and The Sopranos
+S1E1 all decoded with plausible durations on the same goldenkite host.
+The Matrix frame at 90 s matched the other players. The extra Sopranos
+start took 23.2 s. This run used curl-impersonate. Without it, a synthetic
+local request fell through to fetch, but live availability is unproven.
+
+## Local requests and stream selection (2026-12-29)
+
+Local API requests try curl-impersonate first. If it is missing or gives no
+HTTP response, use the configured fetch transport. Relays keep their own
+transport. An HTTP refusal ends that request.
+
+The lane must verify the selected quality before returning it. A timeout
+can move selection to another quality or lane without quarantining the host.
+The probe budget still comes from the shared candidate budget. The final
+result keeps the verified stream even if a higher quality timed out.
+The historical numbers below predate this stricter selection.
+
+## Live sweep & lane/transport fix (2026-12-29)
+
+**Historical result — 12/12 on two sweeps (usually 6.8 s / 5.4 s, down from 8/12 at 18.7 s), 4/4 on non-sweep titles (8.5 s), `providers:check` 6.2 s.**
+
+- Root causes of 4 misses and 18.7 s typical wait:
+  1. `MOVY_LANES` led with `berlin` (`mbph.warmsquare.top`), which passes the HTTP resolve gate then stalls >12 s in `mpv` with 0 decoded frames (causing timeouts on Dune, Oppenheimer, and The Lives of Others).
+  2. `dallas` (#3) is a retired HTTP 404 route (`Route GET:/dallas/sources not found`).
+  3. `austin` and `delhi` return HTTP 500 `IMDB ID is required.` whenever `imdbId` is omitted.
+  4. `movy/transport.ts` sent a doomed Bun `fetch` first on cold starts (waiting for Cloudflare 403) before switching to `curl-impersonate`.
+- Fix:
+  - Reordered `MOVY_LANES` to lead with fast, verified lanes (`boise`, `seattle`, `paris`, `portland`, `miami`, `cancun`, `phoenix`, `munich`, `austin`, `delhi`, `berlin`), dropped retired `dallas`, and moved stalling `berlin` last.
+  - Skipped `austin` and `delhi` when `imdbId` is absent unless explicitly pinned.
+  - Tightened `MOVY_CANDIDATE_TIMEOUT_MS` from 15 s to 7 s.
+  - The sweeps below ran with the browser-imitating `curl` tried first. That transport change was initially left out and is now enabled for local requests.
+- Measured after fix:
+  - Sweep #1 (12 titles): **12/12**, usually **6.8 s**.
+  - Sweep #2 (12 titles): **12/12**, usually **5.4 s**.
+  - Extra 4 titles (The Matrix, In the Mood for Love, Chernobyl S1E1, Better Call Saul S3E5): **4/4**, usually **8.5 s**.
+  - `providers:check movy` (Fight Club, 30 frames): **plays** (**6.2 s**).
 
 ## Live five-title check (2026-12-22)
 

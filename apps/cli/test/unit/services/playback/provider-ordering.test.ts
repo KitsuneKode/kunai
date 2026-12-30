@@ -112,3 +112,18 @@ describe("orderProviderCandidates", () => {
     expect(candidates).toEqual(["slow", "fast"]);
   });
 });
+
+test("a measured fast backup cannot jump over an equally healthy configured choice", () => {
+  expect(
+    orderProviderCandidates(
+      ["first", "second", "slower", "quicker"],
+      {
+        first: health("first", "healthy", 3000),
+        second: health("second", "healthy", 100),
+        slower: health("slower", "healthy", 900),
+        quicker: health("quicker", "healthy", 200),
+      },
+      ["first", "second"],
+    ),
+  ).toEqual(["first", "second", "quicker", "slower"]);
+});

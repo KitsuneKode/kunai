@@ -10,6 +10,7 @@ import {
   resolvePlayerSubtitle,
 } from "@/infra/player/subtitle-files";
 import { buildMpvArgs } from "@/mpv";
+import { fetchRemoteSubtitle } from "@/services/playback/remote-subtitle-download";
 
 import { applyStorageRootEnv } from "../../../helpers/storage-env";
 import { removeTempDir } from "../../../support/remove-temp-dir";
@@ -202,4 +203,18 @@ test("a slow subtitle server does not hold back the window, and is asked only on
   expect(await files.localize(url)).toMatch(/\.srt$/);
   expect(asked).toBe(1);
   await files.close();
+});
+
+test("mpv receives no subtitle file for a WebVTT header with no timed cues", async () => {
+  const files = new SubtitleFiles(async (url) =>
+    fetchRemoteSubtitle(url, {
+      resolveAddresses: async () => ["93.184.216.34"],
+      fetchImpl: async () => new Response("WEBVTT\n\nNo subtitles available.\n"),
+    }),
+  );
+  try {
+    expect(await files.localize("https://subs.example/missing.vtt")).toBeNull();
+  } finally {
+    await files.close();
+  }
 });

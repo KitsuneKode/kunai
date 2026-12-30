@@ -69,6 +69,7 @@ export function SettingsShell({
     [container, snapshot],
   );
   const draftRef = useRef(state.draft);
+  const debouncedDraft = useRef<SettingsUiState["draft"] | null>(null);
 
   /**
    * Actions change things the draft cannot see.
@@ -199,6 +200,9 @@ export function SettingsShell({
   );
 
   useEffect(() => {
+    // Immediate edits already submitted their write. A second timer could
+    // silently retry a rejected choice before the user acts or closes Settings.
+    if (state.draft !== debouncedDraft.current) return;
     if (settingsEqual(state.draft, container.config.getRaw())) return;
     if (!plainTimerAllowed("functional")) return;
     const next = state.draft;
@@ -295,6 +299,9 @@ export function SettingsShell({
       );
     }
 
+    if (result.persist) {
+      debouncedDraft.current = result.persist === "debounced" ? result.state.draft : null;
+    }
     setState(result.state);
     if (result.statusMessage !== undefined) {
       onStatus(result.statusMessage);

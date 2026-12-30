@@ -39,6 +39,7 @@ export const TEST_PHONE_SETTINGS: PhoneSettings = {
   seriesQuality: "best",
   animeQuality: "best",
   animeTitlePreference: "english",
+  subtitleAddon: false,
   autoNext: true,
   skipIntro: true,
   skipRecap: false,

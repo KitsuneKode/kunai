@@ -50,7 +50,10 @@ export function pickCompatibleFallbackProvider(input: {
  * ones. Preserves configured order whenever health is tied.
  */
 export function orderFallbackProviders<T extends FallbackProviderCandidate>(
-  container: { readonly providerHealth: Pick<Container["providerHealth"], "get"> },
+  container: {
+    readonly providerHealth: Pick<Container["providerHealth"], "get">;
+    readonly config?: Pick<Container["config"], "providerPriority" | "animeProviderPriority">;
+  },
   providers: readonly T[],
 ): readonly T[] {
   const published = peekPublishedCheck();
@@ -70,6 +73,10 @@ export function orderFallbackProviders<T extends FallbackProviderCandidate>(
   return orderProviderCandidates(
     providers.map((p) => p.metadata.id as ProviderId),
     healthById,
+    container.config && [
+      ...container.config.providerPriority,
+      ...container.config.animeProviderPriority,
+    ],
   )
     .map((id) => byId.get(id))
     .filter((provider): provider is T => provider !== undefined);

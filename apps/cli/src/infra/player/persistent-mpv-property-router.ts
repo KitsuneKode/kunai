@@ -1,3 +1,4 @@
+import { normalizeAudioPreferenceLanguage } from "@/domain/media/audio-track-preference";
 import type {
   PlaybackSubtitleObservation,
   PlaybackTimingMetadata,
@@ -15,6 +16,7 @@ import type { PlayerPlaybackEvent } from "./PlayerService";
 type LatestIpcSample = NonNullable<PlayerStatsState["latestIpcSample"]>;
 
 export type PersistentMpvPropertyCycle = {
+  preparing?: AbortController;
   stats: PlayerStatsState;
   acceptPlaybackProperties: boolean;
   playerReadyNotified: boolean;
@@ -196,6 +198,15 @@ export class PersistentMpvPropertyRouter {
     "cycle-audio": "cycle-audio",
   };
 
+  // IPC can deliver end-file before the last Lua key in a burst. Leave the request
+  // alone until the burst drains: clearing the first key can erase its successor.
+  async finishNavigation(wait: (ms: number) => Promise<void>): Promise<void> {
+    const cycle = this.deps.getActiveCycle();
+    await wait(50);
+    if (cycle !== this.deps.getActiveCycle()) return;
+    void this.deps.getIpcSession()?.send(["set_property", "user-data/kunai-request", ""], 500);
+  }
+
   private handleKunaiRequest(value: unknown): void {
     const req = typeof value === "string" ? value : null;
     if (!req) return;
@@ -203,6 +214,9 @@ export class PersistentMpvPropertyRouter {
     const action = PersistentMpvPropertyRouter.MPV_REQUEST_ACTIONS[req];
     if (action) {
       this.deps.notifyMpvActionRequest(action);
+      const cycle = this.deps.getActiveCycle();
+      if (action !== "pick-source" && action !== "pick-quality" && cycle && !cycle.preparing)
+        return;
     } else if (req === "resume-seek") {
       void this.deps.handleResumeSeekFromMpv();
     } else if (req.startsWith("key:") && /^[a-z-]{1,64}$/.test(req.slice(4))) {
@@ -217,9 +231,7 @@ export class PersistentMpvPropertyRouter {
       return;
     }
 
-    // Every handled request clears the property so the next one is observed as a
-    // change. This used to be repeated per branch, which is how a new verb could
-    // be added without one.
+    // Non-navigation commands can repeat without a file change.
     void this.deps.getIpcSession()?.send(["set_property", "user-data/kunai-request", ""], 500);
   }
 
@@ -234,16 +246,34 @@ export class PersistentMpvPropertyRouter {
     if (trackMatch) {
       const id = Number.parseInt(trackMatch[2] ?? "", 10);
       if (id >= 0) {
+        // SAFETY: the trackMatch regex alternation only captures "audio" or "sub".
+        const trackType = trackMatch[1] as "audio" | "sub";
+        const audioLanguage =
+          trackType === "audio" && id > 0 ? this.audioLanguageForTrackId(id) : undefined;
         this.deps.getCurrentOptions().onPlaybackEvent?.({
           type: "track-changed",
-          // SAFETY: the trackMatch regex alternation only captures "audio" or "sub".
-          trackType: trackMatch[1] as "audio" | "sub",
+          trackType,
           id,
+          ...(audioLanguage ? { audioLanguage } : null),
         });
       }
     }
     void this.deps
       .getIpcSession()
       ?.send(["set_property", "user-data/kunai-track-changed", ""], 500);
+  }
+
+  private audioLanguageForTrackId(id: number): string | undefined {
+    const tracks = this.deps.subtitleManager.currentTrackList();
+    if (!Array.isArray(tracks)) return undefined;
+    const track = tracks.find(
+      (value) =>
+        isJsonObject(value) &&
+        "id" in value &&
+        value.id === id &&
+        "type" in value &&
+        value.type === "audio",
+    );
+    return isJsonString(track?.lang) ? normalizeAudioPreferenceLanguage(track.lang) : undefined;
   }
 }

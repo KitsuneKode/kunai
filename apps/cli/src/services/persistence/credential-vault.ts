@@ -29,6 +29,8 @@ export const CREDENTIAL_KEYS = {
   youtubePoToken: "youtube.poToken",
   /** Bearer token for a user-operated provider metadata relay. */
   providerRelayToken: "providerRelay.token",
+  /** Installed Stremio addon manifest URLs (may carry private configuration/tokens). */
+  stremioAddons: "stremio.addons",
 } as const;
 
 export type CredentialVaultDeps = {

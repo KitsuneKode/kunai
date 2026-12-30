@@ -8,6 +8,17 @@
   const PLAY_LIMIT = 90;
   const wait = (time) => new Promise((done) => setTimeout(done, time));
   const tell = (...words) => console.log("DRIVE", ...words);
+  // WebKit snapshots capture the page. The system player covers it in native
+  // fullscreen, where the playback and seek checks below still run.
+  const shot = async (name, index = "") => {
+    if (video.webkitDisplayingFullscreen) {
+      tell("native fullscreen", name, index);
+      return;
+    }
+    tell("SHOT", name, index);
+    // oxlint-disable-next-line unicorn/require-post-message-target-origin -- WebKit bridge, not a window
+    await window.webkit.messageHandlers.capture.postMessage(name + index);
+  };
   const find = (name) => document.querySelector(name);
   const until = async (test, seconds) => {
     for (let left = seconds * 4; left > 0; left -= 1) {
@@ -22,6 +33,11 @@
     dispatchEvent(new PopStateEvent("popstate"));
   };
   const video = find("#video");
+  const mark = (name) => performance.getEntriesByName(name, "mark").at(-1);
+  const elapsed = (name, start) => {
+    const value = mark(name)?.startTime;
+    return value >= start ? Math.round(value - start) : null;
+  };
   const state = () =>
     [
       `at ${video.currentTime.toFixed(1)}`,
@@ -47,8 +63,8 @@
     document.querySelectorAll("button.card").length,
     "titles",
   );
-  tell("SHOT home");
   await wait(1500);
+  await shot("home");
   let played = 0;
   for (const [index, [kind, name]] of TITLES.entries()) {
     go("/?page=search");
@@ -63,21 +79,20 @@
     input.form.requestSubmit();
     const matches = (node) => node?.textContent.trim().toLowerCase() === name.toLowerCase();
     const expected = kind === "movie" ? "film" : kind;
-    const card = await until(
-      () =>
-        [
-          ...document.querySelectorAll(
-            `#view .found:not([inert]) button.card[data-kind="${expected}"]`,
-          ),
-        ].find((each) => matches(each.querySelector("strong"))) || find("#view [role=alert]"),
-      40,
-    );
-    tell("SHOT search", index);
-    if (!card?.matches("button.card")) {
+    const result = () =>
+      [
+        ...document.querySelectorAll(
+          `#view .found:not([inert]) button.card[data-kind="${expected}"]`,
+        ),
+      ].find((each) => matches(each.querySelector("strong")));
+    await until(() => result() || find("#view [role=alert]"), 40);
+    await shot("search", index);
+    // A second catalog answer can redraw the grid during capture.
+    const card = result();
+    if (!card) {
       tell("RESULT", name, "not found:", find("#view").innerText.slice(0, 200));
       continue;
     }
-    // A second catalog answer can redraw the grid. Click in this turn.
     card.click();
     const primary = await until(
       () =>
@@ -89,7 +104,7 @@
       tell("RESULT", name, "title page did not open");
       break;
     }
-    tell("SHOT title", index);
+    await shot("title", index);
     const ownsVideo = () => !find("#player").hidden && matches(find("#playing h2"));
     let beganAt;
     const started = () => {
@@ -99,7 +114,7 @@
     const start = performance.now();
     console.log("TAP .details:not([inert]) .title .go");
     await wait(2500);
-    tell("SHOT finding", index);
+    await shot("finding", index);
     let last = "";
     const done = await until(() => {
       const seen = find("#cover").innerText + find("#playing").innerText;
@@ -119,7 +134,9 @@
     const seconds = ((performance.now() - start) / 1000).toFixed(1);
     video.removeEventListener("playing", started);
     if (done === "played") {
-      played += 1;
+      const listed = kind === "movie" || (await until(() => find("#episodes .episode-play"), 40));
+      if (listed) played += 1;
+      else tell("RESULT", name, "plays but lists no episodes");
       tell(
         "RESULT",
         name,
@@ -129,7 +146,18 @@
         state(),
         `${video.videoWidth}x${video.videoHeight}`,
       );
-      tell("SHOT playing", index);
+      const from = mark("play-tap")?.startTime ?? start;
+      const source = mark("source-ready");
+      tell(
+        "timings ms",
+        JSON.stringify({
+          ...(source?.startTime >= from ? source.detail : {}),
+          sourceReady: elapsed("source-ready", from),
+          metadata: elapsed("media-metadata", from),
+          firstPicture: elapsed("first-picture", from),
+        }),
+      );
+      await shot("playing", index);
       await wait(800);
       const choices = [...document.querySelectorAll("#player select")];
       tell(
@@ -140,10 +168,10 @@
       );
       find("#episodes .episode-play")?.scrollIntoView({ block: "center" });
       await wait(300);
-      tell("SHOT below", index);
+      await shot("below", index);
       await wait(800);
-      video.currentTime = 600;
       const before = performance.now();
+      video.currentTime = 600;
       const jumped = await until(
         () =>
           ownsVideo() &&
@@ -154,10 +182,11 @@
           video.currentTime < 620,
         40,
       );
+      tell("seek picture ms", elapsed("seek-picture", before));
       tell("jump", Boolean(jumped), ((performance.now() - before) / 1000).toFixed(1), "s", state());
     } else {
       tell("RESULT", name, done ? "refused after" : "nothing after", seconds, "s", state());
-      tell("SHOT failed", index);
+      await shot("failed", index);
       await wait(800);
     }
     // Native fullscreen, the player and the title have separate lifetimes.
@@ -181,13 +210,11 @@
   ]) {
     go(address);
     await wait(2500);
-    tell("SHOT", name);
+    await shot(name);
     await wait(800);
   }
-  tell("SHOT end");
-  await wait(1500);
   tell("FINISHED", played, "of", TITLES.length);
-})();
+})().catch((error) => console.error("DRIVE FAILED", String(error)));
 // The value the app gets back from running this file.
 // oxlint-disable-next-line no-unused-expressions
 0;

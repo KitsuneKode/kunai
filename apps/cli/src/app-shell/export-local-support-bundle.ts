@@ -35,6 +35,8 @@ export async function exportLocalSupportBundle(
     /** Filename prefix; defaults to support-bundle. Report-issue may use a report prefix. */
     readonly filePrefix?: string;
     readonly prunePrefixes?: readonly string[];
+    /** Dispatch a shell feedback note naming the saved file once written. */
+    readonly notifyFeedback?: boolean;
   } = {},
 ): Promise<ExportLocalSupportBundleResult> {
   const environment = await buildSupportBundleEnvironment(container, {
@@ -59,6 +61,12 @@ export async function exportLocalSupportBundle(
       dir: options.directory ?? process.cwd(),
       prefix,
       maxFiles: 10,
+    });
+  }
+  if (options.notifyFeedback) {
+    container.stateManager.dispatch({
+      type: "SET_PLAYBACK_FEEDBACK",
+      note: `Diagnostics saved to ${written.fileName} (private details removed).`,
     });
   }
   return { ...written, bundle };

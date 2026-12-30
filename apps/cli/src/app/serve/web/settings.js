@@ -6,12 +6,12 @@
 
 import { backupSection } from "./backup.js";
 import { dismiss, sheet } from "./layers.js";
-import { h, message } from "./parts.js";
+import { h, icon, message } from "./parts.js";
 import { drawing, settle } from "./places.js";
 import { SLEEP_OPTIONS } from "./sleep.js";
 import { openSources } from "./sources.js";
 import { problem } from "./states.js";
-import { canHelp, quality, soundtrack } from "./stream.js";
+import { canHelp, quality, soundtrack, subtitleMenus } from "./stream.js";
 import { syncSection } from "./sync.js";
 import { app, ask, inside } from "./talk.js";
 import { updateSection } from "./updates.js";
@@ -69,6 +69,25 @@ export function choice(label, chosen, options, change, ariaLabel = label) {
   return h("label", { class: "choice" }, h("span", {}, label), select);
 }
 
+const CUSTOM_VALUE = "__custom__";
+
+/** Summarizes any films/series/anime differences for the single disclosure row. @param {PhoneSettings} s */
+function perKindSummary(s) {
+  /** @type {string[]} */
+  const notes = [];
+  const sameQuality = s.movieQuality === s.seriesQuality && s.seriesQuality === s.animeQuality;
+  const sameSubs = s.movieSubtitles === s.seriesSubtitles && s.seriesSubtitles === s.animeSubtitles;
+  const sameAudio =
+    s.movieAudio === s.seriesAudio &&
+    (s.movieAudio === "dub" ? s.animeAudio === "dub" : s.animeAudio === "original");
+  if (!sameQuality) notes.push("Custom quality");
+  if (!sameAudio) notes.push(s.animeAudio === "dub" ? "Anime: English dub" : "Custom audio");
+  if (!sameSubs) notes.push("Custom subtitles");
+  const titleLabel = ANIME_TITLES.find(([id]) => id === s.animeTitlePreference)?.[1];
+  if (s.animeTitlePreference !== "english" && titleLabel) notes.push(`Anime titles: ${titleLabel}`);
+  return notes.length > 0 ? notes.join(" · ") : "Set different options for each kind";
+}
+
 /**
  * @param {HTMLElement} view
  * @param {AbortSignal} signal
@@ -82,11 +101,18 @@ export async function showSettings(view, signal) {
   );
   view.replaceChildren(h("header", { class: "heading" }, h("h1", {}, "Settings")), body);
   const said = h("p", { class: "bad small", role: "alert" });
+  /** @type {PhoneSettings | null} */
+  let current = null;
+  let redrawCommon = () => {};
   /** @param {Partial<PhoneSettings>} change */
   const save = async (change) => {
     said.textContent = "";
     try {
-      await ask("/api/settings", change);
+      /** @type {PhoneSettings} */
+      const updated = await ask("/api/settings", change);
+      if (updated && typeof updated === "object") current = { ...(current ?? updated), ...updated };
+      else if (current) current = { ...current, ...change };
+      redrawCommon();
       return true;
     } catch (error) {
       said.textContent = message(error);
@@ -115,25 +141,200 @@ export async function showSettings(view, signal) {
     /** @type {PhoneSettings} */
     const now = await ask("/api/settings", undefined, signal);
     if (signal.aborted) return;
-    const subtitleOptions = (/** @type {string} */ current) => {
-      const known = LANGUAGES.includes(current) || current === "none";
+    current = { ...now };
+    const subtitleOptions = (/** @type {string} */ value) => {
+      const known = LANGUAGES.includes(value) || value === "none";
       return [
         /** @type {const} */ (["none", "Off"]),
-        ...(known ? LANGUAGES : [current, ...LANGUAGES]).map(
+        ...(known ? LANGUAGES : [value, ...LANGUAGES]).map(
           (language) => /** @type {const} */ ([language, languageName(language)]),
         ),
       ];
     };
-    const audioOptions = (/** @type {string} */ current) => {
-      const known = LANGUAGES.includes(current) || current === "original" || current === "dub";
+    const audioOptions = (/** @type {string} */ value) => {
+      const known = LANGUAGES.includes(value) || value === "original" || value === "dub";
       return [
         /** @type {const} */ (["original", "Original"]),
         /** @type {const} */ (["dub", "Any dub"]),
-        ...(known ? LANGUAGES : [current, ...LANGUAGES]).map(
+        ...(known ? LANGUAGES : [value, ...LANGUAGES]).map(
           (language) => /** @type {const} */ ([language, languageName(language)]),
         ),
       ];
     };
+
+    const openPerKind = () => {
+      if (!current) return;
+      const s = current;
+      const sheetError = h("p", { class: "bad small", role: "alert" });
+      /** @param {Partial<PhoneSettings>} change */
+      const saveInSheet = async (change) => {
+        sheetError.textContent = "";
+        const ok = await save(change);
+        if (!ok) sheetError.textContent = said.textContent;
+        return ok;
+      };
+      sheet(
+        "Films, series & anime",
+        h(
+          "div",
+          { class: "options sheet-options" },
+          h("h2", {}, "Films"),
+          choice(
+            "Quality",
+            s.movieQuality,
+            QUALITIES,
+            (value) =>
+              saveInSheet({ movieQuality: /** @type {PhoneSettings["movieQuality"]} */ (value) }),
+            "Film quality",
+          ),
+          choice(
+            "Audio",
+            s.movieAudio,
+            audioOptions(s.movieAudio),
+            (movieAudio) => saveInSheet({ movieAudio }),
+            "Film audio",
+          ),
+          choice(
+            "Subtitles",
+            s.movieSubtitles,
+            subtitleOptions(s.movieSubtitles),
+            (value) => saveInSheet({ movieSubtitles: value }),
+            "Film subtitles",
+          ),
+          h("h2", {}, "Series"),
+          choice(
+            "Quality",
+            s.seriesQuality,
+            QUALITIES,
+            (value) =>
+              saveInSheet({ seriesQuality: /** @type {PhoneSettings["seriesQuality"]} */ (value) }),
+            "Series quality",
+          ),
+          choice(
+            "Audio",
+            s.seriesAudio,
+            audioOptions(s.seriesAudio),
+            (seriesAudio) => saveInSheet({ seriesAudio }),
+            "Series audio",
+          ),
+          choice(
+            "Subtitles",
+            s.seriesSubtitles,
+            subtitleOptions(s.seriesSubtitles),
+            (value) => saveInSheet({ seriesSubtitles: value }),
+            "Series subtitles",
+          ),
+          h("h2", {}, "Anime"),
+          choice(
+            "Quality",
+            s.animeQuality,
+            QUALITIES,
+            (value) =>
+              saveInSheet({ animeQuality: /** @type {PhoneSettings["animeQuality"]} */ (value) }),
+            "Anime quality",
+          ),
+          choice(
+            "Audio",
+            s.animeAudio,
+            [
+              ["original", "Japanese"],
+              ["dub", "English dub"],
+            ],
+            (audio) => saveInSheet({ animeAudio: audio === "dub" ? "dub" : "original" }),
+            "Anime audio",
+          ),
+          choice(
+            "Subtitles",
+            s.animeSubtitles,
+            subtitleOptions(s.animeSubtitles),
+            (value) => saveInSheet({ animeSubtitles: value }),
+            "Anime subtitles",
+          ),
+          choice(
+            "Title language",
+            s.animeTitlePreference,
+            ANIME_TITLES,
+            (value) =>
+              saveInSheet({
+                animeTitlePreference: /** @type {PhoneSettings["animeTitlePreference"]} */ (value),
+              }),
+            "Anime titles",
+          ),
+          sheetError,
+        ),
+      );
+    };
+
+    const commonHost = h("div", { class: "settings-group" });
+    redrawCommon = () => {
+      if (!current) return;
+      const s = current;
+      const sameQuality = s.movieQuality === s.seriesQuality && s.seriesQuality === s.animeQuality;
+      const qualityValue = sameQuality ? s.movieQuality : CUSTOM_VALUE;
+      const qualityOpts = sameQuality
+        ? QUALITIES
+        : [/** @type {const} */ ([CUSTOM_VALUE, "Varies by type"]), ...QUALITIES];
+
+      const sameAudio =
+        s.movieAudio === s.seriesAudio &&
+        (s.movieAudio === "dub" ? s.animeAudio === "dub" : s.animeAudio === "original");
+      const audioValue = sameAudio ? s.movieAudio : CUSTOM_VALUE;
+      const baseAudio = audioOptions(sameAudio ? s.movieAudio : "original");
+      const audioOpts = sameAudio
+        ? baseAudio
+        : [/** @type {const} */ ([CUSTOM_VALUE, "Varies by type"]), ...baseAudio];
+
+      const sameSubs =
+        s.movieSubtitles === s.seriesSubtitles && s.seriesSubtitles === s.animeSubtitles;
+      const subValue = sameSubs ? s.movieSubtitles : CUSTOM_VALUE;
+      const baseSubs = subtitleOptions(sameSubs ? s.movieSubtitles : "none");
+      const subOpts = sameSubs
+        ? baseSubs
+        : [/** @type {const} */ ([CUSTOM_VALUE, "Varies by type"]), ...baseSubs];
+
+      commonHost.replaceChildren(
+        choice(
+          "Quality",
+          qualityValue,
+          qualityOpts,
+          (value) => {
+            if (value === CUSTOM_VALUE) return true;
+            const q = /** @type {PhoneSettings["movieQuality"]} */ (value);
+            return save({ movieQuality: q, seriesQuality: q, animeQuality: q });
+          },
+          "Default quality",
+        ),
+        choice(
+          "Audio",
+          audioValue,
+          audioOpts,
+          (value) => {
+            if (value === CUSTOM_VALUE) return true;
+            const animeAudio = value === "dub" ? "dub" : "original";
+            return save({ movieAudio: value, seriesAudio: value, animeAudio });
+          },
+          "Default audio",
+        ),
+        choice(
+          "Subtitles",
+          subValue,
+          subOpts,
+          (value) => {
+            if (value === CUSTOM_VALUE) return true;
+            return save({ movieSubtitles: value, seriesSubtitles: value, animeSubtitles: value });
+          },
+          "Default subtitles",
+        ),
+        h(
+          "button",
+          { class: "choice settings-link", type: "button", click: openPerKind },
+          h("span", {}, "Films, series & anime", h("small", { class: "dim" }, perKindSummary(s))),
+          icon("down"),
+        ),
+      );
+    };
+    redrawCommon();
+
     const clearButton = h(
       "button",
       {
@@ -177,116 +378,39 @@ export async function showSettings(view, signal) {
       "Clear watch history",
     );
     body.replaceChildren(
-      h("h2", {}, "Films"),
-      choice(
-        "Quality",
-        now.movieQuality,
-        QUALITIES,
-        (value) => save({ movieQuality: /** @type {PhoneSettings["movieQuality"]} */ (value) }),
-        "Film quality",
-      ),
-      choice(
-        "Audio",
-        now.movieAudio,
-        audioOptions(now.movieAudio),
-        (movieAudio) => save({ movieAudio }),
-        "Film audio",
-      ),
-      choice(
-        "Subtitles",
-        now.movieSubtitles,
-        subtitleOptions(now.movieSubtitles),
-        (value) => save({ movieSubtitles: value }),
-        "Film subtitles",
-      ),
-      h("h2", {}, "Series"),
-      choice(
-        "Quality",
-        now.seriesQuality,
-        QUALITIES,
-        (value) => save({ seriesQuality: /** @type {PhoneSettings["seriesQuality"]} */ (value) }),
-        "Series quality",
-      ),
-      choice(
-        "Audio",
-        now.seriesAudio,
-        audioOptions(now.seriesAudio),
-        (seriesAudio) => save({ seriesAudio }),
-        "Series audio",
-      ),
-      choice(
-        "Subtitles",
-        now.seriesSubtitles,
-        subtitleOptions(now.seriesSubtitles),
-        (value) => save({ seriesSubtitles: value }),
-        "Series subtitles",
-      ),
-      h("h2", {}, "Anime"),
-      choice(
-        "Quality",
-        now.animeQuality,
-        QUALITIES,
-        (value) => save({ animeQuality: /** @type {PhoneSettings["animeQuality"]} */ (value) }),
-        "Anime quality",
-      ),
-      choice(
-        "Audio",
-        now.animeAudio,
-        [
-          ["original", "Japanese"],
-          ["dub", "English dub"],
-        ],
-        (audio) => save({ animeAudio: audio === "dub" ? "dub" : "original" }),
-        "Anime audio",
-      ),
-      choice(
-        "Subtitles",
-        now.animeSubtitles,
-        subtitleOptions(now.animeSubtitles),
-        (value) => save({ animeSubtitles: value }),
-        "Anime subtitles",
-      ),
-      choice(
-        "Titles",
-        now.animeTitlePreference,
-        ANIME_TITLES,
-        (value) =>
-          save({
-            animeTitlePreference: /** @type {PhoneSettings["animeTitlePreference"]} */ (value),
-          }),
-        "Anime titles",
-      ),
+      h("h2", {}, "Watching"),
+      commonHost,
       h("h2", {}, "Playback"),
-      toggle("Play the next episode", "Starts by itself when one ends", now.autoNext, (autoNext) =>
-        save({ autoNext }),
+      toggle(
+        "Find missing subtitles",
+        "Looks up missing subtitles for the title on TheSubtitleDB. No key needed.",
+        now.subtitleAddon,
+        (subtitleAddon) => save({ subtitleAddon }),
       ),
       toggle(
-        "Skip intros",
-        "Where Kunai knows when they start and end",
-        now.skipIntro,
-        (skipIntro) => save({ skipIntro }),
+        "Auto-play next episode",
+        "Start the next episode when one ends",
+        now.autoNext,
+        (autoNext) => save({ autoNext }),
       ),
-      toggle(
-        "Skip recaps",
-        "Where Kunai knows when they start and end",
-        now.skipRecap,
-        (skipRecap) => save({ skipRecap }),
+      toggle("Skip intros", "Jump past opening credits when known", now.skipIntro, (skipIntro) =>
+        save({ skipIntro }),
       ),
-      toggle(
-        "Skip credits",
-        "Where Kunai knows when they start and end",
-        now.skipCredits,
-        (skipCredits) => save({ skipCredits }),
+      toggle("Skip recaps", "Jump past episode recaps when known", now.skipRecap, (skipRecap) =>
+        save({ skipRecap }),
+      ),
+      toggle("Skip credits", "Jump past end credits when known", now.skipCredits, (skipCredits) =>
+        save({ skipCredits }),
       ),
       toggle(
         "Skip filler episodes",
-        "Next goes past anime episodes that are filler",
+        "Skip anime filler when going to the next episode",
         now.skipFillerEpisodes,
         (skipFillerEpisodes) => save({ skipFillerEpisodes }),
       ),
       toggle(
         "Skip recap episodes",
-        "Next goes past anime episodes that only look back",
+        "Skip anime recap episodes when going to the next episode",
         now.skipRecapEpisodes,
         (skipRecapEpisodes) => save({ skipRecapEpisodes }),
       ),
@@ -331,31 +455,10 @@ export async function showSettings(view, signal) {
 export function playbackChoices(play, video, played, pick, swap, sleep) {
   const sound = soundtrack(video);
   const picture = quality(video);
-  const tracks = [...video.textTracks];
-  const shown = tracks.findIndex(({ mode }) => mode === "showing");
-  const chosen = video.readyState > 0 ? shown : play.showSubtitles ? 0 : -1;
-  // After the ones Kunai found come those the film brings itself.
-  const subtitleNames = tracks.flatMap(({ kind, label, language }, index) =>
-    kind === "metadata" || kind === "chapters"
-      ? []
-      : [
-          /** @type {const} */ ([
-            String(index),
-            play.subtitles[index]?.label || label || language || "In the video",
-          ]),
-        ],
-  );
   return h(
     "div",
     { class: "choices" },
-    subtitleNames.length > 0
-      ? choice("Subtitles", String(chosen), [["-1", "Off"], ...subtitleNames], (value) => {
-          for (const [index, track] of [...video.textTracks].entries()) {
-            if (track.kind !== "metadata")
-              track.mode = index === Number(value) ? "showing" : "disabled";
-          }
-        })
-      : null,
+    subtitleMenu(video),
     picture.levels.length > 1
       ? choice(
           "Quality",
@@ -457,6 +560,103 @@ export function playbackChoices(play, video, played, pick, swap, sleep) {
       },
       "Try another version",
     ),
+  );
+}
+
+let offeredAutomatic = false;
+
+/** @param {HTMLVideoElement} video */
+function subtitleMenu(video) {
+  const menu = subtitleMenus.get(video);
+  const picker = h("div");
+  const status = h("p", { class: "small dim", role: "status" });
+  const button = h("button", { class: "quiet find-subtitles", type: "button" }, "Find subtitles");
+  const refresh = () => {
+    const tracks = [...video.textTracks];
+    const options = tracks.flatMap(({ kind, label, language }, index) =>
+      kind === "metadata" || kind === "chapters"
+        ? []
+        : [/** @type {const} */ ([String(index), label || language || "In the video"])],
+    );
+    const selected = tracks.findIndex((track) => track.mode === "showing");
+    picker.replaceChildren(
+      ...(options.length
+        ? [
+            choice("Subtitles", String(selected), [["-1", "Off"], ...options], (value) => {
+              menu?.pick(Number(value));
+              status.textContent = "";
+            }),
+          ]
+        : []),
+    );
+  };
+  if (menu) menu.refresh = refresh;
+  refresh();
+  let language = "";
+  const languageRow = choice(
+    "Subtitle language",
+    "",
+    [
+      ["", "Choose a language"],
+      ...LANGUAGES.map((code) => /** @type {const} */ ([code, languageName(code)])),
+    ],
+    async (code) => {
+      language = code;
+      if (code) await find();
+    },
+  );
+  languageRow.hidden = true;
+  const offer = h("div", { class: "subtitle-offer" });
+  async function find() {
+    if (button.disabled) return;
+    button.disabled = true;
+    status.textContent = "Looking for subtitles…";
+    try {
+      const result = await menu?.search(language);
+      if (!result || !button.isConnected) return;
+      status.textContent = result.message;
+      if (result.needsLanguage) {
+        languageRow.hidden = false;
+        languageRow.querySelector("select")?.focus();
+      }
+      if (result.offerAutomatic && !offeredAutomatic) {
+        offeredAutomatic = true;
+        offerAutomaticSearch(offer, status);
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
+  button.addEventListener("click", () => void find());
+  return h("div", { class: "subtitle-menu" }, picker, languageRow, button, status, offer);
+}
+
+/** @param {HTMLElement} offer @param {HTMLElement} status */
+function offerAutomaticSearch(offer, status) {
+  const decline = h(
+    "button",
+    { class: "quiet", type: "button", click: () => offer.remove() },
+    "Not now",
+  );
+  const accept = h("button", { class: "go", type: "button" }, "Always search");
+  accept.addEventListener("click", async () => {
+    accept.disabled = decline.disabled = true;
+    const saved = await ask("/api/settings", { subtitleAddon: true }).catch(() => null);
+    if (saved?.subtitleAddon === true) {
+      status.textContent = "Automatic subtitle search is on.";
+      offer.remove();
+    } else {
+      status.textContent = "Couldn’t save this setting. Try again.";
+      accept.disabled = decline.disabled = false;
+    }
+  });
+  offer.append(
+    h(
+      "p",
+      { class: "small" },
+      "Always look for missing subtitles? Kunai will send the title’s IMDb ID, episode, language and release tags to TheSubtitleDB.",
+    ),
+    h("div", { class: "actions" }, decline, accept),
   );
 }
 

@@ -37,16 +37,62 @@ export function h(tag, props = {}, ...children) {
 }
 
 export class Refused extends Error {
-  /** @param {PhoneError} answer */
-  constructor(answer) {
+  /** @param {PhoneError} answer @param {number} [status] */
+  constructor(answer, status) {
     super(answer.error);
     this.answer = answer;
+    this.status = status;
   }
 }
 
 /** @param {unknown} error */
 export const message = (error) =>
   error instanceof Error ? error.message : "That did not work. Try again.";
+
+/**
+ * Combines multiple abort signals, falling back when `AbortSignal.any` is absent (iOS 17.1).
+ *
+ * @param {readonly (AbortSignal | null | undefined)[]} signals
+ * @returns {AbortSignal}
+ */
+export function anySignal(signals) {
+  const active = signals.filter(/** @returns {s is AbortSignal} */ (s) => Boolean(s));
+  if (active.length === 1 && active[0]) return active[0];
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(active);
+  const controller = new AbortController();
+  for (const signal of active) {
+    if (signal.aborted) {
+      controller.abort(signal.reason);
+      return controller.signal;
+    }
+  }
+  const cleanups = active.map((signal) => {
+    const onAbort = () => {
+      for (const stop of cleanups) stop();
+      controller.abort(signal.reason);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    return () => signal.removeEventListener("abort", onAbort);
+  });
+  return controller.signal;
+}
+
+let lastTapToken = "";
+let lastTapAt = 0;
+const clearTapGuard = () => {
+  lastTapToken = "";
+};
+addEventListener("layersclosed", clearTapGuard);
+addEventListener("popstate", clearTapGuard);
+
+/** Prevents accidental double-taps on the same control without delaying taps after dismissal. @param {string} token @param {number} [ms] */
+export function guardTap(token, ms = 260) {
+  const now = performance.now();
+  if (token === lastTapToken && now - lastTapAt < ms) return false;
+  lastTapToken = token;
+  lastTapAt = now;
+  return true;
+}
 
 /** @param {PhoneEpisodeRef} ref */
 export const code = ({ season, episode }) => `S${season} E${episode}`;
@@ -227,16 +273,5 @@ export function keepFocus(container, render, fallbacks = []) {
       target.focus({ preventScroll: true });
       return;
     }
-  }
-}
-
-/** @param {PhonePlay} play */
-export function publishNowPlaying(play) {
-  if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: play.detail ? `${play.title}, ${play.detail}` : play.title,
-      artist: "Kunai",
-      artwork: play.poster ? [{ src: play.poster }] : [],
-    });
   }
 }

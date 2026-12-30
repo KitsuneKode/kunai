@@ -97,6 +97,8 @@ export class PlaybackResolveWorkService {
       startupPriority: input.startupPriority,
       selectedSourceId: input.selectedSourceId,
       selectedStreamId: input.selectedStreamId,
+      manual: input.recoveryMode === "manual",
+      keepPrimaryFirst: input.keepPrimaryFirst,
       purpose: resolveWorkPurposeForIntent(request.intentKind),
       freshnessPolicy,
     } as const;

@@ -1,3 +1,8 @@
+import {
+  normalizeStremioAddonEntries,
+  withStremioAddonName,
+} from "@/domain/provider/stremio-addons";
+import type { StremioAddonConfigEntry } from "@kunai/config";
 import { isJsonString } from "@kunai/types";
 
 import type { KitsuneConfig } from "./ConfigService";
@@ -16,6 +21,7 @@ export const VAULTED_CONFIG_FIELDS = [
   "wyzieApiKey",
   "youtubeMetadata.poToken",
   "providerRelay.token",
+  "stremioAddons",
 ] as const;
 
 export type VaultedConfigField = (typeof VAULTED_CONFIG_FIELDS)[number];
@@ -26,12 +32,36 @@ export const VAULT_KEY_BY_FIELD = {
   wyzieApiKey: CREDENTIAL_KEYS.wyzieApiKey,
   "youtubeMetadata.poToken": CREDENTIAL_KEYS.youtubePoToken,
   "providerRelay.token": CREDENTIAL_KEYS.providerRelayToken,
+  stremioAddons: CREDENTIAL_KEYS.stremioAddons,
 } satisfies Record<VaultedConfigField, string>;
 
-const FLAT_VAULTED_FIELDS = ["videasySessionToken", "tmdbApiKey", "wyzieApiKey"] as const;
+const FLAT_VAULTED_FIELDS = [
+  "videasySessionToken",
+  "tmdbApiKey",
+  "wyzieApiKey",
+  "stremioAddons",
+] as const;
 
 function trimmedSecret<T>(value: T): string {
   return isJsonString(value) ? value.trim() : "";
+}
+
+export function serializeVaultedStremioAddons(
+  entries: readonly StremioAddonConfigEntry[] | undefined,
+): string {
+  const normalized = normalizeStremioAddonEntries(entries);
+  return normalized.length > 0 ? JSON.stringify(normalized) : "";
+}
+
+export function parseVaultedStremioAddons(
+  value: string | undefined,
+): readonly StremioAddonConfigEntry[] {
+  if (!value) return [];
+  try {
+    return normalizeStremioAddonEntries(JSON.parse(value));
+  } catch {
+    return [];
+  }
 }
 
 export function readVaultedField(
@@ -49,6 +79,8 @@ export function readVaultedField(
       return trimmedSecret(config.youtubeMetadata?.poToken);
     case "providerRelay.token":
       return trimmedSecret(config.providerRelay?.token);
+    case "stremioAddons":
+      return serializeVaultedStremioAddons(config.stremioAddons);
   }
 }
 
@@ -73,6 +105,11 @@ export function writeVaultedField(
       return {
         ...config,
         providerRelay: { ...config.providerRelay, token: value },
+      };
+    case "stremioAddons":
+      return {
+        ...config,
+        stremioAddons: parseVaultedStremioAddons(value),
       };
   }
 }
@@ -189,4 +226,33 @@ export function preserveUnchangedNestedDiskSecrets(
     );
   }
   return result;
+}
+
+/** Update a single Stremio addon entry's cached name on disk or in the vault. */
+export async function updatePersistedStremioAddonName(
+  store: {
+    readonly load: () => Promise<Partial<KitsuneConfig>>;
+    readonly save: (next: KitsuneConfig) => Promise<void>;
+  },
+  vault:
+    | Pick<import("./credential-vault").CredentialVaultPort, "backend" | "get" | "set">
+    | undefined,
+  defaults: KitsuneConfig,
+  manifestUrl: string,
+  name: string,
+): Promise<boolean> {
+  const onDisk = await store.load();
+  if (Array.isArray(onDisk.stremioAddons) && onDisk.stremioAddons.length > 0) {
+    const entries = withStremioAddonName(onDisk.stremioAddons, manifestUrl, name);
+    if (!entries) return false;
+    await store.save({ ...defaults, ...onDisk, stremioAddons: entries });
+    return true;
+  }
+  if (!vault || vault.backend === "file") return false;
+  const key = VAULT_KEY_BY_FIELD.stremioAddons;
+  const stored = parseVaultedStremioAddons(await vault.get(key));
+  const entries = withStremioAddonName(stored, manifestUrl, name);
+  if (!entries) return false;
+  await vault.set(key, serializeVaultedStremioAddons(entries));
+  return true;
 }

@@ -20,6 +20,7 @@ import { sanitizeTerminalText } from "@/domain/text-display";
 import type { EpisodeInfo, StreamInfo, TitleInfo } from "@/domain/types";
 import { availableAudioModesFromTrace } from "@/services/playback/PlaybackSourceInventoryProjection";
 import { resolveEffectiveProviderHealth } from "@/services/playback/provider-health-policy";
+import { resolveWyzieApiKey } from "@/subtitle";
 
 export type TracksPanelData = {
   readonly groups: readonly TrackCapabilityGroup[];
@@ -175,6 +176,35 @@ export async function buildTracksPanelData(
     };
   }
 
+  if (
+    stream &&
+    state.currentTitle &&
+    state.mode !== "youtube" &&
+    !state.currentTitle.externalIds?.youtubeId
+  ) {
+    const wyzie = resolveWyzieApiKey(container.config.getRaw().wyzieApiKey);
+    const search: TrackCapability = {
+      section: "subtitle",
+      label: "Find subtitles",
+      value: "subtitle:search",
+      selected: false,
+      enabled: true,
+      detail:
+        (wyzie ? "Wyzie gets the TMDB ID, episode and language first. " : "") +
+        "Send IMDb ID, episode, language and release tags to TheSubtitleDB.",
+      risk: "normal",
+    };
+    const existing = inventoryGroups.find((group) => group.section === "subtitle");
+    inventoryGroups = [
+      ...inventoryGroups.filter((group) => group.section !== "subtitle"),
+      {
+        section: "subtitle",
+        title: "Subtitles",
+        selectable: true,
+        rows: [...(existing?.rows ?? []), search],
+      },
+    ];
+  }
   const liveSubtitle = stream?.playbackSubtitle;
   if (liveSubtitle) {
     const playing = liveSubtitle.id > 0 && liveSubtitle.visible;

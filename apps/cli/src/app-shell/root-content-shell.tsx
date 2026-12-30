@@ -20,6 +20,7 @@ import type { ResolvedRootContent, RootContentSession } from "./root-content-sta
 import { getRootOverlayResetKey } from "./root-overlay-model";
 import type { RootOwnedOverlay } from "./root-shell-state";
 import { ErrorShell, RootIdleShell } from "./root-status-shells";
+import { runRootWorkflowSafely } from "./root-workflow-dispatch";
 import { RootContentSuspension } from "./RootContentSuspension";
 import { RootOverlayLoader } from "./RootOverlayLoader";
 
@@ -95,12 +96,16 @@ export function renderErrorRootContent(
   const problem = state.playbackProblem;
   const canOpenTracks = Boolean(state.stream) && !isMissingTool(problem?.cause);
   const canAddSource = problem?.cause === "no-stream" && state.mode === "series";
+  const canReportFailure = !isMissingTool(problem?.cause);
   const message = state.playbackError || problem?.userMessage;
+  const statusNote =
+    state.playbackNote && !state.playbackNote.includes("/report-issue") ? state.playbackNote : null;
 
   return (
     <ErrorShell
       title={state.currentTitle?.name}
       artworkUrl={state.currentTitle?.posterUrl}
+      statusNote={statusNote}
       view={buildFailureView({
         problem,
         message,
@@ -111,6 +116,8 @@ export function renderErrorRootContent(
           source: Boolean(state.currentTitle),
           "add-source": canAddSource,
           tracks: canOpenTracks,
+          "report-issue": canReportFailure,
+          "export-diagnostics": canReportFailure,
         },
         commands: {
           player: fixFor(problem?.cause === "vlc-missing" ? "vlc" : "mpv"),
@@ -151,6 +158,20 @@ export function renderErrorRootContent(
                 type: "SET_PLAYBACK_RECOVERY_REQUEST",
                 request: "tracks",
               });
+            }
+          : undefined
+      }
+      onReportIssue={
+        canReportFailure
+          ? () => {
+              void runRootWorkflowSafely({ container, action: "report-issue" });
+            }
+          : undefined
+      }
+      onExportDiagnostics={
+        canReportFailure
+          ? () => {
+              void runRootWorkflowSafely({ container, action: "export-diagnostics" });
             }
           : undefined
       }

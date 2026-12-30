@@ -8,10 +8,19 @@ import { resolveMultiSourceProvider } from "../shared/multi-source-resolver";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
 import { createDirectProviderResponseFetch } from "../shared/provider-json-fetch";
 import { normalizeTitleKey } from "../shared/provider-title-match";
+import { retryOnceAfterReset } from "../shared/retry-after-reset";
 import { ANIMESALT_PROVIDER_ID, animesaltManifest } from "./manifest";
 
 const origin = "https://animesalt.cx";
 const page = createDirectProviderResponseFetch(ANIMESALT_PROVIDER_ID, "Anime Salt", 5000);
+
+async function fetchEpisodePage(
+  context: Parameters<typeof page>[0],
+  url: string,
+): Promise<Response> {
+  return retryOnceAfterReset(context, () => page(context, url, "episode"));
+}
+
 export const animesaltProviderModule: CoreProviderModule = {
   providerId: ANIMESALT_PROVIDER_ID,
   manifest: animesaltManifest,
@@ -47,7 +56,7 @@ export const animesaltProviderModule: CoreProviderModule = {
           "x" +
           episode +
           "/";
-        const response = await page(context, url, "episode");
+        const response = await fetchEpisodePage(context, url);
         const html = await readBoundedTextBody(response.body, undefined, context.signal);
         if (!html) return null;
         const canonical = /<meta\s+property="og:url"\s+content="([^"]+)"/i.exec(html)?.[1];

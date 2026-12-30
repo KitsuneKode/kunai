@@ -13,7 +13,6 @@ import {
   isJsonString,
   type AstroValue,
   type JsonObject,
-  type JsonValue,
 } from "../shared/json-value";
 import { findTagEnd, indexOfTagName } from "../shared/markup-text";
 
@@ -102,6 +101,15 @@ export function parseKaaSearchResults<T>(body: T): KaaSearchResult[] {
   return results;
 }
 
+function nonNegativeInteger<T>(value: T): number | undefined {
+  if (isJsonNumber(value) && Number.isInteger(value) && value >= 0) return value;
+  if (isJsonString(value) && /^\d+$/.test(value.trim())) {
+    const parsed = Number.parseInt(value.trim(), 10);
+    return Number.isSafeInteger(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
 /** `GET /api/show/<slug>/episodes?ep=<page>&lang=<locale>`. */
 export function parseKaaEpisodePage<T>(body: T): KaaEpisodePage {
   if (!isRecord(body)) return { pages: [], episodes: [] };
@@ -110,9 +118,11 @@ export function parseKaaEpisodePage<T>(body: T): KaaEpisodePage {
     if (!isRecord(page)) continue;
     const number = positiveInteger(page.number);
     if (!number) continue;
-    const eps = (Array.isArray(page.eps) ? page.eps : []).filter(
-      (ep: JsonValue): ep is number => isJsonNumber(ep) && Number.isInteger(ep) && ep > 0,
-    );
+    const eps: number[] = [];
+    for (const ep of Array.isArray(page.eps) ? page.eps : []) {
+      const parsed = nonNegativeInteger(ep);
+      if (parsed !== undefined) eps.push(parsed);
+    }
     pages.push({ number, eps });
   }
   const episodes: KaaEpisode[] = [];
@@ -120,8 +130,14 @@ export function parseKaaEpisodePage<T>(body: T): KaaEpisodePage {
     if (!isRecord(row)) continue;
     const slug = text(row.slug);
     // Fractional specials (13.5) are not addressable as a Kunai episode number.
-    const number = positiveInteger(row.episode_number);
-    if (!slug || !number) continue;
+    // Movies on KickAssAnime use integer 0 (`ep-0-<slug>`).
+    const number =
+      isJsonNumber(row.episode_number) &&
+      Number.isInteger(row.episode_number) &&
+      row.episode_number >= 0
+        ? row.episode_number
+        : undefined;
+    if (!slug || number === undefined) continue;
     const title = text(row.title);
     const thumbnailKey = isRecord(row.thumbnail) ? text(row.thumbnail.hq) : undefined;
     episodes.push({

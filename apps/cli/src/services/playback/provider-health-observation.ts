@@ -107,11 +107,13 @@ export function nextStreamSurvivalRate(previous: number | undefined, survived: b
 function recentStreamEvidence(
   existing: ProviderHealth | undefined,
   at: string,
-): Pick<ProviderHealth, "streamSurvivalRate" | "streamObservedAt"> {
+): Pick<ProviderHealth, "streamSurvivalRate" | "streamObservedAt" | "lastStreamFailed"> {
   const streamObservedAt = existing?.streamObservedAt ?? existing?.checkedAt;
   if (Date.parse(at) - Date.parse(streamObservedAt ?? "") >= DEGRADED_HEAL_MS) return {};
-  const { streamSurvivalRate } = existing ?? {};
-  return streamSurvivalRate === undefined ? {} : { streamSurvivalRate, streamObservedAt };
+  const { streamSurvivalRate, lastStreamFailed } = existing ?? {};
+  return streamSurvivalRate === undefined
+    ? {}
+    : { streamSurvivalRate, streamObservedAt, lastStreamFailed };
 }
 
 /**

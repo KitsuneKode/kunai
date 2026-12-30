@@ -344,6 +344,25 @@ describe("fetchSubtitlesFromWyzie", () => {
     expect(result.selected).toBe("https://sub.wyzie.io/c/demo/id/2?format=srt");
   });
 
+  test("leaves a rate-limited Wyzie response alone", async () => {
+    const saved = globalThis.fetch;
+    let requests = 0;
+    try {
+      globalThis.fetch = Object.assign(
+        async () => {
+          requests++;
+          return new Response(null, { status: 429 });
+        },
+        { preconnect: saved.preconnect },
+      );
+      const result = await fetchSubtitlesFromWyzie("https://sub.wyzie.io/search", "en");
+      expect(result.failed).toBeTrue();
+      expect(requests).toBe(1);
+    } finally {
+      globalThis.fetch = saved;
+    }
+  });
+
   test("aborts on playback-iteration cancellation without retrying", async () => {
     let attempts = 0;
     const controller = new AbortController();
@@ -430,4 +449,16 @@ describe("resolveSubtitlesByTmdbId", () => {
     expect(result.failed).toBe(false);
     expect(result.list).toEqual([]);
   });
+});
+
+test("a release title or label cannot override a known subtitle language", () => {
+  const french = {
+    language: "fr",
+    release: "Spanish Movie.S02E04",
+    url: "https://subs.example/fr.vtt",
+  };
+  expect(selectAutomaticSubtitle([french], "es", { fallbackLang: null })).toBeNull();
+  expect(
+    selectAutomaticSubtitle([{ ...french, display: "Spanish" }], "es", { fallbackLang: null }),
+  ).toBeNull();
 });

@@ -183,6 +183,7 @@ async function serveIpc(
           }
           if (name === "loadfile") {
             currentUrl = typeof command[1] === "string" ? command[1] : null;
+            lifecycleStarted = true;
             reply(sock, parsed.request_id);
             appendEvidence({ type: "loadfile", url: currentUrl });
             void runPlaybackLifecycle(sock, mode, currentUrl);
@@ -198,7 +199,7 @@ async function serveIpc(
           reply(sock, parsed.request_id);
         }
 
-        if (!lifecycleStarted && activeSocket) {
+        if (!lifecycleStarted && activeSocket && currentUrl !== null) {
           lifecycleStarted = true;
           // Match --idle=no for one-shot callers; pooled sessions retain the process.
           void runPlaybackLifecycle(activeSocket, mode, currentUrl).then((outcome) => {

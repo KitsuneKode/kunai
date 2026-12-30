@@ -26,6 +26,8 @@ export type ResolveWorkIdentityInput = {
   readonly startupPriority?: StartupPriority;
   readonly selectedSourceId?: string;
   readonly selectedStreamId?: string;
+  readonly manual?: boolean;
+  readonly keepPrimaryFirst?: boolean;
   readonly purpose: ResolveWorkPurpose;
   readonly freshnessPolicy: ResolveFreshnessPolicy;
 };
@@ -140,6 +142,8 @@ export function buildResolveWorkKey(input: ResolveWorkIdentityInput): string {
     startupPriority: input.startupPriority ?? "balanced",
     selectedSourceId: input.selectedSourceId ?? null,
     selectedStreamId: input.selectedStreamId ?? null,
+    manual: input.manual ?? false,
+    keepPrimaryFirst: input.keepPrimaryFirst ?? false,
     purpose: input.purpose,
     freshnessPolicy: input.freshnessPolicy,
   })}`;

@@ -81,6 +81,7 @@ export interface DirectStreamSourceOptions {
   /** When true, probe the selected stream before returning (resolve-gate). */
   readonly resolveGateProbe?: boolean;
   readonly resolveGateTimeoutMs?: number;
+  readonly resolveGateMaxProbes?: number;
 }
 
 /**
@@ -192,7 +193,8 @@ export async function resolveDirectStreamSource(
       let gateFailure: ProviderFailure | undefined;
       let cancelled = false;
 
-      const waiting = streams.slice(0, RESOLVE_GATE_MAX_PROBES).filter(({ url }) => url);
+      const maxProbes = options.resolveGateMaxProbes ?? RESOLVE_GATE_MAX_PROBES;
+      const waiting = streams.slice(0, maxProbes).filter(({ url }) => url);
       const verdicts = checkStreamsInTurn(
         // A cancelled resolve must not keep spending probes, and must not be
         // recorded as a stream failure — the caller went away, the CDN is fine.

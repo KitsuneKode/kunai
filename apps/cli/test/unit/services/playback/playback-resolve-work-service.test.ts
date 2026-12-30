@@ -356,3 +356,21 @@ describe("PlaybackResolveWorkService", () => {
     await Promise.all([held, second]);
   });
 });
+
+test("a manual or pinned start cannot join a speculative race for the same title", async () => {
+  const service = new PlaybackResolveWorkService({
+    resolve: async (input) => ({
+      ...output,
+      providerId:
+        input.recoveryMode === "manual" || input.keepPrimaryFirst ? input.providerId : "other",
+    }),
+  });
+  const request = { intentKind: "playback", budgetLane: "user-blocking" } as const;
+  const runs = await Promise.all([
+    service.resolve(baseInput(), request),
+    service.resolve({ ...baseInput(), recoveryMode: "manual" }, request),
+    service.resolve({ ...baseInput(), keepPrimaryFirst: true }, request),
+  ]);
+  expect(runs.map((run) => run.providerId)).toEqual(["other", "vidking", "vidking"]);
+  expect(new Set(runs.map((run) => run.workLedger.resolveWorkKey)).size).toBe(3);
+});

@@ -221,6 +221,16 @@ function shouldDemotePrematureEof(
   observedAtMs: number,
   demuxerViaNetwork: boolean | undefined,
 ): boolean {
+  // mpv also calls a dropped HTTP range EOF on short videos. The two-minute
+  // grace below can cover the whole clip, so require both clocks to be early.
+  if (
+    durationSeconds < 300 &&
+    demuxerViaNetwork === true &&
+    typeof sample?.percentPos === "number" &&
+    sample.percentPos < EOF_TRUST_PERCENT_POS_MIN &&
+    maxTrusted < durationSeconds - Math.max(5, durationSeconds * EOF_TRUST_TAIL_FRACTION)
+  )
+    return true;
   if (durationSeconds <= 180) return false;
 
   const tail = eofTrustTailSeconds(durationSeconds);

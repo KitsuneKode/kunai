@@ -75,6 +75,7 @@ const ANIME_PROVIDER_IDS = [
   "animelok",
   "animesalt",
   "koianime",
+  "aniclover",
 ] as const;
 const YOUTUBE_PROVIDER_IDS = ["youtube"] as const;
 const ALL_PROVIDER_IDS = [

@@ -22,7 +22,7 @@ final class Redirects: NSObject, URLSessionTaskDelegate {
 }
 
 @main
-final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
   var window: UIWindow?
   let script = JSContext()!
   var web: WKWebView!
@@ -48,6 +48,7 @@ final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKSc
     // Nobody outside Scriptable knows which way it sets this, so both are tried.
     shape.allowsInlineMediaPlayback = settings["INLINE"] != "0"
     for name in ["done", "note"] { shape.userContentController.add(self, name: name) }
+    shape.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "capture")
     shape.userContentController.addUserScript(
       WKUserScript(
         source: """
@@ -205,6 +206,34 @@ final class Host: UIResponder, UIApplicationDelegate, WKNavigationDelegate, WKSc
   }
 
   func webViewWebContentProcessDidTerminate(_ web: WKWebView) { say("the page's process ended") }
+
+  // Save the current web view before the driver moves on. A separate simctl
+  // command can take longer than the entire screen is on display.
+  func userContentController(
+    _ all: WKUserContentController, didReceive message: WKScriptMessage,
+    replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void
+  ) {
+    guard let directory = settings["CAPTURE_DIR"], let name = message.body as? String,
+          name.range(of: "^[a-z]+[0-9]*$", options: .regularExpression) != nil else {
+      replyHandler(nil, "Invalid screenshot request")
+      return
+    }
+    let target = documents.appendingPathComponent(directory).appendingPathComponent(name + ".png")
+    let config = WKSnapshotConfiguration()
+    config.afterScreenUpdates = true
+    web.takeSnapshot(with: config) { image, error in
+      guard let png = image?.pngData() else {
+        replyHandler(nil, error?.localizedDescription ?? "No image for \(name)")
+        return
+      }
+      do {
+        try png.write(to: target, options: .atomic)
+        replyHandler(true, nil)
+      } catch {
+        replyHandler(nil, error.localizedDescription)
+      }
+    }
+  }
 
   func userContentController(_ all: WKUserContentController, didReceive message: WKScriptMessage) {
     if message.name == "done", let body = message.body as? [Any], let id = body[0] as? Int {

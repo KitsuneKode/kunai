@@ -18,6 +18,7 @@ import { buildBrowseDetailsSheetSeed } from "../browse-shell-view";
 import { buildDetailsSheet, type DetailsSheetModel } from "../details-sheet.model";
 import { useEpisodeMarks } from "../hooks/use-episode-marks";
 import { loadDetailsSheet } from "../load-details-sheet";
+import { plainModeEnabled } from "../plain-mode";
 import { clearRootContentTransitionFrame } from "../shell-screen-clear";
 import type { BrowseShellOption } from "../types";
 import type { HomeCard } from "./home-shelves";
@@ -205,7 +206,7 @@ export function useTitlePageView<T>(
       if (target.sheet.trailerUrl) trailer.toggle(target.sheet.trailerUrl);
     } else if (action) onAction(action.id, target);
   };
-  const episodes = trailer.on ? null : map;
+  const episodes = trailer.on || plainModeEnabled() ? null : map;
   const selected = episodes?.selected ?? null;
 
   return {

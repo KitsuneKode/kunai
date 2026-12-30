@@ -6,6 +6,7 @@ import type { SourceInventoryService } from "@/services/playback/SourceInventory
 import type { CoreProviderManifest } from "@kunai/core";
 
 import type { EpisodePrefetchHandle } from "./episode-prefetch";
+import type { PlaybackProfileContextInput } from "./playback-profile-context";
 import { invalidateEpisodePlaybackCaches } from "./playback-source-cache-invalidation";
 
 export async function invalidateTitlePlaybackCaches(input: {
@@ -19,6 +20,7 @@ export async function invalidateTitlePlaybackCaches(input: {
   readonly title: TitleInfo;
   readonly mode: ShellMode;
   readonly config: KitsuneConfig;
+  readonly overrides?: PlaybackProfileContextInput["overrides"];
   readonly episodes: readonly EpisodeInfo[];
   readonly selectionForEpisode?: (episode: EpisodeInfo) => ResolvedStreamSelection;
   readonly episodePrefetch?: EpisodePrefetchHandle;
@@ -38,6 +40,7 @@ export async function invalidateTitlePlaybackCaches(input: {
         episode,
         mode: input.mode,
         config: input.config,
+        overrides: input.overrides,
         selectedSourceId: selection?.sourceId,
         selectedStreamId: selection?.streamId,
       });

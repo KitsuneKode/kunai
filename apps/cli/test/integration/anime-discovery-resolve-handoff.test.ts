@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import type { SearchResult } from "@/domain/types";
 import { providerResolveResultToStreamInfo } from "@/services/providers/provider-result-adapter";
+import { DEFAULT_CONFIG } from "@kunai/config";
 import { ProviderResolveFailureError } from "@kunai/core";
 
 import { handoffAniListSearchPick } from "./helpers/anime-search-handoff";
@@ -173,7 +174,7 @@ describe("anime discovery → resolve handoff (CLI-shaped)", () => {
       titleProviderPreferences: { "anilist:151807": "anidb" },
     });
     const providerId = container.config.getRaw().animeProvider;
-    expect(providerId).toBe("kaizoku");
+    expect(providerId).toBe(DEFAULT_CONFIG.animeProvider);
     expect(container.providerRegistry.getManifest("anidb")).toBeUndefined();
     expect(container.providerRegistry.getMetadata(providerId)?.isAnimeProvider).toBe(true);
     expect(container.config.getRaw().titleProviderPreferences["anilist:151807"]).toBeUndefined();

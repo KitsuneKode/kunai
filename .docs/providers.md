@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-29T00:00:00Z"
+lastReviewed: "2026-12-29T12:22:48Z"
 ---
 
 # Kunai — Provider Guide
@@ -113,8 +113,8 @@ provider is reported as working on Android.
 
 Kunai has two fallback layers, and they should stay separate:
 
-- **Global provider fallback** lives in `@kunai/core` / `PlaybackResolveService`. It chooses the next provider only after the active provider is exhausted, explicitly skipped, or unhealthy for the current request.
-- **Provider-local cycling** lives below a single provider. It tries that provider's source/server/variant candidates before global fallback. The shared `ProviderCycleEngine` contract models candidate IDs, source/server/variant IDs, native labels, normalized language facts, failure classes, retry count, cancellation, and fallback requests.
+- **Global provider fallback** lives in `@kunai/core` / `PlaybackResolveService`. Automatic Fast and Balanced starts overlap slow providers. Explicit choices and Quality-first use sequential resolution.
+- **Provider-local cycling** lives below a single provider. It tries that provider's sources, servers and variants within the provider attempt. The shared `ProviderCycleEngine` contract models candidate IDs, source/server/variant IDs, native labels, normalized language facts, failure classes, retry count, cancellation, and fallback requests.
 
 Current provider migration is incremental. The shared cycle contract and core engine exist for providers that are ready to use it; provider modules that still own their local loops must emit equivalent source/variant trace events and preserve provider-native labels so diagnostics and UI can explain the path.
 
@@ -132,22 +132,33 @@ User-control semantics:
 
 ### Fallback ordering
 
-The provider the user selected always leads the candidate list. The order of
-the _fallbacks_ behind it is a tie-break, applied in
-`services/playback/provider-ordering.ts`:
+A provider switch or an explicit source or stream selection gives that provider
+the first attempt. Manual recovery and `/recompute` stay with the chosen provider.
+Automatic playback can start with an eligible provider that worked for this
+title before. A recent failure gives healthy alternatives the lead for five
+minutes, including on a fresh cache hit. A successful lookup clears a lookup
+failure. Only playback success clears fresh player failure evidence early.
 
-1. configured priority, which is authoritative and preserved exactly whenever
-   health is equal
-2. effective health, so a `degraded` provider sorts below a healthy one
-3. `medianResolveMs`, which only ever separates providers that health has
-   already tied
+Among fallbacks, healthy and unknown providers precede degraded ones.
+Configured entries keep their relative order within a health group.
+`medianResolveMs` sorts only providers outside the configured list.
 
-Predictable ordering is a real UX property, so this must never become a speed
-sort — a user whose priority list already covers their providers sees no
-change. `unknown` health ranks alongside `healthy` because no data is not
-evidence of being broken, and an unmeasured latency sorts after a measured one
-for the same reason. Hedging amplifies the effect: whichever candidate is
-ordered first gets the head start.
+On desktop, the first backup starts after 500 ms on Balanced or 400 ms on Fast
+if the first provider is still resolving. A failed attempt frees its slot
+immediately — retryable failures move to the tail behind untried providers, and
+429 rate limits stop retrying and yield to healthy alternatives for five minutes.
+Two attempts normally run at most. Two more delay intervals without an answer
+permit one additional attempt, without resetting the countdown on fast non-matches.
+
+During a race, `verifyCandidateStream` uses a single probe of up to 2.5 seconds
+per stream. It reads up to 256 KiB of a direct file or first HLS segment.
+The phone and desktop share `videoKeepsUp` in `packages/core/src/video-pace.ts`.
+The engine keeps a slow stream or a known language mismatch in reserve for
+up to 1.2 seconds. A matching stream takes priority among reserves. The
+winner cancels outstanding work. A verified HLS candidate reuses both its
+guarded master and variant playlist reads once during preparation if its URL
+and headers still match, and inlines single-variant VOD media playlists when no
+separate `#EXT-X-MEDIA` URI renditions exist so mpv opens segment 0 directly.
 
 ### Provider Geo Relay
 
@@ -194,7 +205,7 @@ Providers share a persisted endpoint-health gate on `ProviderRuntimeContext.endp
 - **server-error** (persistent 5xx): quarantine ~1h, triggered by failures across ≥2 distinct titles **or** ≥3 consecutive failures on a single title. The single-title trigger exists because normal viewing stays on one title, so the distinct-title rule alone never fired in practice. A success clears the streak.
 - **transient** (timeout/network): in-memory cooldown only; never persisted.
 
-`runProviderCycle` skips quarantined candidates (`source:skipped`, reason `quarantined`) and records failures/successes by class. Runtime quarantine learns dead endpoints; no production provider ships curated route seeds. VidLink participates per-endpoint across its two hard dependencies (`vidlink.pro` API and `enc-dec.app`): classified non-OK statuses feed the gate (429/403/timeout/network → transient, persistent 5xx → server-error), while 404 stays title-shaped and never records health evidence. AllManga keys its cycle candidates on the stream's own source host (`metadata.sourceHost`), so a mirror host that refuses the resolve-gate probe (`endpointScoped`) is quarantined once instead of being re-probed on every resolve; a host that merely lacks the title stays in the pool. A pinned title source is cleared when its endpoint is quarantined. Resolve-gate stream probes allow slow CDN timeouts (unverified) but fail on definitive 4xx/5xx; playback preflight re-resolves the same provider once with `intent: "refresh"` before cross-provider fallback.
+`runProviderCycle` skips quarantined candidates (`source:skipped`, reason `quarantined`) and records failures/successes by class. Runtime quarantine learns dead endpoints; no production provider ships curated route seeds. VidLink participates per-endpoint across its two hard dependencies (`vidlink.pro` API and `enc-dec.app`): classified non-OK statuses feed the gate (429/403/timeout/network → transient, persistent 5xx → server-error), while 404 stays title-shaped and never records health evidence. AllManga keys its cycle candidates on the stream's own source host (`metadata.sourceHost`), so a mirror host that refuses the resolve-gate probe (`endpointScoped`) is quarantined once instead of being re-probed on every resolve; a host that merely lacks the title stays in the pool. A pinned title source is cleared when its endpoint is quarantined. Sequential probes can accept a timeout as unverified. A timeout cannot win an automatic race. Definitive HTTP refusals fail the probe, and playback preflight re-resolves the same provider once with `intent: "refresh"` before cross-provider fallback.
 
 The same module DNS-checks probe answers only on the platform `fetch` captured
 at load. A stubbed or injected `fetchImpl` owns its destinations, so unit tests
@@ -209,7 +220,7 @@ so passing the gate only handed mpv a 587-byte nginx error page. Failing here is
 what lets a working provider take over. Any future exception needs evidence that
 the stream _plays_, not merely that a probe passed.
 
-HTML-labeled HLS fragments need positive TS or complete fMP4-header evidence.
+Automatic direct-file probes and HLS segment probes reject image containers even when labelled as video. HTML-labeled HLS fragments need positive TS or complete fMP4-header evidence.
 For fMP4, each track-run data offset must begin inside the declared `mdat`
 payload: at/after its payload start and strictly before a finite end. Declared
 `trun` sizes, or a `tfhd` default size when the run omits them, must fit the
@@ -444,7 +455,7 @@ Provider priority is user-configurable:
 - `provider` / `animeProvider` remain the default provider for a new session mode.
 - `providerPriority` controls movie/series fallback and picker order.
   New profiles start with `vidrock`. The fallback order in
-  `packages/config/src/defaults.ts` is `["imovies", "kaizoku-films", "punkflix", "movy", "cyneva", "rivestream", "cineruv", "vumeto", "modiplay", "vidlink"]`.
+  `packages/config/src/defaults.ts` is `["imovies", "movy", "cineruv", "kaizoku-films", "rivestream", "cyneva", "vumeto", "modiplay", "punkflix", "vidlink"]`.
   Revision 15 retired Videasy and removed saved `videasy` and `vidking` entries.
   Revision 18 retired MoanaTV: it answers other apps with a fifteen second
   notice asking people to watch on its own site, for every title.
@@ -874,10 +885,11 @@ Use its reachability results to diagnose resolution and HTTP failures. For playb
 check the [mpv fixtures](../apps/cli/test/live/mpv-playback-fixtures.ts) and require a successful
 decode of the requested frame count. Record a skipped player check as unverified.
 
-`hianime` is the **default** anime provider (`animeProvider: "hianime"`,
-`animeProviderPriority: ["kaizoku", "koianime", "anizone", "anilight", "kickassanime", "animegg", "piratexplay", "animesalt", "animelok", "anidap", "allanime", "miruro"]`,
-provider-defaults revision 26). Kaizoku and KOIanime lead anime fallback. The first film and TV alternatives are iMovies, Kaizoku Films and PunkFlix. Cyneva uses its TMDB proxy and
-AnimeLok looks up a Ravok player by AniList episode. They share some upstream servers
+`aniclover` is the **default** anime provider (`animeProvider: "aniclover"`,
+`animeProviderPriority: ["kaizoku", "hianime", "anizone", "anilight", "koianime", "kickassanime", "anidap", "animelok", "piratexplay", "animesalt", "animegg", "allanime", "miruro"]`,
+provider-defaults revision 29). Kaizoku and HiAnime lead anime fallback. The first film and TV alternatives are iMovies, Movy and Cineruv. Cyneva uses its TMDB proxy and
+AnimeLok looks up a Ravok player by AniList episode. Aniclover (desktop only) hides its video origin and
+may share it with HiAnime. They share some upstream servers
 with other providers. Custom orders and disabled providers remain in effect.
 
 Automatic desktop starts share one deadline across retries. Balanced allows 36 seconds
@@ -946,8 +958,8 @@ from that alone, and ~1.1 s once `pewe` was quarantined.
 
 Miruro's own single point of failure is `miruro.bz`/`.ru` — every one of its
 backends is reached through it, so the providers behind it are the ones that
-share none of that. KickAssAnime leads the anime fallbacks after the 2026-11-26 live runs resolved
-and streamed on every run. AnimeGG follows: its independent catalog and stream
+share none of that. KickAssAnime led the anime fallbacks from the 2026-11-26 live runs until revision 28.
+AnimeGG is a late fallback: its independent catalog and stream
 path returned four streams in the November 23 hosted sweep, but that resolve
 took 21.9 seconds and missed the 12-second default attempt budget. Miruro
 returned access refusals on that runner, and AllAnime had stale stream

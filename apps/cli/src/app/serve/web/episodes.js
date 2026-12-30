@@ -6,8 +6,8 @@
 
 import { downloadsSupported, queueDownload } from "./downloads.js";
 import { dismiss, sheet } from "./layers.js";
-import { flips, h, icon, message, meter, picture } from "./parts.js";
-import { episodeBones, problem } from "./states.js";
+import { flips, guardTap, h, icon, message, meter, picture } from "./parts.js";
+import { episodeBones, problem, showSlowWords } from "./states.js";
 import { ask } from "./talk.js";
 
 /** @param {string} key @param {number} season @param {AbortSignal} [signal] @returns {Promise<PhoneEpisode[]>} */
@@ -74,19 +74,27 @@ function tick(key, episode, ticked) {
  */
 function episodeRow(key, episode, mark, playing, click, ticked) {
   const facts = [
-    mark && MARKS[mark],
     playing ? "Playing" : undefined,
+    mark && MARKS[mark],
     episode.minutes ? `${episode.minutes} min` : undefined,
+    episode.airDate,
   ].filter(Boolean);
   return h(
     "div",
     { class: `episode${playing ? " playing" : ""}` },
     h(
       "button",
-      { class: "episode-play", type: "button", click },
+      {
+        class: "episode-play",
+        type: "button",
+        click: () => {
+          if (!guardTap(`ep:${key}:${episode.season}:${episode.episode}`)) return;
+          click();
+        },
+      },
       h(
         "span",
-        { class: "still" },
+        { class: "still", "aria-hidden": "true" },
         String(episode.episode),
         picture(episode.still),
         meter(episode.finished ? 1 : episode.progress),
@@ -95,7 +103,7 @@ function episodeRow(key, episode, mark, playing, click, ticked) {
         "span",
         {},
         h("strong", {}, `${episode.episode}. ${episode.name}`),
-        facts.length > 0 && h("small", { class: "dim small" }, facts.join(", ")),
+        facts.length > 0 && h("small", { class: "dim small" }, facts.join(" · ")),
       ),
     ),
     !playing && downloadsSupported()
@@ -201,9 +209,14 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
     "Mark watched up to…",
   );
 
+  const bulkBar = playing
+    ? null
+    : h("div", { class: "episode-bulk", hidden: true }, markSeasonButton, markUpToButton);
+
   const syncBulkButtons = () => {
     const empty = currentEpisodes.length === 0;
     const allWatched = !empty && currentEpisodes.every((episode) => episode.finished === true);
+    if (bulkBar) bulkBar.hidden = empty;
     markSeasonButton.disabled = empty || allWatched;
     markSeasonButton.setAttribute("aria-pressed", String(allWatched));
     markSeasonLabel.textContent = allWatched
@@ -234,7 +247,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
                 try {
                   await ask("/api/watched-undo", { undoId, key });
                   undoBar.hidden = true;
-                  void load(activeSeason, true);
+                  if (playing) void load(activeSeason, true);
                 } catch (error) {
                   undoBar.replaceChildren(h("span", { class: "bad small" }, message(error)));
                 }
@@ -245,7 +258,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
         );
         undoBar.hidden = false;
       }
-      void load(activeSeason, true);
+      if (playing) void load(activeSeason, true);
     } catch (error) {
       undoBar.replaceChildren(h("span", { class: "bad small" }, message(error)));
       undoBar.hidden = false;
@@ -254,12 +267,14 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
   /** @param {number} season */
   const load = async (season, refresh = false) => {
     activeSeason = season;
+    let stopSlow = () => {};
     if (!refresh) {
       activePart = 0;
       redraw = () => {};
       currentEpisodes = [];
       syncBulkButtons();
       list.replaceChildren(episodeBones());
+      stopSlow = showSlowWords(list, "Loading episodes…", signal);
     }
     newest += 1;
     const mine = newest;
@@ -271,6 +286,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
       );
     try {
       const episodes = await episodesOf(key, season, signal);
+      stopSlow();
       if (stale()) return;
       currentEpisodes = episodes;
       syncBulkButtons();
@@ -323,6 +339,7 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
       const chosen = parts.children[part];
       if (chosen instanceof HTMLElement) parts.scrollLeft = chosen.offsetLeft - 16;
     } catch (error) {
+      stopSlow();
       if (!stale()) list.replaceChildren(problem(message(error), () => void load(season)));
     }
   };
@@ -358,9 +375,9 @@ export function episodeList({ key, seasons, at, playing = false, choose, signal 
     "section",
     { class: "episodes", "aria-label": "Episodes" },
     picker,
-    playing ? null : h("div", { class: "episode-bulk" }, markSeasonButton, markUpToButton),
-    undoBar,
     about,
     list,
+    bulkBar,
+    undoBar,
   );
 }

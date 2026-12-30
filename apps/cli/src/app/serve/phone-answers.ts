@@ -1,15 +1,10 @@
 import { canSaveFilterQuery, savedFilterDefaultName } from "@/domain/search/categories";
 import { savedFilters, type createSavedFiltersStore } from "@/services/persistence/saved-filters";
-import {
-  isJsonNumber,
-  isJsonObject,
-  isJsonString,
-  type JsonObject,
-  type LooseJsonValue,
-} from "@kunai/types";
+import { isJsonNumber, isJsonString, type JsonObject, type LooseJsonValue } from "@kunai/types";
 
 import type { createPhoneBackup } from "./phone-backup";
 import { parseCalendarTab, type createPhoneCalendar } from "./phone-calendar";
+import { attachNewEpisodeRow } from "./phone-cards";
 import type { PhoneDownloadManager } from "./phone-downloads";
 import {
   buildPhoneCategories,
@@ -22,7 +17,8 @@ import {
 } from "./phone-filters";
 import type { createPhoneFollowing } from "./phone-following";
 import type { PhoneLibrary } from "./phone-library";
-import type { PhonePlayback, PhoneRequest } from "./phone-playback";
+import type { PhonePlayback } from "./phone-playback";
+import type { PhoneRequest } from "./phone-playback-types";
 import type { PhoneShelf } from "./phone-shelf";
 import { parseStatsRange, type createPhoneStats } from "./phone-stats";
 import type { createPhoneSync } from "./phone-sync";
@@ -46,11 +42,13 @@ import type {
   PhonePlay,
   PhoneProgress,
   PhoneQueueItem,
+  PhoneRow,
   PhoneSavedFilter,
   PhoneSearch,
   PhoneSettings,
   PhoneShelf as Shelf,
   PhoneSkip,
+  PhoneSubtitleSearch,
   PhoneSources,
   PhoneStats,
   PhoneSync,
@@ -68,6 +66,7 @@ export const SAFE_HEADERS = {
 /** Everything the server can answer with. */
 type Answer =
   | PhoneHome
+  | PhoneRow
   | PhoneSearch
   | PhoneFilters
   | PhoneCategories
@@ -96,6 +95,7 @@ type Answer =
   | { readonly hidden: boolean }
   | { readonly queue: readonly PhoneQueueItem[] }
   | { readonly skips: readonly PhoneSkip[] }
+  | PhoneSubtitleSearch
   | { readonly done: true; readonly undoId?: string; readonly count?: number; readonly id?: string }
   | { readonly state: PhoneFollowState }
   | { readonly finished: boolean }
@@ -171,6 +171,8 @@ export type PhoneAnswersDeps = {
     | "resumeAt"
   > & {
     readonly currentYear?: () => number;
+    readonly homeRow?: PhoneLibrary["homeRow"];
+    readonly searchAll?: PhoneLibrary["searchAll"];
     readonly surprise?: PhoneLibrary["surprise"];
     readonly setHidden?: PhoneLibrary["setHidden"];
   };
@@ -178,7 +180,7 @@ export type PhoneAnswersDeps = {
     PhonePlayback,
     "play" | "ready" | "elsewhere" | "subtitle" | "progress" | "asked" | "skips" | "release"
   > &
-    Partial<Pick<PhonePlayback, "sources" | "changeSources" | "resetSources">>;
+    Partial<Pick<PhonePlayback, "sources" | "changeSources" | "resetSources" | "subtitles">>;
   readonly shelf: Pick<PhoneShelf, "all" | "save" | "tick" | "forget" | "clearHistory"> &
     Partial<
       Pick<
@@ -237,8 +239,25 @@ export function createPhoneAnswers(
   async function browse(url: URL, signal: AbortSignal, isLocal: boolean): Promise<Response> {
     const key = url.searchParams.get("key") ?? "";
     switch (url.pathname) {
-      case "/api/home":
-        return json(await library.home(signal));
+      case "/api/home": {
+        const home = await library.home(signal);
+        return json(
+          deps.following
+            ? attachNewEpisodeRow(
+                home,
+                deps.following.list().items,
+                (k) => library.known(k),
+                Date.now(),
+              )
+            : home,
+        );
+      }
+      case "/api/home/row": {
+        if (!library.homeRow) return refuse("Not found.", 404);
+        const id = (url.searchParams.get("id") ?? "").trim();
+        const row = id ? await library.homeRow(id, signal) : null;
+        return row ? json(row) : refuse("Not found.", 404);
+      }
       case "/api/surprise": {
         if (!library.surprise) return refuse("Not found.", 404);
         const rawLane = url.searchParams.get("lane");
@@ -248,11 +267,20 @@ export function createPhoneAnswers(
         return card ? json({ card }) : refuse("Nothing to surprise you with right now.", 404);
       }
       case "/api/search": {
-        const lane = parsePhoneLane(url.searchParams.get("lane"));
+        const rawLane = url.searchParams.get("lane");
         const page = parsePhonePage(url.searchParams.get("page"));
-        if (!lane || !page) return refuse(BAD_REQUEST, 400);
+        if (!page) return refuse(BAD_REQUEST, 400);
         const query = (url.searchParams.get("q") ?? "").trim().slice(0, MAX_QUERY);
         const f = (url.searchParams.get("f") ?? "").trim().slice(0, MAX_FILTER_QUERY);
+        if (rawLane === "all") {
+          if (f) return refuse(BAD_REQUEST, 400);
+          if (!query) return json({ cards: [], failed: false });
+          return library.searchAll
+            ? json(await library.searchAll(query, signal, { page }))
+            : json(await library.search(query, "screen", signal, { page }));
+        }
+        const lane = parsePhoneLane(rawLane);
+        if (!lane) return refuse(BAD_REQUEST, 400);
         if (!query && !f) return json({ cards: [], failed: false });
         const mixed = page > 1 && url.searchParams.get("catalog") === "multi";
         const result = await library.search(query, lane, signal, {
@@ -350,8 +378,16 @@ export function createPhoneAnswers(
       }
       case "/api/episodes": {
         const season = whole(Number(url.searchParams.get("season")), 0) ?? 1;
-        const episodes = await library.episodes(key, season, signal);
-        return episodes ? json({ episodes }) : refuse(NOT_FOUND, 404);
+        try {
+          const episodes = await library.episodes(key, season, signal);
+          return episodes ? json({ episodes }) : refuse(NOT_FOUND, 404);
+        } catch (error) {
+          if (signal.aborted) throw error;
+          return refuse(
+            error instanceof Error ? error.message : "Episodes did not load. Try again.",
+            503,
+          );
+        }
       }
       case "/api/marks": {
         const marks = await library.marks(key, signal);
@@ -689,6 +725,20 @@ export function createPhoneAnswers(
       return refuse("Not found.", 404);
     }
     if (pathname === "/api/asked") return json({ asked: playback.asked(device) });
+    if (pathname === "/api/subtitles") {
+      const more = url.searchParams.get("more") === "1";
+      const language = url.searchParams.get("language") ?? undefined;
+      if (language !== undefined && !/^[a-z]{2}$/.test(language)) return refuse(BAD_REQUEST, 400);
+      return json(
+        (await playback.subtitles?.(
+          device,
+          url.searchParams.get("session") ?? "",
+          signal,
+          more,
+          language,
+        )) ?? { subtitles: [] },
+      );
+    }
     if (pathname === "/api/skips")
       return json({
         skips: await playback.skips(device, url.searchParams.get("session") ?? "", signal),
@@ -701,68 +751,4 @@ export function createPhoneAnswers(
     }
     return browse(url, signal, isLocal);
   };
-}
-
-export type BodyReadResult =
-  | { readonly ok: true; readonly body: JsonObject }
-  | { readonly ok: false; readonly reason: "too-large" | "invalid" | "aborted" };
-
-/**
- * Reads a POST request's JSON object while enforcing a hard byte ceiling on the stream,
- * so chunked transfer encoding without `Content-Length` cannot bypass the limit.
- */
-export async function readJsonBody(
-  request: Request,
-  maxBytes: number,
-  signal?: AbortSignal,
-): Promise<BodyReadResult> {
-  if (request.method !== "POST") return { ok: true, body: {} };
-  const declaredLength = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-    return { ok: false, reason: "too-large" };
-  }
-  if (!request.body) return { ok: false, reason: "invalid" };
-  const reader = request.body.getReader();
-  const onAbort = () => void reader.cancel("aborted").catch(() => {});
-  signal?.addEventListener("abort", onAbort, { once: true });
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      if (signal?.aborted) return { ok: false, reason: "aborted" };
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel("too-large").catch(() => {});
-        return { ok: false, reason: "too-large" };
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return { ok: false, reason: signal?.aborted ? "aborted" : "invalid" };
-  } finally {
-    signal?.removeEventListener("abort", onAbort);
-  }
-  if (signal?.aborted) return { ok: false, reason: "aborted" };
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  try {
-    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    return isJsonObject(parsed) ? { ok: true, body: parsed } : { ok: false, reason: "invalid" };
-  } catch {
-    return { ok: false, reason: "invalid" };
-  }
-}
-
-/** A request's JSON, or null when it is not an object. */
-export async function bodyOf(request: Request): Promise<JsonObject | null> {
-  if (request.method !== "POST") return {};
-  const body: unknown = await request.json().catch(() => null);
-  return isJsonObject(body) ? body : null;
 }

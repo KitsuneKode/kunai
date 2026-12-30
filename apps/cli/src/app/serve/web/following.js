@@ -7,6 +7,7 @@
 import { dismiss, focusLayer, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
 import { go } from "./places.js";
+import { problem } from "./states.js";
 import { ask } from "./talk.js";
 
 /**
@@ -101,16 +102,19 @@ export function openNotifications() {
     h("p", { class: "dim small", role: "status" }, "Loading…"),
   );
   const root = sheet("New episodes", content, () => controller.abort());
-  void ask("/api/notifications", undefined, controller.signal)
-    .then((/** @type {PhoneNotifications} */ data) => {
-      if (controller.signal.aborted) return undefined;
-      dispatchEvent(new CustomEvent("notificationschange", { detail: data.unreadCount }));
-      renderNotifications(data, content, root);
-      focusLayer(root);
-      return undefined;
-    })
-    .catch((error) => {
-      if (!controller.signal.aborted)
-        content.replaceChildren(h("p", { class: "bad small", role: "alert" }, message(error)));
-    });
+  const load = () => {
+    content.replaceChildren(h("p", { class: "dim small", role: "status" }, "Loading…"));
+    void ask("/api/notifications", undefined, controller.signal)
+      .then((/** @type {PhoneNotifications} */ data) => {
+        if (controller.signal.aborted) return undefined;
+        dispatchEvent(new CustomEvent("notificationschange", { detail: data.unreadCount }));
+        renderNotifications(data, content, root);
+        focusLayer(root);
+        return undefined;
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) content.replaceChildren(problem(message(error), load));
+      });
+  };
+  load();
 }

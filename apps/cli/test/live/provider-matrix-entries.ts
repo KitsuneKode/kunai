@@ -179,6 +179,13 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "Frieren E01 (dual-audio HLS + ASS/SRT softsubs)",
   },
   {
+    provider: "aniclover",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "aniclover"],
+    playbackCommand: mpvPlayback("aniclover"),
+    media: "anime",
+    fixture: "Frieren E01 (HLS, sub+dub, multi-lang VTT + skips)",
+  },
+  {
     provider: "allanime",
     command: ["bun", "test/live/allanime-demonslayer.smoke.ts"],
     playbackCommand: mpvPlayback("allanime"),

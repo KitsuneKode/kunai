@@ -255,7 +255,7 @@ describe("buildPersistentLoadfileOptions", () => {
         "user-agent": "kunai",
       }),
     ).toEqual({
-      start: "0",
+      start: "none",
       referrer: "https://www.cineplay.to/tv/99/1/2",
       "user-agent": "kunai",
       "http-header-fields": "Origin: https://www.cineplay.to",
@@ -302,7 +302,7 @@ describe("buildPersistentLoadfileOptions", () => {
         "user-agent": "kunai",
       }),
     ).toEqual({
-      start: "0",
+      start: "none",
       referrer: "https://rivestream.example/watch",
       "user-agent": "kunai",
       "http-header-fields-clr": "",
@@ -319,7 +319,7 @@ describe("buildPersistentLoadfileOptions", () => {
         "user-agent": "kunai",
       }),
     ).toEqual({
-      start: "0",
+      start: "none",
       referrer: "https://cdn.example/page",
       "user-agent": "kunai",
       "http-header-fields": "Origin: https://cdn.example",
@@ -362,7 +362,7 @@ describe("buildPersistentLoadfileCommand", () => {
       "replace",
       -1,
       {
-        start: "0",
+        start: "none",
         "http-header-fields-clr": "",
         ytdl: "no",
         "demuxer-lavf-o-clr": "",

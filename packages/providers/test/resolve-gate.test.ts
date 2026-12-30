@@ -406,3 +406,136 @@ describe("selectProbedFinalStream", () => {
     expect(await probes(low, false)).toBeGreaterThan(0);
   });
 });
+
+describe("automatic playback measures the same request it verifies", () => {
+  const stream = {
+    url: "https://cdn.example/s.m3u8",
+    headers: { referer: "https://site.example" },
+  };
+  test("a slow segment is reported without another read or a change to request headers", async () => {
+    const samples: boolean[] = [];
+    const { context, seen } = contextRecording((url) =>
+      url === stream.url
+        ? new Response(PLAYLIST)
+        : new Response(new Uint8Array(524288), {
+            status: 206,
+            headers: { "content-range": "bytes 0-524287/4194304" },
+          }),
+    );
+    let clock = 0;
+    const result = await verifyCandidateStream({
+      stream,
+      context: {
+        ...context,
+        now: () => new Date((clock += 900)).toISOString(),
+        onStreamPace: (_, quick) => samples.push(quick),
+      },
+    });
+    expect(result).toEqual({ accepted: true, verified: true });
+    expect(samples).toEqual([false]);
+    expect(seen).toHaveLength(2);
+    expect(new Headers(seen[1]?.headers).get("referer")).toBe(stream.headers.referer);
+  });
+
+  test("a still image labelled as a direct video cannot win the race", async () => {
+    const image = new Uint8Array(2048);
+    image.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const video = new Uint8Array(2048);
+    video.set([0, 0, 0, 16, ...new TextEncoder().encode("ftypisom")]);
+    const { context, seen } = contextRecording(
+      (url) =>
+        new Response(url.includes("still") ? image : video, {
+          status: 206,
+          headers: { "content-type": "video/mp4" },
+        }),
+    );
+    const samples: string[] = [];
+    const still = { url: "https://cdn.example/still.mp4", protocol: "mp4" } as const;
+    const movie = { url: "https://cdn.example/movie.mp4", protocol: "mp4" } as const;
+    const selection = await selectVerifiedStream({
+      streams: [still, movie],
+      context: {
+        ...context,
+        now: () => new Date().toISOString(),
+        onStreamPace: (url) => samples.push(url),
+      },
+    });
+    expect(selection).toMatchObject({ accepted: true, verified: true, stream: movie });
+    expect(samples).toEqual([movie.url]);
+    expect(seen).toHaveLength(2);
+  });
+
+  test.each([403, 503, 0])(
+    "dead or refused video (%i) never qualifies by headers alone",
+    async (status) => {
+      const { context, seen } = contextRecording((_, init) => {
+        if (init?.method === "HEAD") return new Response(null);
+        if (!status) throw new Error("socket closed");
+        return new Response("no", { status });
+      });
+      const result = await verifyCandidateStream({
+        stream: { url: "https://cdn.example/film.mp4", protocol: "mp4" },
+        context: { ...context, now: () => new Date().toISOString(), onStreamPace: () => {} },
+      });
+      expect(result.accepted).toBe(false);
+      expect(seen).toHaveLength(1);
+    },
+  );
+});
+
+test("a cancelled stalled media read releases its body and never reports a quick stream", async () => {
+  const started = Promise.withResolvers<void>();
+  let closed = false;
+  const signal = new AbortController();
+  const { context } = contextRecording(
+    () =>
+      new Response(
+        new ReadableStream({
+          pull() {
+            started.resolve();
+          },
+          cancel() {
+            closed = true;
+          },
+        }),
+      ),
+  );
+  const verdict = verifyCandidateStream({
+    context: {
+      ...context,
+      now: () => new Date().toISOString(),
+      onStreamPace: () => {
+        throw new Error("cancelled sample");
+      },
+    },
+    stream: { url: "https://cdn.example/movie.mp4", protocol: "mp4" },
+    signal: signal.signal,
+  });
+  await started.promise;
+  signal.abort();
+  for (let n = 0; n < 10; n++) await Promise.resolve();
+  expect(closed).toBe(true);
+  expect((await verdict).accepted).toBe(false);
+});
+
+test("a server capping each file range at 32 KiB cannot win on a slow partial sample", async () => {
+  const { context } = contextRecording(
+    () =>
+      new Response(new Uint8Array(32 * 1024), {
+        status: 206,
+        headers: { "content-type": "video/mp4", "content-range": "bytes 0-32767/100000000" },
+      }),
+  );
+  const samples: boolean[] = [];
+  let clock = 0;
+  const verdict = await verifyCandidateStream({
+    stream: { url: "https://cdn.example/movie.mp4", protocol: "mp4" },
+    context: {
+      ...context,
+      now: () => new Date((clock += 400)).toISOString(),
+      onStreamPace: (_, quick) => samples.push(quick),
+    },
+  });
+  expect(verdict).toEqual({ accepted: true, verified: true });
+  expect(samples).toEqual([false]);
+});

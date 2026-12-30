@@ -857,3 +857,73 @@ test("a single YouTube format across two connections does not advertise a qualit
   expect(buildPlaybackControlSummary(youtube).showQualityControl).toBe(false);
   expect(buildPlaybackControlSummary(youtube).qualityCount).toBe(1);
 });
+
+test("applyPreferredStreamSelection keeps remembered audio language across source switches and falls back quietly", () => {
+  const base = streamWithCandidates.providerResolveResult!;
+  const multiAudio = {
+    ...streamWithCandidates,
+    providerResolveResult: {
+      ...base,
+      selectedStreamId: "a-en",
+      streams: [
+        {
+          ...base.streams[0]!,
+          id: "a-en",
+          sourceId: "src-a",
+          audioLanguages: ["en"],
+          qualityRank: 1080,
+        },
+        {
+          ...base.streams[0]!,
+          id: "a-fr",
+          sourceId: "src-a",
+          audioLanguages: ["fr"],
+          qualityRank: 1080,
+        },
+        {
+          ...base.streams[0]!,
+          id: "b-en",
+          sourceId: "src-b",
+          audioLanguages: ["en"],
+          qualityRank: 1080,
+        },
+        {
+          ...base.streams[0]!,
+          id: "b-fr",
+          sourceId: "src-b",
+          audioLanguages: ["fra"],
+          qualityRank: 720,
+        },
+        {
+          ...base.streams[0]!,
+          id: "c-en",
+          sourceId: "src-c",
+          audioLanguages: ["en"],
+          qualityRank: 1080,
+        },
+      ],
+    },
+  };
+
+  expect(
+    applyPreferredStreamSelection(
+      multiAudio,
+      { sourceId: "src-b", streamId: null },
+      "best",
+      undefined,
+      undefined,
+      "fr",
+    ).providerResolveResult?.selectedStreamId,
+  ).toBe("b-fr");
+
+  expect(
+    applyPreferredStreamSelection(
+      multiAudio,
+      { sourceId: "src-c", streamId: null },
+      "best",
+      undefined,
+      undefined,
+      "fr",
+    ).providerResolveResult?.selectedStreamId,
+  ).toBe("c-en");
+});

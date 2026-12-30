@@ -6,7 +6,7 @@
 
 import { dismiss, sheet } from "./layers.js";
 import { h, message } from "./parts.js";
-import { app, ask } from "./talk.js";
+import { app, ask, askRaw } from "./talk.js";
 
 /** @param {PhoneBackupSummary} summary */
 function summaryLines(summary) {
@@ -22,15 +22,13 @@ function summaryLines(summary) {
   return parts.map(([label, count]) => `${label}: ${count}`).join(", ");
 }
 
-/** @param {HTMLElement} status */
-async function exportLibrary(status) {
+/** @param {HTMLElement} status @param {AbortSignal} [signal] */
+async function exportLibrary(status, signal) {
   status.className = "small dim";
   status.textContent = "Preparing backup…";
   try {
-    const response = await fetch("/api/library/export");
-    if (!response.ok) throw new Error("Could not export your library.");
-    const content = await response.text();
-    const header = response.headers.get("content-disposition") ?? "";
+    const { content, headers } = await askRaw("/api/library/export", signal);
+    const header = headers.get("content-disposition") ?? "";
     const match = /filename="([^"]+)"/.exec(header);
     const filename = match?.[1] ?? `kunai-library-${new Date().toISOString().slice(0, 10)}.json`;
 
@@ -242,7 +240,7 @@ export function backupSection(signal) {
         {
           class: "quiet",
           type: "button",
-          click: () => void exportLibrary(status),
+          click: () => void exportLibrary(status, signal),
         },
         "Export library",
       ),

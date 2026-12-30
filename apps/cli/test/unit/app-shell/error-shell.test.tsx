@@ -99,6 +99,71 @@ describe("ErrorShell", () => {
     }
   });
 
+  test("offers /report-issue and /export-diagnostics with a plain hint and runs them on key press", () => {
+    const hits: string[] = [];
+    const reportView: FailureView = {
+      headline: "The stream stopped",
+      hint: "Nothing is sent unless you send it.",
+      actions: ["retry", "source", "tracks", "report-issue", "export-diagnostics", "back"],
+    };
+    const handle = render(
+      <ErrorShell
+        {...props(hits)}
+        view={reportView}
+        onOpenTracks={() => void hits.push("tracks")}
+        onReportIssue={() => void hits.push("report-issue")}
+        onExportDiagnostics={() => void hits.push("export-diagnostics")}
+      />,
+      { columns: 80 },
+    );
+    try {
+      const initial = handle.lastFrame();
+      expect(initial).toContain("Report it");
+      expect(initial).toContain("Save a report");
+      expect(initial).toContain("i report");
+      expect(initial).toContain("e save");
+      for (const line of initial.split("\n")) {
+        expect(renderedWidth(line)).toBeLessThanOrEqual(80);
+      }
+
+      handle.stdin.enqueue("i");
+      handle.stdin.enqueue("e");
+      expect(hits).toEqual(["report-issue", "export-diagnostics"]);
+
+      handle.rerender(
+        <ErrorShell
+          {...props(hits)}
+          view={reportView}
+          statusNote="Diagnostics saved to kunai-support-bundle-test.json (private details removed)."
+          onOpenTracks={() => void hits.push("tracks")}
+          onReportIssue={() => void hits.push("report-issue")}
+          onExportDiagnostics={() => void hits.push("export-diagnostics")}
+        />,
+      );
+      expect(handle.lastFrame()).toContain("Diagnostics saved to kunai-support-bundle-test.json");
+    } finally {
+      handle.unmount();
+    }
+
+    for (const columns of [80, 120]) {
+      const frame = captureFrame(
+        <ErrorShell
+          {...props()}
+          view={reportView}
+          onOpenTracks={() => {}}
+          onReportIssue={() => {}}
+          onExportDiagnostics={() => {}}
+        />,
+        { columns },
+      );
+      expect(frame).toContain("i report");
+      expect(frame).toContain("e save");
+      for (const line of frame.split("\n")) {
+        expect(renderedWidth(line)).toBeLessThanOrEqual(columns);
+      }
+    }
+  });
+
   test("fits every canonical width, wide glyphs included", () => {
     for (const columns of Object.values(CAPTURE_WIDTHS)) {
       const frame = captureFrame(

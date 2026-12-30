@@ -5,6 +5,7 @@ import {
 import { formatPlaybackStreamRoute } from "@/app/playback/playback-startup-format";
 import { formatLanguageBadge, formatSourceEvidence } from "@/app/playback/track-format";
 import { markCurrentLabel } from "@/domain/current-label";
+import { filterStreamsByAudioPreference } from "@/domain/media/audio-track-preference";
 import { isSubtitlePreferenceDisabled } from "@/domain/media/media-preferences";
 import {
   describeStreamCandidateMediaDetail,
@@ -40,23 +41,14 @@ function isPlayableStreamCandidate(stream: StreamCandidate): boolean {
   return typeof stream.url === "string" && stream.url.length > 0;
 }
 
-type SourceOption = {
+type PickerChoiceOption = {
   readonly value: string;
   readonly label: string;
   readonly detail?: string;
 };
-
-type QualityOption = {
-  readonly value: string;
-  readonly label: string;
-  readonly detail?: string;
-};
-
-type StreamOption = {
-  readonly value: string;
-  readonly label: string;
-  readonly detail?: string;
-};
+type SourceOption = PickerChoiceOption;
+type QualityOption = PickerChoiceOption;
+type StreamOption = PickerChoiceOption;
 
 export type PlaybackControlSummary = {
   readonly hasInventory: boolean;
@@ -512,6 +504,7 @@ function selectPreferredStream(
   qualityPreference?: string,
   subtitlePreference?: string,
   hdrMode?: HdrMode,
+  audioPreference?: string,
 ): StreamInfo {
   const result = stream.providerResolveResult;
   if (!result || result.streams.length === 0) return stream;
@@ -522,13 +515,16 @@ function selectPreferredStream(
       : null) ?? null;
 
   if (!selected && selection.sourceId) {
-    const candidates = [...result.streams]
-      .filter((candidate) => candidate.sourceId === selection.sourceId && candidate.url)
-      .sort(
-        (left, right) =>
-          (right.qualityRank ?? 0) - (left.qualityRank ?? 0) ||
-          hdrPreferenceScore(right, hdrMode) - hdrPreferenceScore(left, hdrMode),
-      );
+    const candidates = filterStreamsByAudioPreference(
+      [...result.streams]
+        .filter((candidate) => candidate.sourceId === selection.sourceId && candidate.url)
+        .sort(
+          (left, right) =>
+            (right.qualityRank ?? 0) - (left.qualityRank ?? 0) ||
+            hdrPreferenceScore(right, hdrMode) - hdrPreferenceScore(left, hdrMode),
+        ),
+      audioPreference,
+    );
     const preference = qualityPreference?.trim().toLowerCase();
     const automatic = !preference || ["auto", "best", "max"].includes(preference);
     const ceiling = preference === "4k" ? 2160 : Number.parseInt(preference ?? "", 10);
@@ -643,14 +639,12 @@ function describeSourceDetail(
 
 function describeQualities(streams: readonly StreamCandidate[]): string | null {
   const qualities = uniqueStrings(streams.map((candidate) => candidate.qualityLabel));
-  if (qualities.length === 0) return null;
-  return `quality ${qualities.slice(0, 3).join("/")}${qualities.length > 3 ? "+" : ""}`;
+  return qualities.length > 0 ? `quality ${formatList(qualities)}` : null;
 }
 
 function describeLanguages(label: string, values: readonly (string | undefined)[]): string | null {
   const languages = uniqueStrings(values);
-  if (languages.length === 0) return null;
-  return `${label} ${languages.slice(0, 3).join("/")}${languages.length > 3 ? "+" : ""}`;
+  return languages.length > 0 ? `${label} ${formatList(languages)}` : null;
 }
 
 function buildSubtitleTrackPickerOptions(stream: StreamInfo): readonly MediaTrackPickerOption[] {

@@ -1,12 +1,11 @@
 import { applyCatalogDetailToTitle } from "@/domain/catalog/apply-title-detail";
+
 // =============================================================================
 // Session State Types
-//
-// This is the current app-state seam for the persistent-shell migration.
-// Keep it pure, explicit, and testable.
+// Pure, explicit, and testable app-state seam.
 // =============================================================================
-
 import type { TitleDetail } from "../catalog/title-detail";
+import type { PlaybackTrackPreferences } from "../media/audio-track-preference";
 import { videoMetaFromSearchResult } from "../media/video-meta";
 import type { AskedSource } from "../playback/asked-source";
 import type { AutoNextNotice } from "../playback/auto-next-notice";
@@ -146,7 +145,7 @@ export interface SessionState {
   readonly movieLanguageProfile: import("../../services/persistence/ConfigService").MediaLanguageProfile;
 
   /** Explicit Tracks choices for this title; never written to global defaults. */
-  readonly playbackTrackPreferences: { readonly subtitle?: string; readonly quality?: string };
+  readonly playbackTrackPreferences: PlaybackTrackPreferences;
   readonly currentTitle: TitleInfo | null;
   readonly currentEpisode: EpisodeInfo | null;
   /**
@@ -788,6 +787,7 @@ export function reduceState(state: SessionState, transition: StateTransition): S
         ...state,
         view: "home",
         currentTitle: null,
+        playbackTrackPreferences: {},
         currentEpisode: null,
         currentAnimeEpisodes: null,
         titleDetail: null,
