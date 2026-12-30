@@ -374,6 +374,11 @@ describe("the transient row", () => {
 });
 
 describe("the line after an update", () => {
+  const [major, minor] = WHATS_NEW.version.split(".");
+  const base = `${major}.${minor}.0`;
+  const firstPatch = `${major}.${minor}.1`;
+  const secondPatch = `${major}.${minor}.2`;
+
   async function linesFor(input: { readonly version: string; readonly watched: boolean }) {
     const lines: string[] = [];
     setContextualTipListener((line) => lines.push(line));
@@ -428,15 +433,15 @@ describe("the line after an update", () => {
         await noteWhatsNew(container);
         await container.config.flushPending();
       };
-      await open(await load("0.7.0"));
-      const older = await load("0.7.1");
-      const first = await load("0.7.2");
-      const second = await load("0.7.2");
+      await open(await load(base));
+      const older = await load(firstPatch);
+      const first = await load(secondPatch);
+      const second = await load(secondPatch);
       await Promise.all([open(first), open(second)]);
       await open(older);
-      expect((await store().load()).lastOpenedVersion).toBe("0.7.2");
-      await open(await load("0.7.2"));
-      expect(lines).toEqual(["Updated to Kunai 0.7.2 · /new"]);
+      expect((await store().load()).lastOpenedVersion).toBe(secondPatch);
+      await open(await load(secondPatch));
+      expect(lines).toEqual([`Updated to Kunai ${secondPatch} · /new`]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -446,7 +451,7 @@ describe("the line after an update", () => {
     const lines: string[] = [];
     setContextualTipListener((line) => lines.push(line));
     const store = new MemoryConfigStore();
-    for (const version of ["0.7.0", "0.7.1", "0.7.1", "0.7.0", "0.7.1"]) {
+    for (const version of [base, firstPatch, firstPatch, base, firstPatch]) {
       const { container } = await createContainer(store);
       Object.assign(container, {
         updateService: { currentVersion: version },
@@ -457,7 +462,7 @@ describe("the line after an update", () => {
       await drainMicrotasks();
       await container.config.flushPending();
     }
-    expect(lines).toEqual(["Updated to Kunai 0.7.1 · /new"]);
+    expect(lines).toEqual([`Updated to Kunai ${firstPatch} · /new`]);
   });
 
   test("is said once, to someone who used Kunai before", async () => {
