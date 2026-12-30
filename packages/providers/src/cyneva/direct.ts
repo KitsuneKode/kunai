@@ -159,9 +159,10 @@ async function payload(
     const row = source.safeParse(item);
     if (!row.success) continue;
     const { providerId, url, quality, languages } = row.data;
-    // The existing intake recorded HTTP 400 from CineJoy Ultra and empty
-    // segments from Peachify even when their master playlists loaded.
-    if (providerId === "cinejoy_ultra" || providerId === "peachify") continue;
+    // The existing intake recorded empty segments from Peachify even when its
+    // master playlist loaded. Allow CineJoy Ultra as a lower-priority fallback
+    // behind the strict media probe.
+    if (providerId === "peachify") continue;
     const target = resolveHlsTarget(url);
     if (!target) continue;
     const seen = (counts.get(providerId) ?? 0) + 1;
@@ -182,11 +183,17 @@ async function payload(
       },
     });
   }
-  // Prefer language-matching streams, and distinct upstreams ahead of VidRock.
+  const sourceRank = (providerId: string): number => {
+    if (providerId === "vidrock") return 2;
+    if (providerId === "cinejoy_ultra") return 1;
+    return 0;
+  };
+  // Prefer language-matching streams, and distinct upstreams ahead of CineJoy
+  // Ultra and VidRock fallbacks.
   candidates.sort(
     (a, b) =>
       Number(!a.languageMatch) - Number(!b.languageMatch) ||
-      Number(a.providerId === "vidrock") - Number(b.providerId === "vidrock"),
+      sourceRank(a.providerId) - sourceRank(b.providerId),
   );
   if (!candidates.length) return null;
 
@@ -206,7 +213,14 @@ async function payload(
         ]
       : [];
   });
-  return { streams, subtitles: tracks, externalIds: { tmdbId: String(id) } };
+  const preferProviderReadyOrder =
+    candidates.some((c) => c.languageMatch) && candidates.some((c) => !c.languageMatch);
+  return {
+    streams,
+    preferProviderReadyOrder,
+    subtitles: tracks,
+    externalIds: { tmdbId: String(id) },
+  };
 }
 export const cynevaProviderModule: CoreProviderModule = {
   providerId: CYNEVA_PROVIDER_ID,

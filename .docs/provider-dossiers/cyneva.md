@@ -30,8 +30,7 @@ Only direct HTTP is enabled. No login, browser player or relay is required.
 ## Inventory and fallback
 
 The service groups sources by upstream and includes quality, audio languages and a separate subtitle list.
-The resolver attaches title captions to the stream that passes verification. It skips two routes with prior
-player failures, documented in the [film intake](./2026-12-26-film-source-intake.md).
+The resolver attaches title captions to the stream that passes verification. It skips Peachify and allows CineJoy Ultra as a lower-ranked fallback with the same media checks. Language-matching sources keep priority unless the user pins a source or quality.
 Some results use VidRock. This source does not guarantee an independent video host.
 
 ## Evidence and limits

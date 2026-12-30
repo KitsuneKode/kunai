@@ -906,6 +906,68 @@ describe("AnimeGG transient HTTP 502 recovery and failover", () => {
     expect(result.failures[0]).toMatchObject({ code: "provider-unavailable", retryable: true });
   });
 
+  test("resolves a backup episode, embed and relative stream against the mirror that served each page", async () => {
+    const sleeps: number[] = [];
+    setAnimeggRetrySleepForTest(async (ms) => {
+      sleeps.push(ms);
+    });
+    setActiveProviderHotfixManifest({
+      schemaVersion: 1,
+      revision: 1,
+      generatedAt: "2026-12-29T00:00:00.000Z",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      providers: {
+        animegg: {
+          baseUrl: "https://primary.animegg.example",
+          mirrors: ["https://backup.animegg.example"],
+        },
+      },
+    });
+
+    const backup = "https://backup.animegg.example";
+    const probes: string[] = [];
+    const result = await animeggProviderModule.resolve(
+      {
+        title: {
+          id: "anilist:21",
+          kind: "anime",
+          title: "One Piece",
+          externalIds: { providerNativeIds: { animegg: "one-piece" } },
+        },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      {
+        now: () => new Date(0).toISOString(),
+        fetch: {
+          runtime: "direct-http",
+          fetch: async (input, init) => {
+            const url = new URL(String(input));
+            if (url.origin !== backup) return new Response("unavailable", { status: 502 });
+            if (url.pathname === "/one-piece-episode-1")
+              return new Response("missing", { status: 404 });
+            if (url.pathname === "/series/one-piece")
+              return new Response('<a class="anm_det_pop" href="/alias-episode-1">1</a>');
+            if (url.pathname === "/alias-episode-1") return new Response(EPISODE_HTML);
+            if (url.pathname.startsWith("/embed/")) return new Response(EMBED_HTML);
+            if (url.pathname.startsWith("/play/")) {
+              probes.push(new Headers(init?.headers).get("referer") ?? "");
+              return new Response(null, {
+                headers: { "content-type": "video/mp4", "content-length": "1024" },
+              });
+            }
+            return new Response("missing", { status: 404 });
+          },
+        },
+      },
+    );
+    expect(result.status).toBe("resolved");
+    expect(result.streams[0]?.url).toStartWith(backup + "/play/");
+    expect(probes).toContain(backup + "/alias-episode-1");
+  });
+
   test("fails over immediately to the next configured hotfix mirror on HTTP 502", async () => {
     const requested: string[] = [];
     const sleeps: number[] = [];
@@ -1159,4 +1221,16 @@ describe("AnimeGG title matching hardening", () => {
       <div>Alt Titles : A1, A2, A3, A4, A5, A6, English Exact Title </div></div></a>`;
     expect(parseAnimeggSearchResults(html)[0]?.altNames).toContain("English Exact Title");
   });
+});
+
+test("a sequel dub is not a duplicate foreign audio track of the first season", () => {
+  expect(
+    matchAnimeggCatalogTitle(
+      [
+        { title: "Show", altNames: [], slug: "show" },
+        { title: "Show Season 2", altNames: [], slug: "show-season-2-korean-dub" },
+      ],
+      { title: "Show Season 2", altNames: ["Show"] },
+    ),
+  ).toBeNull();
 });

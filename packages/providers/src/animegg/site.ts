@@ -224,9 +224,9 @@ export function parseAnimeggEmbedSources(html: string): AnimeggEmbedSource[] {
 }
 
 /** Absolute stream URL for an embed's relative `file`. */
-export function animeggStreamUrl(file: string): string | null {
+export function animeggStreamUrl(file: string, embedUrl?: string): string | null {
   try {
-    const url = new URL(file, `${effectiveAnimeggBaseUrl()}/`);
+    const url = new URL(file, embedUrl ?? `${effectiveAnimeggBaseUrl()}/`);
     // The embed's own files are relative and resolve to https. An absolute
     // http: one would be handed to the player in the clear, with the episode
     // referer attached, so it is refused rather than downgraded silently.

@@ -1,11 +1,15 @@
 ---
 status: current
-lastReviewed: "2026-12-29"
+lastReviewed: "2026-12-30"
 ---
 
 # Provider: Movy
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Playback follow-up (2026-12-30)
+
+A second lane may start after 1.8 seconds. Concurrent lanes share a pending lookup within the same request. A shared refusal or rate limit stops the walk. The local sweep decoded six films and six TV episodes, with a median start of 6.3 seconds. Previous runs encountered rate limits.
 
 ## Local playback check (2026-12-29)
 

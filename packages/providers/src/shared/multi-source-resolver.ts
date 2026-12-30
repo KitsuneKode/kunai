@@ -73,6 +73,8 @@ export interface MultiSourceEmptySourceInput {
 }
 
 export interface MultiSourceResolvePayload {
+  /** Keep provider preference groups together unless the user selects a source or quality. */
+  readonly preferProviderReadyOrder?: boolean;
   readonly streams: readonly MultiSourceStreamInput[];
   readonly subtitles?: readonly MultiSourceSubtitleInput[];
   readonly externalIds?: ProviderExternalIds;
@@ -197,6 +199,7 @@ function normalizeStreams(
       metadata: entry.metadata,
     });
   }
+  if (payload.preferProviderReadyOrder) return streams;
   return streams.sort((left, right) => (right.qualityRank ?? 0) - (left.qualityRank ?? 0));
 }
 
@@ -372,6 +375,7 @@ export async function resolveMultiSourceProvider(
       preferredStreamId: input.preferredStreamId,
       preferredSourceId: input.preferredSourceId,
       favoriteSourceNames: input.favoriteSourceNames,
+      preferProviderReadyOrder: payload.preferProviderReadyOrder,
     });
     const gateOrder = [
       selection.selected,

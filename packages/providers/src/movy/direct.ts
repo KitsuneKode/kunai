@@ -16,7 +16,6 @@ import type {
   ProviderResolveInput,
   ProviderResolveResult,
   ProviderRuntimeContext,
-  ProviderSourceCandidate,
   ProviderTraceEvent,
   ProviderVariantCandidate,
   StreamCandidate,
@@ -57,11 +56,18 @@ import { inferSubtitleFormat, normalizeIsoLanguageCode } from "../shared/subtitl
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
 import { CHROME_124_USER_AGENT as USER_AGENT } from "../shared/user-agent";
 import { enrichVdrkSubtitleCandidates } from "../shared/vdrk-subtitles";
+import { classifyMovyError } from "./failure";
 import { movyLaneAudioLanguage, movySourceProtocol, type MovySourceRow } from "./lane-source";
-import { buildMovyCycleCandidates, MOVY_LANES, type MovyLane } from "./lanes";
+import {
+  buildMovySourceInventoryCandidates,
+  buildMovyCycleCandidates,
+  MOVY_LANES,
+  type MovyLane,
+} from "./lanes";
 import { movyManifest, MOVY_PROVIDER_ID } from "./manifest";
 import { decryptMovyPayload, MovyDecryptError } from "./streamcrypto";
 import {
+  coalesceMovySeedFetch,
   getMovyCachedSeed,
   invalidateMovyCachedSeed,
   movyApiFetch,
@@ -99,7 +105,8 @@ type MovySourcesPayload = {
   }[];
 };
 
-const MOVY_CANDIDATE_TIMEOUT_MS = 7_000;
+const MOVY_CANDIDATE_TIMEOUT_MS = 6_000;
+const MOVY_HEDGE_DELAY_MS = 1_800;
 
 async function fetchMovySeed(
   context: ProviderRuntimeContext,
@@ -111,35 +118,42 @@ async function fetchMovySeed(
   const cached = getMovyCachedSeed(cacheKey);
   if (cached) return cached;
 
-  const response = await movyApiFetch(
-    context,
-    `${apiBase}/seed?mediaId=${mediaId}`,
-    { "User-Agent": USER_AGENT, Referer: MOVY_REFERER, Origin: MOVY_ORIGIN },
-    signal,
-  );
-  if (!response.ok) {
-    throw new ProviderHttpError({
-      message: `seed request failed: HTTP ${response.status}`,
-      providerId: MOVY_PROVIDER_ID,
-      stage: "seed",
-      status: response.status,
-      code:
-        httpStatusToResolveErrorCode(response.status) === "blocked" ? "blocked" : "network-error",
-      retryable: response.status >= 500 || response.status === 429,
-    });
-  }
-  // SAFETY: the seed envelope is untrusted — `seed` must be a non-empty string
-  // (a number/boolean decrypts to a TypeError), and `ttlMs` must be a finite
-  // positive number (a string concatenates onto Date.now() into an immortal
-  // entry). Either surprise fails closed and never reaches the cache.
-  const body = (await response.json()) as { seed?: unknown; ttlMs?: unknown } | null;
-  if (!body || !isJsonString(body.seed) || !body.seed) {
-    throw new MovyDecryptError("seed response carried no usable seed");
-  }
-  const ttlMs =
-    isJsonNumber(body.ttlMs) && Number.isFinite(body.ttlMs) && body.ttlMs > 0 ? body.ttlMs : 30_000;
-  setMovyCachedSeed(cacheKey, body.seed, ttlMs);
-  return body.seed;
+  return coalesceMovySeedFetch(context, cacheKey, async () => {
+    const response = await movyApiFetch(
+      context,
+      `${apiBase}/seed?mediaId=${mediaId}`,
+      { "User-Agent": USER_AGENT, Referer: MOVY_REFERER, Origin: MOVY_ORIGIN },
+      signal,
+    );
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      const mappedCode = httpStatusToResolveErrorCode(response.status);
+      throw new ProviderHttpError({
+        message: `seed request failed: HTTP ${response.status}`,
+        providerId: MOVY_PROVIDER_ID,
+        stage: "seed",
+        status: response.status,
+        code:
+          mappedCode === "blocked" || mappedCode === "rate-limited" ? mappedCode : "network-error",
+        retryable: response.status >= 500 || response.status === 429,
+      });
+    }
+    // SAFETY: the seed envelope is untrusted — `seed` must be a non-empty string
+    // (a number/boolean decrypts to a TypeError), and `ttlMs` must be a finite
+    // positive number (a string concatenates onto Date.now() into an immortal
+    // entry). Either surprise fails closed and never reaches the cache.
+    const body = (await response.json()) as { seed?: unknown; ttlMs?: unknown } | null;
+    if (!body || !isJsonString(body.seed) || !body.seed) {
+      throw new MovyDecryptError("seed response carried no usable seed");
+    }
+    const ttlMs =
+      isJsonNumber(body.ttlMs) && Number.isFinite(body.ttlMs) && body.ttlMs > 0
+        ? body.ttlMs
+        : 30_000;
+    signal?.throwIfAborted();
+    setMovyCachedSeed(cacheKey, body.seed, ttlMs);
+    return body.seed;
+  });
 }
 
 function invalidateMovySeed(mediaId: number): void {
@@ -161,7 +175,14 @@ async function fetchMovyLaneSources(
   // One seed retry on STREAMCRYPTO_SEED_INVALID — matches the site's own
   // "401 → drop cached seed, refetch, retry once" recovery.
   for (let attempt = 0; attempt < 2; attempt++) {
-    const seed = await fetchMovySeed(context, mediaId, signal);
+    // Use the resolve-level signal for the shared seed fetch so a hedged lane
+    // aborting cannot cancel another lane's seed request.
+    const seed = await fetchMovySeed(context, mediaId, context.signal);
+    if (signal?.aborted) {
+      throw signal.reason instanceof Error
+        ? signal.reason
+        : new DOMException("Aborted", "AbortError");
+    }
     const query = new URLSearchParams({ ...params, enc: "2", seed });
     const response = await movyApiFetch(
       context,
@@ -175,21 +196,34 @@ async function fetchMovyLaneSources(
       signal,
     );
     if (response.status === 401 && attempt === 0) {
+      await response.body?.cancel().catch(() => undefined);
       invalidateMovySeed(mediaId);
       continue;
     }
     if (!response.ok) {
-      const accessRefused = httpStatusToResolveErrorCode(response.status) === "blocked";
-      const body = accessRefused ? "" : await response.text().catch(() => "");
+      const mappedCode = httpStatusToResolveErrorCode(response.status);
+      const accessRefused = mappedCode === "blocked";
+      const rateLimited = mappedCode === "rate-limited";
+      if (accessRefused || rateLimited) await response.body?.cancel().catch(() => undefined);
+      const body = accessRefused || rateLimited ? "" : await response.text().catch(() => "");
       const detail = /"message"\s*:\s*"([^"]{3,120})"/.exec(body)?.[1];
       // A lane that lacks the title says so in a 500. Asking again gets the same.
-      const missing = /\b(?:title|movie|show|episode|media) not found\b/iu.test(detail ?? "");
+      const missing =
+        /\b(?:title|movie|show|episode|media) not found\b|\bno streams available\b|\bepisode not available\b/iu.test(
+          detail ?? "",
+        );
       throw new ProviderHttpError({
         message: detail ? `${lane}: ${detail}` : `${lane} sources failed: HTTP ${response.status}`,
         providerId: MOVY_PROVIDER_ID,
         stage: "sources",
         status: response.status,
-        code: accessRefused ? "blocked" : missing ? "not-found" : "network-error",
+        code: accessRefused
+          ? "blocked"
+          : rateLimited
+            ? "rate-limited"
+            : missing
+              ? "not-found"
+              : "network-error",
         retryable: !missing && (response.status >= 500 || response.status === 429),
       });
     }
@@ -456,40 +490,6 @@ async function resolveMovyLaneCandidate({
   };
 }
 
-function buildMovySourceInventoryCandidates(
-  candidates: readonly ProviderCycleCandidate[],
-  cachePolicy: CachePolicy,
-): readonly ProviderSourceCandidate[] {
-  return candidates.flatMap((candidate) => {
-    const sourceId = candidate.sourceId;
-    const lane = String(candidate.serverId ?? candidate.metadata?.lane ?? "");
-    if (!sourceId || !lane) return [];
-    return [
-      {
-        id: sourceId,
-        providerId: MOVY_PROVIDER_ID,
-        kind: "provider-api" as const,
-        label: `Movy ${lane}`,
-        host: "api.wecollege.net",
-        status: "probing" as const,
-        confidence: 0.75,
-        requiresRuntime: "direct-http" as const,
-        cachePolicy,
-        sourceEvidence: [
-          createProviderSourceEvidence({
-            sourceId,
-            serverId: lane,
-            nativeLabel: lane,
-            host: "api.wecollege.net",
-            confidence: 0.75,
-          }),
-        ],
-        metadata: { lane, sourceHost: "api.wecollege.net" },
-      },
-    ];
-  });
-}
-
 export async function resolveMovyDirect(
   input: ProviderResolveInput,
   context: ProviderRuntimeContext,
@@ -590,6 +590,7 @@ export async function resolveMovyDirect(
       context,
     }));
 
+  let seedGuardStop = false;
   const cycleResult = await runProviderCycle({
     providerId: MOVY_PROVIDER_ID,
     candidates: cycleCandidates,
@@ -603,6 +604,8 @@ export async function resolveMovyDirect(
     titleId: input.title.id,
     maxAttemptsPerCandidate: 1,
     candidateTimeoutMs,
+    hedgeDelayMs: MOVY_HEDGE_DELAY_MS,
+    shouldStopAfterFailure: () => seedGuardStop,
     resolveCandidate: async (candidate, candidateContext) => {
       // SAFETY: serverId/lane were minted by this module's own lane roster
       // when the candidates were declared; a stray value resolves as a lane
@@ -642,39 +645,14 @@ export async function resolveMovyDirect(
           throw error;
         }
         // A caller abort is not lane evidence — record nothing, spend nothing.
-        if (context.signal?.aborted) throw error;
+        if (context.signal?.aborted || candidateContext.signal.aborted) throw error;
         const message = error instanceof Error ? error.message : `Movy lane ${lane} failed`;
-        const failure =
-          error instanceof ProviderHttpError
-            ? {
-                // Preserve an explicit API refusal and the definitive miss
-                // from 404/410 when translating to a cycle failure.
-                code: error.code,
-                retryable: error.retryable,
-                failureClass:
-                  error.code === "blocked"
-                    ? ("candidate-blocked" as const)
-                    : error.code === "not-found" || error.status === 404 || error.status === 410
-                      ? ("candidate-empty" as const)
-                      : ("candidate-network" as const),
-              }
-            : error instanceof MovyDecryptError
-              ? {
-                  code: "parse-failed" as const,
-                  retryable: false,
-                  failureClass: "candidate-parse" as const,
-                }
-              : {
-                  // Raw transport errors (ENOTFOUND, ECONNRESET, fetch failed)
-                  // are offline-class evidence — non-retryable so the cycle's
-                  // offline early-exit can still trigger.
-                  code: "network-error" as const,
-                  retryable:
-                    !/enotfound|eai_again|enetunreach|econnrefused|econnreset|fetch failed|socket/i.test(
-                      message,
-                    ),
-                  failureClass: "candidate-network" as const,
-                };
+        const isSeedGuard =
+          error instanceof ProviderHttpError &&
+          error.stage === "seed" &&
+          (error.status === 401 || error.status === 403 || error.status === 429);
+        if (isSeedGuard) seedGuardStop = true;
+        const failure = classifyMovyError(error, message);
         failures.push({
           providerId: MOVY_PROVIDER_ID,
           code: failure.code,

@@ -293,6 +293,66 @@ test("Cyneva prefers language-matching streams ahead of foreign-dub upstreams an
     "/api/v1/proxy/hls/example?token=b",
   );
 });
+test("Cyneva uses cinejoy_ultra as a verified fallback behind other upstreams while keeping peachify skipped", async () => {
+  const onlyFallback = await fixture("cyneva", {
+    media: { type: "tv", tmdbId: 95396, season: 2, episode: 1, originalLanguage: "en" },
+    sources: [
+      {
+        providerId: "peachify",
+        kind: "hls",
+        url: "/api/v1/proxy/hls/peachify-example?token=p",
+        quality: "1080p",
+        languages: ["en"],
+      },
+      {
+        providerId: "cinejoy_ultra",
+        kind: "hls",
+        url: "/api/v1/proxy/hls/ultra-example?token=u",
+        quality: "1080p",
+        languages: ["en"],
+      },
+    ],
+    subtitles: [],
+  }).resolve({
+    ...movie,
+    mediaKind: "series",
+    title: { id: "tmdb:95396", title: "Severance", kind: "series" },
+    episode: { season: 2, episode: 1 },
+  });
+  expect(onlyFallback.status).toBe("resolved");
+  expect(onlyFallback.streamReachabilityVerified).toBe(true);
+  expect(onlyFallback.streams[0]?.url).toContain("/api/v1/proxy/hls/ultra-example?token=u");
+
+  const withPrimary = await fixture("cyneva", {
+    media: { type: "tv", tmdbId: 1396, season: 1, episode: 1, originalLanguage: "en" },
+    sources: [
+      {
+        providerId: "cinejoy_ultra",
+        kind: "hls",
+        url: "/api/v1/proxy/hls/ultra-example?token=u",
+        quality: "1080p",
+        languages: ["en"],
+      },
+      {
+        providerId: "cinejoy",
+        kind: "hls",
+        url: "/api/v1/proxy/hls/primary-example?token=c",
+        quality: "1080p",
+        languages: ["en"],
+      },
+    ],
+    subtitles: [],
+  }).resolve({
+    ...movie,
+    mediaKind: "series",
+    title: { id: "tmdb:1396", title: "Breaking Bad", kind: "series" },
+    episode: { season: 1, episode: 1 },
+  });
+  expect(withPrimary.status).toBe("resolved");
+  expect(
+    withPrimary.streams.find((stream) => stream.id === withPrimary.selectedStreamId)?.url,
+  ).toContain("/api/v1/proxy/hls/primary-example?token=c");
+});
 test("AnimeLok uses the exact AniList episode and requires a real media probe", async () => {
   const { paths, resolve } = fixture("animelok", show);
   const result = await resolve(anime);
@@ -397,5 +457,31 @@ test("new sources never resolve denied video segments", async () => {
     const limited = await fixture(source, catalog, 429).resolve(input);
     expect(limited.failures[0]?.code).toBe("rate-limited");
     expect(paths.some((path) => path.endsWith("seg.ts"))).toBe(true);
+  }
+});
+test("Cyneva honors language by default and keeps user overrides across different qualities", async () => {
+  const catalog = {
+    media: { ...film.media, originalLanguage: "ja" },
+    sources: [
+      {
+        ...film.sources[0],
+        providerId: "intl",
+        languages: ["hi"],
+        url: "https://cdn.example/hindi.m3u8",
+      },
+      { ...film.sources[0], providerId: "local", languages: ["ja"], quality: "720p" },
+    ],
+  };
+  const { resolve } = fixture("cyneva", catalog);
+  const initial = await resolve(movie);
+  const foreign = initial.streams.find((s) => s.url?.endsWith("hindi.m3u8"));
+  expect(foreign?.sourceId).toBeDefined();
+  expect(initial.selectedStreamId).not.toBe(foreign?.id);
+  for (const pin of [
+    { qualityPreference: "1080p" },
+    { preferredSourceId: foreign?.sourceId },
+    { preferredStreamId: foreign?.id },
+  ]) {
+    expect((await resolve({ ...movie, ...pin })).selectedStreamId).toBe(foreign?.id);
   }
 });

@@ -1,4 +1,10 @@
-import { type CoreProviderModule, setBoundedMapEntry } from "@kunai/core";
+import {
+  type CoreProviderModule,
+  createDeadlineSignal,
+  providerCycleCandidateTimeoutMs,
+  providerAttemptTimeoutMs,
+  setBoundedMapEntry,
+} from "@kunai/core";
 import type {
   EndpointFailureClass,
   ProviderResolveInput,
@@ -287,7 +293,40 @@ export function resolveVidlinkDirect(
     context,
     resolveGateProbe: true,
     fetchPayload: async ({ tmdbId, season, episode, input: resolveInput, context: ctx }) => {
-      const encryptedId = await encryptTmdbId(ctx, tmdbId, ctx.signal, resolveInput.title.id);
+      // A cold lookup can consume the whole attempt. Skip it when the catalog
+      // is already cooling down, and reserve time for the catalog and media probe.
+      checkCatalogHealth(ctx);
+      const priority = resolveInput.startupPriority ?? "balanced";
+      const budget = providerCycleCandidateTimeoutMs(priority, VIDLINK_FETCH_TIMEOUT_MS);
+      const start = performance.now();
+      const lookup = createDeadlineSignal(ctx.signal, budget);
+      let encryptedId: string;
+      try {
+        encryptedId = await encryptTmdbId(
+          ctx,
+          tmdbId,
+          lookup.signal,
+          resolveInput.title.id,
+          start + budget,
+        );
+        lookup.signal.throwIfAborted();
+      } catch (error) {
+        if (!lookup.timedOut() || ctx.signal?.aborted) throw error;
+        const endpoint = effectiveVidlinkEncDecEndpoint();
+        createVidlinkEndpointHealth(ctx).recordFailure(endpoint, {
+          class: "transient",
+          titleId: resolveInput.title.id,
+        });
+        throw new ProviderHttpError({
+          providerId: VIDLINK_PROVIDER_ID,
+          stage: "enc-dec",
+          code: "timeout",
+          message: `${endpoint} lookup timed out`,
+          retryable: true,
+        });
+      } finally {
+        lookup.release();
+      }
       const path =
         resolveInput.mediaKind === "movie"
           ? `movie/${encryptedId}`
@@ -298,6 +337,7 @@ export function resolveVidlinkDirect(
         `${effectiveVidlinkApiBase()}/${path}`,
         ctx.signal,
         resolveInput.title.id,
+        start + providerAttemptTimeoutMs(priority),
       );
 
       const data = await readJsonObjectBody<{ stream?: VidlinkStream }>(response);
@@ -383,13 +423,7 @@ export function resolveVidlinkDirect(
   });
 }
 
-/** Fetch VidLink API with retry on 5xx, inside the endpoint quarantine. */
-async function fetchVidlinkApi(
-  context: ProviderRuntimeContext,
-  url: string,
-  signal: AbortSignal | undefined,
-  titleId: string | undefined,
-): Promise<Response> {
+function checkCatalogHealth(context: ProviderRuntimeContext) {
   const endpointHealth = createVidlinkEndpointHealth(context);
   const apiEndpoint = effectiveVidlinkApiEndpoint();
   if (!endpointHealth.shouldTry(apiEndpoint)) {
@@ -401,6 +435,18 @@ async function fetchVidlinkApi(
       retryable: true,
     });
   }
+  return { endpointHealth, apiEndpoint };
+}
+
+/** Fetch VidLink API with retry on 5xx, inside the endpoint quarantine. */
+async function fetchVidlinkApi(
+  context: ProviderRuntimeContext,
+  url: string,
+  signal: AbortSignal | undefined,
+  titleId: string | undefined,
+  deadline: number,
+): Promise<Response> {
+  const { endpointHealth, apiEndpoint } = checkCatalogHealth(context);
   const maxAttempts = 2;
   let lastError: Error | undefined;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -436,7 +482,7 @@ async function fetchVidlinkApi(
         // how a throttled host used to eat every candidate in a row. Without a
         // usable header the fixed retry sleep still spaces the attempts.
         const backoffMs = parseVidlinkRetryAfterMs(response.headers.get("retry-after")) || 500;
-        if (backoffMs > VIDLINK_429_MAX_BACKOFF_MS) {
+        if (backoffMs > VIDLINK_429_MAX_BACKOFF_MS || performance.now() + backoffMs >= deadline) {
           endpointHealth.recordFailure(apiEndpoint, { class: "transient", titleId });
           lastError = error;
           break;
@@ -478,9 +524,11 @@ async function fetchVidlinkApi(
 async function encryptTmdbId(
   context: ProviderRuntimeContext,
   tmdbId: number,
-  signal: AbortSignal | undefined,
+  signal: AbortSignal,
   titleId: string | undefined,
+  deadline: number,
 ): Promise<string> {
+  signal.throwIfAborted();
   const encDecBase = effectiveVidlinkEncDecBase();
   const encDecEndpoint = effectiveVidlinkEncDecEndpoint();
   const cacheKey = encDecCacheKey(encDecBase, tmdbId);
@@ -489,6 +537,7 @@ async function encryptTmdbId(
   const persisted = await context.cache
     ?.read<string>(ENC_DEC_PERSIST_NAMESPACE, cacheKey)
     .catch(() => null);
+  signal.throwIfAborted();
   if (persisted) {
     // L1 only — re-writing the port entry here would restart its TTL and let a
     // repeatedly-read value outlive the 30-minute window indefinitely.
@@ -518,7 +567,7 @@ async function encryptTmdbId(
     try {
       const response = await providerFetch(context, `${encDecBase}/enc-vidlink?text=${tmdbId}`, {
         headers: { accept: "application/json", "user-agent": USER_AGENT },
-        signal: directStreamFetchSignal(signal, VIDLINK_FETCH_TIMEOUT_MS),
+        signal,
       });
       if (!response.ok) {
         await response.body?.cancel().catch(() => undefined);
@@ -529,7 +578,7 @@ async function encryptTmdbId(
           // burning the retry inside the cooldown. `continue` skips the catch
           // below so the backoff is not followed by a second fixed sleep.
           const backoffMs = parseVidlinkRetryAfterMs(response.headers.get("retry-after")) || 500;
-          if (backoffMs > VIDLINK_429_MAX_BACKOFF_MS) {
+          if (backoffMs > VIDLINK_429_MAX_BACKOFF_MS || performance.now() + backoffMs >= deadline) {
             endpointHealth.recordFailure(encDecEndpoint, { class: "transient", titleId });
             lastError = error;
             break;
@@ -561,10 +610,12 @@ async function encryptTmdbId(
       }
       // TTL runs from when the value was received, not from when the request
       // started — a slow request must not shorten its own cache lifetime.
+      signal.throwIfAborted();
       rememberEncDecResult(context, cacheKey, data.result);
       endpointHealth.recordSuccess(encDecEndpoint);
       return data.result;
     } catch (error) {
+      signal.throwIfAborted();
       if (error instanceof ProviderHttpError && !error.retryable) {
         throw error;
       }

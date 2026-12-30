@@ -1,6 +1,7 @@
 import type { CoreProviderModule } from "@kunai/core";
 import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
 
+import { ProviderHttpError } from "../runtime/fetch";
 import { readBoundedTextBody } from "../shared/bounded-text-body";
 import { resolveTmdbCatalogId } from "../shared/catalog-id";
 import {
@@ -35,7 +36,7 @@ const fetchVumetoJson = createProviderJsonFetch({
   label: "Vumeto",
   origin: VUMETO_PLAYER_ORIGIN,
   userAgent: CHROME_137_USER_AGENT,
-  timeoutMs: 12_000,
+  timeoutMs: 7_000,
 });
 
 interface VumetoSubtitleRow {
@@ -48,6 +49,7 @@ interface VumetoSubtitleRow {
 
 interface VumetoSourceRow {
   readonly url?: string;
+  readonly directUrl?: string;
   readonly label?: string;
   readonly quality?: string;
   readonly language?: string;
@@ -58,6 +60,49 @@ interface VumetoSourceRow {
 
 interface VumetoResolveResponse {
   readonly sources?: readonly VumetoSourceRow[];
+}
+
+export interface VumetoEmbedSession {
+  readonly token: string;
+  readonly providers: readonly string[];
+  readonly primaryProvider?: string;
+}
+
+const VALID_PROVIDER_SLOT = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+
+function absoluteHttpsUrl(raw: string | undefined): string | undefined {
+  if (typeof raw !== "string" || !raw.startsWith("https://")) return undefined;
+  return safeHttpsUrl(raw);
+}
+
+function parseProviderSlots(raw: string | undefined): readonly string[] {
+  if (!raw || raw.length > 4096) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(",")) {
+    const slot = part.trim();
+    if (!slot || !VALID_PROVIDER_SLOT.test(slot) || seen.has(slot)) continue;
+    seen.add(slot);
+    out.push(slot);
+  }
+  return out;
+}
+
+function orderedVumetoSlots(session: VumetoEmbedSession): readonly string[] {
+  const ordered: string[] = [];
+  const add = (slot: string | undefined) => {
+    if (!slot || !VALID_PROVIDER_SLOT.test(slot) || ordered.includes(slot)) return;
+    ordered.push(slot);
+  };
+  add(session.primaryProvider);
+  add(DEFAULT_PROVIDER_SLOT);
+  for (const slot of session.providers) {
+    if (ordered.length >= 4) break;
+    // The film endpoint only offers an in-player proxy for StreamM4U.
+    if (slot === "aniembed" || slot === "streamm4u") continue;
+    add(slot);
+  }
+  return ordered;
 }
 
 function safeHttpsUrl(raw: string | undefined, base?: string): string | undefined {
@@ -77,8 +122,8 @@ function isSpace(char: string | undefined): boolean {
   return char !== undefined && " \t\r\n\f".includes(char);
 }
 
-/** Scan each attribute once, keeping both fields local to one complete tag. */
-export function extractVumetoSessionToken(html: string): string | undefined {
+/** Scan each attribute once, keeping all fields local to one complete tag. */
+export function extractVumetoEmbedSession(html: string): VumetoEmbedSession | undefined {
   let cursor = 0;
   while (cursor < html.length) {
     const open = indexOfTagName(html, "meta", cursor);
@@ -86,6 +131,8 @@ export function extractVumetoSessionToken(html: string): string | undefined {
     cursor = open + 5;
     let name: string | undefined;
     let content: string | undefined;
+    let dataProviders: string | undefined;
+    let primaryProvider: string | undefined;
     while (cursor < html.length) {
       const beforeSpace = cursor;
       while (isSpace(html[cursor])) cursor++;
@@ -94,8 +141,16 @@ export function extractVumetoSessionToken(html: string): string | undefined {
           name?.toLowerCase() === "vumeto-session" &&
           content &&
           /^[A-Za-z0-9._~+/=-]{16,256}$/.test(content)
-        )
-          return content;
+        ) {
+          return {
+            token: content,
+            providers: parseProviderSlots(dataProviders),
+            primaryProvider:
+              primaryProvider && VALID_PROVIDER_SLOT.test(primaryProvider.trim())
+                ? primaryProvider.trim()
+                : undefined,
+          };
+        }
         break;
       }
       if (cursor === beforeSpace) break;
@@ -141,15 +196,24 @@ export function extractVumetoSessionToken(html: string): string | undefined {
       } else if (key === "content") {
         if (content !== undefined) break;
         content = value;
+      } else if (key === "data-providers") {
+        dataProviders = value;
+      } else if (key === "data-primary-provider") {
+        primaryProvider = value;
       }
     }
   }
   return undefined;
 }
 
+export function extractVumetoSessionToken(html: string): string | undefined {
+  return extractVumetoEmbedSession(html)?.token;
+}
+
 function embedPathFor(
   input: ProviderResolveInput,
   tmdbId: number,
+  providerSlot = DEFAULT_PROVIDER_SLOT,
 ):
   | {
       readonly embedUrl: string;
@@ -160,7 +224,7 @@ function embedPathFor(
     const params = new URLSearchParams({
       type: "movie",
       id: String(tmdbId),
-      provider: DEFAULT_PROVIDER_SLOT,
+      provider: providerSlot,
     });
     return {
       embedUrl: `${VUMETO_PLAYER_ORIGIN}/embed/movie/${tmdbId}`,
@@ -183,7 +247,7 @@ function embedPathFor(
     id: String(tmdbId),
     season: String(season),
     episode: String(episode),
-    provider: DEFAULT_PROVIDER_SLOT,
+    provider: providerSlot,
   });
   return {
     embedUrl: `${VUMETO_PLAYER_ORIGIN}/embed/tv/${tmdbId}/${season}/${episode}`,
@@ -206,10 +270,10 @@ async function fetchPayload(
 ): Promise<MultiSourceResolvePayload | null> {
   const tmdbId = resolveTmdbCatalogId(input.title);
   if (!tmdbId) return null;
-  const paths = embedPathFor(input, tmdbId);
-  if (!paths) return null;
+  const initialPaths = embedPathFor(input, tmdbId);
+  if (!initialPaths) return null;
 
-  const embed = await getEmbed(context, paths.embedUrl, "embed", {
+  const embed = await getEmbed(context, initialPaths.embedUrl, "embed", {
     headers: {
       Accept: "text/html",
       Referer: `${VUMETO_SITE_ORIGIN}/`,
@@ -218,23 +282,108 @@ async function fetchPayload(
   });
   const embedHtml = await readBoundedTextBody(embed.body, undefined, context.signal);
   if (!embedHtml) return null;
-  const sessionToken = extractVumetoSessionToken(embedHtml);
-  if (!sessionToken) return null;
+  const session = extractVumetoEmbedSession(embedHtml);
+  if (!session) return null;
 
-  const data = await fetchVumetoJson<VumetoResolveResponse>(context, paths.resolveUrl, "resolve", {
-    redirect: "error",
-    headers: {
-      Referer: paths.embedUrl,
-      "X-Vumeto-Session": sessionToken,
-    },
-  });
-  const source = data?.sources?.[0];
-  const streamUrl = safeHttpsUrl(source?.url, VUMETO_PLAYER_ORIGIN);
-  if (!source || !streamUrl) return null;
+  const [primarySlot, ...fallbackSlots] = orderedVumetoSlots(session);
+  if (!primarySlot) return null;
 
+  const fetchSlot = async (
+    slot: string,
+    slotSignal?: AbortSignal,
+  ): Promise<{
+    readonly slot: string;
+    readonly source: VumetoSourceRow;
+    readonly streamUrl: string;
+  } | null> => {
+    const paths = embedPathFor(input, tmdbId, slot);
+    if (!paths) return null;
+    const slotContext = slotSignal ? { ...context, signal: slotSignal } : context;
+    const data = await fetchVumetoJson<VumetoResolveResponse>(
+      slotContext,
+      paths.resolveUrl,
+      "resolve",
+      {
+        redirect: "error",
+        headers: {
+          Referer: paths.embedUrl,
+          "X-Vumeto-Session": session.token,
+        },
+      },
+    );
+    for (const row of data?.sources ?? []) {
+      // Prefer an explicit directUrl from the authorized resolve envelope.
+      // Relative /media/* player-proxy URLs require the in-page player session
+      // and refuse direct requests with HTTP 403.
+      const streamUrl = absoluteHttpsUrl(row.directUrl) ?? absoluteHttpsUrl(row.url);
+      if (!streamUrl) continue;
+      return { slot, source: row, streamUrl };
+    }
+    return null;
+  };
+
+  const isStopStatus = (error: unknown): boolean =>
+    error instanceof ProviderHttpError &&
+    (error.status === 401 || error.status === 403 || error.status === 429);
+
+  let picked: {
+    readonly slot: string;
+    readonly source: VumetoSourceRow;
+    readonly streamUrl: string;
+  } | null = null;
+  let lastError: unknown;
+
+  try {
+    picked = await fetchSlot(primarySlot);
+  } catch (error) {
+    if (context.signal?.aborted || isStopStatus(error)) throw error;
+    lastError = error;
+  }
+
+  if (!picked && fallbackSlots.length > 0 && !context.signal?.aborted) {
+    // Query remaining advertised slots concurrently with a short timeout so a
+    // single slow slot (e.g. moviebox-0930) cannot consume the 12s budget.
+    const fallbackController = new AbortController();
+    const timeoutId = setTimeout(() => fallbackController.abort(), 4_500);
+    const fallbackSignal = context.signal
+      ? AbortSignal.any([context.signal, fallbackController.signal])
+      : fallbackController.signal;
+    try {
+      let guardError: unknown;
+      picked = await Promise.any(
+        fallbackSlots.map(async (slot) => {
+          try {
+            const found = await fetchSlot(slot, fallbackSignal);
+            if (!found) throw new Error(`Vumeto slot ${slot} returned no direct stream`);
+            return found;
+          } catch (error) {
+            if (isStopStatus(error) && !guardError) {
+              guardError = error;
+              fallbackController.abort();
+            }
+            throw error;
+          }
+        }),
+      ).catch(() => {
+        if (context.signal?.aborted) throw context.signal.reason;
+        return null;
+      });
+      if (guardError) throw guardError;
+    } finally {
+      clearTimeout(timeoutId);
+      fallbackController.abort();
+    }
+  }
+
+  if (!picked) {
+    if (lastError) throw lastError;
+    return null;
+  }
+
+  const { slot: activeSlot, source, streamUrl } = picked;
   const headers = {
     Origin: VUMETO_PLAYER_ORIGIN,
-    Referer: paths.embedUrl,
+    Referer: initialPaths.embedUrl,
     "User-Agent": CHROME_137_USER_AGENT,
   };
 
@@ -268,7 +417,7 @@ async function fetchPayload(
     const lang = normalizeIsoLanguageCode(rawSubLang);
     if (!lang) continue;
     subtitles.push({
-      sourceKey: DEFAULT_PROVIDER_SLOT,
+      sourceKey: activeSlot,
       url: href,
       language: lang,
       label: sub.label?.trim() || lang,
@@ -279,8 +428,9 @@ async function fetchPayload(
   return {
     streams: [
       {
-        sourceKey: DEFAULT_PROVIDER_SLOT,
-        sourceLabel: source.label?.trim() || "Astra",
+        sourceKey: activeSlot,
+        sourceLabel:
+          source.label?.trim() || (activeSlot === DEFAULT_PROVIDER_SLOT ? "Astra" : activeSlot),
         url: streamUrl,
         qualityHint: qualityHintFrom(source.quality, maxHeight),
         protocol: "hls",
@@ -293,7 +443,7 @@ async function fetchPayload(
               : undefined,
         subtitleLanguages: masterSubLanguages.length > 0 ? masterSubLanguages : undefined,
         headers,
-        metadata: { server: DEFAULT_PROVIDER_SLOT },
+        metadata: { server: activeSlot },
       },
     ],
     subtitles,

@@ -129,6 +129,7 @@ function buildAnimeggCandidateUrls(url: string): string[] {
     }
   });
   if (!matchesMirror) return [url];
+  add(parsed.href);
   for (const mirror of mirrors) {
     const mirrorUrl = new URL(mirror);
     add(new URL(`${parsed.pathname}${parsed.search}${parsed.hash}`, mirrorUrl.origin).toString());
@@ -202,7 +203,7 @@ async function resolveAnimeggStreamRedirect(
  * the stream itself (verified 2026-09-11). Sending only what is required keeps
  * the mpv handoff identical to what was tested.
  */
-function requestHeaders(): Record<string, string> {
+function requestHeaders() {
   return {
     accept: "text/html,application/xhtml+xml",
     "accept-language": "en-US,en;q=0.9",
@@ -210,11 +211,11 @@ function requestHeaders(): Record<string, string> {
   };
 }
 
-async function fetchText(
+async function fetchPage(
   url: string,
   context: ProviderRuntimeContext,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<{ html: string; url: string }> {
   const requester = context.fetch?.fetch.bind(context.fetch) ?? fetch;
   const callerSignal = signal ?? context.signal;
   const candidates = buildAnimeggCandidateUrls(url);
@@ -252,7 +253,25 @@ async function fetchText(
       continue;
     }
 
-    if (response.ok) return response.text();
+    if (response.ok) {
+      const served = new URL(response.url || candidateUrl);
+      // Only a configured mirror can become the base of later requests.
+      if (
+        served.username ||
+        served.password ||
+        !candidates.some((candidate) => new URL(candidate).origin === served.origin)
+      ) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new ProviderHttpError({
+          providerId: ANIMEGG_PROVIDER_ID,
+          stage: "page",
+          code: "blocked",
+          message: "AnimeGG returned a page outside its configured mirrors",
+          retryable: false,
+        });
+      }
+      return { html: await response.text(), url: served.href };
+    }
 
     const retryAfterMs = parseAnimeggRetryAfterMs(response.headers.get("retry-after"));
     await response.body?.cancel().catch(() => undefined);
@@ -323,17 +342,10 @@ export function resolveAnimeggSlug(title: TitleIdentity): string | null {
   return /^[a-z0-9][a-z0-9-]*$/.test(native) ? native : null;
 }
 
-/**
- * The show for a title found in any catalog. AnimeGG is a fallback, so the
- * titles reaching it usually came from Miruro or AniList and carry no slug;
- * without this the provider could only ever play what its own search found.
- *
- * The search page is the only name index the site has, and it exposes no year,
- * so the match is on name alone and must be unique — including the alt titles
- * both sides list, which is what connects "Sousou no Frieren" to
- * "Frieren: Beyond Journey's End". The answer is remembered against the AniList
- * id so later episodes cost nothing.
- */
+async function fetchText(url: string, context: ProviderRuntimeContext): Promise<string> {
+  return (await fetchPage(url, context)).html;
+}
+
 const FOREIGN_LANGUAGE_DUB_SLUG_SUFFIX =
   /-(?:korean|chinese|mandarin|cantonese|spanish|french|german|italian|portuguese|russian|hindi|arabic|thai|vietnamese|indonesian|polish|turkish)-dub$/i;
 
@@ -382,12 +394,23 @@ export function matchAnimeggCatalogTitle(
   const allDuplicatesOfBase = dubRows.every((row) => {
     if (!row.slug.startsWith(`${base.slug}-`)) return false;
     const suffix = row.slug.slice(base.slug.length);
-    return FOREIGN_LANGUAGE_DUB_SLUG_SUFFIX.test(suffix);
+    return FOREIGN_LANGUAGE_DUB_SLUG_SUFFIX.exec(suffix)?.index === 0;
   });
   return allDuplicatesOfBase ? base : null;
 }
 
-export async function locateAnimeggShow(
+export /**
+ * The show for a title found in any catalog. AnimeGG is a fallback, so the
+ * titles reaching it usually came from Miruro or AniList and carry no slug;
+ * without this the provider could only ever play what its own search found.
+ *
+ * The search page is the only name index the site has, and it exposes no year,
+ * so the match is on name alone and must be unique — including the alt titles
+ * both sides list, which is what connects "Sousou no Frieren" to
+ * "Frieren: Beyond Journey's End". The answer is remembered against the AniList
+ * id so later episodes cost nothing.
+ */
+async function locateAnimeggShow(
   title: TitleIdentity,
   context: ProviderRuntimeContext,
   events?: ProviderTraceEvent[],
@@ -555,9 +578,9 @@ export const animeggProviderModule: CoreProviderModule = {
     const audio = resolveAnimeAudioIntent(input.preferredAudioLanguage ?? "original");
     let episodeUrl = animeggEpisodePath(slug, episode);
 
-    let tabs: readonly AnimeggEpisodeTab[];
+    let episodePage: Awaited<ReturnType<typeof fetchPage>>;
     try {
-      tabs = parseAnimeggEpisodeTabs(await fetchText(episodeUrl, context));
+      episodePage = await fetchPage(episodeUrl, context);
     } catch (error) {
       // Some series use a different slug for episode URLs than for `/series/`
       // (e.g. `attack-on-titan` -> `/shingeki-no-kyojin-episode-1`).
@@ -565,15 +588,16 @@ export const animeggProviderModule: CoreProviderModule = {
         return failFetch("episode page", error);
       }
       try {
-        const seriesHtml = await fetchText(animeggSeriesPath(slug), context);
-        const fallbackPath = parseAnimeggEpisodePath(seriesHtml, episode);
+        const series = await fetchPage(animeggSeriesPath(slug), context);
+        const fallbackPath = parseAnimeggEpisodePath(series.html, episode);
         if (!fallbackPath) return failFetch("episode page", error);
-        episodeUrl = new URL(fallbackPath, animeggSeriesPath(slug)).toString();
-        tabs = parseAnimeggEpisodeTabs(await fetchText(episodeUrl, context));
+        episodeUrl = new URL(fallbackPath, series.url).toString();
+        episodePage = await fetchPage(episodeUrl, context);
       } catch (fallbackError) {
         return failFetch("episode page", fallbackError);
       }
     }
+    const tabs = parseAnimeggEpisodeTabs(episodePage.html);
     const picked = selectAnimeggTab(tabs, audio.catalogMode);
     if (!picked) {
       return fail("not-found", `AnimeGG has no player for ${slug} episode ${episode}`);
@@ -603,19 +627,18 @@ export const animeggProviderModule: CoreProviderModule = {
     }
 
     const presentation = picked.tab.version === "dubbed" ? "dub" : "sub";
-    let sources: ReturnType<typeof parseAnimeggEmbedSources>;
+    let embedPage: Awaited<ReturnType<typeof fetchPage>>;
     try {
-      sources = parseAnimeggEmbedSources(
-        await fetchText(animeggEmbedPath(picked.tab.embedId), context),
-      );
+      const embed = new URL(animeggEmbedPath(picked.tab.embedId));
+      embedPage = await fetchPage(new URL(embed.pathname, episodePage.url).href, context);
     } catch (error) {
       return failFetch("embed", error);
     }
 
     const sourceId = `source:${ANIMEGG_PROVIDER_ID}:${picked.tab.mirror.toLowerCase()}:${presentation}`;
     const streams: StreamCandidate[] = [];
-    for (const source of sources) {
-      const url = animeggStreamUrl(source.file);
+    for (const source of parseAnimeggEmbedSources(embedPage.html)) {
+      const url = animeggStreamUrl(source.file, embedPage.url);
       if (!url) continue;
       const quality = animeQualityFields(source.label);
       streams.push({
@@ -628,7 +651,7 @@ export const animeggProviderModule: CoreProviderModule = {
         // The CDN behind the /play redirect refuses a request with no referer
         // ("bad hand off"): mpv writes no frame without this, and one frame with
         // it. animegg.org itself 302s either way, so only the player sees this.
-        headers: { referer: episodeUrl, "user-agent": USER_AGENT },
+        headers: { referer: episodePage.url, "user-agent": USER_AGENT },
         qualityLabel: quality.qualityLabel,
         qualityRank: quality.qualityRank,
         presentation,

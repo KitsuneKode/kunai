@@ -1,11 +1,15 @@
 ---
 status: current
-lastReviewed: "2026-12-22"
+lastReviewed: "2026-12-30"
 ---
 
 # Provider: VidLink (`vidlink`)
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
+
+## Playback follow-up (2026-12-30)
+
+The catalog cooldown is checked before a cold lookup. A balanced lookup now has 9.6 seconds of the 12-second attempt. Cancellation stops retries and a server throttle that outlasts the remaining budget returns control to fallback. No titles started in the latest local 12-title sweep. Keep this provider last pending evidence that the upstream works again.
 
 ## Live five-title check (2026-12-22)
 

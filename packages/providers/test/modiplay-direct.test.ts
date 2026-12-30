@@ -277,3 +277,35 @@ describe("ModiPlay direct resolver", () => {
     });
   });
 });
+test("same master with distinct referers can recover after a segment refusal", async () => {
+  const attempts: string[] = [];
+  const result = await modiplayProviderModule.resolve(TV_INPUT, {
+    now: () => new Date(0).toISOString(),
+    fetch: {
+      runtime: "direct-http",
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname.includes("/embed/"))
+          return new Response(
+            EMBED_HTML + '<div data-platform="filesunny" data-code="other"></div>',
+          );
+        if (url.pathname === "/proxy.php")
+          return new Response(
+            url.searchParams.get("p") === "filesunny"
+              ? PROXY_HTML.replace("vsembed.com", "filesunny-play.com")
+              : PROXY_HTML,
+          );
+        if (url.pathname.endsWith("master.txt")) return new Response(MASTER);
+        if (url.pathname.endsWith("index-1080p.txt")) return new Response(CHILD);
+        const ref = new Headers(init?.headers).get("referer") ?? "";
+        attempts.push(ref);
+        return ref.includes("filesunny-play.com")
+          ? new Response(SEGMENT, { status: 206 })
+          : new Response("refused", { status: 403 });
+      },
+    },
+  });
+  expect(attempts).toContain("https://vsembed.com/9hl7");
+  expect(attempts).toContain("https://filesunny-play.com/9hl7");
+  expect(result.streamReachabilityVerified).toBe(true);
+});

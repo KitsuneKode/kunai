@@ -204,7 +204,7 @@ async function fetchPayload(
     slots.map((slot) => resolveSlotCandidate(slot, embedUrl, context)),
   );
   const streams: MultiSourceStreamInput[] = [];
-  const seenUrls = new Set<string>();
+  const seenRequests = new Set<string>();
   const platformCounts = new Map<string, number>();
   let firstError: unknown;
   let anyCleanMiss = false;
@@ -218,8 +218,9 @@ async function fetchPayload(
       continue;
     }
     const candidate = result.value;
-    if (seenUrls.has(candidate.url)) continue;
-    seenUrls.add(candidate.url);
+    const requestKey = JSON.stringify([candidate.url, candidate.headers?.Referer]);
+    if (seenRequests.has(requestKey)) continue;
+    seenRequests.add(requestKey);
     const seen = (platformCounts.get(candidate.sourceKey) ?? 0) + 1;
     platformCounts.set(candidate.sourceKey, seen);
     streams.push(

@@ -17,7 +17,7 @@ import {
   movyProviderModule,
 } from "../src/movy/direct";
 import { decryptMovyPayload, MovyDecryptError } from "../src/movy/streamcrypto";
-import { movyApiFetch } from "../src/movy/transport";
+import { movyApiFetch, coalesceMovySeedFetch } from "../src/movy/transport";
 
 /**
  * Captured live from `api.wecollege.net/denver/sources` (TMDB 1423191,
@@ -687,6 +687,60 @@ test("Movy keeps the verified lower quality when the preferred quality times out
   expect(result.streams.find((s) => s.id === result.selectedStreamId)?.url).toBe(
     "https://fast.example/720.mp4",
   );
+});
+
+test("Movy stops the cycle after a seed HTTP 429 and classifies it as rate-limited", async () => {
+  let seedCalls = 0;
+  let laneCalls = 0;
+  const ctx = contextReturning((url) => {
+    if (url.includes("/seed")) {
+      seedCalls += 1;
+      return new Response("too many requests", { status: 429 });
+    }
+    laneCalls += 1;
+    return new Response("should not be called", { status: 500 });
+  });
+  const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
+  expect(result.status).toBe("exhausted");
+  expect(result.failures[0]).toMatchObject({ code: "rate-limited", retryable: true });
+  expect(seedCalls).toBe(1);
+  expect(laneCalls).toBe(0);
+});
+
+test("Movy treats missing-stream lane messages as non-retryable not-found", async () => {
+  const ctx = contextReturning((url) => {
+    if (url.includes("/seed")) return Response.json({ seed: FIXTURE.seed, ttlMs: 30_000 });
+    return new Response(
+      JSON.stringify({ message: "No streams available for the requested content (S8E3)" }),
+      { status: 500 },
+    );
+  });
+  const result = await movyProviderModule.resolve(MOVIE_INPUT, ctx);
+  expect(result.status).toBe("exhausted");
+  expect(result.failures.every((f) => f.code === "not-found" && !f.retryable)).toBe(true);
+});
+
+test("coalesceMovySeedFetch shares a single in-flight seed request", async () => {
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    return FIXTURE.seed;
+  };
+  const context = contextReturning(() => new Response());
+  const [a, b, other] = await Promise.all([
+    coalesceMovySeedFetch(context, "k", fetcher),
+    coalesceMovySeedFetch(context, "k", fetcher),
+    coalesceMovySeedFetch({ ...context }, "k", async () => "separate"),
+  ]);
+  expect(other).toBe("separate");
+  expect(a).toBe(FIXTURE.seed);
+  expect(b).toBe(FIXTURE.seed);
+  expect(calls).toBe(1);
+});
+
+test("Movy prioritizes portland and phoenix ahead of paris and miami", () => {
+  expect(MOVY_LANES.indexOf("portland")).toBeLessThan(MOVY_LANES.indexOf("paris"));
+  expect(MOVY_LANES.indexOf("phoenix")).toBeLessThan(MOVY_LANES.indexOf("miami"));
 });
 
 test.skipIf(process.platform === "win32")(

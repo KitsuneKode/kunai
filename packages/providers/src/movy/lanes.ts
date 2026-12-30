@@ -1,11 +1,14 @@
-import type { ProviderCycleCandidate } from "@kunai/types";
+import type { ProviderCycleCandidate, ProviderSourceCandidate, CachePolicy } from "@kunai/types";
 
-import { providerInventorySourceId } from "../shared/source-inventory";
+import {
+  createProviderSourceEvidence,
+  providerInventorySourceId,
+} from "../shared/source-inventory";
 import { MOVY_PROVIDER_ID } from "./manifest";
 
 /**
  * Lane order puts fast, verified hosts first (`boise`/`miami` on
- * `moon.goldenkite.top`, `seattle`/`paris`/`portland`/`cancun` on
+ * `moon.goldenkite.top`, `seattle`/`portland`/`phoenix`/`paris`/`cancun` on
  * `sun*.warmsquare.top`). Retired 404 route `dallas` is omitted, and `berlin`
  * (`mbph.warmsquare.top`, which passes HTTP probes then stalls in mpv) trails
  * as last resort. Individual lanes fail independently.
@@ -13,11 +16,11 @@ import { MOVY_PROVIDER_ID } from "./manifest";
 export const MOVY_LANES = [
   "boise",
   "seattle",
-  "paris",
   "portland",
+  "phoenix",
+  "paris",
   "miami",
   "cancun",
-  "phoenix",
   "munich",
   "austin",
   "delhi",
@@ -48,6 +51,40 @@ export function buildMovyCycleCandidates(
         label: `Movy ${lane}`,
         nativeLabel: lane,
         priority: sourceId === preferredSourceId ? index - 10_000 : index,
+        metadata: { lane, sourceHost: "api.wecollege.net" },
+      },
+    ];
+  });
+}
+
+export function buildMovySourceInventoryCandidates(
+  candidates: readonly ProviderCycleCandidate[],
+  cachePolicy: CachePolicy,
+): readonly ProviderSourceCandidate[] {
+  return candidates.flatMap((candidate) => {
+    const sourceId = candidate.sourceId;
+    const lane = String(candidate.serverId ?? candidate.metadata?.lane ?? "");
+    if (!sourceId || !lane) return [];
+    return [
+      {
+        id: sourceId,
+        providerId: MOVY_PROVIDER_ID,
+        kind: "provider-api" as const,
+        label: `Movy ${lane}`,
+        host: "api.wecollege.net",
+        status: "probing" as const,
+        confidence: 0.75,
+        requiresRuntime: "direct-http" as const,
+        cachePolicy,
+        sourceEvidence: [
+          createProviderSourceEvidence({
+            sourceId,
+            serverId: lane,
+            nativeLabel: lane,
+            host: "api.wecollege.net",
+            confidence: 0.75,
+          }),
+        ],
         metadata: { lane, sourceHost: "api.wecollege.net" },
       },
     ];

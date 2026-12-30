@@ -25,6 +25,8 @@ export interface RavokCaptionTrack {
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9-]{1,120}$/i;
 const SAFE_HASH = /^[a-f0-9]{16,64}$/i;
+const VIDMOLY_HOST = /^vidmoly\.(?:net|biz|to|me)$/i;
+const VIDMOLY_EMBED_PATH = /^\/embed-[a-z0-9]{6,32}\.html$/i;
 const BASE62_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 function safeHttpsUrl<T>(value: T): string | undefined {
@@ -131,6 +133,35 @@ export function extractRavokVideoHash(html: string): string | null {
   const proxied = /ravok\.buzz%2Fvideo%2F([a-f0-9]{16,64})/i.exec(html);
   if (proxied?.[1] && SAFE_HASH.test(proxied[1])) return proxied[1];
   return null;
+}
+
+export function isAllowedVidmolyUrl(url: string): boolean {
+  const safe = safeHttpsUrl(url);
+  if (!safe) return false;
+  const parsed = new URL(safe);
+  return (
+    !parsed.port &&
+    !parsed.hash &&
+    VIDMOLY_HOST.test(parsed.hostname) &&
+    VIDMOLY_EMBED_PATH.test(parsed.pathname)
+  );
+}
+
+export function extractVidmolyEmbedUrl(html: string): string | null {
+  const match = /https:\/\/(vidmoly\.(?:net|biz|to|me)\/embed-[a-z0-9]{6,32}\.html)/i.exec(html);
+  if (!match?.[1]) return null;
+  const candidate = `https://${match[1]}`;
+  return isAllowedVidmolyUrl(candidate) ? candidate : null;
+}
+
+export function parseVidmolyMasterUrl(embedHtml: string): string | null {
+  const match = /sources\s*:\s*\[\s*\{\s*file\s*:\s*['"](https:\/\/[^'"\s<>]+)['"]/i.exec(
+    embedHtml,
+  );
+  const url = safeHttpsUrl(match?.[1]);
+  if (!url) return null;
+  const parsed = new URL(url);
+  return !parsed.port && !parsed.hash && parsed.pathname.endsWith(".m3u8") ? url : null;
 }
 
 function encodeBase(num: number, radix: number): string {

@@ -1270,14 +1270,23 @@ describe("KickAssAnime reliability improvements", () => {
       contextWith((url, init) => {
         const parsed = new URL(url);
         if (parsed.pathname === "/api/show/sousou-no-frieren-2d15/episode/ep-1-f897b3") {
-          return json({ servers: [{ name: "BirdStream", src: "https://krussdomi.com/dash" }] });
+          return json({
+            servers: [
+              { name: "CatStream", src: "https://krussdomi.com/cat-player/player?id=bad-stream" },
+            ],
+          });
         }
         if (parsed.pathname === "/api/show/sousou-no-frieren-2d15/episode/ep-1-aa83b7") {
           return json(SERVERS_BODY);
         }
+        if (parsed.searchParams.get("id") === "bad-stream")
+          return new Response(playerHtml("https://hls.krussdomi.com/bad/master.m3u8"));
+        if (parsed.pathname.startsWith("/bad/")) return new Response("gone", { status: 404 });
         return base(url, init);
       }, requests),
     );
+    expect(requests).toContain("GET https://hls.krussdomi.com/bad/master.m3u8");
+    expect(altRes.streams[0]?.url).toContain("/manifest/67d0c079169c31976b8d7970/master.m3u8");
     expect(altRes.status).toBe("resolved");
     expect(requests).toContain(
       "GET https://kaa.al/api/show/sousou-no-frieren-2d15/episode/ep-1-aa83b7",
