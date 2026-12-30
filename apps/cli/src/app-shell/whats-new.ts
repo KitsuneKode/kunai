@@ -7,36 +7,29 @@ import { GUIDE_SECTIONS, type GuideSection } from "./guide-model";
  * here falls behind the one in package.json.
  */
 export const WHATS_NEW: { readonly version: string; readonly sections: readonly GuideSection[] } = {
-  version: "0.7.2",
+  version: "0.8.0",
   sections: [
     {
-      title: "YouTube",
+      title: "While watching",
       entries: [
-        { command: "youtube-mode", says: "Press Ctrl+Y on a video to browse its channel" },
-        {
-          command: "up-next",
-          says: "Press Ctrl+N to add or remove a video without leaving the list",
-        },
+        { command: "subtitle", says: "Find subtitles without an API key" },
+        { command: "settings", says: "Turn on automatic subtitle search" },
+        { command: "audio", says: "Kunai remembers your audio choice" },
       ],
     },
     {
-      title: "Updates and playback",
+      title: "Sources and episodes",
       entries: [
-        { command: "notifications", says: "See when an update is ready to restart" },
-        {
-          command: "providers",
-          says: "Check for source fixes now or let Kunai check every six hours",
-        },
-        { command: "diagnostics", says: "See when playback ran out of time waiting for sources" },
+        { command: "providers", says: "Try Aniclover for anime or change the fallback order" },
+        { command: "pick-episode", says: "See episodes even when your first source has no list" },
+        { command: "report-issue", says: "Report a playback problem from the failure screen" },
       ],
     },
     {
-      title: "Phone",
+      title: "Downloads and phone",
       entries: [
-        {
-          command: "docs",
-          says: "Choose Series, Movies or Anime in Search and switch quality while watching",
-        },
+        { command: "downloads", says: "Retry a download after freeing up space" },
+        { command: "docs", says: "On your phone, tap the picture for playback controls" },
       ],
     },
   ],
