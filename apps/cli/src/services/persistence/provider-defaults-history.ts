@@ -566,6 +566,24 @@ const INHERITED_SERIES_DEFAULTS: readonly {
     ],
   },
   {
+    revision: 29,
+    provider: "vidrock",
+    priorities: [
+      [
+        "imovies",
+        "movy",
+        "cineruv",
+        "kaizoku-films",
+        "rivestream",
+        "cyneva",
+        "vumeto",
+        "modiplay",
+        "punkflix",
+        "vidlink",
+      ],
+    ],
+  },
+  {
     revision: 28,
     provider: "imovies",
     priorities: [

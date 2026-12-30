@@ -48,7 +48,7 @@ describe("production provider defaults", () => {
     );
     const ids = modules.map((module) => module.providerId);
 
-    expect(DEFAULT_CONFIG.provider).toBe("vidrock");
+    expect(DEFAULT_CONFIG.provider).toBe("imovies");
     expect(DEFAULT_CONFIG.animeProvider).toBe("aniclover");
     expect(ids).toContain(DEFAULT_CONFIG.provider);
     expect(ids).toContain(DEFAULT_CONFIG.animeProvider);

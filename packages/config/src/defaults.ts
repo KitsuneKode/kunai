@@ -40,14 +40,14 @@ export const DEFAULT_YOUTUBE_EXTRACTOR_ARGS = "youtube:player_client=visionos,we
 
 export const DEFAULT_CONFIG: KitsuneConfig = {
   defaultMode: "series",
-  // Chosen by playing the same 24 titles with each source first (December 29).
-  // VidRock's slowest film start was the shortest, and so was Aniclover's for anime.
-  provider: "vidrock",
+  // iMovies played on both networks. Keep VidRock next for regions where
+  // it starts quickly, and keep Aniclover first for anime.
+  provider: "imovies",
   animeProvider: "aniclover",
   youtubeProvider: "youtube",
   // The priority snapshot prepends the lane lead. Keep only the rest here.
   providerPriority: [
-    "imovies",
+    "vidrock",
     "movy",
     "cineruv",
     "kaizoku-films",
@@ -108,7 +108,8 @@ export const DEFAULT_CONFIG: KitsuneConfig = {
   // AniLight later because it refuses after moderate use.
   // Revision 29 leads with VidRock and Aniclover, moves Movy up, and moves
   // PunkFlix down because it once served the wrong film.
-  providerDefaultsRevision: 29,
+  // Revision 30 restores iMovies after VidRock refused both hosted signoff titles.
+  providerDefaultsRevision: 30,
   disabledProviders: [],
   stremioAddons: [],
   experimentalStremioAddons: false,

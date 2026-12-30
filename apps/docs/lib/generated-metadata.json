@@ -1815,11 +1815,11 @@
     }
   ],
   "providerDefaults": {
-    "revision": 29,
+    "revision": 30,
     "series": {
-      "defaultProvider": "vidrock",
+      "defaultProvider": "imovies",
       "fallbackPriority": [
-        "imovies",
+        "vidrock",
         "movy",
         "cineruv",
         "kaizoku-films",
@@ -1831,8 +1831,8 @@
         "vidlink"
       ],
       "order": [
-        "vidrock",
         "imovies",
+        "vidrock",
         "movy",
         "cineruv",
         "kaizoku-films",
