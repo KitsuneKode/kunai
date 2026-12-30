@@ -1,12 +1,12 @@
 {
-  "signature": "4PYR3suoHOHiAabAGxZuUH7Qmtm9d5ZpAUN2eIncnDODvVO5kCLBuYTZv9xpXsbbhH+K2ZMmZzOG/inQzWKjBQ==",
+  "signature": "K2FU0qsffUgSF6adC9r3ORvMCh/YQeCAVV5/TZrLr+a+9OdNcINfIq3bd4kaV53RU4Hhtw7S6x/YJtKgnAP5BQ==",
   "manifest": {
     "schemaVersion": 1,
     "api": 1,
-    "revision": 1798495680,
-    "file": "sources-1798495680.js.gz",
-    "sha256": "0f57af0fcee8a5951653372c3f3f1dd855c1b0036c1999a0f15fd06bb9d84bd3",
-    "commit": "5b085dbb224d6a1ae967597e3ae02e6e276a671f",
+    "revision": 1798620487,
+    "file": "sources-1798620487.js.gz",
+    "sha256": "e05e5249bc275dd8003f563386c0c8e257990fe144ea78dcc765d0b7b1ed83b3",
+    "commit": "231d3565eacb7020bff68e1a6ebe8defcb407c09",
     "sources": [
       "vidlink",
       "vidrock",
@@ -31,7 +31,8 @@
       "cyneva",
       "vumeto",
       "animelok",
-      "animesalt"
+      "animesalt",
+      "aniclover"
     ]
   }
 }
