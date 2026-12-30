@@ -8,14 +8,24 @@
  *
  * Shapes observed 2026-09-11 (see `.docs/provider-dossiers/animegg.md`).
  */
-import { requireEffectiveProviderHost } from "../shared/hotfix-runtime";
+import { getEffectiveProviderMirrors, ProviderHostsRetiredError } from "../shared/hotfix-runtime";
 import { decodeMarkupEntities, findTagEnd, indexOfTagName, stripTags } from "../shared/markup-text";
 import { trimTrailingSlashes } from "../shared/trim-trailing-slashes";
 
 export const ANIMEGG_BASE_URL = "https://www.animegg.org";
 
+export function effectiveAnimeggBaseUrls(): readonly string[] {
+  const mirrors = getEffectiveProviderMirrors("animegg", [ANIMEGG_BASE_URL]).map(
+    trimTrailingSlashes,
+  );
+  if (mirrors.length === 0) throw new ProviderHostsRetiredError("animegg");
+  return [...new Set(mirrors)];
+}
+
 export function effectiveAnimeggBaseUrl(): string {
-  return trimTrailingSlashes(requireEffectiveProviderHost("animegg", [ANIMEGG_BASE_URL]));
+  const first = effectiveAnimeggBaseUrls()[0];
+  if (!first) throw new ProviderHostsRetiredError("animegg");
+  return first;
 }
 
 export type AnimeggSearchResult = {
@@ -95,7 +105,7 @@ export function parseAnimeggSearchResults(html: string): AnimeggSearchResult[] {
         .split(/[,;]/)
         .map((name) => name.trim())
         .filter((name) => name.length > 0 && name !== title)
-        .slice(0, 6),
+        .slice(0, 24),
       ...(status ? { status } : null),
     });
   }
@@ -214,9 +224,9 @@ export function parseAnimeggEmbedSources(html: string): AnimeggEmbedSource[] {
 }
 
 /** Absolute stream URL for an embed's relative `file`. */
-export function animeggStreamUrl(file: string): string | null {
+export function animeggStreamUrl(file: string, embedUrl?: string): string | null {
   try {
-    const url = new URL(file, `${effectiveAnimeggBaseUrl()}/`);
+    const url = new URL(file, embedUrl ?? `${effectiveAnimeggBaseUrl()}/`);
     // The embed's own files are relative and resolve to https. An absolute
     // http: one would be handed to the player in the clear, with the episode
     // referer attached, so it is refused rather than downgraded silently.

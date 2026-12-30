@@ -98,25 +98,29 @@ test("the program carries a small phone page that stands on its own", async () =
   const cli = join(import.meta.dirname, "../../..");
   const page = join(cli, "src/app/serve/web");
   const built = await Bun.build({
-    entrypoints: ["/entry.ts"],
+    entrypoints: [join(page, "../entry.ts")],
     files: {
-      "/entry.ts": `import page from ${JSON.stringify(join(page, "app.js"))} with { type: "text" }; import style from ${JSON.stringify(join(page, "style.css"))} with { type: "text" }; export default [page, style];`,
+      [join(page, "../entry.ts")]:
+        `import page from "./web/app.js" with { type: "file" }; import style from ${JSON.stringify(join(page, "style.css"))} with { type: "text" }; export default [page, style];`,
     },
     plugins: [phonePagePlugin(cli)],
   });
   const program = (await built.outputs[0]?.text()) ?? "";
   const packed = program.match(/br:[\w+/=]+/g) ?? [];
-  expect(packed).toHaveLength(2);
+  expect(packed).toHaveLength(1);
   const unpacked = packed.map(unpackPage);
-  const script = unpacked.find((value) => value.includes("/api/progress"));
-  expect(script).toBeDefined();
+  const file = built.outputs.find(({ kind }) => kind === "asset");
+  if (!file) throw new Error("Missing phone script");
+  expect(file.path).toEndWith(".gz");
+  const script = new TextDecoder().decode(Bun.gunzipSync(await file.arrayBuffer()));
+  expect(script).toContain("/api/progress");
   expect(script).not.toMatch(/from\s*"\.\//);
   expect(unpacked.some((value) => value.includes("#player{"))).toBe(true);
   expect(unpacked.some((value) => value.includes(".transport-center"))).toBe(true);
   expect(unpackPage("plain text")).toBe("plain text");
   const written = await Array.fromAsync(new Bun.Glob("*.js").scan({ cwd: page, absolute: true }));
   const sizes = await Promise.all(written.map((path) => Bun.file(path).text()));
-  expect(program.length).toBeLessThan(sizes.join("").length * 0.7);
+  expect(program.length + file.size).toBeLessThan(sizes.join("").length * 0.7);
 });
 
 test("the program carries the stream player squeezed, and not as a script", async () => {

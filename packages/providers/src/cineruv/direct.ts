@@ -205,9 +205,10 @@ async function fetchPayload(
 
   const defaultLang = normalizeIsoLanguageCode(data.language) ?? undefined;
   const sourceRank = (sourceKey: string): number => {
-    if (sourceKey.startsWith("vpn84")) return 3;
-    if (sourceKey.startsWith("cinejoy-ultra")) return 2;
-    if (sourceKey.startsWith("vidzee")) return 0;
+    if (sourceKey.startsWith("vpn84")) return 4;
+    if (sourceKey.startsWith("cinejoy-polaris")) return 3;
+    if (sourceKey.startsWith("cinejoy-ultra")) return 0;
+    if (sourceKey.startsWith("vidzee")) return 2;
     return 1;
   };
   const rankedRows = [...rows].sort(

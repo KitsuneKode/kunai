@@ -8,9 +8,12 @@ import { piratexplayProviderModule } from "../src/piratexplay/direct";
 import {
   buildPiratexplayCandidateUrls,
   extractRavokVideoHash,
+  extractVidmolyEmbedUrl,
+  isAllowedVidmolyUrl,
   parsePiratexplaySearchResults,
   parseRavokCaptionTracks,
   parseRavokVideoResponse,
+  parseVidmolyMasterUrl,
   pickPiratexplayRow,
   type PiratexplaySearchRow,
 } from "../src/piratexplay/site";
@@ -257,6 +260,98 @@ describe("piratexplayProviderModule", () => {
     const result = await piratexplayProviderModule.resolve(BASE_INPUT, ctx);
     expect(result.status).toBe("exhausted");
     expect(result.failures[0]?.code).toBe("not-found");
+  });
+
+  test("extracts and validates VidMoly fallback embed and plain HLS master URL", () => {
+    const html = `<iframe data-src="https://vidmoly.net/embed-sqpr07b5xva6.html"></iframe>`;
+    expect(extractVidmolyEmbedUrl(html)).toBe("https://vidmoly.net/embed-sqpr07b5xva6.html");
+    expect(isAllowedVidmolyUrl("https://vidmoly.biz/embed-sqpr07b5xva6.html")).toBe(true);
+    expect(isAllowedVidmolyUrl("https://vidmoly.net:8443/embed-abc123def456.html")).toBe(false);
+    expect(isAllowedVidmolyUrl("https://evil.invalid/embed-sqpr07b5xva6.html")).toBe(false);
+    expect(
+      parseVidmolyMasterUrl(
+        `player.setup({ sources: [{ file: 'https://cdn.example/master.m3u8?t=1' }] });`,
+      ),
+    ).toBe("https://cdn.example/master.m3u8?t=1");
+    expect(
+      parseVidmolyMasterUrl(
+        `player.setup({ sources: [{ file: 'http://cdn.example/master.m3u8' }] });`,
+      ),
+    ).toBeNull();
+  });
+
+  test("falls back to VidMoly when episode page has no Ravok embed and checks redirects", async () => {
+    const seenHeaders: Array<RequestInit["headers"]> = [];
+    const ctx = makeContext(async (url, init) => {
+      if (url.includes("/api/search.php/")) return Response.json(SEARCH_FIXTURE);
+      if (url.includes("/episode/")) {
+        return new Response(
+          `<iframe data-src="https://vidmoly.net/embed-abc123def456.html"></iframe>`,
+        );
+      }
+      if (url === "https://vidmoly.net/embed-abc123def456.html") {
+        expect(init?.redirect).toBe("manual");
+        return new Response(null, {
+          status: 301,
+          headers: { location: "https://vidmoly.biz/embed-abc123def456.html" },
+        });
+      }
+      if (url === "https://vidmoly.biz/embed-abc123def456.html") {
+        return new Response(
+          `<script>player.setup({ sources: [{ file: 'https://cdn.example/vidmoly/master.m3u8' }] });</script>`,
+        );
+      }
+      if (url.endsWith("master.m3u8")) {
+        seenHeaders.push(init?.headers);
+        return new Response(
+          `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=783556,RESOLUTION=1280x720\nindex.m3u8\n`,
+          { status: 200, headers: { "content-type": "application/vnd.apple.mpegurl" } },
+        );
+      }
+      if (url.endsWith("index.m3u8")) {
+        return new Response("#EXTM3U\n#EXTINF:6.0,\nseg0.ts\n", {
+          status: 200,
+          headers: { "content-type": "application/vnd.apple.mpegurl" },
+        });
+      }
+      return new Response(VALID_TS_BYTES, {
+        status: 206,
+        headers: { "content-type": "video/mp2t" },
+      });
+    });
+
+    const result = await piratexplayProviderModule.resolve(BASE_INPUT, ctx);
+    expect(result.status).toBe("resolved");
+    expect(result.streamReachabilityVerified).toBe(true);
+    expect(result.streams[0]?.serverName).toBe("VidMoly");
+    expect(result.streams[0]?.qualityLabel).toBe("720p");
+    expect(result.streams[0]?.headers).toMatchObject({
+      Origin: "https://vidmoly.biz",
+      Referer: "https://vidmoly.biz/",
+    });
+    expect(seenHeaders.length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    "https://evil.invalid/embed-abc123def456.html",
+    "https://vidmoly.biz/embed-different123.html",
+  ])("rejects VidMoly redirects to another host or episode, %s", async (location) => {
+    const ctx = makeContext(async (url) => {
+      if (url.includes("/api/search.php/")) return Response.json(SEARCH_FIXTURE);
+      if (url.includes("/episode/")) {
+        return new Response(
+          `<iframe data-src="https://vidmoly.net/embed-abc123def456.html"></iframe>`,
+        );
+      }
+      return new Response(null, {
+        status: 302,
+        headers: { location },
+      });
+    });
+
+    const result = await piratexplayProviderModule.resolve(BASE_INPUT, ctx);
+    expect(result.status).toBe("exhausted");
+    expect(result.failures[0]?.code).toBe("blocked");
   });
 
   test("returns parse-failed cleanly on malformed search JSON", async () => {

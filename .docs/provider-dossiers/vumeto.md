@@ -1,11 +1,15 @@
 ---
 status: current
-lastReviewed: "2026-12-29"
+lastReviewed: "2026-12-30"
 ---
 
 # Vumeto
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/providers.mdx`.
+
+## Playback follow-up (2026-12-30)
+
+After a missing primary stream the resolver checks at most three alternate slots in parallel for up to 4.5 seconds. Only absolute HTTPS media links are eligible. Session headers stay on the same-origin resolve endpoint. The local sweep decoded four films and five episodes. Three titles still returned HTTP 503.
 
 ## Local playback check (2026-12-29)
 

@@ -85,6 +85,7 @@ export async function verifyCandidateStream({
   signal,
   timeoutMs = STREAM_HEALTH_DEFAULTS.resolveGateTimeoutMs,
   requireVerifiedMedia,
+  minimumVodSeconds,
 }: {
   readonly stream: Pick<StreamCandidate, "url" | "headers"> &
     Partial<Pick<StreamCandidate, "protocol">>;
@@ -93,6 +94,7 @@ export async function verifyCandidateStream({
   readonly timeoutMs?: number;
   /** Strict addon media proof: only positive media evidence verifies. */
   readonly requireVerifiedMedia?: boolean;
+  readonly minimumVodSeconds?: number;
 }): Promise<CandidateStreamVerdict> {
   const url = stream.url?.trim();
   if (!url) return { accepted: false, reason: "candidate has no stream url" };
@@ -112,6 +114,7 @@ export async function verifyCandidateStream({
     fetchImpl: (context.fetch?.probeFetch ?? context.fetch?.fetch)?.bind(context.fetch),
     resolvesLocally: context.fetch?.resolvesLocally,
     requireVerifiedMedia,
+    minimumVodSeconds,
     playlist,
     onPlaylistsRead: (read) => {
       verifiedPlaylists = read;
@@ -225,6 +228,7 @@ export async function selectVerifiedStream<
   signal,
   timeoutMs,
   requireVerifiedStream,
+  minimumVodSeconds,
   maxProbes,
 }: {
   readonly streams: readonly TStream[];
@@ -243,6 +247,7 @@ export async function selectVerifiedStream<
    * without byte-level verification on direct files.
    */
   readonly requireVerifiedStream?: boolean;
+  readonly minimumVodSeconds?: number;
 }): Promise<VerifiedStreamSelection<TStream>> {
   let firstReason: string | undefined;
   let firstProbe: StreamReachabilityProbeResult | undefined;
@@ -263,6 +268,7 @@ export async function selectVerifiedStream<
       stream,
       context,
       signal: checkSignal,
+      minimumVodSeconds,
       ...(timeoutMs === undefined ? null : { timeoutMs }),
     });
 

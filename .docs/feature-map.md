@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-29T04:40:00Z"
+lastReviewed: "2026-12-30T08:33:30Z"
 ---
 
 # Feature Map
@@ -200,7 +200,8 @@ on, and because guessing wrong here produces a layering violation.
 | OS integration                | `apps/cli/src/infra/os/*` — external open, protocol handler, reveal in file manager                                                                                                   | Backs `--install-protocol-handler` and `kunai://`                                                                                                     |
 | Build-time shims              | `apps/cli/src/infra/build/*` — compiled entrypoint, react-devtools stub                                                                                                               | Only touched by the binary build; not runtime behavior                                                                                                |
 | Cancellation and deadlines    | `apps/cli/src/infra/abort/timeout-signal.ts`                                                                                                                                          | One helper. Do not hand-roll another `AbortSignal` timeout                                                                                            |
-| Joining in-flight work by key | `apps/cli/src/infra/concurrency/keyed-joiner.ts` (`createKeyedJoiner`)                                                                                                                | One helper. A new hand-rolled in-flight `Promise` map fails `keyed-joiner-ratchet.test.ts`                                                            |
+| Cache write freshness         | `apps/cli/src/infra/concurrency/cache-generation.ts` (`createCacheGenerationGate`)                                                                                                    | A refresh invalidates earlier reads so a late response cannot overwrite fresh data.                                                                   |
+| Joining in-flight work by key | `packages/core/src/keyed-joiner.ts` (`createKeyedJoiner`), re-exported by `apps/cli/src/infra/concurrency/keyed-joiner.ts`                                                            | One helper. A new hand-rolled in-flight `Promise` map fails `keyed-joiner-ratchet.test.ts`                                                            |
 | Structured logging            | `apps/cli/src/infra/logger/*`, `apps/cli/src/logger.ts`                                                                                                                               | `logger.ts` is the legacy flat entry; new work uses `infra/logger`                                                                                    |
 | File and path mechanics       | `apps/cli/src/infra/storage/*` (`FileStorage`, `kunai-paths.ts`)                                                                                                                      | Wraps `packages/storage` paths for the CLI                                                                                                            |
 | Terminal shell-outs           | `apps/cli/src/infra/shell/*` (`open-external-url.ts`)                                                                                                                                 | The only place that launches an external program other than mpv and yt-dlp                                                                            |

@@ -16,7 +16,6 @@ import { isJsonString } from "@kunai/types";
 import type {
   CachePolicy,
   ProviderCycleCandidate,
-  ProviderCycleFailure,
   ProviderFailure,
   ProviderResolveInput,
   ProviderRuntimeContext,
@@ -75,6 +74,13 @@ import {
 } from "./backend-order";
 import { rivestreamManifest, RIVESTREAM_PROVIDER_ID } from "./manifest";
 import { parseRivestreamProxyHeaders, unwrapRivestreamProxyUrl } from "./proxy-url";
+import {
+  isRivestreamAbortOrTimeoutError,
+  isRivestreamScraperFetchTimeout,
+  isRivestreamScraperTimeout,
+  rivestreamScraperTimeoutFailure,
+  shouldStopRivestreamWalk,
+} from "./scraper-policy";
 import { generateSecretKey } from "./secret-key";
 import {
   displayRivestreamProviderLabel,
@@ -88,7 +94,10 @@ import {
   type RivestreamResolvedCandidate,
   type RivestreamSourceResponse,
 } from "./source-model";
-
+export {
+  shouldStopRivestreamWalk,
+  RIVESTREAM_CONSECUTIVE_SCRAPER_TIMEOUT_LIMIT,
+} from "./scraper-policy";
 export { RIVESTREAM_PROVIDER_ID };
 export const RIVESTREAM_REFERER = "https://www.rivestream.app/";
 /**
@@ -127,13 +136,7 @@ const RIVESTREAM_DISCOVERY_TIMEOUT_MS = 1_500;
  */
 const RIVESTREAM_PREFETCH_WINDOW = 1;
 /**
- * One hung `GET /api/provider` is the shared front door, not one bad name.
- * Kept short so a dead scraper costs one try and the engine can move on,
- * while a healthy name (sub-second on 2026-11-12) still fits.
- *
- * Must stay under the clamped candidate timeout (4.8s on fast). The cycle
- * timer raises the same failure class for a slow CDN probe; only this
- * deadline's rejection is marked as the shared front door.
+ * Limit each scraper attempt so a slow backend leaves room for the next.
  */
 export const RIVESTREAM_SOURCE_TIMEOUT_MS = 3_500;
 let providerServicesCache:
@@ -288,7 +291,7 @@ export const rivestreamProviderModule: CoreProviderModule = {
         candidateTimeoutMs,
         RIVESTREAM_RESOLVE_GATE_TIMEOUT_MS,
       );
-      let scraperAnswered = false;
+      let consecutiveScraperTimeouts = 0;
       const cycleResult = await runProviderCycle({
         providerId: RIVESTREAM_PROVIDER_ID,
         candidates: cycleCandidates,
@@ -302,11 +305,12 @@ export const rivestreamProviderModule: CoreProviderModule = {
         titleId: input.title.id,
         maxAttemptsPerCandidate: 1,
         candidateTimeoutMs,
-        // One shared front door: see shouldStopRivestreamWalk. The cycle timer
-        // stamps `candidate-timeout` on a slow CDN probe too, so the class alone
-        // must not end the walk. Once an earlier mirror already got an HTTP
-        // response from the scraper, a later timeout may be mirror-specific.
-        shouldStopAfterFailure: (failure) => shouldStopRivestreamWalk(failure, scraperAnswered),
+        shouldStopAfterFailure: (failure) => {
+          consecutiveScraperTimeouts = isRivestreamScraperTimeout(failure)
+            ? consecutiveScraperTimeouts + 1
+            : 0;
+          return shouldStopRivestreamWalk(failure, consecutiveScraperTimeouts);
+        },
         resolveCandidate: async (candidate, candidateContext) => {
           const provider = String(candidate.serverId ?? candidate.metadata?.provider ?? "");
           if (!provider) {
@@ -344,10 +348,7 @@ export const rivestreamProviderModule: CoreProviderModule = {
                 signal: candidateContext.signal ?? context.signal,
               },
               cachePolicy,
-              sourceDataPromise: sourceDataPromise.then((data) => {
-                scraperAnswered = true;
-                return data;
-              }),
+              sourceDataPromise,
               signal: candidateContext.signal,
               // The candidate signal aborts for both a user cancel and the
               // cycle's own timer. Only the caller's signal is a user cancel.
@@ -793,7 +794,19 @@ async function getRivestreamProviderServices(
   return { providers: RIVESTREAM_STATIC_PROVIDER_SERVICES, origin: "static" };
 }
 
-function fetchRivestreamSourceData(opts: {
+const RIVESTREAM_SOCKET_RESET_MIN_REMAINING_MS = 800;
+
+function isTransientRivestreamSocketReset(error: Error): boolean {
+  if (error instanceof ProviderHttpError) return false;
+  if (isRivestreamAbortOrTimeoutError(error)) return false;
+  if (isOfflineNetworkFailure({ code: "network-error", message: error.message })) return false;
+  const causeMessage = error.cause instanceof Error ? error.cause.message : "";
+  return /ECONNRESET|EPIPE|ECONNABORTED|socket connection was closed|connection reset/i.test(
+    `${error.message} ${causeMessage}`,
+  );
+}
+
+async function fetchRivestreamSourceData(opts: {
   readonly context: ProviderRuntimeContext;
   readonly provider: string;
   readonly input: ProviderResolveInput;
@@ -821,72 +834,36 @@ function fetchRivestreamSourceData(opts: {
     url.searchParams.set("cb", String(Math.floor(nowMs / 3_000_000)));
   }
 
-  return providerJson<RivestreamSourceResponse>(
-    context,
-    url.toString(),
-    {
-      headers: { "User-Agent": USER_AGENT, Referer: effectiveRivestreamReferer() },
-      signal: createTimeoutSignal(signal ?? context.signal, RIVESTREAM_SOURCE_TIMEOUT_MS),
-    },
-    { providerId: RIVESTREAM_PROVIDER_ID, stage: "source:start" },
-  );
-}
+  const parentSignal = signal ?? context.signal;
+  const startedAtMs = Date.now();
+  const request = (timeoutMs: number) =>
+    providerJson<RivestreamSourceResponse>(
+      context,
+      url.toString(),
+      {
+        headers: { "User-Agent": USER_AGENT, Referer: effectiveRivestreamReferer() },
+        signal: createTimeoutSignal(parentSignal, timeoutMs),
+      },
+      { providerId: RIVESTREAM_PROVIDER_ID, stage: "source:start" },
+    );
 
-/**
- * Timeouts of `GET /api/provider` — the shared scraper — not of a later CDN probe.
- *
- * The cycle engine stamps `candidate-timeout` on whichever step was still
- * running when its own timer fired. Identity on the failure object is the
- * only way the stop predicate can tell those apart: the class is the same.
- */
-const rivestreamScraperTimeouts = new WeakSet<ProviderCycleFailure>();
-
-function isRivestreamScraperTimeout(failure: ProviderCycleFailure): boolean {
-  return rivestreamScraperTimeouts.has(failure);
-}
-
-function isRivestreamScraperFetchTimeout(
-  error: Error,
-  cancelSignal: AbortSignal | undefined,
-): boolean {
-  // A user cancel aborts the in-flight scraper fetch too. That is the
-  // engine's cancellation, not a hung front door.
-  if (cancelSignal?.aborted && isAbortError(error)) return false;
-  return isRivestreamAbortOrTimeoutError(error);
-}
-
-function rivestreamScraperTimeoutFailure(
-  candidate: ProviderCycleCandidate,
-  provider: string,
-  at: string,
-): ProviderCycleFailureError {
-  const error = createProviderCycleFailureError(candidate, {
-    failureClass: "candidate-timeout",
-    message: `Rivestream scraper timed out fetching ${provider}`,
-    retryable: true,
-    at,
-  });
-  rivestreamScraperTimeouts.add(error.failure);
-  return error;
-}
-
-/**
- * Whether one failure should end the whole Rivestream walk.
- *
- * Every service goes through the same scrapper.rivestream.app front door, so a
- * timeout there before any valid reply suggests a shared outage. A
- * `candidate-timeout` from the cycle timer is one service's manifest or stream
- * probe, and the next service can still work. An endpoint-scoped refusal names
- * one service's own stream CDN, so it never ends the walk.
- */
-export function shouldStopRivestreamWalk(
-  failure: ProviderCycleFailure,
-  scraperAnswered = false,
-): boolean {
-  return (
-    (!scraperAnswered && isRivestreamScraperTimeout(failure)) ||
-    (failure.failureClass === "candidate-blocked" && failure.endpointScoped !== true)
-  );
+  try {
+    return await request(RIVESTREAM_SOURCE_TIMEOUT_MS);
+  } catch (error) {
+    // After a timed-out request to scrapper.rivestream.app, the immediately
+    // following service frequently hits a stale keep-alive ECONNRESET in ~250ms.
+    // Retry once on a fresh connection within the remaining per-service budget.
+    const remainingMs = RIVESTREAM_SOURCE_TIMEOUT_MS - (Date.now() - startedAtMs);
+    if (
+      !parentSignal?.aborted &&
+      remainingMs >= RIVESTREAM_SOCKET_RESET_MIN_REMAINING_MS &&
+      error instanceof Error &&
+      isTransientRivestreamSocketReset(error)
+    ) {
+      return await request(remainingMs);
+    }
+    throw error;
+  }
 }
 
 /** Warm the front of the walk so the first servers settle before later ones are opened. */
@@ -935,10 +912,6 @@ function prefetchRivestreamServiceCandidates(opts: {
     prefetched.set(provider, promise);
   }
   return prefetched;
-}
-
-function isRivestreamAbortOrTimeoutError(error: unknown): boolean {
-  return error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
 }
 
 export function resolveRivestreamStreamHeaders(sourceUrl: string): Record<string, string> {

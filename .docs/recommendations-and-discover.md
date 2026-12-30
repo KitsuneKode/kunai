@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-11-28T13:05:00Z"
+lastReviewed: "2026-12-30T08:29:13Z"
 ---
 
 # Kunai — Recommendations And Discover
@@ -130,7 +130,7 @@ Trending walks a chain of sources per lane and remembers the last good answer:
   never surface as an unhandled rejection (which `main.ts` treats as fatal).
 - **Shared requests** — AniList posts, TMDB requests, calendar loads, AniList
   progress batches, trending walks and surprise loads — all join through
-  `createKeyedJoiner` (`apps/cli/src/infra/concurrency/keyed-joiner.ts`): the
+  `createKeyedJoiner` (`packages/core/src/keyed-joiner.ts`): the
   request runs on a signal its entry owns, each caller waits with its own
   signal, and the request is aborted only when the last waiter leaves. TMDB
   is the exception on purpose: it uses the joiner's `"finish"` mode, so a

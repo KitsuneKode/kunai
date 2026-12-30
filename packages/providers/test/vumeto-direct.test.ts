@@ -3,7 +3,11 @@ import { describe, expect, test } from "bun:test";
 import type { ProviderResolveInput, ProviderRuntimeContext } from "@kunai/types";
 
 import { MAX_PROBE_BODY_BYTES } from "../src/shared/bounded-text-body";
-import { extractVumetoSessionToken, vumetoProviderModule } from "../src/vumeto/direct";
+import {
+  extractVumetoEmbedSession,
+  extractVumetoSessionToken,
+  vumetoProviderModule,
+} from "../src/vumeto/direct";
 const fixture = {
   sources: [
     {
@@ -231,6 +235,80 @@ describe("Vumeto direct resolver", () => {
     expect(malformed.status).toBe("exhausted");
     expect(malformed.streams).toEqual([]);
   });
+});
+
+test("extracts advertised provider slots and falls back to directUrl when primary returns 503", async () => {
+  const html = `<!doctype html><html><head><meta name="vumeto-session" content="redacted-session-token-1234" data-providers="stream-library,uwu,aniembed,bad slot!,uwu" data-primary-provider="stream-library"></head></html>`;
+  expect(extractVumetoEmbedSession(html)).toEqual({
+    token: "redacted-session-token-1234",
+    providers: ["stream-library", "uwu", "aniembed"],
+    primaryProvider: "stream-library",
+  });
+
+  const calledSlots: string[] = [];
+  const result = await vumetoProviderModule.resolve(
+    MOVIE_INPUT,
+    contextWith((url, init) => {
+      if (url.includes("/embed/")) return new Response(html, { status: 200 });
+      if (url.includes("/_player/resolve?")) {
+        const slot = new URL(url).searchParams.get("provider") ?? "";
+        calledSlots.push(slot);
+        if (slot === "stream-library") return new Response("unavailable", { status: 503 });
+        if (slot === "uwu") {
+          return Response.json({
+            sources: [
+              {
+                url: "/media/redacted/index.m3u8",
+                directUrl: "https://media.vumeto.live/streams/redacted/master.m3u8",
+                type: "application/x-mpegurl",
+                quality: "720p",
+              },
+            ],
+          });
+        }
+      }
+      if (!url.includes("/_player/resolve")) {
+        expect(new Headers(init?.headers).has("X-Vumeto-Session")).toBe(false);
+      }
+      return undefined;
+    }),
+  );
+
+  expect(result.status).toBe("resolved");
+  expect(calledSlots).toEqual(["stream-library", "uwu"]);
+  expect(result.streams[0]?.url).toBe("https://media.vumeto.live/streams/redacted/master.m3u8");
+});
+
+test("skips relative-only /media/ proxy sources and stops fallback on 403/429", async () => {
+  const html = `<!doctype html><html><head><meta name="vumeto-session" content="redacted-session-token-1234" data-providers="stream-library,uwu"></head></html>`;
+  const relativeOnly = await vumetoProviderModule.resolve(
+    MOVIE_INPUT,
+    contextWith((url) => {
+      if (url.includes("/embed/")) return new Response(html, { status: 200 });
+      if (url.includes("/_player/resolve?")) {
+        return Response.json({
+          sources: [{ url: "/media/redacted/stream.mp4", type: "video/mp4" }],
+        });
+      }
+      return undefined;
+    }),
+  );
+  expect(relativeOnly.status).toBe("exhausted");
+
+  const calledSlots: string[] = [];
+  const rateLimited = await vumetoProviderModule.resolve(
+    MOVIE_INPUT,
+    contextWith((url) => {
+      if (url.includes("/embed/")) return new Response(html, { status: 200 });
+      if (url.includes("/_player/resolve?")) {
+        calledSlots.push(new URL(url).searchParams.get("provider") ?? "");
+        return new Response("rate limited", { status: 429 });
+      }
+      return undefined;
+    }),
+  );
+  expect(rateLimited.status).toBe("exhausted");
+  expect(calledSlots).toEqual(["stream-library"]);
 });
 
 test("does not send session headers outside the player or accept a refused segment", async () => {

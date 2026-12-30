@@ -21,7 +21,7 @@ const CHILD = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nseg-1.ts\n";
 const SEGMENT = new Uint8Array(2048);
 
 function contextWith(
-  handler?: (url: string, init?: RequestInit) => Response | undefined,
+  handler?: (url: string, init?: RequestInit) => Response | Promise<Response> | undefined,
 ): ProviderRuntimeContext {
   return {
     providerId: "imovies",
@@ -91,6 +91,35 @@ describe("iMovies direct resolver", () => {
     expect(result.streams[0]?.sourceId).toContain("prime");
     expect(result.streams[0]?.qualityLabel).toBe("2160p");
     expect(result.streams.some((s) => s.sourceId?.includes("castle"))).toBe(true);
+  });
+
+  test("independent playlist reads overlap, deduplicate and preserve input order", async () => {
+    const first = Promise.withResolvers<Response>();
+    const started: string[] = [];
+    const context = contextWith((url) => {
+      if (url.includes("/api/stream/movie/"))
+        return Response.json({
+          sources: ["a", "a", "b", "c", "d"].map((id) => ({
+            id,
+            type: "hls",
+            url: "https://cdn.example/" + id + "/index.m3u8",
+          })),
+        });
+      if (url.endsWith("/index.m3u8")) {
+        started.push(new URL(url).pathname);
+        if (url.endsWith("/a/index.m3u8")) return first.promise;
+        return new Response(CHILD);
+      }
+    });
+    const pending = imoviesProviderModule.resolve(MOVIE_INPUT, context);
+    // The first playlist stays pending through one complete event-loop turn.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const beforeRelease = started.slice();
+    first.resolve(new Response(CHILD));
+    const result = await pending;
+    expect(beforeRelease).toEqual(["/a/index.m3u8", "/b/index.m3u8", "/c/index.m3u8"]);
+    expect(result.streams.map((stream) => stream.serverName)).toEqual(["a", "b", "c", "d"]);
+    expect(result.streamReachabilityVerified).toBe(true);
   });
 
   test("falls back to Citadel when Prime answers busy", async () => {

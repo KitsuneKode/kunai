@@ -97,6 +97,107 @@ describe("Cineruv direct resolver", () => {
     expect(result.streams).toEqual([]);
   });
 
+  test("ranks CineJoy Polaris ahead of VidZee and CineJoy Ultra when 1080p quality ties", async () => {
+    const tiedSeriesResponse = {
+      success: true,
+      language: "en",
+      primarySources: [
+        {
+          id: "cinejoy-ultra-nebula-0",
+          name: "CineJoy Ultra • Nebula (1080p)",
+          url: "https://api.cineruv.website/api/proxy/master.m3u8?url=nebula",
+          type: "hls",
+          quality: "1080p Full HD (4.7 Mbps)",
+        },
+        {
+          id: "cinejoy-polaris-polaris-0",
+          name: "CineJoy Polaris (1080p)",
+          url: "https://api.cineruv.website/api/proxy/master.m3u8?url=polaris",
+          type: "hls",
+          quality: "1080p Full HD (5.0 Mbps)",
+        },
+        {
+          id: "vidzee-v4-english",
+          name: "VidZee • Studio Master (1080p FHD)",
+          url: "https://api.cineruv.website/api/proxy/master.m3u8?url=vidzee",
+          type: "hls",
+          quality: "1080p Pure Studio Master (3.0 Mbps AAC)",
+        },
+      ],
+    };
+
+    const result = await cineruvProviderModule.resolve(
+      {
+        title: { id: "tmdb:1396", kind: "series", title: "Breaking Bad", tmdbId: "1396" },
+        episode: { season: 1, episode: 1 },
+        mediaKind: "series",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      contextWith((url) =>
+        url.startsWith("https://api.cineruv.website/api/stream")
+          ? Response.json(tiedSeriesResponse)
+          : undefined,
+      ),
+    );
+
+    expect(result.status).toBe("resolved");
+    expect(result.streams.map((s) => s.sourceId)).toEqual([
+      "source:cineruv:cinejoy_polaris_polaris_0",
+      "source:cineruv:vidzee_v4_english",
+      "source:cineruv:cinejoy_ultra_nebula_0",
+    ]);
+    const selected = result.streams.find((s) => s.id === result.selectedStreamId);
+    expect(selected?.sourceId).toBe("source:cineruv:cinejoy_polaris_polaris_0");
+  });
+
+  test("falls back to VidZee when CineJoy Polaris refuses at the resolve gate", async () => {
+    const tiedSeriesResponse = {
+      success: true,
+      language: "en",
+      primarySources: [
+        {
+          id: "cinejoy-ultra-nebula-0",
+          name: "CineJoy Ultra • Nebula (1080p)",
+          url: "https://api.cineruv.website/api/proxy/master.m3u8?url=nebula",
+          type: "hls",
+          quality: "1080p Full HD",
+        },
+        {
+          id: "cinejoy-polaris-polaris-0",
+          name: "CineJoy Polaris (1080p)",
+          url: "https://api.cineruv.website/api/proxy/master.m3u8?url=polaris",
+          type: "hls",
+          quality: "1080p Full HD",
+        },
+        {
+          id: "vidzee-v4-english",
+          name: "VidZee • Studio Master (1080p FHD)",
+          url: "https://api.cineruv.website/api/proxy/master.m3u8?url=vidzee",
+          type: "hls",
+          quality: "1080p Full HD",
+        },
+      ],
+    };
+
+    const result = await cineruvProviderModule.resolve(
+      INPUT,
+      contextWith((url) => {
+        if (url.startsWith("https://api.cineruv.website/api/stream")) {
+          return Response.json(tiedSeriesResponse);
+        }
+        if (url.includes("url=polaris")) {
+          return new Response("forbidden", { status: 403 });
+        }
+        return undefined;
+      }),
+    );
+
+    expect(result.status).toBe("resolved");
+    const selected = result.streams.find((s) => s.id === result.selectedStreamId);
+    expect(selected?.sourceId).toBe("source:cineruv:vidzee_v4_english");
+  });
+
   test("unwraps proxy master URLs to direct upstream with bounded Referer/Origin and falls back on refusal", async () => {
     const wrapped =
       "https://api.cineruv.website/api/proxy/master.m3u8?url=" +

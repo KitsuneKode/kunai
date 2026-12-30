@@ -177,40 +177,50 @@ async function fetchPayload(
   const streams: MultiSourceStreamInput[] = [];
   const subtitles: MultiSourceSubtitleInput[] = [];
 
-  for (const row of candidates) {
+  // A slow optional quality lookup used to hold every later server behind
+  // it. Keep requests bounded and assemble the results in catalog order.
+  const unique = candidates.flatMap((row) => {
     const href = safeHttpsUrl(row.url);
-    if (!href || seen.has(href)) continue;
+    if (!href || seen.has(href)) return [];
     seen.add(href);
-    const sourceKey = sourceKeyFromRow(row);
-    let qualityHint = qualityFromLabel(row.quality);
-    let audioLanguages: readonly string[] | undefined;
-
-    if (!qualityHint || sourceKey === "prime") {
-      const playlist = await describeHlsPlaylist(context, href, {
-        timeoutMs: 6_000,
+    return [{ row, href, sourceKey: sourceKeyFromRow(row) }];
+  });
+  const batchSize = 3;
+  for (let at = 0; at < unique.length; at += batchSize) {
+    context.signal?.throwIfAborted();
+    const described = await Promise.all(
+      unique.slice(at, at + batchSize).map(async (entry) => {
+        const hint = qualityFromLabel(entry.row.quality);
+        const playlist =
+          !hint || entry.sourceKey === "prime"
+            ? await describeHlsPlaylist(context, entry.href, {
+                timeoutMs: 6_000,
+                headers: PLAYBACK_HEADERS,
+              })
+            : undefined;
+        return {
+          ...entry,
+          qualityHint: qualityLabelForClass(playlist?.qualityClass) ?? hint,
+          audioLanguages: playlist?.audioLanguages.length ? playlist.audioLanguages : undefined,
+        };
+      }),
+    );
+    for (const { row, href, sourceKey, qualityHint, audioLanguages } of described) {
+      const rowSubs = collectSubtitles(row.subtitles, sourceKey);
+      subtitles.push(...rowSubs);
+      streams.push({
+        sourceKey,
+        sourceLabel: row.label?.trim() || row.name?.trim() || sourceKey,
+        url: href,
+        qualityHint,
+        protocol: "hls",
+        audioLanguages,
+        subtitleDelivery: rowSubs.length > 0 ? "external" : undefined,
         headers: PLAYBACK_HEADERS,
+        metadata: { sourceId: row.id ?? sourceKey },
       });
-      qualityHint = qualityLabelForClass(playlist.qualityClass) ?? qualityHint;
-      if (playlist.audioLanguages.length > 0) {
-        audioLanguages = playlist.audioLanguages;
-      }
     }
-
-    const rowSubs = collectSubtitles(row.subtitles, sourceKey);
-    subtitles.push(...rowSubs);
-    streams.push({
-      sourceKey,
-      sourceLabel: row.label?.trim() || row.name?.trim() || sourceKey,
-      url: href,
-      qualityHint,
-      protocol: "hls",
-      audioLanguages,
-      subtitleDelivery: rowSubs.length > 0 ? "external" : undefined,
-      headers: PLAYBACK_HEADERS,
-      metadata: { sourceId: row.id ?? sourceKey },
-    });
   }
-
   if (streams.length === 0) return null;
 
   // Prefer Prime (media2.thugtv.st, distinct backend) ahead of MovieBox and Citadel.

@@ -72,6 +72,7 @@ export type StreamHealthCheckInput = {
   readonly requiresYtdl?: boolean;
   /** Strict addon media proof: guarded direct files and verified HLS only. */
   readonly requireVerifiedMedia?: boolean;
+  readonly minimumVodSeconds?: number;
   /** This address's playlist, when it was read a moment ago. */
   readonly playlist?: ReadPlaylist;
   /** Called with the playlists actually verified when an HLS probe succeeds. */
@@ -162,6 +163,7 @@ export async function runStreamHealthCheck(
     resolvesLocally: input.resolvesLocally,
     resolveAddresses: input.resolveAddresses,
     requireVerifiedMedia: input.requireVerifiedMedia,
+    minimumVodSeconds: input.minimumVodSeconds,
     playlist: input.playlist,
     onPlaylistsRead: input.onPlaylistsRead,
     sampleClock: input.sampleClock,
@@ -183,6 +185,7 @@ export async function runStreamHealthCheck(
       resolvesLocally: input.resolvesLocally,
       resolveAddresses: input.resolveAddresses,
       requireVerifiedMedia: input.requireVerifiedMedia,
+      minimumVodSeconds: input.minimumVodSeconds,
       onPlaylistsRead: input.onPlaylistsRead,
       expectHls: input.expectHls,
       timeoutMs: plan.timeoutMs,

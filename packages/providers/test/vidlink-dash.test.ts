@@ -471,7 +471,7 @@ describe("vidlink 429 backoff", () => {
   });
 
   test.each(["enc-dec.app", "vidlink.pro/api/b"])(
-    "a long throttle window from %s yields to fallback without retrying early",
+    "a throttle window longer than the fast startup budget from %s yields to fallback without retrying early",
     async (throttledHost) => {
       clearVidlinkEncDecCacheForTest();
       let throttledRequests = 0;
@@ -496,14 +496,14 @@ describe("vidlink 429 backoff", () => {
                       disposed.push(throttledHost);
                     },
                   }),
-                  { status: 429, headers: { "retry-after": "120" } },
+                  { status: 429, headers: { "retry-after": "7" } },
                 );
               }
               return new Response(JSON.stringify({ result: "THROTTLED" }), { status: 200 });
             },
           },
         };
-        const result = await resolveVidlinkDirect(INPUT, context);
+        const result = await resolveVidlinkDirect({ ...INPUT, startupPriority: "fast" }, context);
         expect(result.status).toBe("exhausted");
         expect(result.failures[0]?.code).toBe("rate-limited");
         expect(throttledRequests).toBe(1);
@@ -591,4 +591,36 @@ describe("mergeVidlinkStreamHeaders", () => {
     expect("Referer" in merged).toBe(false);
     expect(merged.Cookie).toBe(COOKIE);
   });
+});
+
+test("a quarantined VidLink catalog skips even a cold upstream lookup", async () => {
+  clearVidlinkEncDecCacheForTest();
+  const health = recordingEndpointHealth(["vidlink.pro"]);
+  const seen: string[] = [];
+  const result = await resolveVidlinkDirect(
+    INPUT,
+    buildContext((url) => seen.push(url), { endpointHealth: health.port }),
+  );
+  expect(result.failures[0]?.code).toBe("provider-unavailable");
+  expect(seen).toHaveLength(0);
+  expect(health.failures).toHaveLength(0);
+});
+
+test("cancellation during a VidLink lookup stops retries without penalizing the host", async () => {
+  clearVidlinkEncDecCacheForTest();
+  const controller = new AbortController();
+  const health = recordingEndpointHealth();
+  let calls = 0;
+  const context = buildContext(
+    () => {
+      calls++;
+      controller.abort();
+      controller.signal.throwIfAborted();
+    },
+    { endpointHealth: health.port },
+  );
+  const result = await resolveVidlinkDirect(INPUT, { ...context, signal: controller.signal });
+  expect(result.failures[0]?.code).toBe("cancelled");
+  expect(calls).toBe(1);
+  expect(health.failures).toHaveLength(0);
 });

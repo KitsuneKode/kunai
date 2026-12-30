@@ -25,6 +25,7 @@ import type {
 import { ProviderHttpError } from "@kunai/types";
 
 import { resolveAnimeAudioIntent } from "../shared/anime-audio-intent";
+import { animeCatalogQueries, matchAnimeCatalogRow } from "../shared/anime-catalog-match";
 import { formatAnimeEpisodeLabel } from "../shared/anime-metadata";
 import { formatAnimeSourceDetail } from "../shared/anime-source-presentation";
 import {
@@ -36,7 +37,6 @@ import {
 } from "../shared/hls-ladder";
 import { selectProviderEpisodeNumber } from "../shared/provider-episode-number";
 import { createDirectProviderResponseFetch } from "../shared/provider-json-fetch";
-import { matchProviderCatalogTitle } from "../shared/provider-title-match";
 import { verifyCandidateStream } from "../shared/resolve-gate";
 import { createExhaustedResult, emitTraceEvent } from "../shared/resolve-helpers";
 import { retryOnceAfterReset } from "../shared/retry-after-reset";
@@ -64,6 +64,21 @@ const STREAM_HEADERS = {
   Referer: `${SITE}/`,
   Origin: SITE,
 } as const;
+
+export function buildAnizoneSearchQueries(title: TitleIdentity): string[] {
+  return animeCatalogQueries(title, { spacedHyphens: true });
+}
+
+export function matchAnizoneShow(
+  rows: readonly AnizoneSearchResult[],
+  query: {
+    readonly title: string;
+    readonly year?: number;
+    readonly altNames?: readonly string[];
+  },
+): AnizoneSearchResult | null {
+  return matchAnimeCatalogRow(rows, query, { singleEpisodeMovie: true });
+}
 
 const fetchPage = createDirectProviderResponseFetch(
   ANIZONE_PROVIDER_ID,
@@ -150,36 +165,18 @@ async function locateAnizoneShow(
   const remembered = bridgeKey ? context.titleBridge?.get(bridgeKey) : undefined;
   if (remembered && SAFE_SLUG.test(remembered)) return { slug: remembered };
 
-  const primary = title.title.trim();
-  const colonPrefix = primary.includes(":") ? primary.split(":")[0]?.trim() : undefined;
-  const queries = [
-    ...new Set(
-      [
-        primary,
-        ...(title.aliases ?? []),
-        ...(colonPrefix && colonPrefix.length >= 3 ? [colonPrefix] : []),
-      ]
-        .map((q) => q.trim())
-        .filter(Boolean),
-    ),
-  ].slice(0, 3);
+  const queries = buildAnizoneSearchQueries(title);
   if (queries.length === 0) return null;
 
-  let match: { readonly slug: string; readonly row: AnizoneSearchResult } | null = null;
+  let match: AnizoneSearchResult | null = null;
   for (const query of queries) {
     const rows = await searchRows(context, query);
     if (rows.length === 0) continue;
-    match = matchProviderCatalogTitle(
-      rows.map((row) => ({
-        slug: row.slug,
-        row,
-        title: row.title,
-        englishTitle: row.englishTitle,
-        altNames: row.altNames,
-        year: row.year,
-      })),
-      { title: title.title.trim(), year: title.year, altNames: title.aliases },
-    );
+    match = matchAnizoneShow(rows, {
+      title: title.title.trim(),
+      year: title.year,
+      altNames: title.aliases,
+    });
     if (match) break;
   }
   if (!match) return null;
@@ -193,7 +190,7 @@ async function locateAnizoneShow(
       attributes: { slug: match.slug },
     });
   }
-  return { slug: match.slug, episodeCount: match.row.episodeCount };
+  return { slug: match.slug, episodeCount: match.episodeCount };
 }
 
 export const anizoneProviderModule: CoreProviderModule = {

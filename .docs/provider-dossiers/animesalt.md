@@ -1,6 +1,6 @@
 ---
 status: current
-lastReviewed: "2026-12-29"
+lastReviewed: "2026-12-30"
 ---
 
 # Anime Salt
@@ -13,6 +13,15 @@ lastReviewed: "2026-12-29"
 The direct adapter uses a normalized title slug with a positive season and episode.
 It requires both the exact episode URL from the page metadata and a matching series heading before requesting the Ravok player.
 Mismatched pages, redirects, missing embeds and denied segments fail closed. Audio and subtitles come from the shared player reader.
+
+## Catalog move and alternate paths (2026-12-30)
+
+The old .cx host redirected episode requests to animesalt.pw. The adapter now uses that origin directly and continues to reject redirects.
+Only a missing first-season path with a known release year triggers a second lookup.
+A film must match the requested year, title with the movie qualifier and canonical URL.
+A series must match the heading, year and canonical URL. A shorter name requires an explicit link to that first-season episode.
+For absolute numbering, a single season range must include the requested episode. Preserve the absolute number in the resulting URL.
+A matching page can still lack a supported player.
 
 ## Evidence and limits
 

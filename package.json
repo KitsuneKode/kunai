@@ -185,7 +185,7 @@
     "hono": "4.13.18",
     "ip-address": "^10.7.4",
     "mdast-util-to-markdown": "2.2.3",
-    "minimatch": "11.0.12",
+    "minimatch": "11.0.31",
     "qs": "6.17.1",
     "systeminformation": "5.33.19",
     "undici": "^7.30.1",

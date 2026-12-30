@@ -98,6 +98,7 @@ export type ProbeStreamReachabilityInput = {
   readonly playlist?: ReadPlaylist;
   /** Called with the playlists actually verified when an HLS probe succeeds. */
   readonly onPlaylistsRead?: (read: VerifiedPlaylists) => void;
+  readonly minimumVodSeconds?: number;
   /** A declared HLS source can be extensionless and served as generic bytes. */
   readonly expectHls?: boolean;
   readonly sampleClock?: () => number;
@@ -135,6 +136,7 @@ export async function probeStreamReachability(
     probeHlsManifest(fetchImpl, input.url, headers, remaining, input.signal, resolveNamesFor, {
       resolveAddresses: input.resolveAddresses,
       onPlaylistsRead: input.onPlaylistsRead,
+      minimumVodSeconds: input.minimumVodSeconds,
       ...options,
     });
 
@@ -190,6 +192,7 @@ type HlsProbeOptions = {
   readonly credentialOrigin?: string | null;
   readonly playlist?: ReadPlaylist;
   readonly onPlaylistsRead?: (read: VerifiedPlaylists) => void;
+  readonly minimumVodSeconds?: number;
 };
 
 async function probeHlsManifest(
@@ -309,7 +312,7 @@ async function probeLoadedHlsManifest(
   }
 
   const segmentPath = parseFirstHlsMediaSegmentPath(mediaPlaylistText);
-  const refusal = hlsMediaPlaylistRefusal(mediaPlaylistText);
+  const refusal = hlsMediaPlaylistRefusal(mediaPlaylistText, options.minimumVodSeconds);
   if (!segmentPath || refusal) {
     return { status: "unreachable", reason: refusal ?? "no segment", definitive: true };
   }
@@ -621,6 +624,7 @@ async function probeVerifiedMedia(
       {
         resolveAddresses: input.resolveAddresses,
         strictSegmentEvidence: true,
+        minimumVodSeconds: input.minimumVodSeconds,
         credentialOrigin: originOfUrl(input.url),
       },
     );
@@ -700,6 +704,7 @@ async function probeVerifiedMedia(
           {
             resolveAddresses: input.resolveAddresses,
             strictSegmentEvidence: true,
+            minimumVodSeconds: input.minimumVodSeconds,
             credentialOrigin,
           },
         );
@@ -715,6 +720,7 @@ async function probeVerifiedMedia(
         {
           resolveAddresses: input.resolveAddresses,
           strictSegmentEvidence: true,
+          minimumVodSeconds: input.minimumVodSeconds,
           credentialOrigin,
         },
       );
@@ -753,6 +759,7 @@ async function probeVerifiedMedia(
         {
           resolveAddresses: input.resolveAddresses,
           strictSegmentEvidence: true,
+          minimumVodSeconds: input.minimumVodSeconds,
           credentialOrigin,
         },
       );

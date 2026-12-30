@@ -109,22 +109,17 @@ function cliVersionManifestPlugin(root: string): BunPlugin {
   };
 }
 
-const squeezedPlayers = new Map<string, Promise<string>>();
+const writingScripts = new Map<string, Promise<string>>();
 
-/**
- * The page's stream player, squeezed and no longer named like a script: the trim
- * keeps 3 MB of Bun for one it finds. Made once, as every target is built at the same time.
- */
-function squeezedStreamPlayer(root: string): Promise<string> {
-  const made = squeezedPlayers.get(root);
-  if (made) return made;
+/** Parallel native targets share the same output. Write each script once at a time. */
+function gzipScript(path: string, plain: Blob): Promise<string> {
+  const pending = writingScripts.get(path);
+  if (pending) return pending;
   const making = (async () => {
-    const path = resolve(root, "dist/phone/hls.js.gz");
-    const plain = Bun.file(Bun.resolveSync("hls.js/dist/hls.min.mjs", root));
     await Bun.write(path, Bun.gzipSync(await plain.arrayBuffer(), { level: 9 }));
     return path;
-  })();
-  squeezedPlayers.set(root, making);
+  })().finally(() => writingScripts.delete(path));
+  writingScripts.set(path, making);
   return making;
 }
 
@@ -142,8 +137,8 @@ function cliHelpPlugin(): BunPlugin {
 }
 
 /**
- * The phone page is kept as text in the program. Its source is written to be
- * read, so the build ships a small copy, with the other scripts already inside `app.js`.
+ * Bundle the phone modules once for the browser. Serve the compressed file
+ * directly so opening the phone server need not inflate a script into memory.
  */
 export function phonePagePlugin(root: string): BunPlugin {
   const page = resolve(root, "src/app/serve/web");
@@ -152,7 +147,6 @@ export function phonePagePlugin(root: string): BunPlugin {
     async setup(build) {
       // Trees made for the tests of other build steps have no page.
       if (!existsSync(page)) return;
-      const small = new Map<string, string>();
       // Match phoneStyle's two inputs, but compress them as one stylesheet.
       // The standalone player stylesheet import is then empty in this build.
       const style = join(page, "style.css");
@@ -164,20 +158,26 @@ export function phonePagePlugin(root: string): BunPlugin {
         target: "browser",
         naming: "[name].[ext]",
       });
-      for (const file of built.outputs) {
-        // The CLI never executes these browser assets. Store them together with
-        // the program, compressed, and unpack only when serving the phone page.
-        const bytes = brotliCompressSync(new Uint8Array(await file.arrayBuffer()));
-        small.set(basename(file.path), "br:" + bytes.toString("base64"));
-      }
-      if (!small.get("app.js") || !small.get("style.css"))
-        throw new Error("[build] the phone page has no small copy");
-      const player = await squeezedStreamPlayer(root);
+      const script = built.outputs.find((file) => basename(file.path) === "app.js");
+      const css = built.outputs.find((file) => basename(file.path) === "style.css");
+      if (!script?.size || !css?.size) throw new Error("[build] the phone page has no small copy");
+      const packedStyle =
+        "br:" + brotliCompressSync(new Uint8Array(await css.arrayBuffer())).toString("base64");
+      const [appPath, player] = await Promise.all([
+        gzipScript(resolve(root, "dist/phone/app.js.gz"), script),
+        gzipScript(
+          resolve(root, "dist/phone/hls.js.gz"),
+          Bun.file(Bun.resolveSync("hls.js/dist/hls.min.mjs", root)),
+        ),
+      ]);
+      build.onResolve({ filter: /[\\/]web[\\/]app\.js$/ }, ({ path, resolveDir }) =>
+        resolve(resolveDir, path) === join(page, "app.js") ? { path: appPath } : undefined,
+      );
       build.onResolve({ filter: /^hls\.js\/dist\/hls\.min\.mjs$/ }, () => ({ path: player }));
       build.onLoad(
         { filter: /[\\/]serve[\\/]web[\\/][\w-]+\.(?:js|css)$/ },
         // Nothing asks for the ones inside `app.js` any more.
-        ({ path }) => ({ contents: small.get(basename(path)) ?? "", loader: "text" }),
+        ({ path }) => ({ contents: path === style ? packedStyle : "", loader: "text" }),
       );
     },
   };

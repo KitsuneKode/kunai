@@ -1,9 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 
 import {
   animeggProviderModule,
   locateAnimeggShow,
+  matchAnimeggCatalogTitle,
+  parseAnimeggRetryAfterMs,
   resolveAnimeggSlug,
+  setAnimeggRetrySleepForTest,
   selectAnimeggTab,
 } from "../src/animegg/direct";
 import {
@@ -14,6 +17,7 @@ import {
   parseAnimeggEpisodeTabs,
   parseAnimeggSearchResults,
 } from "../src/animegg/site";
+import { setActiveProviderHotfixManifest } from "../src/shared/hotfix-runtime";
 
 /** Trimmed from https://www.animegg.org/search/?q=one+piece on 2026-09-11. */
 const SEARCH_HTML = `
@@ -718,4 +722,515 @@ describe("AnimeGG resolve gate", () => {
     expect(cdnRequests).toBe(1);
     expect(selected?.url).toBe("https://s1.vidcache.net/video.mp4");
   });
+});
+
+describe("AnimeGG transient HTTP 502 recovery and failover", () => {
+  afterEach(() => {
+    setAnimeggRetrySleepForTest(null);
+    setActiveProviderHotfixManifest(null);
+  });
+
+  test("parseAnimeggRetryAfterMs parses delta seconds, HTTP dates, and invalid values", () => {
+    const nowMs = Date.parse("2026-12-29T16:00:00.000Z");
+    expect(parseAnimeggRetryAfterMs(null, nowMs)).toBeNull();
+    expect(parseAnimeggRetryAfterMs("", nowMs)).toBeNull();
+    expect(parseAnimeggRetryAfterMs("not-a-date", nowMs)).toBeNull();
+    expect(parseAnimeggRetryAfterMs("0", nowMs)).toBe(0);
+    expect(parseAnimeggRetryAfterMs("2", nowMs)).toBe(2000);
+    expect(parseAnimeggRetryAfterMs("Tue, 29 Dec 2026 16:00:03 GMT", nowMs)).toBe(3000);
+    expect(parseAnimeggRetryAfterMs("Tue, 29 Dec 2026 15:59:50 GMT", nowMs)).toBe(0);
+  });
+
+  test("recovers from transient HTTP 502 responses on search with bounded backoff", async () => {
+    const sleeps: number[] = [];
+    let attempts = 0;
+    setAnimeggRetrySleepForTest(async (ms) => {
+      sleeps.push(ms);
+    });
+
+    const rows = await animeggProviderModule.search?.(
+      { query: "One Piece" },
+      {
+        now: () => "2026-12-29T16:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async () => {
+            attempts += 1;
+            if (attempts < 3) return new Response("bad gateway", { status: 502 });
+            return new Response(SEARCH_HTML);
+          },
+        },
+      },
+    );
+
+    expect(attempts).toBe(3);
+    expect(sleeps).toEqual([350, 900]);
+    expect(rows?.map((row) => row.id)).toEqual(["one-piece-episode-of-merry", "one-piece"]);
+  });
+
+  test("persistent HTTP 502 stops after 3 attempts and reports retryable provider-unavailable", async () => {
+    const sleeps: number[] = [];
+    let attempts = 0;
+    setAnimeggRetrySleepForTest(async (ms) => {
+      sleeps.push(ms);
+    });
+
+    const result = await animeggProviderModule.resolve(
+      {
+        title: { id: "anilist:52991", kind: "anime", title: "Frieren: Beyond Journey's End" },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      {
+        now: () => "2026-12-29T16:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async () => {
+            attempts += 1;
+            return new Response("bad gateway", { status: 502 });
+          },
+        },
+      },
+    );
+
+    expect(attempts).toBe(3);
+    expect(sleeps).toEqual([350, 900]);
+    expect(result.status).toBe("exhausted");
+    expect(result.failures[0]).toMatchObject({
+      code: "provider-unavailable",
+      retryable: true,
+    });
+  });
+
+  test.each([
+    { status: 404, code: "not-found", retryable: false },
+    { status: 403, code: "blocked", retryable: false },
+    { status: 429, code: "rate-limited", retryable: true },
+  ])(
+    "does not retry non-gateway HTTP $status during search",
+    async ({ status, code, retryable }) => {
+      let attempts = 0;
+      const sleeps: number[] = [];
+      setAnimeggRetrySleepForTest(async (ms) => {
+        sleeps.push(ms);
+      });
+
+      const result = await animeggProviderModule.resolve(
+        {
+          title: { id: "anilist:52991", kind: "anime", title: "Frieren: Beyond Journey's End" },
+          episode: { episode: 1 },
+          mediaKind: "anime",
+          intent: "play",
+          allowedRuntimes: ["direct-http"],
+        },
+        {
+          now: () => "2026-12-29T16:00:00.000Z",
+          fetch: {
+            runtime: "direct-http",
+            fetch: async () => {
+              attempts += 1;
+              return new Response("status fixture", { status });
+            },
+          },
+        },
+      );
+
+      expect(attempts).toBe(1);
+      expect(sleeps).toEqual([]);
+      expect(result.status).toBe("exhausted");
+      expect(result.failures[0]).toMatchObject({ code, retryable });
+    },
+  );
+
+  test("honors Retry-After within cap and refuses to shorten a longer Retry-After", async () => {
+    const sleeps: number[] = [];
+    let attempts = 0;
+    setAnimeggRetrySleepForTest(async (ms) => {
+      sleeps.push(ms);
+    });
+
+    const rows = await animeggProviderModule.search?.(
+      { query: "One Piece" },
+      {
+        now: () => "2026-12-29T16:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async () => {
+            attempts += 1;
+            if (attempts === 1) {
+              return new Response("unavailable", {
+                status: 503,
+                headers: { "retry-after": "2" },
+              });
+            }
+            return new Response(SEARCH_HTML);
+          },
+        },
+      },
+    );
+
+    expect(attempts).toBe(2);
+    expect(sleeps).toEqual([2000]);
+    expect(rows).toHaveLength(2);
+
+    sleeps.length = 0;
+    attempts = 0;
+    const result = await animeggProviderModule.resolve(
+      {
+        title: { id: "anilist:52991", kind: "anime", title: "Frieren: Beyond Journey's End" },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      {
+        now: () => "2026-12-29T16:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async () => {
+            attempts += 1;
+            return new Response("unavailable", {
+              status: 503,
+              headers: { "retry-after": "30" },
+            });
+          },
+        },
+      },
+    );
+
+    expect(attempts).toBe(1);
+    expect(sleeps).toEqual([]);
+    expect(result.status).toBe("exhausted");
+    expect(result.failures[0]).toMatchObject({ code: "provider-unavailable", retryable: true });
+  });
+
+  test("resolves a backup episode, embed and relative stream against the mirror that served each page", async () => {
+    const sleeps: number[] = [];
+    setAnimeggRetrySleepForTest(async (ms) => {
+      sleeps.push(ms);
+    });
+    setActiveProviderHotfixManifest({
+      schemaVersion: 1,
+      revision: 1,
+      generatedAt: "2026-12-29T00:00:00.000Z",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      providers: {
+        animegg: {
+          baseUrl: "https://primary.animegg.example",
+          mirrors: ["https://backup.animegg.example"],
+        },
+      },
+    });
+
+    const backup = "https://backup.animegg.example";
+    const probes: string[] = [];
+    const result = await animeggProviderModule.resolve(
+      {
+        title: {
+          id: "anilist:21",
+          kind: "anime",
+          title: "One Piece",
+          externalIds: { providerNativeIds: { animegg: "one-piece" } },
+        },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      {
+        now: () => new Date(0).toISOString(),
+        fetch: {
+          runtime: "direct-http",
+          fetch: async (input, init) => {
+            const url = new URL(String(input));
+            if (url.origin !== backup) return new Response("unavailable", { status: 502 });
+            if (url.pathname === "/one-piece-episode-1")
+              return new Response("missing", { status: 404 });
+            if (url.pathname === "/series/one-piece")
+              return new Response('<a class="anm_det_pop" href="/alias-episode-1">1</a>');
+            if (url.pathname === "/alias-episode-1") return new Response(EPISODE_HTML);
+            if (url.pathname.startsWith("/embed/")) return new Response(EMBED_HTML);
+            if (url.pathname.startsWith("/play/")) {
+              probes.push(new Headers(init?.headers).get("referer") ?? "");
+              return new Response(null, {
+                headers: { "content-type": "video/mp4", "content-length": "1024" },
+              });
+            }
+            return new Response("missing", { status: 404 });
+          },
+        },
+      },
+    );
+    expect(result.status).toBe("resolved");
+    expect(result.streams[0]?.url).toStartWith(backup + "/play/");
+    expect(probes).toContain(backup + "/alias-episode-1");
+  });
+
+  test("fails over immediately to the next configured hotfix mirror on HTTP 502", async () => {
+    const requested: string[] = [];
+    const sleeps: number[] = [];
+    setAnimeggRetrySleepForTest(async (ms) => {
+      sleeps.push(ms);
+    });
+    setActiveProviderHotfixManifest({
+      schemaVersion: 1,
+      revision: 1,
+      generatedAt: "2026-12-29T00:00:00.000Z",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      providers: {
+        animegg: {
+          baseUrl: "https://primary.animegg.example",
+          mirrors: ["https://backup.animegg.example"],
+        },
+      },
+    });
+
+    const rows = await animeggProviderModule.search?.(
+      { query: "One Piece" },
+      {
+        now: () => "2026-12-29T16:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async (input) => {
+            const url = String(input);
+            requested.push(url);
+            if (url.startsWith("https://primary.animegg.example/")) {
+              return new Response("bad gateway", { status: 502 });
+            }
+            return new Response(SEARCH_HTML);
+          },
+        },
+      },
+    );
+
+    expect(requested).toEqual([
+      "https://primary.animegg.example/search/?q=One%20Piece",
+      "https://backup.animegg.example/search/?q=One%20Piece",
+    ]);
+    expect(sleeps).toEqual([]);
+    expect(rows).toHaveLength(2);
+  });
+
+  test("classifies cancellation, timeout, and retired hosts without turning them into network errors", async () => {
+    const controller = new AbortController();
+    setAnimeggRetrySleepForTest(async () => {
+      controller.abort();
+    });
+
+    const cancelled = await animeggProviderModule.resolve(
+      {
+        title: { id: "anilist:52991", kind: "anime", title: "Frieren: Beyond Journey's End" },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      {
+        now: () => "2026-12-29T16:00:00.000Z",
+        signal: controller.signal,
+        fetch: {
+          runtime: "direct-http",
+          fetch: async () => new Response("bad gateway", { status: 502 }),
+        },
+      },
+    );
+    expect(cancelled.status).toBe("exhausted");
+    expect(cancelled.failures[0]).toMatchObject({ code: "cancelled", retryable: false });
+
+    const timedOut = await animeggProviderModule.resolve(
+      {
+        title: { id: "anilist:52991", kind: "anime", title: "Frieren: Beyond Journey's End" },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      {
+        now: () => "2026-12-29T16:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async () => {
+            throw new DOMException("The operation timed out.", "TimeoutError");
+          },
+        },
+      },
+    );
+    expect(timedOut.status).toBe("exhausted");
+    expect(timedOut.failures[0]).toMatchObject({ code: "timeout", retryable: true });
+
+    setActiveProviderHotfixManifest({
+      schemaVersion: 1,
+      revision: 2,
+      generatedAt: "2026-12-29T00:00:00.000Z",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      providers: {
+        animegg: {
+          deadServers: ["https://www.animegg.org"],
+        },
+      },
+    });
+    const retired = await animeggProviderModule.resolve(
+      {
+        title: { id: "anilist:52991", kind: "anime", title: "Frieren: Beyond Journey's End" },
+        episode: { episode: 1 },
+        mediaKind: "anime",
+        intent: "play",
+        allowedRuntimes: ["direct-http"],
+      },
+      {
+        now: () => "2026-12-29T16:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async () => {
+            throw new Error("should not call retired host");
+          },
+        },
+      },
+    );
+    expect(retired.status).toBe("exhausted");
+    expect(retired.failures[0]).toMatchObject({
+      code: "provider-unavailable",
+      retryable: false,
+    });
+  });
+});
+
+describe("AnimeGG title matching hardening", () => {
+  const soloRows = [
+    {
+      slug: "ore-dake-level-up-na-ken",
+      title: "Ore dake Level Up na Ken",
+      altNames: ["Solo Leveling", "俺だけレベルアップな件"],
+    },
+    {
+      slug: "ore-dake-level-up-na-ken-korean-dub",
+      title: "Ore dake Level Up na Ken (Korean Dub)",
+      altNames: ["Solo Leveling", "나 혼자만 레벨업"],
+    },
+  ];
+
+  test("prefers the base entry when only a foreign-language dub duplicate shares the exact alt title", () => {
+    expect(matchAnimeggCatalogTitle(soloRows, { title: "Solo Leveling", altNames: [] })?.slug).toBe(
+      "ore-dake-level-up-na-ken",
+    );
+  });
+
+  test("still matches an explicit foreign-language dub request and refuses unrelated ambiguity", () => {
+    expect(
+      matchAnimeggCatalogTitle(soloRows, {
+        title: "Ore dake Level Up na Ken (Korean Dub)",
+        altNames: [],
+      })?.slug,
+    ).toBe("ore-dake-level-up-na-ken-korean-dub");
+
+    expect(
+      matchAnimeggCatalogTitle(soloRows, { title: "Solo Leveling", altNames: ["Korean Dub"] }),
+    ).toBeNull();
+
+    expect(
+      matchAnimeggCatalogTitle(
+        [
+          { slug: "hunter-x-hunter", title: "Hunter x Hunter", altNames: [] },
+          { slug: "hunter-x-hunter-2011", title: "Hunter x Hunter", altNames: [] },
+        ],
+        { title: "Hunter x Hunter", altNames: [] },
+      ),
+    ).toBeNull();
+
+    expect(
+      matchAnimeggCatalogTitle(
+        [
+          { slug: "show", title: "Show", altNames: [] },
+          { slug: "other-korean-dub", title: "Show", altNames: [] },
+        ],
+        { title: "Show", altNames: [] },
+      ),
+    ).toBeNull();
+  });
+
+  test("prefers a Latin alias over a CJK alias and retries when primary query returns only unrelated rows", async () => {
+    const requested: string[] = [];
+    const match = await locateAnimeggShow(
+      {
+        id: "anilist:16498",
+        kind: "anime",
+        title: "Attack on Titan",
+        aliases: ["進撃の巨人", "Shingeki no Kyojin"],
+      },
+      {
+        providerId: "animegg",
+        now: () => "2026-12-29T16:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async (input) => {
+            const url = String(input);
+            requested.push(url);
+            if (url.includes("Attack%20on%20Titan")) {
+              return new Response(
+                '<a href="/series/attack-on-titan-junior-high" class="mse"><div><h2>Attack on Titan: Junior High</h2></div></a>',
+              );
+            }
+            return new Response(
+              '<a href="/series/shingeki-no-kyojin" class="mse"><div><h2>Shingeki no Kyojin</h2><div>Alt Titles : Attack on Titan </div></div></a>',
+            );
+          },
+        },
+      },
+    );
+
+    expect(match).toBe("shingeki-no-kyojin");
+    expect(requested).toEqual([
+      "https://www.animegg.org/search/?q=Attack%20on%20Titan",
+      "https://www.animegg.org/search/?q=Shingeki%20no%20Kyojin",
+    ]);
+  });
+
+  test("does not retry an alias to break a genuine multi-row exact ambiguity", async () => {
+    const requested: string[] = [];
+    const match = await locateAnimeggShow(
+      {
+        id: "anilist:99999",
+        kind: "anime",
+        title: "Shared Name",
+        aliases: ["Fallback Alias"],
+      },
+      {
+        providerId: "animegg",
+        now: () => "2026-12-29T16:00:00.000Z",
+        fetch: {
+          runtime: "direct-http",
+          fetch: async (input) => {
+            requested.push(String(input));
+            return new Response(
+              '<a href="/series/shared-a" class="mse"><div><h2>Shared Name</h2></div></a>' +
+                '<a href="/series/shared-b" class="mse"><div><h2>Shared Name</h2></div></a>',
+            );
+          },
+        },
+      },
+    );
+
+    expect(match).toBeNull();
+    expect(requested).toEqual(["https://www.animegg.org/search/?q=Shared%20Name"]);
+  });
+
+  test("keeps more than six alt titles when parsing search results", () => {
+    const html = `<a href="/series/long-aliases" class="mse"><div><h2>Original</h2>
+      <div>Alt Titles : A1, A2, A3, A4, A5, A6, English Exact Title </div></div></a>`;
+    expect(parseAnimeggSearchResults(html)[0]?.altNames).toContain("English Exact Title");
+  });
+});
+
+test("a sequel dub is not a duplicate foreign audio track of the first season", () => {
+  expect(
+    matchAnimeggCatalogTitle(
+      [
+        { title: "Show", altNames: [], slug: "show" },
+        { title: "Show Season 2", altNames: [], slug: "show-season-2-korean-dub" },
+      ],
+      { title: "Show Season 2", altNames: ["Show"] },
+    ),
+  ).toBeNull();
 });

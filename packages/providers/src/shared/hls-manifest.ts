@@ -219,9 +219,22 @@ function hlsPlaylistIsPadded(playlist: string): boolean {
 }
 
 /** Why a media playlist cannot be a real video, judged from its text alone. */
-export function hlsMediaPlaylistRefusal(playlist: string): string | undefined {
+export function hlsMediaPlaylistRefusal(
+  playlist: string,
+  minimumVodSeconds = 0,
+): string | undefined {
   // Empty media playlist with no URI lines: inconclusive, not healthy.
   if (!parseFirstHlsMediaSegmentPath(playlist)) return "HLS media playlist has no segment URI";
+  if (minimumVodSeconds > 0 && playlist.includes("#EXT-X-ENDLIST")) {
+    let duration = 0;
+    for (const line of playlist.split("\n")) {
+      const tag = line.trim();
+      if (!tag.startsWith("#EXTINF:")) continue;
+      duration += Number(tag.slice(8).split(",", 1)[0]);
+      if (duration >= minimumVodSeconds) break;
+    }
+    if (duration > 0 && duration < minimumVodSeconds) return "HLS playlist is a short preview";
+  }
   if (hlsPlaylistIsPadded(playlist)) {
     return "HLS playlist is a short clip padded to look full length";
   }

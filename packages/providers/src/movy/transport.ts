@@ -1,4 +1,5 @@
 import { setBoundedMapEntry } from "@kunai/core";
+import { createKeyedJoiner, type KeyedJoiner } from "@kunai/core/keyed-joiner";
 import type { ProviderRuntimeContext } from "@kunai/types";
 
 import { providerFetch } from "../runtime/fetch";
@@ -16,9 +17,25 @@ const DEFAULT_MOVY_ORIGIN = "https://www.movy.sx";
 const SEED_CACHE_MAX = 64;
 const SEED_EXPIRY_HEADROOM_MS = 5_000;
 const seedCache = new Map<string, { seed: string; expiresAt: number }>();
+// Only lanes of the same request share cancellation and transport ownership.
+const pendingByContext = new WeakMap<ProviderRuntimeContext, KeyedJoiner<string>>();
 export function getMovyCachedSeed(cacheKey: string, now = Date.now()): string | undefined {
   const cached = seedCache.get(cacheKey);
   return cached && cached.expiresAt - SEED_EXPIRY_HEADROOM_MS > now ? cached.seed : undefined;
+}
+
+export function coalesceMovySeedFetch(
+  context: ProviderRuntimeContext,
+  cacheKey: string,
+  fetcher: (upstream: AbortSignal) => Promise<string>,
+  signal?: AbortSignal,
+): Promise<string> {
+  let pending = pendingByContext.get(context);
+  if (!pending) {
+    pending = createKeyedJoiner<string>();
+    pendingByContext.set(context, pending);
+  }
+  return pending.join(cacheKey, fetcher, { signal: signal ?? context.signal });
 }
 
 export function setMovyCachedSeed(cacheKey: string, seed: string, ttlMs: number): void {
@@ -56,7 +73,7 @@ async function fetchMovyViaCurl(
     ...(await curlTransportArgs(curl, url, signal)),
     "-sS",
     "--max-time",
-    "12",
+    "8",
     "-H",
     `Referer: ${headers.Referer ?? DEFAULT_MOVY_REFERER}`,
     "-H",
@@ -70,7 +87,7 @@ async function fetchMovyViaCurl(
   const proc = Bun.spawn(args, {
     stdin: "ignore",
     stdout: "pipe",
-    stderr: "pipe",
+    stderr: "ignore",
     env: scrubbedChildEnv(),
   });
   const onAbort = () => {
@@ -87,6 +104,9 @@ async function fetchMovyViaCurl(
       throw signal.reason instanceof Error
         ? signal.reason
         : new DOMException("Aborted", "AbortError");
+    }
+    if (exitCode === 28) {
+      throw new DOMException("Movy request timed out", "TimeoutError");
     }
     if (exitCode !== 0) return null;
     const parsed = parseCurlStatusOutput(stdout, MOVY_CURL_STATUS_MARKER);

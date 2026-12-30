@@ -1,17 +1,21 @@
 ---
 status: current
-lastReviewed: "2026-12-29"
+lastReviewed: "2026-12-30"
 ---
 
 # Provider: PirateXPlay
 
 > Agent-facing (L3). Never linked from published docs. Users: see `docs/users/`.
 
+## Playback follow-up (2026-12-30)
+
+Episodes without a Ravok embed may offer a direct VidMoly HLS playlist. Check the origin and episode path on each redirect, then verify the selected stream. The local sweep decoded 9 of 12 titles, including Fullmetal Alchemist Brotherhood episode 30. Ravok is shared with Anime Salt and AnimeLok.
+
 ## Summary
 
 - **Runtime class:** Direct HTTP JSON search + HTML embed lookup + FirePlayer video POST (`piratexplay.cc` → `ravok.buzz` → `as-cdn27.top`).
 - **Production module:** `packages/providers/src/piratexplay/`.
-- **Independence:** its video hosts are not used by any other anime source here.
+- **Independence:** the catalog is separate but some video hosts are shared.
 - **Limits & robots:** No CAPTCHA, Turnstile, proof-of-work, WASM decryptor, login, or paywall. `piratexplay.cc/robots.txt` only disallows `/admin/`; `ravok.buzz/robots.txt` contains only Cloudflare Content-Signals.
 
 ## Contract

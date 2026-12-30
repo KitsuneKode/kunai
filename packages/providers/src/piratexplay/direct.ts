@@ -24,6 +24,7 @@ import { ProviderHttpError, providerHttpErrorForStatus } from "@kunai/types";
 
 import { resolveAnimeAudioIntent } from "../shared/anime-audio-intent";
 import { formatAnimeSourceDetail } from "../shared/anime-source-presentation";
+import { readBoundedTextBody } from "../shared/bounded-text-body";
 import { isCloudflareBlockBody } from "../shared/curl-impersonate";
 import {
   detectHlsMasterDynamicRange,
@@ -49,9 +50,12 @@ import { PIRATEXPLAY_PROVIDER_ID, piratexplayManifest } from "./manifest";
 import {
   buildPiratexplayCandidateUrls,
   extractRavokVideoHash,
+  extractVidmolyEmbedUrl,
+  isAllowedVidmolyUrl,
   parsePiratexplaySearchResults,
   parseRavokCaptionTracks,
   parseRavokVideoResponse,
+  parseVidmolyMasterUrl,
   pickPiratexplayRow,
   type PiratexplaySearchRow,
 } from "./site";
@@ -214,6 +218,104 @@ async function sniffCaptionFormat(
   } catch {
     return "unknown";
   }
+}
+
+async function readVidmolyMedia(
+  context: ProviderRuntimeContext,
+  embedUrl: string,
+): Promise<{
+  readonly manifestUrl: string;
+  readonly rawTracks: readonly never[];
+  readonly master: Awaited<ReturnType<typeof readPlaybackMaster>>;
+  readonly firstFormat: "unknown";
+  readonly headers: Record<string, string>;
+  readonly serverName: "VidMoly";
+  readonly serverKey: "vidmoly";
+  readonly streamKey: string;
+}> {
+  const requester =
+    (context.fetch?.probeFetch ?? context.fetch?.fetch)?.bind(context.fetch) ?? fetch;
+  let currentUrl = embedUrl;
+  let html = "";
+  let ok = false;
+  let status = 0;
+
+  const timeout = AbortSignal.timeout(EMBED_TIMEOUT_MS);
+  const signal = context.signal ? combineAbortSignals([context.signal, timeout]) : timeout;
+  const expectedPath = new URL(embedUrl).pathname;
+  for (let hop = 0; hop < 3; hop += 1) {
+    if (!isAllowedVidmolyUrl(currentUrl) || new URL(currentUrl).pathname !== expectedPath) {
+      throw new ProviderHttpError({
+        providerId: PIRATEXPLAY_PROVIDER_ID,
+        stage: "video",
+        code: "blocked",
+        message: "VidMoly redirected away from the requested embed",
+        retryable: false,
+      });
+    }
+    const response = await requester(currentUrl, {
+      headers: { ...PAGE_HEADERS, Referer: `${SITE_ORIGIN}/` },
+      redirect: "manual",
+      signal,
+    });
+    status = response.status;
+    if (status >= 300 && status < 400) {
+      const location = response.headers.get("location");
+      await response.body?.cancel().catch(() => undefined);
+      if (!location) break;
+      currentUrl = new URL(location, currentUrl).href;
+      continue;
+    }
+    html = (await readBoundedTextBody(response.body, undefined, signal)) ?? "";
+    ok = response.ok;
+    if (isCloudflareBlockBody(html)) {
+      throw new ProviderHttpError({
+        providerId: PIRATEXPLAY_PROVIDER_ID,
+        stage: "fetch",
+        status: status || 403,
+        code: "blocked",
+        message: "Upstream returned a Cloudflare challenge page",
+        retryable: true,
+      });
+    }
+    break;
+  }
+
+  if (!ok) {
+    throw providerHttpErrorForStatus({
+      status: status || 502,
+      message: `VidMoly embed returned HTTP ${status}`,
+      providerId: PIRATEXPLAY_PROVIDER_ID,
+      stage: "video",
+    });
+  }
+  const manifestUrl = parseVidmolyMasterUrl(html);
+  if (!manifestUrl) {
+    throw new ProviderHttpError({
+      providerId: PIRATEXPLAY_PROVIDER_ID,
+      stage: "video",
+      code: "parse-failed",
+      message: "VidMoly embed returned no playable HLS manifest",
+      retryable: false,
+    });
+  }
+  const embedOrigin = new URL(currentUrl).origin;
+  const headers = {
+    Origin: embedOrigin,
+    Referer: `${embedOrigin}/`,
+    "User-Agent": CHROME_137_USER_AGENT,
+  };
+  const master = await readPlaybackMaster(context, manifestUrl, headers, MASTER_TIMEOUT_MS);
+  return {
+    manifestUrl,
+    rawTracks: [],
+    master,
+    firstFormat: "unknown",
+    headers,
+    serverName: "VidMoly",
+    serverKey: "vidmoly",
+    streamKey: new URL(currentUrl).pathname,
+  };
 }
 
 /** The catalogs use different episode identities but the same multi-audio player. */
@@ -389,6 +491,7 @@ export const piratexplayProviderModule: CoreProviderModule = {
     });
 
     let ravokHash: string | null = null;
+    let vidmolyEmbedUrl: string | null = null;
     let lastPageError: unknown;
     for (const pageUrl of candidateUrls) {
       try {
@@ -399,7 +502,12 @@ export const piratexplayProviderModule: CoreProviderModule = {
           ravokHash = hash;
           break;
         }
-        // Page loaded with HTTP 200 but carries no Ravok embed; skip extra slug fallback.
+        const vidmoly = extractVidmolyEmbedUrl(res.text);
+        if (vidmoly) {
+          vidmolyEmbedUrl = vidmoly;
+          break;
+        }
+        // Page loaded with HTTP 200 but carries no supported embed; skip extra slug fallback.
         break;
       } catch (error) {
         if (context.signal?.aborted) return fail("cancelled", "PirateXPlay fetch cancelled");
@@ -410,7 +518,7 @@ export const piratexplayProviderModule: CoreProviderModule = {
       }
     }
 
-    if (!ravokHash) {
+    if (!ravokHash && !vidmolyEmbedUrl) {
       if (lastPageError) {
         return fail(
           "network-error",
@@ -422,13 +530,28 @@ export const piratexplayProviderModule: CoreProviderModule = {
       }
       return fail(
         "not-found",
-        `PirateXPlay has no Ravok stream for ${row.slug} (${season}x${episodeNumber})`,
+        `PirateXPlay has no supported stream for ${row.slug} (${season}x${episodeNumber})`,
       );
     }
 
-    let media: Awaited<ReturnType<typeof readRavokMedia>>;
+    let media;
     try {
-      media = await readRavokMedia(context, ravokHash, SITE_ORIGIN, PIRATEXPLAY_PROVIDER_ID);
+      if (ravokHash) {
+        media = {
+          ...(await readRavokMedia(context, ravokHash, SITE_ORIGIN, PIRATEXPLAY_PROVIDER_ID)),
+          headers: { ...STREAM_HEADERS },
+          serverName: "Ravok",
+          serverKey: "ravok",
+          streamKey: ravokHash,
+        };
+      } else if (vidmolyEmbedUrl) {
+        media = await readVidmolyMedia(context, vidmolyEmbedUrl);
+      } else {
+        return fail(
+          "not-found",
+          `PirateXPlay has no supported stream for ${row.slug} (${season}x${episodeNumber})`,
+        );
+      }
     } catch (error) {
       if (context.signal?.aborted) return fail("cancelled", "PirateXPlay resolve cancelled");
       if (error instanceof ProviderHttpError) {
@@ -436,12 +559,21 @@ export const piratexplayProviderModule: CoreProviderModule = {
       }
       return fail(
         "network-error",
-        error instanceof Error ? error.message : "Ravok request failed",
+        error instanceof Error ? error.message : "Player request failed",
         true,
       );
     }
 
-    const { manifestUrl, rawTracks, master, firstFormat } = media;
+    const {
+      manifestUrl,
+      rawTracks,
+      master,
+      firstFormat,
+      headers,
+      serverName,
+      serverKey,
+      streamKey,
+    } = media;
     if (context.signal?.aborted) return fail("cancelled", "PirateXPlay resolve cancelled");
 
     const requestedAudio = resolveAnimeAudioIntent(
@@ -456,7 +588,7 @@ export const piratexplayProviderModule: CoreProviderModule = {
       emitTraceEvent(events, context, {
         type: "inventory:audio-modes",
         providerId: PIRATEXPLAY_PROVIDER_ID,
-        message: `Ravok master exposes ${availableModes.join(" and ")} audio modes`,
+        message: `${serverName} master exposes ${availableModes.join(" and ")} audio modes`,
         attributes: { modes: availableModes.join(",") },
       });
     }
@@ -476,7 +608,7 @@ export const piratexplayProviderModule: CoreProviderModule = {
           .filter((lang): lang is string => Boolean(lang)),
       ),
     ];
-    const sourceId = `source:${PIRATEXPLAY_PROVIDER_ID}:ravok:${audio.presentation}`;
+    const sourceId = `source:${PIRATEXPLAY_PROVIDER_ID}:${serverKey}:${audio.presentation}`;
     const subtitles: SubtitleCandidate[] = rawTracks.map((track) => ({
       id: `subtitle:${PIRATEXPLAY_PROVIDER_ID}:${Bun.hash(track.url).toString(36)}`,
       providerId: PIRATEXPLAY_PROVIDER_ID,
@@ -505,14 +637,14 @@ export const piratexplayProviderModule: CoreProviderModule = {
         season,
         episodeNumber,
         audio.presentation,
-        ravokHash,
+        streamKey,
       ]),
       providerId: PIRATEXPLAY_PROVIDER_ID,
       sourceId,
       url: manifestUrl,
       protocol: "hls",
       container: "m3u8",
-      headers: { ...STREAM_HEADERS },
+      headers,
       qualityLabel: maxHeight ? `${maxHeight}p` : "auto",
       qualityRank: maxHeight ?? 0,
       dynamicRange,
@@ -528,7 +660,7 @@ export const piratexplayProviderModule: CoreProviderModule = {
           ]
         : undefined,
       flavorLabel: audio.presentation === "dub" ? "Dub" : "Sub",
-      serverName: "Ravok",
+      serverName,
       subtitleDelivery: subtitles.length > 0 ? "external" : undefined,
       subtitleLanguages: subtitleLanguages.length > 0 ? subtitleLanguages : undefined,
       confidence: 0.9,
@@ -553,8 +685,11 @@ export const piratexplayProviderModule: CoreProviderModule = {
       stream: selection.selected,
       context,
       signal: context.signal,
+      minimumVodSeconds: 30,
     });
     if (context.signal?.aborted) return fail("cancelled", "PirateXPlay probe cancelled");
+    if (verdict.accepted && !verdict.verified)
+      return fail("network-error", "PirateXPlay could not verify the video", true);
     if (!verdict.accepted) {
       return fail(
         mediaRefusalCode(verdict.probe),
@@ -579,7 +714,7 @@ export const piratexplayProviderModule: CoreProviderModule = {
     emitTraceEvent(events, context, {
       type: "provider:success",
       providerId: PIRATEXPLAY_PROVIDER_ID,
-      message: `Resolved PirateXPlay (Ravok) stream for ${row.slug} (${season}x${episodeNumber})`,
+      message: `Resolved PirateXPlay (${serverName}) stream for ${row.slug} (${season}x${episodeNumber})`,
     });
 
     const resolved: ProviderResolveResult = {
