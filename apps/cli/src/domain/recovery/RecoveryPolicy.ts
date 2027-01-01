@@ -128,7 +128,7 @@ export function decideRecovery(input: RecoveryPolicyInput): RecoveryPolicyDecisi
 
   if (input.providerHealth?.status === "down" && input.intent !== "explicit-provider") {
     return decision(
-      input.compatibleProviderAvailable ? "auto-fallback" : "ask-user",
+      input.mode !== "manual" && input.compatibleProviderAvailable ? "auto-fallback" : "ask-user",
       "provider-health-down",
       true,
       false,

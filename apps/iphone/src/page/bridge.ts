@@ -34,7 +34,7 @@ type Waiting = {
 };
 
 const waiting = new Map<number, Waiting>();
-const questions: string[] = [];
+const questions = new Map<number, string>();
 let take: ((question: string) => void) | null = null;
 let count = 0;
 
@@ -84,7 +84,7 @@ function rest(): void {
 function giveUp(): void {
   rest();
   handed = false;
-  questions.length = 0;
+  questions.clear();
   stop.abort(new Error("iOS stopped the script"));
   for (const { failed } of waiting.values()) failed(new TypeError("The script was stopped"));
   waiting.clear();
@@ -102,17 +102,38 @@ function give(question: string): void {
 
 function hand(): void {
   if (!take) return;
-  const question = questions.shift();
-  if (question !== undefined) give(question);
+  const next = questions.entries().next();
+  if (next.done) return;
+  const [id, question] = next.value;
+  questions.delete(id);
+  give(question);
 }
 
-export function ask(question: Question): Promise<Answer> {
+export function ask(question: Question, signal?: AbortSignal): Promise<Answer> {
+  if (signal?.aborted) return Promise.reject(signal.reason);
   if (stop.signal.aborted) return Promise.reject(new TypeError("The script was stopped"));
   count += 1;
   const id = count;
   return new Promise((done, failed) => {
-    waiting.set(id, { done, failed });
-    questions.push(JSON.stringify({ id, ...question }));
+    const encoded = JSON.stringify({ id, ...question });
+    const abort = () => {
+      questions.delete(id);
+      waiting.delete(id);
+      failed(signal?.reason);
+    };
+    signal?.addEventListener("abort", abort, { once: true });
+    const cleanup = () => signal?.removeEventListener("abort", abort);
+    waiting.set(id, {
+      done(answer) {
+        cleanup();
+        done(answer);
+      },
+      failed(error) {
+        cleanup();
+        failed(error);
+      },
+    });
+    questions.set(id, encoded);
     hand();
   });
 }
@@ -137,8 +158,14 @@ export const scriptSide = {
     headers: Readonly<Record<string, string>>,
     url: string,
   ): void {
-    waiting.get(id)?.done({ status, bytes: fromBase64(data), headers, url });
+    const pending = waiting.get(id);
+    if (!pending) return;
     waiting.delete(id);
+    try {
+      pending.done({ status, bytes: fromBase64(data), headers, url });
+    } catch {
+      pending.failed(new TypeError("Unreadable script reply"));
+    }
   },
   fail(id: number, reason: string): void {
     waiting.get(id)?.failed(new TypeError(reason));

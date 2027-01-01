@@ -46,20 +46,26 @@ export function pickCompatibleFallbackProvider(input: {
 
 /**
  * Order compatible fallback providers by current health (local + daily check)
- * and latency so automatic failover hops into a working source before degraded
- * ones. Preserves configured order whenever health is tied.
+ * and title-specific failures. Use measured latency for otherwise equal
+ * candidates, then preserve configured priority.
  */
 export function orderFallbackProviders<T extends FallbackProviderCandidate>(
-  container: { readonly providerHealth: Pick<Container["providerHealth"], "get"> },
+  container: {
+    readonly providerHealth: Pick<Container["providerHealth"], "get">;
+    readonly titleProviderHealth?: Pick<Container["titleProviderHealth"], "getFailure">;
+  },
   providers: readonly T[],
+  titleId?: string,
 ): readonly T[] {
   const published = peekPublishedCheck();
   const now = new Date();
   const healthById: Record<string, EffectiveProviderHealth | undefined> = {};
+  const failures: Record<string, { consecutiveFailures: number } | null> = {};
   const byId = new Map<string, T>();
   for (const provider of providers) {
     const id = provider.metadata.id as ProviderId;
     byId.set(id, provider);
+    if (titleId) failures[id] = container.titleProviderHealth?.getFailure?.(titleId, id) ?? null;
     healthById[id] = resolveEffectiveHealthWithPublished(
       id,
       container.providerHealth.get(id),
@@ -70,6 +76,7 @@ export function orderFallbackProviders<T extends FallbackProviderCandidate>(
   return orderProviderCandidates(
     providers.map((p) => p.metadata.id as ProviderId),
     healthById,
+    failures,
   )
     .map((id) => byId.get(id))
     .filter((provider): provider is T => provider !== undefined);

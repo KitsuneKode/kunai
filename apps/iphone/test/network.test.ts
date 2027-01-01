@@ -43,3 +43,25 @@ test("giving up does not wait for the site", async () => {
   stop.abort();
   await expect(waiting).rejects.toThrow();
 });
+
+test("cancelling drops queued fetches and ignores late bodies after handoff", async () => {
+  const { scriptSide } = await import("../src/page/bridge");
+  let first = 0;
+  scriptSide.next((q) => {
+    first = JSON.parse(q).id;
+  });
+  const control = new AbortController();
+  const pending = Array.from({ length: 10 }, () =>
+    fetchOutside(
+      new Request("https://site.test/a", { signal: control.signal }),
+      new Headers(),
+      false,
+    ),
+  );
+  const settled = Promise.allSettled(pending);
+  control.abort();
+  const { asked } = phoneScript();
+  expect((await settled).every((r) => r.status === "rejected")).toBe(true);
+  expect(asked).toHaveLength(0);
+  expect(() => scriptSide.reply(first, 200, "invalid!", {}, "")).not.toThrow();
+});

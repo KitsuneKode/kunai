@@ -78,3 +78,37 @@ test("what could not be saved is saved when the script is back", async () => {
   expect(kept.get("library.sqlite")).toBe(btoa("\u0001\u0002\u0003"));
   files.delete(path);
 });
+
+test("a burst saves only the latest snapshot per file, including changes during a write", async () => {
+  const library = HOME + "/.local/share/kunai/kunai-data.sqlite";
+  const settings = HOME + "/.config/kunai/config.json";
+  let first = 0;
+  scriptSide.next((q) => {
+    first = JSON.parse(q).id;
+  });
+  put(library, Uint8Array.of(0));
+  await Promise.resolve();
+  expect(first).toBeGreaterThan(0);
+  for (let n = 1; n <= 100; n++) {
+    put(library, Uint8Array.of(n));
+    put(settings, Uint8Array.of(n));
+  }
+  const { kept, asked } = phoneScript();
+  scriptSide.reply(first, 200, "", {}, "");
+  await written();
+  expect(asked.filter((q) => q.write)).toHaveLength(2);
+  expect(kept.get("library.sqlite")).toBe(btoa("d"));
+  expect(kept.get("settings.json")).toBe(btoa("d"));
+  files.delete(library);
+  files.delete(settings);
+});
+
+test("a cache that grows beyond the cap cannot slip through an earlier queued save", async () => {
+  const cache = HOME + "/.cache/kunai/kunai-cache.sqlite";
+  const { asked } = phoneScript();
+  put(cache, Uint8Array.of(1));
+  put(cache, new Uint8Array(6_000_001));
+  await written();
+  files.delete(cache);
+  expect(asked.filter((q) => q.write).length).toBe(0);
+});

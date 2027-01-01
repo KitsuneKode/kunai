@@ -4,7 +4,10 @@ import type {
   EffectiveProviderHealth,
   EffectiveProviderHealthStatus,
 } from "@/services/playback/provider-health-policy";
-import { orderProviderCandidates } from "@/services/playback/provider-ordering";
+import {
+  orderAfterFailedStart,
+  orderProviderCandidates,
+} from "@/services/playback/provider-ordering";
 
 function health(
   providerId: string,
@@ -110,5 +113,29 @@ describe("orderProviderCandidates", () => {
     });
 
     expect(candidates).toEqual(["slow", "fast"]);
+  });
+
+  test("demotes providers with live title-specific failures behind clean alternatives", () => {
+    const order = orderProviderCandidates(
+      ["failed-twice", "failed-once", "degraded-clean", "healthy-clean"],
+      {
+        "failed-twice": health("failed-twice", "healthy", 100),
+        "failed-once": health("failed-once", "healthy", 100),
+        "degraded-clean": health("degraded-clean", "degraded", 500),
+        "healthy-clean": health("healthy-clean", "healthy", 900),
+      },
+      {
+        "failed-twice": { consecutiveFailures: 2 },
+        "failed-once": { consecutiveFailures: 1 },
+      },
+    );
+
+    expect(order).toEqual(["healthy-clean", "degraded-clean", "failed-once", "failed-twice"]);
+  });
+
+  test("orderAfterFailedStart normalizes legacy provider aliases", () => {
+    const ids = ["videasy", "other"];
+    orderAfterFailedStart(ids, new Set(["vidking"]));
+    expect(ids).toEqual(["other", "videasy"]);
   });
 });

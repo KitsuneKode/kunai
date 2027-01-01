@@ -58,7 +58,8 @@ export type PlaybackResolveCoordinatorDeps = {
   readonly titleProviderHealth?: Pick<
     TitleProviderHealthService,
     "recordFailure" | "recordCleanSuccess"
-  >;
+  > &
+    Partial<Pick<TitleProviderHealthService, "getSwitchSuggestion" | "getFailure">>;
   readonly endpointHealth?: Pick<ProviderEndpointHealthService, "isQuarantined">;
   readonly titlePlaybackSource?: Pick<TitlePlaybackSourceService, "delete">;
   readonly catalogCrosswalk?: Pick<CatalogCrosswalkRepository, "get">;

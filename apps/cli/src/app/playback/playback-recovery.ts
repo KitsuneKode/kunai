@@ -420,6 +420,7 @@ export async function recoverAfterPlayback(
               providers: orderFallbackProviders(
                 container,
                 providerRegistry.getCompatible(title, stateManager.getState().mode),
+                title.id,
               ),
               currentProviderId: attempt.resolvedProviderId,
               excludedProviderIds: new Set(stateManager.getState().fallbackTriedProviderIds),
@@ -595,6 +596,7 @@ export async function recoverAfterPlayback(
       providers: orderFallbackProviders(
         container,
         providerRegistry.getCompatible(title, stateManager.getState().mode),
+        title.id,
       ),
       currentProviderId: attempt.resolvedProviderId,
       excludedProviderIds: new Set(stateManager.getState().fallbackTriedProviderIds),

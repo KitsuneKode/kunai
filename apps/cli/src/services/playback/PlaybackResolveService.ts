@@ -69,11 +69,9 @@ import {
   isBlockedStreamUrl,
 } from "./stream-selection-match";
 import { StreamHealthService } from "./StreamHealthService";
+import { recordTitleProviderResolveOutcomes } from "./title-provider-outcome";
 import type { TitlePlaybackSourceService } from "./TitlePlaybackSourceService";
-import type {
-  CountableTitleProviderFailure,
-  TitleProviderHealthService,
-} from "./TitleProviderHealthService";
+import type { TitleProviderHealthService } from "./TitleProviderHealthService";
 
 export type PlaybackResolveFeedback = {
   readonly detail?: string | null;
@@ -245,7 +243,7 @@ export class PlaybackResolveService {
         TitleProviderHealthService,
         "recordFailure" | "recordCleanSuccess"
       > &
-        Partial<Pick<TitleProviderHealthService, "getSwitchSuggestion">>;
+        Partial<Pick<TitleProviderHealthService, "getSwitchSuggestion" | "getFailure">>;
       readonly endpointHealth?: Pick<ProviderEndpointHealthService, "isQuarantined">;
       readonly titlePlaybackSource?: Pick<TitlePlaybackSourceService, "delete">;
       /** Test seam for compressing the total-resolve deadline; production always
@@ -323,13 +321,15 @@ export class PlaybackResolveService {
     const canReuseStored = input.resolveIntent !== "refresh" && isAdmitted(input.providerId);
     const pinned = input.keepPrimaryFirst || input.selectedSourceId || input.selectedStreamId;
     const automatic = input.recoveryMode !== "manual" && !pinned;
-    const failedProducers = new Set<ProviderId>(input.failedStartupProviders);
+    const failedProducers = new Set<ProviderId>(
+      (input.failedStartupProviders ?? []).map((id) => resolveProviderId(id)),
+    );
     // A fallback can populate another provider's cache slot. Apply the same retry
     // order to prefetch, cache and inventory before a fresh signed URL hides a failure.
     const mayReplay = (id = input.providerId) =>
       isAdmitted(id) &&
       (automatic
-        ? !failedProducers.has(id)
+        ? !failedProducers.has(resolveProviderId(id))
         : resolveProviderId(id) === resolveProviderId(input.providerId));
 
     if (
@@ -340,7 +340,7 @@ export class PlaybackResolveService {
       const prefetched = input.prefetchedStream;
       const blocked = isBlockedStreamUrl(prefetched.url, input.blockedStreamUrls);
       if (blocked && prefetched.providerResolveResult?.providerId)
-        failedProducers.add(prefetched.providerResolveResult.providerId);
+        failedProducers.add(resolveProviderId(prefetched.providerResolveResult.providerId));
       const stale = !isStreamTimestampFresh(prefetched);
       if (!blocked && !stale) {
         return {
@@ -378,7 +378,7 @@ export class PlaybackResolveService {
       cacheBecameStale = true;
     } else if (cachedStream && isBlockedStreamUrl(cachedStream.url, input.blockedStreamUrls)) {
       if (cachedStream.providerResolveResult?.providerId)
-        failedProducers.add(cachedStream.providerResolveResult.providerId);
+        failedProducers.add(resolveProviderId(cachedStream.providerResolveResult.providerId));
       await this.deleteCachedStream(cacheKey);
       cachedStream = null;
       cacheBecameStale = true;
@@ -535,7 +535,7 @@ export class PlaybackResolveService {
             isBlockedStreamUrl(stream.url, input.blockedStreamUrls),
           )
         ) {
-          failedProducers.add(inventoryResult.providerId);
+          failedProducers.add(resolveProviderId(inventoryResult.providerId));
           await this.deleteSourceInventory(inventoryInput);
         }
       }
@@ -557,24 +557,33 @@ export class PlaybackResolveService {
         : typeof this.deps.titleProviderHealth?.getSwitchSuggestion === "function"
           ? this.deps.titleProviderHealth.getSwitchSuggestion(input.title.id, input.providerId)
           : null;
+    const getTitleFailure =
+      input.ignoreTitleHealthSuggestion === true ||
+      typeof this.deps.titleProviderHealth?.getFailure !== "function"
+        ? undefined
+        : (providerId: ProviderId) =>
+            this.deps.titleProviderHealth?.getFailure?.(input.title.id, providerId) ?? null;
     const candidatePlan = planProviderCandidates({
       primaryProviderId: input.providerId,
       mediaKind: resolveInput.mediaKind,
       recoveryMode,
-      modules: this.getPriorityOrderedModules(input.excludeStremioAddons === true),
+      modules: orderedModules,
+      primaryAdmitted: isAdmitted(input.providerId),
       getProviderHealth:
         input.ignoreProviderHealth === true
           ? undefined
           : (providerId) => this.deps.providerHealth?.get(providerId),
+      getTitleFailure,
       publishedCheck: input.ignoreProviderHealth === true ? null : peekPublishedCheck(),
       ignoreProviderHealth: input.ignoreProviderHealth,
+      ignoreTitleHealthSuggestion: input.ignoreTitleHealthSuggestion,
       suggestion: titleSuggestion,
-      keepPrimaryFirst: input.keepPrimaryFirst,
+      keepPrimaryFirst: Boolean(pinned),
       nameOf: (id) => this.deps.engine.getManifest(id)?.displayName ?? id,
     });
     const recoveryDecision = decideRecovery({
       mode: recoveryMode,
-      intent: "automatic",
+      intent: pinned || input.resolveIntent === "refresh" ? "explicit-provider" : "automatic",
       network: "unknown",
       cache: cachedStream ? "health-failed" : "none",
       providerHealth: primaryHealth,
@@ -588,14 +597,6 @@ export class PlaybackResolveService {
       recoveryMode,
       userVisible: recoveryDecision.userVisible,
     });
-
-    if (titleSuggestion) {
-      input.onEvent?.({
-        type: "title-provider-suggestion",
-        providerId: titleSuggestion.providerId,
-        suggestedProviderId: titleSuggestion.suggestedProviderId,
-      });
-    }
 
     for (const skipped of candidatePlan.skippedFallbackProviders) {
       if (skipped.reason === "media-kind") {
@@ -634,23 +635,34 @@ export class PlaybackResolveService {
       });
     }
 
-    // The planner deliberately prepends the selected provider, including when
-    // absent from its module list. Enforce manual admission at the dispatch
-    // boundary too; the engine still owns all registered modules.
     const compatibleIds = candidatePlan.candidateIds.filter(isAdmitted);
     const originalLead = compatibleIds[0];
     if (failedProducers.size && automatic) orderAfterFailedStart(compatibleIds, failedProducers);
+    if (
+      candidatePlan.appliedSuggestion &&
+      compatibleIds[0] === candidatePlan.appliedSuggestion.suggestedProviderId
+    ) {
+      input.onEvent?.({
+        type: "title-provider-suggestion",
+        providerId: candidatePlan.appliedSuggestion.providerId,
+        suggestedProviderId: candidatePlan.appliedSuggestion.suggestedProviderId,
+      });
+    }
 
     input.onFeedback?.({
       detail: compatibleIds[0]
         ? `Trying ${this.deps.engine.getManifest(compatibleIds[0])?.displayName ?? compatibleIds[0]}`
-        : "Every source is turned off",
+        : orderedModules.length
+          ? "No eligible source for this selection"
+          : "Every source is turned off",
       note:
         compatibleIds.length > 0
           ? compatibleIds[0] !== originalLead
             ? "Trying another source after playback failed."
             : (candidatePlan.orderNote ?? describeProviderResolveProviderNote(false))
-          : "Turn one on in /settings, then try again.",
+          : orderedModules.length
+            ? "Choose another source in /providers."
+            : "Turn one on in /settings, then try again.",
     });
     input.onEvent?.({
       type: "provider-resolve-started",
@@ -756,24 +768,13 @@ export class PlaybackResolveService {
           );
         }
         const resolvedProviderId = engineResult.providerId ?? input.providerId;
-        // Title-level provider health is evidence too: a cancelled resolve is
-        // neither a success nor a failure worth remembering.
-        if (!resolveSignal.aborted) {
-          const primaryFailureKind = titleProviderFailureFromAttempts(
-            engineResult.attempts,
-            input.providerId,
-          );
-          if (primaryFailureKind && resolvedProviderId !== input.providerId) {
-            this.deps.titleProviderHealth?.recordFailure(
-              input.title.id,
-              input.providerId,
-              resolvedProviderId,
-              primaryFailureKind,
-            );
-          } else if (resolvedProviderId === input.providerId) {
-            this.deps.titleProviderHealth?.recordCleanSuccess(input.title.id, input.providerId);
-          }
-        }
+        recordTitleProviderResolveOutcomes({
+          titleProviderHealth: this.deps.titleProviderHealth,
+          titleId: input.title.id,
+          attempts: engineResult.attempts,
+          resolvedProviderId,
+          signalAborted: resolveSignal.aborted,
+        });
         const commitDecision = this.resolveCommitDecision(input, resolveSignal);
 
         if (commitDecision.action !== "discard") {
@@ -809,17 +810,13 @@ export class PlaybackResolveService {
       }
     }
 
-    const primaryFailureKind = resolveSignal.aborted
-      ? null
-      : titleProviderFailureFromAttempts(engineResult.attempts, input.providerId);
-    if (primaryFailureKind) {
-      this.deps.titleProviderHealth?.recordFailure(
-        input.title.id,
-        input.providerId,
-        undefined,
-        primaryFailureKind,
-      );
-    }
+    recordTitleProviderResolveOutcomes({
+      titleProviderHealth: this.deps.titleProviderHealth,
+      titleId: input.title.id,
+      attempts: engineResult.attempts,
+      resolvedProviderId: null,
+      signalAborted: resolveSignal.aborted,
+    });
 
     await this.clearQuarantinedTitleSourcePin(input);
 
@@ -1041,27 +1038,6 @@ function emitSelectionDecision(
     providerId,
     decision: result.selectionDecision,
   });
-}
-
-function titleProviderFailureFromAttempts(
-  attempts: readonly ProviderEngineResolveAttempt[],
-  providerId: string,
-): CountableTitleProviderFailure | null {
-  const attempt = attempts.find((candidate) => candidate.providerId === providerId);
-  const failure = attempt?.failure ?? attempt?.result?.failures[0];
-  if (!failure) return null;
-  switch (classifyProviderFailure(failure).failureClass) {
-    case "timeout":
-      return "timeout";
-    case "provider-parse":
-      return "parse";
-    case "provider-empty":
-      return "no-streams";
-    case "expired-stream":
-      return "dead-stream";
-    default:
-      return null;
-  }
 }
 
 function buildProviderTimeline(

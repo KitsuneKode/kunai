@@ -28,17 +28,26 @@ export async function openDisk(): Promise<void> {
 let writing: Promise<unknown> = Promise.resolve();
 /** What the script was stopped before it could keep. */
 const unkept = new Set<string>();
+const queued = new Set<string>();
 
 export function put(path: string, bytes: Uint8Array<ArrayBuffer>): void {
   files.set(path, bytes);
   const name = KEPT.get(path);
-  if (!name || (name === "cache.sqlite" && bytes.length > MAX_CACHE_BYTES)) return;
-  // One after another, so an older copy never lands on a newer one.
+  if (!name || queued.has(path)) return;
+  // Queue a path once, never a captured database image. A change during the
+  // handoff queues one more save behind the one already in flight.
+  queued.add(path);
   writing = writing.then(async () => {
+    queued.delete(path);
     unkept.delete(path);
-    await ask({ write: name, data: toBase64(files.get(path) ?? bytes) }).catch(() =>
-      unkept.add(path),
-    );
+    const latest = files.get(path);
+    if (!latest || (name === "cache.sqlite" && latest.length > MAX_CACHE_BYTES)) return;
+    try {
+      await ask({ write: name, data: toBase64(latest) });
+    } catch {
+      unkept.add(path);
+    }
+    return undefined;
   });
 }
 

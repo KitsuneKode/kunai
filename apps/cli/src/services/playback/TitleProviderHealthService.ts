@@ -36,15 +36,18 @@ export class TitleProviderHealthService {
     const now = this.now();
     const existing = this.repository.get(titleId, providerId, now);
     const severe = kind === "parse";
-    const fallbackCount =
-      (existing?.successfulFallbackCount ?? 0) + (successfulFallbackProviderId ? 1 : 0);
+    const validFallbackId =
+      successfulFallbackProviderId && successfulFallbackProviderId !== providerId
+        ? successfulFallbackProviderId
+        : undefined;
+    const fallbackCount = (existing?.successfulFallbackCount ?? 0) + (validFallbackId ? 1 : 0);
     const consecutiveFailures = (existing?.consecutiveFailures ?? 0) + 1;
     const failureCount = (existing?.failureCount ?? 0) + 1;
     const suggestedProviderId =
-      successfulFallbackProviderId &&
+      validFallbackId &&
       ((consecutiveFailures >= 2 && fallbackCount >= 1) ||
         (failureCount >= 3 && fallbackCount >= 1))
-        ? successfulFallbackProviderId
+        ? validFallbackId
         : existing?.suggestedProviderId;
     const retention = severe ? SEVERE_RETENTION_MS : NORMAL_RETENTION_MS;
     this.repository.set({

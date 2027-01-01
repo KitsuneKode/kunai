@@ -151,4 +151,14 @@ describe("TitleProviderHealthService.getFailure", () => {
     service.recordCleanSuccess("tmdb:1", "vidrock");
     expect(service.getFailure("tmdb:1", "vidrock")).toBeNull();
   });
+
+  test("never stores a self-suggestion when fallback matches providerId", () => {
+    const service = new TitleProviderHealthService(
+      new MemoryRepo(),
+      () => new Date("2026-11-27T12:00:00.000Z"),
+    );
+    service.recordFailure("tmdb:1", "vidrock", "vidrock", "timeout");
+    service.recordFailure("tmdb:1", "vidrock", "vidrock", "timeout");
+    expect(service.getSwitchSuggestion("tmdb:1", "vidrock")).toBeNull();
+  });
 });

@@ -43,6 +43,20 @@ describe("RecoveryPolicy", () => {
     ).toBe("ask-user");
   });
 
+  test("manual mode does not auto-fallback when the primary provider is down", () => {
+    const decision = decideRecovery({
+      ...base,
+      mode: "manual",
+      intent: "automatic",
+      providerHealth: { status: "down" },
+      compatibleProviderAvailable: true,
+    });
+
+    expect(decision.decision).toBe("ask-user");
+    expect(decision.reason).toBe("provider-health-down");
+    expect(decision.providerHealthPenalty).toBe(false);
+  });
+
   test("fallback-first can auto-fallback after the slow grace budget", () => {
     expect(
       decideRecovery({

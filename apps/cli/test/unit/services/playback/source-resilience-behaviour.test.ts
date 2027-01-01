@@ -364,6 +364,17 @@ describe("source resilience behaviour (fake sites + real verifyCandidateStream)"
     ]);
     expect(ordered.map((p) => p.metadata.id)).toEqual(["site-b", "site-c", "site-a"]);
 
+    const byTitle = {
+      providerHealth: health,
+      titleProviderHealth: {
+        getFailure: (titleId: string, providerId: string) =>
+          titleId === TITLE.id && providerId === "site-b" ? { consecutiveFailures: 1 } : null,
+      },
+    };
+    const alternatives = ordered.slice(0, 2);
+    expect(orderFallbackProviders(byTitle, alternatives, TITLE.id)[0]?.metadata.id).toBe("site-c");
+    expect(orderFallbackProviders(byTitle, alternatives, "another")[0]?.metadata.id).toBe("site-b");
+
     // Local evidence newer than the sweep overrides it (e.g. site-a works on
     // this user's network).
     health.set({

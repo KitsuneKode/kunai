@@ -1,11 +1,3 @@
-/**
- * Plays an MP4 or Matroska file whose site only answers Kunai.
- *
- * A `<video>` can only open an address, and this file has none a page may use.
- * So the file is read bit by bit through `fetch` and handed to the video as
- * pieces. Nothing is decoded or changed on the way: the same pictures and
- * sound get a new wrapping.
- */
 import {
   CustomSource,
   EncodedAudioPacketSource,
@@ -23,21 +15,36 @@ import {
   WEBM,
 } from "mediabunny";
 
+/**
+ * Plays an MP4 or Matroska file whose site only answers Kunai.
+ *
+ * A `<video>` can only open an address, and this file has none a page may use.
+ * So the file is read bit by bit through `fetch` and handed to the video as
+ * pieces. Nothing is decoded or changed on the way: the same pictures and
+ * sound get a new wrapping.
+ */
+import { fileBlocks } from "./file-blocks";
+import { mediaEvent } from "./media-event";
+
 /** Seconds kept ready, and kept behind for a short step back. A phone has little memory. */
 const AHEAD = 30;
 const BEHIND = 15;
 const PIECE_SECONDS = 2;
-/** Such sites are slow on one connection and quick on several. */
-const BLOCK = 512_000;
-const BLOCKS_AT_ONCE = 6;
 const MEMORY = 12_000_000;
 
 const Media = () => globalThis.ManagedMediaSource ?? globalThis.MediaSource;
 
 function reader(address: string, signal: AbortSignal): CustomSource {
-  const get = async (from: number, to: number) => {
-    const answer = await fetch(address, { headers: { range: `bytes=${from}-${to - 1}` }, signal });
-    if (answer.status !== 206) throw new Error(`the file answered ${answer.status}`);
+  const get = async (from: number, to: number, requestSignal = signal) => {
+    const answer = await fetch(address, {
+      headers: { range: `bytes=${from}-${to - 1}` },
+      signal: requestSignal,
+    });
+    const range = answer.headers.get("content-range");
+    if (answer.status !== 206 || !range?.toLowerCase().startsWith(`bytes ${from}-${to - 1}/`)) {
+      await answer.body?.cancel();
+      throw new Error(`Unexpected video range (HTTP ${answer.status})`);
+    }
     return answer;
   };
   return new CustomSource({
@@ -45,57 +52,30 @@ function reader(address: string, signal: AbortSignal): CustomSource {
     prefetchProfile: "network",
     handleUnhandledError: () => {},
     async getSize() {
-      const size = Number((await get(0, 1)).headers.get("content-range")?.split("/")[1]);
-      if (!Number.isFinite(size)) throw new Error("the file did not say how long it is");
+      const answer = await get(0, 1);
+      const size = Number(answer.headers.get("content-range")?.split("/")[1]);
+      await answer.body?.cancel();
+      if (!Number.isSafeInteger(size) || size < 1)
+        throw new Error("the file did not say how long it is");
       return size;
     },
     read(start, end) {
-      const coming: Promise<Uint8Array<ArrayBuffer>>[] = [];
-      let at = start;
-      return new ReadableStream<Uint8Array>({
-        async pull(controller) {
-          while (at < end && coming.length < BLOCKS_AT_ONCE) {
-            const to = Math.min(end, at + BLOCK);
-            const block = get(at, to).then(
-              async (answer) => new Uint8Array(await answer.arrayBuffer()),
-            );
-            // One that fails is reported when its turn comes.
-            block.catch(() => {});
-            coming.push(block);
-            at = to;
-          }
-          const next = await coming.shift();
-          if (next) controller.enqueue(next);
-          if (at >= end && coming.length === 0) controller.close();
-        },
-      });
+      return fileBlocks(get, start, end, signal);
     },
   });
 }
-
-const happened = (target: EventTarget, ...names: readonly string[]) =>
-  new Promise<void>((done) => {
-    const heard = new AbortController();
-    for (const name of names)
-      target.addEventListener(
-        name,
-        () => {
-          heard.abort();
-          done();
-        },
-        { signal: heard.signal },
-      );
-  });
 
 /** The video's memory: pieces go in one after another, and old ones come out. */
 class Shelf {
   constructor(
     private readonly video: HTMLVideoElement,
     private readonly buffer: SourceBuffer,
+    private readonly signal: AbortSignal,
   ) {}
 
   private async settle(): Promise<void> {
-    while (this.buffer.updating) await happened(this.buffer, "updateend");
+    this.signal.throwIfAborted();
+    while (this.buffer.updating) await mediaEvent(this.buffer, this.signal, "updateend");
   }
 
   /** Seconds ready after `at`, or 0 when it stands in a gap. */
@@ -234,10 +214,10 @@ export async function playFile(
     signal.throwIfAborted();
     video.disableRemotePlayback = true;
     video.src = link;
-    await Promise.race([happened(media, "sourceopen"), happened(signal, "abort")]);
+    await mediaEvent(media, signal, "sourceopen");
     signal.throwIfAborted();
     media.duration = length;
-    const shelf = new Shelf(video, media.addSourceBuffer(type));
+    const shelf = new Shelf(video, media.addSourceBuffer(type), over.signal);
     void keepUp({ video, media, shelf, tracks, start, signal: over.signal }).catch(() => {
       if (!over.signal.aborted) onTrouble();
     });
@@ -278,7 +258,7 @@ async function keepUp({
   );
   while (!signal.aborted) {
     if (next.from === null) {
-      await Promise.race([happened(video, "seeking"), happened(signal, "abort")]);
+      await mediaEvent(video, signal, "seeking");
       continue;
     }
     place = next.from;
@@ -294,7 +274,7 @@ async function keepUp({
       async () => {
         await adding;
         while (!signal.aborted && next.from === null && shelf.readyAfter(video.currentTime) > AHEAD)
-          await Promise.race([happened(video, "timeupdate", "seeking"), happened(signal, "abort")]);
+          await mediaEvent(video, signal, "timeupdate", "seeking");
         return !signal.aborted && next.from === null;
       },
     );

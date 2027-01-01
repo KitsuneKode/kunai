@@ -6,8 +6,12 @@ import type { CacheStore } from "@/services/persistence/CacheStore";
 import { PlaybackResolveService } from "@/services/playback/PlaybackResolveService";
 import type { ProviderHealthEvidence } from "@/services/playback/ProviderHealthEvidence";
 import { StreamHealthService } from "@/services/playback/StreamHealthService";
-import type { CountableTitleProviderFailure } from "@/services/playback/TitleProviderHealthService";
+import {
+  TitleProviderHealthService,
+  type CountableTitleProviderFailure,
+} from "@/services/playback/TitleProviderHealthService";
 import type { ProviderEngine, ProviderEngineResolveOutput } from "@kunai/core";
+import type { TitleProviderHealthRecord } from "@kunai/storage";
 import type {
   ProviderHealth,
   ProviderId,
@@ -141,7 +145,7 @@ function createManifest(
     mediaKinds,
     capabilities: [],
     runtimePorts: [],
-    cachePolicy: { ttlClass: "metadata", scope: "local", keyParts: [] },
+    cachePolicy: { ttlClass: "metadata", scope: "local", keyParts: [] as string[] },
     browserSafe: true,
     relaySafe: true,
     catalogIdentity,
@@ -2745,6 +2749,40 @@ for (const replay of ["cache", "prefetch"] as const) {
   });
 }
 
+test("manual mode distinguishes a disabled selection from all sources being off", async () => {
+  const engine = createMockEngine(
+    { result: null, providerId: null, attempts: [] },
+    {
+      modules: [
+        { providerId: "primary", manifest: createManifest("primary", ["movie"]) },
+        { providerId: "fallback", manifest: createManifest("fallback", ["movie"]) },
+      ],
+      onCandidateIds: (ids) => expect(ids).toEqual([]),
+    },
+  );
+  const service = new PlaybackResolveService({
+    engine,
+    cacheStore: createMemoryCache(stream),
+    getOrderedModules: () => engine.modules.filter((module) => module.providerId !== "primary"),
+  });
+  const details: string[] = [];
+  await service.resolve({
+    title,
+    episode: { season: 1, episode: 2 },
+    mode: "series",
+    providerId: "primary",
+    recoveryMode: "manual",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    signal: new AbortController().signal,
+    onFeedback: (feedback) => {
+      if (feedback.detail) details.push(feedback.detail);
+    },
+  });
+  expect(details).toContain("No eligible source for this selection");
+  expect(details).not.toContain("Every source is turned off");
+});
+
 test("a disabled preferred provider falls through only to admitted alternatives", async () => {
   const engine = createMockEngine(createResolvedEngineOutput("fallback"), {
     modules: [
@@ -3041,4 +3079,364 @@ test("a partial mirror inventory plays immediately but is not saved as a complet
   expect(result.stream?.url).toBe("https://primary.example/stream.m3u8");
   expect(cacheStore.setKeys).toEqual([]);
   expect(inventories).toBe(0);
+});
+
+test("PlaybackResolveService breaks stale title suggestion loops when the suggested fallback fails", async () => {
+  const rows = new Map<string, TitleProviderHealthRecord>();
+  const titleProviderHealth = new TitleProviderHealthService(
+    {
+      get: (titleId, providerId) => rows.get(`${titleId}:${providerId}`),
+      set: (record) => {
+        rows.set(`${record.titleId}:${record.providerId}`, record);
+      },
+      delete: (titleId, providerId) => {
+        rows.delete(`${titleId}:${providerId}`);
+      },
+      deleteAllForTitle: () => 0,
+      deleteAll: () => 0,
+    },
+    () => new Date("2026-06-23T12:00:00.000Z"),
+  );
+  // Seed primary -> fallback-a suggestion from earlier failures, plus an old
+  // failure on fallback-b so we also verify fallback-b heals when it wins.
+  titleProviderHealth.recordFailure(title.id, "primary", "fallback-a", "no-streams");
+  titleProviderHealth.recordFailure(title.id, "primary", "fallback-a", "no-streams");
+  titleProviderHealth.recordFailure(title.id, "fallback-b", undefined, "timeout");
+
+  const modules = ["primary", "fallback-a", "fallback-b"].map((providerId) => ({
+    providerId,
+    manifest: {
+      ...createManifest(providerId, ["movie", "series"]),
+      cachePolicy: {
+        ttlClass: "stream-manifest" as const,
+        scope: "local" as const,
+        keyParts: ["provider", providerId, "title", "season", "episode"],
+      },
+    },
+  }));
+  const observedCandidates: ProviderId[][] = [];
+  const providerHealth = createMemoryProviderHealth([
+    {
+      providerId: "primary",
+      status: "degraded",
+      checkedAt: new Date().toISOString(),
+      consecutiveFailures: 2,
+    },
+  ]);
+
+  let resolveCount = 0;
+  const engine = createMockEngine(
+    { result: null, providerId: null, attempts: [] },
+    {
+      modules,
+      onCandidateIds: (ids) => observedCandidates.push([...ids]),
+    },
+  );
+  // First resolve: suggested fallback-a fails and fallback-b succeeds (primary never attempted).
+  // Second resolve: fallback-b leads directly and succeeds.
+  engine.resolveWithFallback = async (_input, ids) => {
+    observedCandidates.push([...ids]);
+    resolveCount += 1;
+    if (resolveCount === 1) {
+      return {
+        result: createResolvedProviderResult("fallback-b"),
+        providerId: "fallback-b",
+        attempts: [
+          {
+            providerId: "fallback-a",
+            failure: {
+              providerId: "fallback-a",
+              code: "not-found",
+              message: "no streams",
+              retryable: false,
+              at: new Date().toISOString(),
+            },
+          },
+          { providerId: "fallback-b", result: createResolvedProviderResult("fallback-b") },
+        ],
+      };
+    }
+    return {
+      result: createResolvedProviderResult("fallback-b"),
+      providerId: "fallback-b",
+      attempts: [{ providerId: "fallback-b", result: createResolvedProviderResult("fallback-b") }],
+    };
+  };
+
+  const keyedCacheMap = new Map<string, typeof stream>();
+  const service = new PlaybackResolveService({
+    engine,
+    cacheStore: {
+      get: async (key: string) => keyedCacheMap.get(key) ?? null,
+      set: async (key: string, val: typeof stream) => {
+        keyedCacheMap.set(key, val);
+      },
+      delete: async (key: string) => {
+        keyedCacheMap.delete(key);
+      },
+      clear: async () => {
+        keyedCacheMap.clear();
+      },
+      prune: async () => {},
+      ttl: () => 0,
+    } as never,
+    providerHealth: providerHealth as never,
+    titleProviderHealth,
+  });
+
+  const seriesTitle = { ...title, type: "series" as const };
+  const firstEvents: string[] = [];
+  await service.resolve({
+    title: seriesTitle,
+    episode: { season: 1, episode: 1 },
+    mode: "series",
+    providerId: "primary",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    signal: new AbortController().signal,
+    onEvent: (event) => firstEvents.push(event.type),
+  });
+
+  expect(firstEvents).toContain("title-provider-suggestion");
+  expect(titleProviderHealth.getFailure(seriesTitle.id, "fallback-a")).toMatchObject({
+    consecutiveFailures: 1,
+    errorClass: "no-streams",
+  });
+  expect(titleProviderHealth.getFailure(seriesTitle.id, "fallback-b")).toBeNull();
+
+  const secondEvents: string[] = [];
+  await service.resolve({
+    title: seriesTitle,
+    episode: { season: 1, episode: 2 },
+    mode: "series",
+    providerId: "primary",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    signal: new AbortController().signal,
+    onEvent: (event) => secondEvents.push(event.type),
+  });
+
+  expect(secondEvents).not.toContain("title-provider-suggestion");
+  expect(observedCandidates).toEqual([
+    ["fallback-a", "primary", "fallback-b"],
+    ["fallback-b", "primary", "fallback-a"],
+  ]);
+});
+
+test("PlaybackResolveService skips title failure writes on offline/limited networks and aborted hedged attempts", async () => {
+  const recordedFailures: string[] = [];
+  const recordedHeals: string[] = [];
+  const engine = createMockEngine({
+    result: createResolvedProviderResult("fallback-b"),
+    providerId: "fallback-b",
+    attempts: [
+      { providerId: "primary", aborted: true },
+      {
+        providerId: "fallback-a",
+        failure: {
+          providerId: "fallback-a",
+          code: "timeout",
+          message: "ENOTFOUND fallback-a.example",
+          retryable: true,
+          at: new Date().toISOString(),
+        },
+      },
+      {
+        providerId: "fallback-c",
+        failure: {
+          providerId: "fallback-c",
+          code: "network-error",
+          message: "ECONNREFUSED",
+          retryable: true,
+          at: new Date().toISOString(),
+        },
+      },
+      { providerId: "fallback-b", result: createResolvedProviderResult("fallback-b") },
+    ],
+  });
+  const service = new PlaybackResolveService({
+    engine,
+    cacheStore: createMemoryCache(null),
+    titleProviderHealth: {
+      recordFailure: (_titleId, providerId) => recordedFailures.push(providerId),
+      recordCleanSuccess: (_titleId, providerId) => recordedHeals.push(providerId),
+    },
+  });
+
+  await service.resolve({
+    title,
+    episode: { season: 1, episode: 1 },
+    mode: "series",
+    providerId: "primary",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    signal: new AbortController().signal,
+  });
+
+  expect(recordedFailures).toEqual([]);
+  expect(recordedHeals).toEqual(["fallback-b"]);
+
+  // Degraded uplink also suppresses countable timeout failures while allowing heals.
+  bindNetworkObserver({
+    connectivity: {
+      getSnapshot: () => ({
+        status: "limited" as const,
+        checkedAt: Date.now(),
+        evidence: "provider-error" as const,
+      }),
+    },
+  } as never);
+  try {
+    const limitedEngine = createMockEngine({
+      result: null,
+      providerId: null,
+      attempts: [
+        {
+          providerId: "primary",
+          failure: {
+            providerId: "primary",
+            code: "timeout",
+            message: "timed out",
+            retryable: true,
+            at: new Date().toISOString(),
+          },
+        },
+      ],
+    });
+    const limitedService = new PlaybackResolveService({
+      engine: limitedEngine,
+      cacheStore: createMemoryCache(null),
+      titleProviderHealth: {
+        recordFailure: (_titleId, providerId) => recordedFailures.push(providerId),
+        recordCleanSuccess: (_titleId, providerId) => recordedHeals.push(providerId),
+      },
+    });
+    await limitedService.resolve({
+      title,
+      episode: { season: 1, episode: 2 },
+      mode: "series",
+      providerId: "primary",
+      audioPreference: "original",
+      subtitlePreference: "none",
+      signal: new AbortController().signal,
+    });
+    expect(recordedFailures).toEqual([]);
+  } finally {
+    bindNetworkObserver(undefined);
+  }
+});
+
+test("PlaybackResolveService keeps primary first and suppresses suggestion events when a source is pinned", async () => {
+  const modules = ["primary", "fallback"].map((providerId) => ({
+    providerId,
+    manifest: createManifest(providerId, ["movie", "series"]),
+  }));
+  const observedCandidates: ProviderId[][] = [];
+  const events: Array<{ type: string; decision?: string; reason?: string }> = [];
+  const engine = createMockEngine(createResolvedEngineOutput("primary"), {
+    modules,
+    onCandidateIds: (ids) => observedCandidates.push([...ids]),
+  });
+  const service = new PlaybackResolveService({
+    engine,
+    cacheStore: createMemoryCache(null),
+    providerHealth: createMemoryProviderHealth([
+      {
+        providerId: "primary",
+        status: "down",
+        checkedAt: new Date().toISOString(),
+        consecutiveFailures: 5,
+      },
+    ]) as never,
+    titleProviderHealth: {
+      recordFailure: () => {},
+      recordCleanSuccess: () => {},
+      getSwitchSuggestion: () => ({ providerId: "primary", suggestedProviderId: "fallback" }),
+    },
+  });
+
+  await service.resolve({
+    title,
+    episode: { season: 1, episode: 1 },
+    mode: "series",
+    providerId: "primary",
+    selectedSourceId: "source:primary:pinned",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    signal: new AbortController().signal,
+    onEvent: (event) => {
+      if (event.type === "recovery-decision") {
+        events.push({ type: event.type, decision: event.decision, reason: event.reason });
+      } else {
+        events.push({ type: event.type });
+      }
+    },
+  });
+
+  expect(observedCandidates).toEqual([["primary", "fallback"]]);
+  expect(events.some((event) => event.type === "title-provider-suggestion")).toBe(false);
+  expect(events).toContainEqual({
+    type: "recovery-decision",
+    decision: "resolve-primary",
+    reason: "explicit-down-provider-once",
+  });
+});
+
+test("PlaybackResolveService manual mode emits ask-user (not auto-fallback) when primary is down and suppresses suggestion events", async () => {
+  const modules = ["primary", "fallback"].map((providerId) => ({
+    providerId,
+    manifest: createManifest(providerId, ["movie", "series"]),
+  }));
+  const observedCandidates: ProviderId[][] = [];
+  const events: Array<{ type: string; decision?: string; reason?: string }> = [];
+  const engine = createMockEngine(
+    { result: null, providerId: null, attempts: [] },
+    {
+      modules,
+      onCandidateIds: (ids) => observedCandidates.push([...ids]),
+    },
+  );
+  const service = new PlaybackResolveService({
+    engine,
+    cacheStore: createMemoryCache(null),
+    providerHealth: createMemoryProviderHealth([
+      {
+        providerId: "primary",
+        status: "down",
+        checkedAt: new Date().toISOString(),
+        consecutiveFailures: 5,
+      },
+    ]) as never,
+    titleProviderHealth: {
+      recordFailure: () => {},
+      recordCleanSuccess: () => {},
+      getSwitchSuggestion: () => ({ providerId: "primary", suggestedProviderId: "fallback" }),
+    },
+  });
+
+  await service.resolve({
+    title,
+    episode: { season: 1, episode: 1 },
+    mode: "series",
+    providerId: "primary",
+    recoveryMode: "manual",
+    audioPreference: "original",
+    subtitlePreference: "none",
+    signal: new AbortController().signal,
+    onEvent: (event) => {
+      if (event.type === "recovery-decision") {
+        events.push({ type: event.type, decision: event.decision, reason: event.reason });
+      } else {
+        events.push({ type: event.type });
+      }
+    },
+  });
+
+  expect(observedCandidates).toEqual([["primary"]]);
+  expect(events.some((event) => event.type === "title-provider-suggestion")).toBe(false);
+  expect(events).toContainEqual({
+    type: "recovery-decision",
+    decision: "ask-user",
+    reason: "provider-health-down",
+  });
 });

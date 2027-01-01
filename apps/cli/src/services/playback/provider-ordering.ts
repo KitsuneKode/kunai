@@ -1,9 +1,11 @@
+import { resolveProviderId } from "@kunai/core";
 import type { ProviderId } from "@kunai/types";
 
 import type {
   EffectiveProviderHealth,
   EffectiveProviderHealthStatus,
 } from "./provider-health-policy";
+import type { TitleProviderFailure } from "./TitleProviderHealthService";
 
 /**
  * Sort weight per effective status. Lower sorts earlier.
@@ -21,11 +23,9 @@ const STATUS_RANK: Record<EffectiveProviderHealthStatus, number> = {
 /**
  * Order provider candidates for this resolve.
  *
- * The user's configured priority is authoritative and is preserved exactly
- * whenever health is equal — predictable ordering is a real UX property, and
- * this must never become a speed sort. Health and latency act only as
- * tie-breaks, which changes nothing for a user whose priority list already
- * covers their providers and helps everyone else.
+ * Try alternatives without a recent failure on this title first. For equally
+ * reliable providers use global health, then measured latency. Preserve
+ * configured priority when the available evidence is tied.
  *
  * Applied to fallback candidates only. The provider the user selected leads the
  * list regardless of how it ranks here.
@@ -33,10 +33,20 @@ const STATUS_RANK: Record<EffectiveProviderHealthStatus, number> = {
 export function orderProviderCandidates(
   candidates: readonly ProviderId[],
   health: Readonly<Record<string, EffectiveProviderHealth | undefined>>,
+  titleFailures?: Readonly<
+    Record<string, Pick<TitleProviderFailure, "consecutiveFailures"> | null | undefined>
+  >,
 ): readonly ProviderId[] {
   return [...candidates]
     .map((providerId, configuredIndex) => ({ providerId, configuredIndex }))
     .sort((left, right) => {
+      const leftTitleFailures = titleFailures?.[left.providerId]?.consecutiveFailures ?? 0;
+      const rightTitleFailures = titleFailures?.[right.providerId]?.consecutiveFailures ?? 0;
+      const leftTitleFailed = leftTitleFailures > 0 ? 1 : 0;
+      const rightTitleFailed = rightTitleFailures > 0 ? 1 : 0;
+      if (leftTitleFailed !== rightTitleFailed) return leftTitleFailed - rightTitleFailed;
+      if (leftTitleFailures !== rightTitleFailures) return leftTitleFailures - rightTitleFailures;
+
       const leftHealth = health[left.providerId];
       const rightHealth = health[right.providerId];
 
@@ -60,7 +70,11 @@ export function orderProviderCandidates(
 const ravok = new Set(["piratexplay", "animelok", "animesalt"]);
 
 export function orderAfterFailedStart(ids: ProviderId[], failed: ReadonlySet<ProviderId>): void {
-  const ravokFailed = [...failed].some((id) => ravok.has(id));
-  const rank = (id: ProviderId) => (failed.has(id) ? 2 : ravokFailed && ravok.has(id) ? 1 : 0);
+  const normalizedFailed = new Set<string>([...failed].map((id) => resolveProviderId(id)));
+  const ravokFailed = [...normalizedFailed].some((id) => ravok.has(id));
+  const rank = (id: ProviderId) => {
+    const canonical = resolveProviderId(id);
+    return normalizedFailed.has(canonical) ? 2 : ravokFailed && ravok.has(canonical) ? 1 : 0;
+  };
   ids.sort((a, b) => rank(a) - rank(b));
 }

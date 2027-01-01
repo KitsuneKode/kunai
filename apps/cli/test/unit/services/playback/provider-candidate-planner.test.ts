@@ -265,6 +265,162 @@ describe("ProviderCandidatePlanner", () => {
 
     expect(plan.candidateIds).toEqual(["primary", "second", "third"]);
   });
+
+  test("demotes a primary that repeatedly failed on this title even without a switch suggestion", () => {
+    const base = {
+      primaryProviderId: "primary",
+      mediaKind: "series" as const,
+      recoveryMode: "guided" as const,
+      now,
+      modules: [
+        module("primary", ["series"]),
+        module("fallback-a", ["series"]),
+        module("fallback-b", ["series"]),
+      ],
+    };
+
+    // One title failure keeps the selected provider first.
+    const singleFailure = planProviderCandidates({
+      ...base,
+      getTitleFailure: (id) =>
+        id === "primary" ? { consecutiveFailures: 1, errorClass: "dead-stream" } : null,
+    });
+    expect(singleFailure.candidateIds).toEqual(["primary", "fallback-a", "fallback-b"]);
+    expect(singleFailure.orderNote).toBeUndefined();
+
+    // Two consecutive title failures route clean healthy fallbacks ahead of primary.
+    const repeatedFailure = planProviderCandidates({
+      ...base,
+      getTitleFailure: (id) =>
+        id === "primary" ? { consecutiveFailures: 2, errorClass: "dead-stream" } : null,
+    });
+    expect(repeatedFailure.candidateIds).toEqual(["fallback-a", "fallback-b", "primary"]);
+    expect(repeatedFailure.orderNote).toBe(
+      "primary failed on this title before, so trying fallback-a first.",
+    );
+  });
+
+  test("ignores a stale title suggestion when the suggested provider is degraded or failed on this title", () => {
+    const base = {
+      primaryProviderId: "primary",
+      mediaKind: "series" as const,
+      recoveryMode: "guided" as const,
+      now,
+      modules: [
+        module("primary", ["series"]),
+        module("fallback-a", ["series"]),
+        module("fallback-b", ["series"]),
+      ],
+      suggestion: { providerId: "primary", suggestedProviderId: "fallback-b" },
+    };
+
+    const degradedSuggestion = planProviderCandidates({
+      ...base,
+      getProviderHealth: (id) =>
+        id === "fallback-b"
+          ? {
+              providerId: "fallback-b",
+              status: "degraded",
+              checkedAt: now().toISOString(),
+              consecutiveFailures: 2,
+            }
+          : undefined,
+    });
+    expect(degradedSuggestion.candidateIds).toEqual(["primary", "fallback-a", "fallback-b"]);
+    expect(degradedSuggestion.appliedSuggestion).toBeUndefined();
+    expect(degradedSuggestion.orderNote).toBeUndefined();
+
+    const titleFailedSuggestion = planProviderCandidates({
+      ...base,
+      getTitleFailure: (id) =>
+        id === "fallback-b" ? { consecutiveFailures: 1, errorClass: "no-streams" } : null,
+    });
+    expect(titleFailedSuggestion.candidateIds).toEqual(["primary", "fallback-a", "fallback-b"]);
+    expect(titleFailedSuggestion.appliedSuggestion).toBeUndefined();
+    expect(titleFailedSuggestion.orderNote).toBeUndefined();
+  });
+
+  test("demotes fallbacks that failed on this title behind clean fallbacks", () => {
+    const plan = planProviderCandidates({
+      primaryProviderId: "primary",
+      mediaKind: "series",
+      recoveryMode: "guided",
+      now,
+      modules: [
+        module("primary", ["series"]),
+        module("fallback-a", ["series"]),
+        module("fallback-b", ["series"]),
+      ],
+      getTitleFailure: (id) =>
+        id === "fallback-a" ? { consecutiveFailures: 1, errorClass: "timeout" } : null,
+    });
+
+    expect(plan.candidateIds).toEqual(["primary", "fallback-b", "fallback-a"]);
+  });
+
+  test("excludes a disabled primary cleanly without misleading down notes", () => {
+    const downPrimary = (id: string) =>
+      id === "primary"
+        ? {
+            providerId: "primary",
+            status: "down" as const,
+            checkedAt: now().toISOString(),
+            consecutiveFailures: 5,
+          }
+        : undefined;
+
+    const automatic = planProviderCandidates({
+      primaryProviderId: "primary",
+      primaryAdmitted: false,
+      mediaKind: "series",
+      recoveryMode: "guided",
+      now,
+      modules: [module("fallback-a", ["series"])],
+      getProviderHealth: downPrimary,
+    });
+    expect(automatic.candidateIds).toEqual(["fallback-a"]);
+    expect(automatic.orderNote).toBeUndefined();
+
+    const manual = planProviderCandidates({
+      primaryProviderId: "primary",
+      primaryAdmitted: false,
+      mediaKind: "series",
+      recoveryMode: "manual",
+      now,
+      modules: [module("fallback-a", ["series"])],
+      getProviderHealth: downPrimary,
+    });
+    expect(manual.candidateIds).toEqual([]);
+    expect(manual.hasCompatibleFallback).toBe(true);
+  });
+
+  test("excludes a primary whose manifest does not support the requested media kind in automatic mode", () => {
+    const automatic = planProviderCandidates({
+      primaryProviderId: "anime-only",
+      mediaKind: "series",
+      recoveryMode: "guided",
+      now,
+      modules: [module("anime-only", ["anime"]), module("series-ok", ["series", "movie"])],
+    });
+    expect(automatic.candidateIds).toEqual(["series-ok"]);
+    expect(automatic.skippedFallbackProviders).toEqual([
+      {
+        reason: "media-kind",
+        providerId: "anime-only",
+        requestedMediaKind: "series",
+        supportedMediaKinds: ["anime"],
+      },
+    ]);
+
+    const manual = planProviderCandidates({
+      primaryProviderId: "anime-only",
+      mediaKind: "series",
+      recoveryMode: "manual",
+      now,
+      modules: [module("anime-only", ["anime"]), module("series-ok", ["series", "movie"])],
+    });
+    expect(manual.candidateIds).toEqual(["anime-only"]);
+  });
 });
 
 function module(providerId: string, mediaKinds: readonly MediaKind[]) {

@@ -26,11 +26,8 @@ export async function fetchOutside(request: Request, given: Headers, manual: boo
   const body = request.body === null ? undefined : new Uint8Array(await request.arrayBuffer());
   const { signal } = request;
   signal.throwIfAborted();
-  const over = new Promise<never>((_, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-  });
-  const answer = await Promise.race([
-    ask({
+  const answer = await ask(
+    {
       fetch: {
         url,
         method: request.method,
@@ -38,9 +35,9 @@ export async function fetchOutside(request: Request, given: Headers, manual: boo
         body: body && toBase64(body),
         follow: !manual,
       },
-    }),
-    over,
-  ]);
+    },
+    signal,
+  );
   const headers = new Headers();
   for (const [name, value] of Object.entries(answer.headers)) {
     if (TRAVEL_HEADERS.has(name.toLowerCase())) continue;
