@@ -59,6 +59,27 @@ export const PRODUCTION_PROVIDER_MATRIX: readonly ProviderMatrixEntry[] = [
     fixture: "Fight Club (1999)",
   },
   {
+    provider: "bikiniflix",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "bikiniflix"],
+    playbackCommand: mpvPlayback("bikiniflix"),
+    media: "movie",
+    fixture: "Fight Club (1999)",
+  },
+  {
+    provider: "punkflix",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "punkflix"],
+    playbackCommand: mpvPlayback("punkflix"),
+    media: "movie",
+    fixture: "Dune (2021)",
+  },
+  {
+    provider: "vumeto",
+    command: ["bun", "test/live/provider-batch1.smoke.ts", "vumeto"],
+    playbackCommand: mpvPlayback("vumeto"),
+    media: "movie",
+    fixture: "Dune (2021)",
+  },
+  {
     provider: "hianime",
     command: ["bun", "test/live/hianime-naruto.smoke.ts"],
     playbackCommand: mpvPlayback("hianime"),

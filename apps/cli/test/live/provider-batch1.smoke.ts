@@ -25,6 +25,24 @@ const config = {
     mode: "series" as const,
     title: { id: "550", type: "movie" as const, name: "Fight Club", year: "1999" },
   },
+  bikiniflix: {
+    mode: "series" as const,
+    title: {
+      id: "550",
+      type: "movie" as const,
+      name: "Fight Club",
+      year: "1999",
+      externalIds: { imdbId: "tt0137523" },
+    },
+  },
+  punkflix: {
+    mode: "series" as const,
+    title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
+  },
+  vumeto: {
+    mode: "series" as const,
+    title: { id: "438631", type: "movie" as const, name: "Dune", year: "2021" },
+  },
   anilight: {
     mode: "anime" as const,
     title: {
@@ -60,7 +78,7 @@ if (!config) {
     JSON.stringify({
       ok: false,
       stage: "argv",
-      reason: "expected cineruv|modiplay|anilight|anidap|anizone",
+      reason: "expected cineruv|modiplay|bikiniflix|punkflix|vumeto|anilight|anidap|anizone",
     }),
   );
   process.exit(1);

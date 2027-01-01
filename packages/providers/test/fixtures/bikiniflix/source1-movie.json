@@ -1,0 +1,22 @@
+{
+  "capturedFrom": "GET https://media.bikiniflix.xyz/source1/movie/550 (redacted)",
+  "encoded": "none",
+  "url": "/asset/bikini1/redacted-master-token",
+  "captions": [
+    {
+      "label": "en",
+      "language": "en",
+      "url": "/asset/bikini1/redacted-sub-en"
+    },
+    {
+      "label": "fr",
+      "language": "fr",
+      "url": "/asset/bikini1/redacted-sub-fr"
+    },
+    {
+      "label": "und",
+      "language": "und",
+      "url": "/asset/bikini1/redacted-sub-und"
+    }
+  ]
+}

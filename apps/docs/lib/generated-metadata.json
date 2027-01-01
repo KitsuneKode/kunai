@@ -9,6 +9,9 @@
     "movy",
     "cineruv",
     "modiplay",
+    "bikiniflix",
+    "punkflix",
+    "vumeto",
     "hianime",
     "miruro",
     "animegg",
@@ -104,6 +107,50 @@
       "notes": [
         "TMDB-addressed embed lookup on rozgarlelo.modiplay.xyz resolving the vsembed slot.",
         "Serves multi-quality fMP4 HLS playlists (often Hindi and English dual audio) with .txt/.woff2 names.",
+        "Local HTTP only: no browser, credentials, or relay."
+      ]
+    },
+    {
+      "id": "bikiniflix",
+      "displayName": "BikiniFlix",
+      "description": "Movies and series via BikiniFlix's 4K HDR fMP4 HLS backend with multi-language VTT subtitles",
+      "domain": "bikiniflix.xyz",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "Unencrypted TMDB-addressed JSON API: GET media.bikiniflix.xyz/source1/{movie|tv}/{id}.",
+        "Accepts only unencoded HLS responses (encoded: none) and skips XOR-wrapped source4.",
+        "Serves 360p-2160p HDR (PQ) fMP4 HLS with separate audio tracks and VTT soft subtitles.",
+        "Local HTTP only: no browser, credentials, or relay."
+      ]
+    },
+    {
+      "id": "punkflix",
+      "displayName": "PunkFlix",
+      "description": "Movies and series via PunkFlix's multi-audio 1080p/4K HLS API",
+      "domain": "punkflix.net",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "Unencrypted TMDB-addressed JSON API: GET punkflix.net/{movie|tv}/...json.",
+        "Serves 720p-2160p fMP4 HLS on media.punkflix.net, frequently with multi-audio (hi/en, de/en) and WebVTT subtitles.",
+        "Uses the VidCine web origin as Referer/Origin for HLS requests; segments carry fMP4 bytes with image/jpeg labels.",
+        "Local HTTP only: no browser, credentials, or relay."
+      ]
+    },
+    {
+      "id": "vumeto",
+      "displayName": "Vumeto",
+      "description": "Movies and series via Vumeto's Astra (stream-library) multi-audio HLS backend",
+      "domain": "vumeto.live",
+      "recommended": false,
+      "mediaKinds": ["movie", "series"],
+      "capabilities": ["source-resolve", "subtitle-resolve", "quality-ranked"],
+      "notes": [
+        "Reads a per-page session meta token from player.vumeto.live/embed/{movie|tv}/... and calls /_player/resolve with provider=stream-library.",
+        "Serves adaptive HLS on media.vumeto.live (often 720p-1080p, multi-audio and inline WebVTT subtitles) with image/png-labeled MPEG-TS segments.",
         "Local HTTP only: no browser, credentials, or relay."
       ]
     },

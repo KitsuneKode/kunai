@@ -86,3 +86,29 @@ export function createProviderJsonFetch(options: {
     return readJsonObjectBody<T>(response);
   };
 }
+
+/**
+ * Prefer system DNS (`probeFetch`) before DoH (`fetch`), matching how the
+ * player resolves Cloudflare-fronted origins while keeping DoH as fallback
+ * when system DNS fails (ISP sinkholes).
+ */
+export function withPlayerNetworkFallback(context: ProviderRuntimeContext): ProviderRuntimeContext {
+  const probeFetch = context.fetch?.probeFetch;
+  if (!probeFetch || !context.fetch) return context;
+  const fallbackFetch = context.fetch.fetch.bind(context.fetch);
+  const boundProbe = probeFetch.bind(context.fetch);
+  return {
+    ...context,
+    fetch: {
+      ...context.fetch,
+      fetch: async (input, init) => {
+        try {
+          return await boundProbe(input, init);
+        } catch (error) {
+          if (init?.signal?.aborted || context.signal?.aborted) throw error;
+          return fallbackFetch(input, init);
+        }
+      },
+    },
+  };
+}

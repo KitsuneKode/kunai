@@ -133,15 +133,18 @@ describe("production provider defaults", () => {
       "anilight",
       "animegg",
       "anizone",
+      "bikiniflix",
       "cineruv",
       "hianime",
       "kickassanime",
       "miruro",
       "modiplay",
       "movy",
+      "punkflix",
       "rivestream",
       "vidlink",
       "vidrock",
+      "vumeto",
       "youtube",
     ]);
   });

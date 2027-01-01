@@ -1,0 +1,21 @@
+{
+  "capturedFrom": "GET https://player.vumeto.live/_player/resolve?type=movie&id=438631&provider=stream-library (redacted)",
+  "sources": [
+    {
+      "url": "https://media.vumeto.live/streams/redacted/master.m3u8",
+      "label": "Astra",
+      "type": "application/x-mpegurl",
+      "quality": "auto",
+      "language": "Original",
+      "provider": "stream-library",
+      "subtitles": [
+        {
+          "url": "https://subs.example/vumeto/en.vtt",
+          "language": "en",
+          "label": "English",
+          "format": "vtt"
+        }
+      ]
+    }
+  ]
+}

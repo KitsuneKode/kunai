@@ -1,0 +1,44 @@
+{
+  "capturedFrom": "GET https://punkflix.net/movie/438631.json (redacted)",
+  "quality": {
+    "resolution": "1920x804",
+    "video_codec": "h264",
+    "hdr": "SDR"
+  },
+  "stream": {
+    "hls": "https://media.punkflix.net/s/redacted/index.m3u8",
+    "original": "https://media.punkflix.net/s/redacted/index.m3u8"
+  },
+  "audio": [
+    {
+      "codec": "aac",
+      "language": "hin",
+      "title": "Hindi"
+    },
+    {
+      "codec": "aac",
+      "language": "eng",
+      "title": "English"
+    },
+    {
+      "codec": "aac",
+      "language": "und",
+      "title": "Unknown"
+    }
+  ],
+  "subtitles": [
+    {
+      "language": "eng",
+      "url": "https://subs.example/punkflix/english.vtt"
+    },
+    {
+      "language": "eng",
+      "title": "SDH",
+      "url": "https://subs.example/punkflix/english-sdh.vtt"
+    },
+    {
+      "language": "und",
+      "url": "https://subs.example/punkflix/unknown.vtt"
+    }
+  ]
+}

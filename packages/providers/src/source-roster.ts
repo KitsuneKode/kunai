@@ -46,6 +46,21 @@ export const SOURCE_ROSTER = [
     load: async () => (await import("./modiplay/direct")).modiplayProviderModule,
   },
   {
+    id: "bikiniflix",
+    lane: "series",
+    load: async () => (await import("./bikiniflix/direct")).bikiniflixProviderModule,
+  },
+  {
+    id: "punkflix",
+    lane: "series",
+    load: async () => (await import("./punkflix/direct")).punkflixProviderModule,
+  },
+  {
+    id: "vumeto",
+    lane: "series",
+    load: async () => (await import("./vumeto/direct")).vumetoProviderModule,
+  },
+  {
     id: "hianime",
     lane: "anime",
     load: async () => (await import("./hianime/direct")).hianimeProviderModule,

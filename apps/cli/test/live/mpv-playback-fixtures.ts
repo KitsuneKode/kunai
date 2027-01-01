@@ -53,6 +53,33 @@ export const MPV_PLAYBACK_FIXTURES = new Map<string, MpvFixture>([
     },
   ],
   [
+    "bikiniflix",
+    {
+      title: {
+        id: "550",
+        type: "movie",
+        name: "Fight Club",
+        year: "1999",
+        externalIds: { imdbId: "tt0137523" },
+      },
+      mode: "series",
+    },
+  ],
+  [
+    "punkflix",
+    {
+      title: { id: "438631", type: "movie", name: "Dune", year: "2021" },
+      mode: "series",
+    },
+  ],
+  [
+    "vumeto",
+    {
+      title: { id: "438631", type: "movie", name: "Dune", year: "2021" },
+      mode: "series",
+    },
+  ],
+  [
     "hianime",
     {
       title: { id: "naruto-1335", type: "series", name: "Naruto", isAnime: true },
