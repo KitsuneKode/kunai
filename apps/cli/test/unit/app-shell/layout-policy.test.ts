@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  getBrowseChromeRows,
-  getBrowseListMaxVisible,
-  getBrowseCommandPaletteMaxVisible,
   getCommandPaletteVisibleCommandCount,
   getFooterReservedRows,
   getOverlayContentViewport,
@@ -13,7 +10,6 @@ import {
   getPickerListMaxVisible,
   getPickerLayout,
   ROOT_CHROME_ROWS,
-  TRANSIENT_ROW_SLOTS,
   getShellViewportPolicy,
 } from "@/app-shell/layout-policy";
 import { getShellTerminalProfile } from "@/app-shell/use-viewport-policy";
@@ -83,14 +79,6 @@ describe("getShellViewportPolicy", () => {
     expect(layout.showCompanion).toBe(false);
     expect(layout.companionWidth).toBe(0);
     expect(layout.listWidth).toBe(layout.innerWidth);
-  });
-
-  test("browse command palette budget stays bounded on common terminal heights", () => {
-    expect(getBrowseCommandPaletteMaxVisible(24, false, false)).toBeGreaterThanOrEqual(1);
-    expect(getBrowseCommandPaletteMaxVisible(30, false, false)).toBeLessThanOrEqual(9);
-    expect(getBrowseCommandPaletteMaxVisible(30, true, true)).toBeLessThanOrEqual(6);
-    expect(getBrowseCommandPaletteMaxVisible(48, false, false)).toBe(18);
-    expect(getBrowseCommandPaletteMaxVisible(48, false, false)).toBeGreaterThanOrEqual(12);
   });
 
   test("command palette visible command count leaves room for group and more rows", () => {
@@ -187,58 +175,6 @@ describe("getShellViewportPolicy", () => {
     const blocked = getShellViewportPolicy("browse", 39, 15, { zen: true });
     expect(blocked.breakpoint).toBe("blocked");
     expect(blocked.tooSmall).toBe(true);
-  });
-
-  test("browse chrome row budget keeps list visible on short terminals", () => {
-    const chromeRows = getBrowseChromeRows({
-      hasResultSubtitle: true,
-      hasFilterBar: false,
-      hasFilterBadges: false,
-      hasCalendarChrome: false,
-      hasContextStrip: false,
-      hasQueryDirtyHint: false,
-      commandMode: false,
-    });
-    expect(getBrowseListMaxVisible(24, chromeRows)).toBeGreaterThanOrEqual(4);
-    expect(getBrowseListMaxVisible(24, chromeRows)).toBeLessThanOrEqual(8);
-  });
-
-  test("browse list budget reserves scroll affordance rows on tight terminals", () => {
-    const chromeRows = getBrowseChromeRows({
-      hasResultSubtitle: true,
-      hasFilterBar: true,
-      hasFilterBadges: true,
-      hasCalendarChrome: true,
-      hasContextStrip: true,
-      hasQueryDirtyHint: false,
-      commandMode: false,
-    });
-    const rows = 34;
-    const visibleRows = getBrowseListMaxVisible(rows, chromeRows);
-
-    expect(visibleRows).toBe(8);
-    expect(visibleRows + 2).toBeLessThanOrEqual(
-      rows - ROOT_CHROME_ROWS - TRANSIENT_ROW_SLOTS - chromeRows - 3 - 1,
-    );
-  });
-
-  test("browse list max visible stays stable when transient content toggles", () => {
-    const chromeRows = getBrowseChromeRows({
-      hasResultSubtitle: false,
-      hasFilterBar: false,
-      hasFilterBadges: false,
-      hasCalendarChrome: false,
-      hasContextStrip: false,
-      hasQueryDirtyHint: false,
-      commandMode: false,
-    });
-    const withTransientReserved = getBrowseListMaxVisible(30, chromeRows);
-    expect(withTransientReserved).toBe(
-      getBrowseListMaxVisible(30, chromeRows, ROOT_CHROME_ROWS, 1),
-    );
-    expect(withTransientReserved).toBeLessThan(
-      getBrowseListMaxVisible(30, chromeRows, ROOT_CHROME_ROWS, 0),
-    );
   });
 
   test("overlay content viewport subtracts root chrome, transient row, and overlay host chrome", () => {

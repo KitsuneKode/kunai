@@ -149,24 +149,6 @@ export function getPickerLayout(
   return { innerWidth, listWidth, companionWidth, rowWidth, showCompanion, maxVisible };
 }
 
-export function getBrowseCommandPaletteMaxVisible(
-  rows: number,
-  hasSubtitle: boolean,
-  hasFilters: boolean,
-): number {
-  // Row accounting for commandMode=true in BrowseShell:
-  // AppRoot/header safety(4), browse chrome(10-13), command input chrome(4),
-  // and a small resize/Ink buffer(3). Keep the list bounded on small terminals,
-  // but do not reserve the normal browse footer here: the palette replaces that
-  // footer, so charging it twice turns a 32-row terminal into a one-row
-  // peephole. The extra buffer row absorbs transient root banners, such as
-  // streak or presence notices, which can otherwise make Ink reconcile the
-  // bottom "more" row over the last visible command for a frame.
-  const browseChromeRows = 1 + (hasSubtitle ? 1 : 0) + (hasFilters ? 2 : 0) + 9;
-  const availableRows = rows - 4 - browseChromeRows - 4 - 3;
-  return Math.max(1, Math.min(18, availableRows));
-}
-
 /** Columns reserved on each side of the app root. */
 export const ROOT_HORIZONTAL_PADDING = 1;
 
@@ -183,7 +165,6 @@ const OVERLAY_CONTEXT_STRIP_ROWS = 1;
 const OVERLAY_COMMAND_PALETTE_ROWS = 4;
 const OVERLAY_DEDICATED_SHELL_HEADER_ROWS = 2;
 const OVERLAY_INK_BUFFER_ROWS = 2;
-const BROWSE_INK_BUFFER_ROWS = 1;
 const SCROLL_AFFORDANCE_ROWS = 2;
 
 const OVERLAY_PANEL_CHROME_BY_KIND: Record<OverlayPanelKind, number> = {
@@ -306,57 +287,6 @@ export function getOverlayListMaxVisible(input: {
   });
   const panelChrome = getOverlayPanelChromeRows(panelKind);
   return Math.max(1, Math.min(18, viewport.contentRows - panelChrome));
-}
-
-const BROWSE_BASE_CHROME_ROWS = 7;
-const BROWSE_DENSE_BASE_CHROME_ROWS = 5;
-const BROWSE_FOOTER_ROWS = 3;
-const BROWSE_DENSE_FOOTER_ROWS = 3;
-const BROWSE_DENSE_INK_BUFFER_ROWS = 1;
-const BROWSE_DENSE_ROOT_CHROME_ROWS = 3;
-
-export function getBrowseChromeRows(flags: {
-  readonly hasResultSubtitle: boolean;
-  readonly hasFilterBar: boolean;
-  readonly hasFilterBadges: boolean;
-  readonly hasCalendarChrome: boolean;
-  readonly hasContextStrip: boolean;
-  readonly hasQueryDirtyHint: boolean;
-  readonly commandMode: boolean;
-  /** Narrow terminals use the one-line input treatment and no separate divider. */
-  readonly denseInput?: boolean;
-  /** Rendered rows of the type-ahead suggestion band (headers + items + skeletons). */
-  readonly suggestionBandRows?: number;
-}): number {
-  let rows = flags.denseInput ? BROWSE_DENSE_BASE_CHROME_ROWS : BROWSE_BASE_CHROME_ROWS;
-  if (flags.hasResultSubtitle) rows += 1;
-  if (flags.hasFilterBar) rows += 3;
-  if (flags.hasFilterBadges) rows += 1;
-  if (flags.hasCalendarChrome) rows += 2;
-  if (flags.hasContextStrip) rows += 1;
-  if (flags.hasQueryDirtyHint) rows += 1;
-  if (flags.commandMode) rows += 4;
-  rows += flags.suggestionBandRows ?? 0;
-  return rows;
-}
-
-export function getBrowseListMaxVisible(
-  rows: number,
-  chromeRows: number,
-  rootHeaderRows: number = ROOT_CHROME_ROWS,
-  transientRows: number = TRANSIENT_ROW_SLOTS,
-  density: "normal" | "dense" = "normal",
-): number {
-  const dense = density === "dense";
-  const available =
-    rows -
-    (dense ? BROWSE_DENSE_ROOT_CHROME_ROWS : rootHeaderRows) -
-    transientRows -
-    chromeRows -
-    (dense ? BROWSE_DENSE_FOOTER_ROWS : BROWSE_FOOTER_ROWS) -
-    (dense ? BROWSE_DENSE_INK_BUFFER_ROWS : BROWSE_INK_BUFFER_ROWS) -
-    SCROLL_AFFORDANCE_ROWS;
-  return Math.max(1, Math.min(18, available));
 }
 
 const PICKER_BASE_CHROME_ROWS = 4;

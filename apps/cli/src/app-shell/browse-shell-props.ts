@@ -1,13 +1,8 @@
-import type { CalendarTypeTab } from "@/app-shell/calendar-ui.model";
 import type { AppCommandId, ResolvedAppCommand } from "@/app-shell/commands";
 import type {
   DetailsSheetAvailability,
   DetailsSheetHistory,
 } from "@/app-shell/details-sheet.model";
-import type {
-  CalendarRouteRequest,
-  CalendarSessionStatus,
-} from "@/app-shell/hooks/use-calendar-route";
 import type {
   BrowseIdleContextLoader,
   BrowseShellOption,
@@ -38,22 +33,10 @@ export type BrowseShellProps<T> = {
   initialEmptyMessage?: string;
   initialWarnings?: readonly string[];
   initialSelectedIndex?: number;
-  initialCalendarTypeTab?: CalendarTypeTab;
-  /**
-   * Present when this open IS the calendar route. Route identity comes from
-   * here, never from whether the loaded options happen to contain calendar rows.
-   */
-  initialCalendarRoute?: CalendarRouteRequest;
   startupPicks?: boolean;
   placeholder: string;
   commands: readonly ResolvedAppCommand[];
   onSearch: (query: string) => Promise<BrowseShellSearchResponse<T>>;
-  onLoadCalendar?: (signal: AbortSignal) => Promise<BrowseShellSearchResponse<T>>;
-  onCalendarAccepted?: (
-    request: CalendarRouteRequest,
-    response: BrowseShellSearchResponse<T>,
-  ) => void;
-  onCalendarStatus?: (status: CalendarSessionStatus) => void;
   onLoadDiscovery?: () => Promise<BrowseShellSearchResponse<T>>;
   onLoadRecommendations?: (isCurrent: () => boolean) => Promise<BrowseShellSearchResponse<T>>;
   settings?: KitsuneConfig;

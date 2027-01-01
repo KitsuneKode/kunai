@@ -100,7 +100,7 @@ Keep these composable; screen-specific policy lives in the caller.
 - **`ShellFooter` / `ContextStrip`** (`apps/cli/src/app-shell/shell-primitives.tsx`) — shared state and footer grammar. Footer callers pass only live actions; selection-dependent actions go through `emptySafeFooterActions` so empty queue, history, inbox, and tracks surfaces keep navigation/recovery keys but never advertise dead row actions.
 - **Calendar** — a `StageList` that opens on All: your titles out today first, then the rest of today, then the days after. What is not out yet says when in plain words.
 - **Discover** — hybrid list + preview rail per [`.reference/design/cli/surfaces/recommendations-viewer.md`](../.reference/design/cli/surfaces/recommendations-viewer.md); section header + **emphasized reason line** (`discover-reason.ts`) in the list, reason echoed in the rail note.
-- **Return loop copy** — shared strings in `return-loop-copy.ts` for browse idle “Unwatched releases”, calendar empty tail, history new-episodes section “Ready for you now”, and post-play caught-up calendar action.
+- **Return loop copy** — shared strings in `return-loop-copy.ts` for what is new since the last visit on home.
 
 F1 layout captures: `bun apps/cli/test/harness/capture-*.tsx` → `apps/cli/test/__captures__/*.txt` (see `render-capture.ts`).
 

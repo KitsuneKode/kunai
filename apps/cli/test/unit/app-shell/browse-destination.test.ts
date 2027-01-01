@@ -6,7 +6,6 @@ describe("resolveBrowseDestinationLabel", () => {
   test("prefers Search when the query box has text", () => {
     expect(
       resolveBrowseDestinationLabel({
-        isCalendar: false,
         query: "Breaking Bad",
         resultSubtitle: "12 trending · TMDB",
         hasResults: true,
@@ -18,7 +17,6 @@ describe("resolveBrowseDestinationLabel", () => {
   test("maps discovery subtitles to Trending / Recommendations / Surprise / Random", () => {
     expect(
       resolveBrowseDestinationLabel({
-        isCalendar: false,
         query: "",
         resultSubtitle: "12 trending · TMDB",
         hasResults: true,
@@ -27,7 +25,6 @@ describe("resolveBrowseDestinationLabel", () => {
     ).toBe("Trending");
     expect(
       resolveBrowseDestinationLabel({
-        isCalendar: false,
         query: "",
         resultSubtitle: "8 recommendation picks · loaded",
         hasResults: true,
@@ -36,7 +33,6 @@ describe("resolveBrowseDestinationLabel", () => {
     ).toBe("Recommendations");
     expect(
       resolveBrowseDestinationLabel({
-        isCalendar: false,
         query: "",
         resultSubtitle: "1 surprise pick · /surprise to spin again",
         hasResults: true,
@@ -45,7 +41,6 @@ describe("resolveBrowseDestinationLabel", () => {
     ).toBe("Surprise");
     expect(
       resolveBrowseDestinationLabel({
-        isCalendar: false,
         query: "",
         resultSubtitle: "6 random picks · /random to reshuffle",
         hasResults: true,
@@ -57,7 +52,6 @@ describe("resolveBrowseDestinationLabel", () => {
   test("uses loading emptyMessage hints before results land", () => {
     expect(
       resolveBrowseDestinationLabel({
-        isCalendar: false,
         query: "",
         resultSubtitle: "",
         emptyMessage: "Loading recommendations…",
@@ -67,7 +61,6 @@ describe("resolveBrowseDestinationLabel", () => {
     ).toBe("Recommendations");
     expect(
       resolveBrowseDestinationLabel({
-        isCalendar: false,
         query: "",
         resultSubtitle: "",
         emptyMessage: "Loading trending…",
@@ -77,22 +70,9 @@ describe("resolveBrowseDestinationLabel", () => {
     ).toBe("Trending");
   });
 
-  test("calendar wins over other signals", () => {
-    expect(
-      resolveBrowseDestinationLabel({
-        isCalendar: true,
-        query: "ignored",
-        resultSubtitle: "12 trending · TMDB",
-        hasResults: true,
-        searchState: "ready",
-      }),
-    ).toBe("Schedule");
-  });
-
   test("idle home tip mentioning /trending stays Browse", () => {
     expect(
       resolveBrowseDestinationLabel({
-        isCalendar: false,
         query: "",
         resultSubtitle: "",
         emptyMessage: "Search for a title, or type /trending to see what's popular",
@@ -102,7 +82,6 @@ describe("resolveBrowseDestinationLabel", () => {
     ).toBe("Browse");
     expect(
       resolveBrowseDestinationLabel({
-        isCalendar: false,
         query: "",
         resultSubtitle: "",
         emptyMessage: "Search for a title, or type /trending to see what's popular",

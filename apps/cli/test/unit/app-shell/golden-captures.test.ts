@@ -12,8 +12,6 @@ const CAPTURE_DIR = path.join(import.meta.dir, "../../__captures__");
  * harnesses and their overflow is not this change's contract to enforce.
  */
 const PR4_CAPTURE_FAMILIES = [
-  "calendar-daystrip",
-  "calendar-rows",
   "list-downloads",
   "list-empty",
   "list-history",
@@ -136,7 +134,7 @@ describe("PR 4 capture width budget", () => {
       );
     };
 
-    for (const family of ["calendar-rows", "list-downloads", "list-history"] as const) {
+    for (const family of ["list-downloads", "list-history"] as const) {
       const narrow = await widest(`${family}.narrow.txt`);
       const medium = await widest(`${family}.medium.txt`);
       const wide = await widest(`${family}.wide.txt`);

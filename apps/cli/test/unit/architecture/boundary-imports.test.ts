@@ -118,11 +118,7 @@ const ALLOWED_APP_SHELL_IMPORTS_BY_FILE = new Map<string, readonly string[]>([
     "apps/cli/src/app/search/SearchPhase.ts",
     [
       "@/app-shell/browse-idle-context",
-      "@/app-shell/calendar-ui.model",
       "@/app-shell/command-router",
-      // The mounted calendar route's request type. SearchPhase owns the request
-      // identity and the acceptance commit; the shell owns its state machine.
-      "@/app-shell/hooks/use-calendar-route",
       "@/app-shell/commands",
       // Tip arming needs the shell half: binding-aware copy, the listener the
       // root shell registers, and the seen-set write through ConfigService.

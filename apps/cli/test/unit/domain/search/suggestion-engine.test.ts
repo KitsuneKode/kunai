@@ -229,7 +229,6 @@ describe("shouldShowSuggestionBand", () => {
     query: "du",
     submittedQuery: "",
     commandMode: false,
-    calendarView: false,
     ultraCompact: false,
     overlayActive: false,
     searching: false,
@@ -250,14 +249,8 @@ describe("shouldShowSuggestionBand", () => {
     );
   });
 
-  test("hidden in command mode, calendar, ultra-compact, overlays, and loading", () => {
-    for (const flag of [
-      "commandMode",
-      "calendarView",
-      "ultraCompact",
-      "overlayActive",
-      "searching",
-    ] as const) {
+  test("hidden in command mode, ultra-compact, overlays, and loading", () => {
+    for (const flag of ["commandMode", "ultraCompact", "overlayActive", "searching"] as const) {
       expect(shouldShowSuggestionBand({ ...base, [flag]: true })).toBe(false);
     }
   });

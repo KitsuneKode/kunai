@@ -296,7 +296,6 @@ export function shouldShowSuggestionBand(input: {
   readonly query: string;
   readonly submittedQuery: string;
   readonly commandMode: boolean;
-  readonly calendarView: boolean;
   readonly ultraCompact: boolean;
   readonly overlayActive: boolean;
   readonly searching: boolean;
@@ -308,13 +307,7 @@ export function shouldShowSuggestionBand(input: {
   if (draft.length < min) return false;
   if (draft === input.submittedQuery.trim()) return false;
   if (input.dismissedForQuery !== null && input.dismissedForQuery === input.query) return false;
-  return !(
-    input.commandMode ||
-    input.calendarView ||
-    input.ultraCompact ||
-    input.overlayActive ||
-    input.searching
-  );
+  return !(input.commandMode || input.ultraCompact || input.overlayActive || input.searching);
 }
 
 /**

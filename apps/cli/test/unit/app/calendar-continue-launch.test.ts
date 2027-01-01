@@ -1,11 +1,6 @@
 import { expect, test } from "bun:test";
 
-import {
-  launchCalendarContinue,
-  resolveCalendarContinueSelection,
-} from "@/app/search/calendar-continue-launch";
-import { createInitialState, reduceState } from "@/domain/session/SessionState";
-import type { SessionState, StateTransition } from "@/domain/session/SessionState";
+import { resolveCalendarContinueSelection } from "@/app/search/calendar-continue-launch";
 import type { SearchResult } from "@/domain/types";
 import { ContinueWatchingService } from "@/services/continuation/ContinueWatchingService";
 import type { HistoryProgress } from "@kunai/storage";
@@ -142,38 +137,4 @@ test("calendar continue-ready selection uses continueSourcePreference like Histo
 
   expect(selection?.targetEpisode).toMatchObject({ season: 1, episode: 4, reason: "new-episode" });
   expect(selection?.localJobId).toBeUndefined();
-});
-
-/**
- * Sol review #6: the launcher dispatched the episode before the caller's
- * SELECT_TITLE, which cleared it. Calendar's S01E04 must survive selection.
- */
-test("launching a Calendar continuation leaves its episode selected", async () => {
-  const { result, deps } = calendarFixture();
-  let state: SessionState = createInitialState("vidking", "allanime", {
-    anime: { audio: "original", subtitle: "en" },
-    series: { audio: "original", subtitle: "none" },
-    movie: { audio: "original", subtitle: "en" },
-  });
-  const stateManager = {
-    getState: () => state,
-    dispatch: (transition: StateTransition) => {
-      state = reduceState(state, transition);
-    },
-  };
-
-  const launch = await launchCalendarContinue(
-    // SAFETY: deliberately partial test stub — the test only exercises the members it defines.
-    {
-      ...deps,
-      config: { ...deps.config, getRaw: () => ({ titleProviderPreferences: {} }) },
-      stateManager,
-      providerRegistry: { get: () => undefined },
-    } as never,
-    result,
-  );
-
-  expect(launch?.episode).toMatchObject({ season: 1, episode: 4 });
-  expect(state.currentTitle?.id).toBe("tmdb:1");
-  expect(state.currentEpisode).toMatchObject({ season: 1, episode: 4 });
 });

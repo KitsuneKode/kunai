@@ -2,15 +2,8 @@ import {
   buildRootHistorySelection,
   type RootHistorySelection,
 } from "@/app-shell/root-history-bridge";
-import {
-  applyHistorySelectionProvider,
-  episodeFromHistorySelection,
-  prepareReplayTitleForProvider,
-  continueTitleFromHistorySelection,
-} from "@/app/bootstrap/launch-entry";
-import { prepareOfflinePlaybackLaunch } from "@/app/offline/offline-playback-launch";
 import type { Container } from "@/container";
-import type { EpisodeInfo, SearchResult, TitleInfo } from "@/domain/types";
+import type { SearchResult } from "@/domain/types";
 import type { CatalogScheduleItem } from "@/services/catalog/CatalogScheduleService";
 import {
   recordContinuationProjectDecision,
@@ -25,18 +18,7 @@ import {
 import { continueReleaseFromProjection } from "@/services/continuation/release-next-episode";
 import type { HistoryProgress, ReleaseProgressProjection } from "@kunai/storage";
 
-export type CalendarContinueLaunchResult = {
-  readonly selection: RootHistorySelection;
-  readonly title: TitleInfo;
-  /**
-   * The episode Calendar chose. Dispatching it before the title let
-   * SELECT_TITLE clear it, so playback reconstructed a target from history
-   * that could disagree (Sol review #6).
-   */
-  readonly episode?: EpisodeInfo;
-};
-
-export function buildCalendarContinuationSignals(input: {
+function buildCalendarContinuationSignals(input: {
   readonly item: Pick<CatalogScheduleItem, "episode" | "season" | "status" | "releaseAt">;
   readonly entry: HistoryProgress;
   readonly progress?: ReleaseProgressProjection;
@@ -156,56 +138,6 @@ export function resolveCalendarContinueSelection(
   });
 
   return selection;
-}
-
-/**
- * Resolve Calendar's continuation and select it in the session — title first,
- * then episode, since SELECT_TITLE clears whatever episode came before it.
- */
-export async function launchCalendarContinue(
-  container: Container,
-  result: SearchResult,
-): Promise<CalendarContinueLaunchResult | null> {
-  const launch = await prepareCalendarContinue(container, result);
-  if (!launch) return null;
-  container.stateManager.dispatch({ type: "SELECT_TITLE", title: launch.title });
-  if (launch.episode) {
-    container.stateManager.dispatch({ type: "SELECT_EPISODE", episode: launch.episode });
-  }
-  return launch;
-}
-
-async function prepareCalendarContinue(
-  container: Container,
-  result: SearchResult,
-): Promise<CalendarContinueLaunchResult | null> {
-  const selection = resolveCalendarContinueSelection(container, result);
-  if (!selection) return null;
-
-  // A ready download Calendar chose plays from disk, the way History's does —
-  // not through a remote resolve that only later finds the local copy.
-  if (selection.localJobId) {
-    const offline = await prepareOfflinePlaybackLaunch(container, selection.localJobId);
-    if (offline) return calendarLaunch(selection, offline.title, offline.episode);
-    // The copy is gone (feedback already shown): stream the same target.
-  }
-
-  applyHistorySelectionProvider(container, selection);
-  const episode = episodeFromHistorySelection(selection);
-  const title = await prepareReplayTitleForProvider(
-    container,
-    continueTitleFromHistorySelection(selection),
-    selection.entry,
-  );
-  return calendarLaunch(selection, title, episode ?? undefined);
-}
-
-function calendarLaunch(
-  selection: RootHistorySelection,
-  title: TitleInfo,
-  episode: EpisodeInfo | undefined,
-): CalendarContinueLaunchResult {
-  return episode ? { selection, title, episode } : { selection, title };
 }
 
 function calendarScheduleFromResult(

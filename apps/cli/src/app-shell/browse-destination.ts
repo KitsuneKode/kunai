@@ -12,8 +12,7 @@ export type BrowseDestinationLabel =
   | "Trending"
   | "Recommendations"
   | "Surprise"
-  | "Random"
-  | "Schedule";
+  | "Random";
 
 const subscribers = new Set<() => void>();
 let destinationLabel: BrowseDestinationLabel = "Browse";
@@ -49,15 +48,12 @@ export function useBrowseDestinationLabel(): BrowseDestinationLabel {
 
 /** Pure resolver used by BrowseShell (and tests) from local browse signals. */
 export function resolveBrowseDestinationLabel(input: {
-  readonly isCalendar: boolean;
   readonly query: string;
   readonly resultSubtitle: string;
   readonly emptyMessage?: string;
   readonly hasResults: boolean;
   readonly searchState: "idle" | "loading" | "ready" | "error";
 }): BrowseDestinationLabel {
-  if (input.isCalendar) return "Schedule";
-
   const query = input.query.trim();
   if (query.length > 0) return "Search";
 
@@ -74,13 +70,6 @@ export function resolveBrowseDestinationLabel(input: {
   }
   if (haystack.includes("surprise")) return "Surprise";
   if (haystack.includes("random")) return "Random";
-  if (
-    haystack.includes("schedule") ||
-    haystack.includes("calendar") ||
-    haystack.includes("airing")
-  ) {
-    return "Schedule";
-  }
   if (haystack.includes("trending")) return "Trending";
 
   // Home / idle with no loaded discovery route stays Browse — never invent Trending

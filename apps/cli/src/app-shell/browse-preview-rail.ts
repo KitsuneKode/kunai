@@ -1,7 +1,5 @@
-import type { PreviewPosterState } from "@/app-shell/primitives/PreviewRail.model";
 import { countLabel } from "@/domain/text-display";
 
-import type { PosterResult, PosterState } from "./poster-types";
 import type { BrowseShellOption } from "./types";
 
 export function browseResultStatusLine(input: {
@@ -57,24 +55,4 @@ export function filterBrowseOptionsByResultFilter<T>(
   const needle = resultFilter.trim().toLowerCase();
   if (!needle) return options;
   return options.filter((option) => optionSearchText(option).includes(needle));
-}
-
-export function mapPosterPreviewState(input: {
-  readonly hasPosterPath: boolean;
-  readonly poster: PosterResult;
-  readonly posterState: PosterState;
-  /** Cache-missed and pending past the spinner threshold — see usePosterPreview. */
-  readonly spinner?: boolean;
-}): PreviewPosterState {
-  if (!input.hasPosterPath) return "none";
-  if (input.posterState === "loading") return input.spinner ? "pending" : "loading";
-  if (
-    input.poster.kind === "kitty" ||
-    input.poster.kind === "text" ||
-    input.posterState === "ready"
-  ) {
-    return "ready";
-  }
-  if (input.posterState === "unavailable") return "failed";
-  return "none";
 }

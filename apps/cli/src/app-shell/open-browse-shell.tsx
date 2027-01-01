@@ -4,9 +4,7 @@ import type { ShellMode } from "@/domain/types";
 import type { KitsuneConfig } from "@/services/persistence/ConfigService";
 
 import { BrowseShell, type BrowseQueryDraft, type DetailsSheetLocalContext } from "./browse-shell";
-import type { CalendarTypeTab } from "./calendar-ui.model";
 import type { AppCommandId, ResolvedAppCommand } from "./commands";
-import type { CalendarRouteRequest, CalendarSessionStatus } from "./hooks/use-calendar-route";
 import { takePaletteTitleLaunch } from "./palette-title-launch";
 import { mountRootContent } from "./root-content-state";
 import type {
@@ -27,15 +25,10 @@ export function openBrowseShell<T>({
   initialEmptyMessage,
   initialWarnings,
   initialSelectedIndex,
-  initialCalendarTypeTab,
-  initialCalendarRoute,
   startupPicks,
   placeholder,
   commands,
   onSearch,
-  onLoadCalendar,
-  onCalendarAccepted,
-  onCalendarStatus,
   onLoadDiscovery,
   onLoadRecommendations,
   settings,
@@ -69,19 +62,10 @@ export function openBrowseShell<T>({
   initialEmptyMessage?: string;
   initialWarnings?: readonly string[];
   initialSelectedIndex?: number;
-  initialCalendarTypeTab?: CalendarTypeTab;
-  initialCalendarRoute?: CalendarRouteRequest;
   startupPicks?: boolean;
   placeholder: string;
   commands: readonly ResolvedAppCommand[];
   onSearch: (query: string) => Promise<BrowseShellSearchResponse<T>>;
-  onLoadCalendar?: (signal: AbortSignal) => Promise<BrowseShellSearchResponse<T>>;
-  onCalendarAccepted?: (
-    request: CalendarRouteRequest,
-    response: BrowseShellSearchResponse<T>,
-  ) => void;
-  /** Session status implied by non-success calendar route transitions. */
-  onCalendarStatus?: (status: CalendarSessionStatus) => void;
   onLoadDiscovery?: () => Promise<BrowseShellSearchResponse<T>>;
   onLoadRecommendations?: (isCurrent: () => boolean) => Promise<BrowseShellSearchResponse<T>>;
   settings?: KitsuneConfig;
@@ -134,15 +118,10 @@ export function openBrowseShell<T>({
         initialEmptyMessage={initialEmptyMessage}
         initialWarnings={initialWarnings}
         initialSelectedIndex={initialSelectedIndex}
-        initialCalendarTypeTab={initialCalendarTypeTab}
-        initialCalendarRoute={initialCalendarRoute}
         startupPicks={startupPicks}
         placeholder={placeholder}
         commands={commands}
         onSearch={onSearch}
-        onLoadCalendar={onLoadCalendar}
-        onCalendarAccepted={onCalendarAccepted}
-        onCalendarStatus={onCalendarStatus}
         onLoadDiscovery={onLoadDiscovery}
         onLoadRecommendations={onLoadRecommendations}
         settings={settings}

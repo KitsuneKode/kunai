@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { BrowsePreview } from "../../harness/capture-browse";
-import { CalendarList, CalendarStrip } from "../../harness/capture-calendar";
 import { postPlayFixtures } from "../../harness/capture-demo";
 import { LIST_SURFACES, ListCapture } from "../../harness/capture-lists";
 import { PAGE_ROWS, pageFixtures } from "../../harness/capture-pages";
@@ -82,20 +81,6 @@ describe("committed captures match a live re-render", () => {
       }
     });
   }
-
-  test("calendar-rows", async () => {
-    const frames = captureAllWidths(<CalendarList />);
-    for (const width of WIDTHS) {
-      await expectLiveMatch("calendar-rows", width, DEFAULT_ROWS, frames[width]);
-    }
-  });
-
-  test("calendar-daystrip", async () => {
-    const frames = captureAllWidths(<CalendarStrip />);
-    for (const width of WIDTHS) {
-      await expectLiveMatch("calendar-daystrip", width, DEFAULT_ROWS, frames[width]);
-    }
-  });
 
   for (const surface of ["browse-home", "browse-results"] as const) {
     test(surface, async () => {

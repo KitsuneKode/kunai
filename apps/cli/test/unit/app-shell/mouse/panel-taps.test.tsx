@@ -1,17 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import { CalendarDayStrip, CalendarScheduleRow, CalendarTypeTabs } from "@/app-shell/calendar-ui";
-import type { CalendarDay } from "@/app-shell/calendar-ui.model";
 import { ChecklistShell } from "@/app-shell/checklist-shell";
 import type { GuideRow, GuideSectionRows } from "@/app-shell/guide-model";
 import { GuideShell } from "@/app-shell/guide-shell";
-import {
-  useCalendarCursor,
-  type CalendarCursor,
-  type CalendarKeyboardCursor,
-} from "@/app-shell/hooks/use-calendar-cursor";
 import { OverlayLayoutProvider } from "@/app-shell/overlay-layout-context";
-import type { BrowseShellOption } from "@/app-shell/types";
 import React from "react";
 
 import { renderWithPointer } from "../../../support/pointer-render";
@@ -158,132 +150,5 @@ describe("Checklist rows take taps", () => {
     expect(ui.lastFrame()).toContain("Episode 1");
     ui.click(footerId(ui, "esc"));
     expect(cancelled).toBe(1);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Schedule (calendar)
-// ---------------------------------------------------------------------------
-
-const DAYS: CalendarDay[] = [
-  { key: "2026-07-16", label: "THU 16", isToday: true },
-  { key: "2026-07-17", label: "FRI 17", isToday: false },
-];
-
-describe("Schedule chips and tabs take taps", () => {
-  test("a tap on a date chip selects that date", () => {
-    const picked: string[] = [];
-    const ui = renderWithPointer(
-      <CalendarDayStrip
-        days={DAYS}
-        selectedDayKey="2026-07-16"
-        onSelect={(key) => picked.push(key)}
-      />,
-      { columns: 100 },
-    );
-    ui.click("calendar:day:2026-07-17");
-    expect(picked).toEqual(["2026-07-17"]);
-  });
-
-  test("a tap on a type tab selects that type", () => {
-    const picked: string[] = [];
-    const ui = renderWithPointer(
-      <CalendarTypeTabs activeTab="All" compact={false} onSelect={(tab) => picked.push(tab)} />,
-      { columns: 120 },
-    );
-    ui.click("calendar:type:tab:2");
-    expect(picked).toEqual(["TV"]);
-  });
-
-  test("without handlers neither chips nor tabs are targets", () => {
-    const ui = renderWithPointer(
-      <>
-        <CalendarDayStrip days={DAYS} selectedDayKey="2026-07-16" />
-        <CalendarTypeTabs activeTab="All" compact={false} />
-      </>,
-      { columns: 120 },
-    );
-    expect(regionIds(ui, "calendar:")).toEqual([]);
-  });
-});
-
-function scheduleOption(label: string): BrowseShellOption<string> {
-  return { value: label, label };
-}
-
-describe("useCalendarCursor", () => {
-  const byDay = new Map([
-    ["2026-07-16", [scheduleOption("Frieren"), scheduleOption("Dandadan")]],
-    ["2026-07-17", [scheduleOption("Blue Lock")]],
-  ]);
-
-  function Schedule({ log }: { readonly log: string[] }) {
-    const [dayKey, setDayKey] = React.useState<string | null>("2026-07-16");
-    const [selectedIndex, setSelectedIndex] = React.useState(0);
-    const cursorRef = React.useRef<CalendarKeyboardCursor<string>>({
-      dayKey: "2026-07-16",
-      optionIndex: 0,
-      option: null,
-    });
-    const cursor: CalendarCursor = useCalendarCursor({
-      cursorRef,
-      dayFilter: dayKey,
-      days: DAYS,
-      optionsForDay: (key) => byDay.get(key ?? "") ?? [],
-      setDayFilter: (key) => {
-        log.push(`day:${key}`);
-        setDayKey(key);
-      },
-      setTypeTab: (tab) => log.push(`type:${tab}`),
-      setSelectedIndex: (index) => {
-        log.push(`row:${index}`);
-        setSelectedIndex(index);
-      },
-      focusList: () => {},
-      submit: (option) => log.push(`submit:${option.value}`),
-    });
-    const rows = byDay.get(dayKey ?? "") ?? [];
-    return (
-      <>
-        {rows.map((option, optionIndex) => (
-          <CalendarScheduleRow
-            key={option.label}
-            option={option}
-            selected={optionIndex === selectedIndex}
-            rowWidth={80}
-            timeLabel="12:00"
-            optionIndex={optionIndex}
-            pointer={cursor}
-          />
-        ))}
-        <CalendarDayStrip days={DAYS} selectedDayKey={dayKey} onSelect={cursor.selectDay} />
-        <CalendarTypeTabs activeTab="All" compact={false} onSelect={cursor.selectType} />
-      </>
-    );
-  }
-
-  test("a tap selects a row, a second tap submits it, and the wheel stops at the end", () => {
-    const log: string[] = [];
-    const ui = renderWithPointer(<Schedule log={log} />, { columns: 120, rows: 30 });
-    ui.click("calendar:row:1");
-    ui.click("calendar:row:1");
-    expect(log).toEqual(["row:1", "submit:Dandadan"]);
-    log.length = 0;
-    ui.wheel("calendar:row:0", "down");
-    expect(log).toEqual(["row:1"]);
-  });
-
-  test("a date tap moves to that date's first row; a type tap resets the date", () => {
-    const log: string[] = [];
-    const ui = renderWithPointer(<Schedule log={log} />, { columns: 120, rows: 30 });
-    ui.click("calendar:day:2026-07-17");
-    expect(log).toEqual(["day:2026-07-17", "row:0"]);
-    // Only Blue Lock airs on the 17th; a tap on it then a confirming tap submits it.
-    ui.click("calendar:row:0");
-    ui.click("calendar:row:0");
-    expect(log.at(-1)).toBe("submit:Blue Lock");
-    log.length = 0;
-    ui.click("calendar:type:tab:1");
-    expect(log).toEqual(["type:Anime", "day:null", "row:0"]);
   });
 });
