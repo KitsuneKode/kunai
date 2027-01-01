@@ -2,7 +2,16 @@
 // Android web views too old for streams cut into MP4 pieces, and an iPhone with
 // Kunai in the page.
 
-/** @import { PhoneInside, PhonePlay, PhoneTracks } from "../phone-types" */
+/** @import { PhoneInside, PhonePlay, PhoneSubtitle, PhoneTracks } from "../phone-types" */
+
+import { h } from "./parts.js";
+
+/** @param {PhoneSubtitle} subtitle */
+export function subtitleTrack({ src, label, language }) {
+  const track = h("track", { kind: "subtitles", label, srclang: language });
+  queueMicrotask(() => void loadTrack(track, src).catch(() => {}));
+  return track;
+}
 
 /** @type {WeakMap<HTMLVideoElement, PhoneTracks>} */
 const audio = new WeakMap();
@@ -28,6 +37,18 @@ export function soundtrack(video) {
       return target.enabled;
     },
   };
+}
+
+/** Choose once at startup. A manual change after this belongs to the viewer.
+ * @param {HTMLVideoElement} video
+ * @param {PhonePlay["audio"]} preference
+ */
+export function preferSoundtrack(video, preference) {
+  if (!preference) return;
+  const menu = soundtrack(video);
+  const match = preference === "dub" ? /^(en|eng)(-|$)/i : /^(ja|jpn)(-|$)/i;
+  const index = menu.tracks.findIndex((track) => match.test(track.language));
+  if (index >= 0 && index !== menu.selected) void menu.choose(index);
 }
 
 /** Kept small on purpose: a phone has little memory, and the stream comes from this home. */
@@ -106,7 +127,7 @@ const chosen = ({ track }, all) =>
  * @param {HTMLTrackElement} track
  * @param {string} address
  */
-export async function loadTrack(track, address) {
+async function loadTrack(track, address) {
   if (!inside) {
     track.src = address;
     return;
@@ -128,14 +149,28 @@ export async function loadTrack(track, address) {
  * @param {AbortSignal} signal Cancels setup before a release callback is available.
  * @returns {Promise<() => void>} Lets go of the video and its memory.
  */
-export async function playInPieces(video, { media: address, kind }, start, onTrouble, signal) {
+export async function playInPieces(
+  video,
+  { media: address, kind, audio: preference },
+  start,
+  onTrouble,
+  signal,
+) {
   if (inside && kind === "file") {
     /** @type {PhoneTracks | undefined} */
     let current;
-    const release = await inside.playFile(video, address, start, onTrouble, signal, (menu) => {
-      current = menu;
-      audio.set(video, menu);
-    });
+    const release = await inside.playFile(
+      video,
+      address,
+      start,
+      onTrouble,
+      signal,
+      (menu) => {
+        current = menu;
+        audio.set(video, menu);
+      },
+      preference,
+    );
     return () => {
       if (audio.get(video) === current) audio.delete(video);
       release();

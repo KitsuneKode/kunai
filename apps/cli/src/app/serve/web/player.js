@@ -12,7 +12,7 @@ import { code, h, icon, message, need, nowPlaying, picture } from "./parts.js";
 import { playbackChoices } from "./settings.js";
 import { askedList, playbackPanel } from "./states.js";
 import { steady } from "./steady.js";
-import { canHelp, loadTrack, playInPieces, wantsPieces } from "./stream.js";
+import { canHelp, playInPieces, preferSoundtrack, subtitleTrack, wantsPieces } from "./stream.js";
 import { app, art, ask, begin, cards, inside, listed, releaseSession, took } from "./talk.js";
 
 const REPORT_EVERY_MS = 10_000;
@@ -348,13 +348,7 @@ async function playOutside() {
 function open(play) {
   letGo();
   void findSkips(play);
-  video.replaceChildren(
-    ...play.subtitles.map(({ src, label, language }) => {
-      const track = h("track", { kind: "subtitles", label, srclang: language });
-      queueMicrotask(() => void loadTrack(track, src).catch(() => {}));
-      return track;
-    }),
-  );
+  video.replaceChildren(...play.subtitles.map(subtitleTrack));
   const pieces = wantsPieces(play, video);
   video.addEventListener(
     "loadedmetadata",
@@ -362,6 +356,8 @@ function open(play) {
       // The video before this one may have been closed while it was still loading.
       if (now?.play !== play) return;
       if (play.start > 0) video.currentTime = play.start;
+      // A remuxed file already picked its track before attaching.
+      if (!pieces || play.kind === "hls") preferSoundtrack(video, play.audio);
       const first = video.textTracks[0];
       if (first && play.showSubtitles) first.mode = "showing";
       drawPlaying();

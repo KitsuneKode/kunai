@@ -6,7 +6,7 @@
  * pieces. Nothing is decoded or changed on the way: the same pictures and
  * sound get a new wrapping.
  */
-import type { PhoneTracks } from "@/app/serve/phone-types";
+import type { PhoneAudio, PhoneTracks } from "@/app/serve/phone-types";
 import {
   CustomSource,
   EncodedAudioPacketSource,
@@ -217,6 +217,7 @@ export async function playFile(
   onTrouble: () => void,
   signal: AbortSignal,
   register: (menu: PhoneTracks) => void,
+  preference?: PhoneAudio,
 ): Promise<() => void> {
   signal.throwIfAborted();
   const Source = Media();
@@ -268,7 +269,9 @@ export async function playFile(
       if (from > 0) video.currentTime = from;
       current = index;
     };
-    await attach(0, start);
+    const language = preference === "dub" ? /^(en|eng)(-|$)/i : /^(ja|jpn)(-|$)/i;
+    const preferred = preference ? choices.findIndex((track) => language.test(track.language)) : 0;
+    await attach(Math.max(0, preferred), start);
     register({
       tracks: choices,
       get selected() {

@@ -1,7 +1,6 @@
 import { episodeIdentityForHistory } from "@/app/playback/playback-history-identity";
 import {
   playbackAudioPreference,
-  playbackQualityPreference,
   playbackSubtitlePreference,
   type PlaybackProfileContextInput,
 } from "@/app/playback/playback-profile-context";
@@ -38,7 +37,6 @@ import {
   resolveWyzieApiKey,
   selectAutomaticSubtitle,
 } from "@/subtitle";
-import { isStremioAddonProviderId } from "@kunai/providers";
 import type { HistoryProgress } from "@kunai/storage";
 
 import { firstToPlay, type Look, type Pace } from "./first-to-play";
@@ -46,7 +44,15 @@ import { elsewhere, NO_GATEWAY } from "./phone-elsewhere";
 import { historyLookup, modeOf, type KnownTitle } from "./phone-library";
 import { type BrowserMedia, browserMedia, opensAlone } from "./phone-opens";
 import { type Place, quickestPlace } from "./phone-quickest";
-import { bestFirst, browserSources, spoken, whyNothing } from "./phone-sources";
+import {
+  raceOrder,
+  browserSources,
+  isAnimeBackup,
+  linkedSeason,
+  resolvePhoneSource,
+  spoken,
+  sourcesOf,
+} from "./phone-sources";
 import { phoneSubtitles, toWebVtt } from "./phone-subtitles";
 import type {
   PhoneAsked,
@@ -136,6 +142,7 @@ export type PhoneContainer = Pick<Container, "historyRepository" | "playbackEven
         Partial<Pick<PlaybackResolveOutput, "attempts">>
     >;
   };
+  readonly catalogIdentityService?: Pick<Container["catalogIdentityService"], "cachedAnime">;
   /** What was found out about each source before, here. */
   readonly providerHealth?: Pick<Container["providerHealth"], "get" | "set">;
   readonly providerRegistry: Pick<Container["providerRegistry"], "getCompatible" | "getMetadata">;
@@ -236,7 +243,11 @@ export class PhonePlayback {
       asked: new Set(retry ? before.askedSources : []),
       failed: new Set(retry ? [...before.failedSources, before.providerId] : []),
     };
-    if (!request.source && request.avoid && this.sourcesOf(request).includes(request.avoid)) {
+    if (
+      !request.source &&
+      request.avoid &&
+      sourcesOf(this.container, request).includes(request.avoid)
+    ) {
       trail.asked.add(request.avoid);
       trail.failed.add(request.avoid);
     }
@@ -280,11 +291,14 @@ export class PhonePlayback {
       source:
         this.container.providerRegistry.getMetadata(found.providerId)?.name ?? found.providerId,
       sourceId: found.providerId,
-      sources: this.sourcesOf(request).map((id) => ({
+      sources: sourcesOf(this.container, request).map((id) => ({
         id,
         name: this.container.providerRegistry.getMetadata(id)?.name ?? id,
       })),
-      audio: request.known.lane === "anime" ? spoken(stream) : undefined,
+      audio:
+        request.known.lane === "anime"
+          ? spoken(stream, request.audio ?? this.container.config.animeLanguageProfile.audio)
+          : undefined,
       showSubtitles: Boolean(stream.subtitle),
       autoNext: this.container.config.autoNext,
       subtitles: phoneSubtitles(stream).map(({ label, language }, index): PhoneSubtitle => ({
@@ -352,20 +366,15 @@ export class PhonePlayback {
     );
   }
 
-  /** Every source that may have a title. */
-  private sourcesOf({ title, known }: PhoneRequest): readonly string[] {
-    return this.container.providerRegistry
-      .getCompatible(title, modeOf(known.lane))
-      .map(({ metadata }) => metadata.id)
-      .filter((id) => !isStremioAddonProviderId(id));
-  }
-
   /** Asks a source and then the next, the way Kunai does for mpv. */
   private async oneByOne(
     request: PhoneRequest,
     { blocked, asked, failed }: Trail,
   ): Promise<Found | null> {
-    const sources = browserSources(this.sourcesOf(request), request, asked, failed);
+    const compatible = sourcesOf(this.container, request);
+    const sources = browserSources(compatible, request, asked, failed);
+    if (!request.source && !asked.size && this.container.config.recoveryMode !== "manual")
+      sources.push(...compatible.filter((id) => isAnimeBackup(request, id)));
     const unplayable = new Set<string>();
     for (let tried = 0; tried < MAX_STREAMS; tried += 1) {
       request.signal.throwIfAborted();
@@ -377,15 +386,20 @@ export class PhonePlayback {
           : sources[0];
       if (!source) return null;
       this.tell(request.device, source, "asking");
-      const found = await this.resolve({ ...request, providerId: source }, [...blocked], {
-        alone: last && source === request.providerId,
-        failed,
-      });
+      const found = await resolvePhoneSource(
+        this.container,
+        { ...request, providerId: source },
+        [...blocked],
+        {
+          alone: isAnimeBackup(request, source) || (last && source === request.providerId),
+          failed,
+        },
+      );
       // Asked for one source, the finder may fall back to another.
       const askedBefore = !last && sources.length > 1 && asked.has(found.providerId);
       asked.add(source).add(found.providerId);
       if (!found.stream || askedBefore || blocked.includes(found.stream.url)) {
-        const why = found.stream ? "nothing" : whyNothing(found.attempts);
+        const why = found.stream ? "nothing" : found.miss;
         this.tell(request.device, source, unplayable.has(source) ? "unplayable" : why);
         sources.shift();
         continue;
@@ -401,17 +415,6 @@ export class PhonePlayback {
     return null;
   }
 
-  private raceOrder(request: PhoneRequest, first: readonly string[]): readonly string[] {
-    const { providerId, source } = request;
-    const compatible = new Set(this.sourcesOf(request));
-    const ids = [...new Set(source ? [source] : [...first, providerId, ...compatible])];
-    return bestFirst(
-      ids.filter((id) => compatible.has(id)),
-      first,
-      this.container.providerHealth,
-    );
-  }
-
   /**
    * Finds a stream before Play is tapped, so the tap has less to wait for. One source at a
    * time, and two at the most: most titles that are opened are only looked at.
@@ -419,11 +422,11 @@ export class PhonePlayback {
   async ready(request: PhoneRequest): Promise<void> {
     const { direct } = this.options;
     const sources = direct
-      ? this.raceOrder(request, direct.first).slice(0, READY_SOURCES)
+      ? raceOrder(this.container, request, direct.first).slice(0, READY_SOURCES)
       : [request.providerId];
     for (const providerId of sources) {
       if (request.signal.aborted) return;
-      const { stream } = await this.resolve({ ...request, providerId }, [], {
+      const { stream } = await resolvePhoneSource(this.container, { ...request, providerId }, [], {
         alone: direct !== undefined,
         early: true,
       });
@@ -439,7 +442,7 @@ export class PhonePlayback {
   ): Promise<Found | null> {
     const { device } = request;
     const { providerHealth } = this.container;
-    const order = this.raceOrder(request, first);
+    const order = raceOrder(this.container, request, first);
     // What was asked before may still have another version, after the ones that were not.
     const places = [
       ...order.filter((id) => !asked.has(id)),
@@ -462,14 +465,19 @@ export class PhonePlayback {
       signal.addEventListener("abort", timedOut, { once: true });
       let had: PhoneAsked["state"] = "nothing";
       try {
-        const answer = await this.resolve({ ...request, providerId: id, signal }, blocked, {
-          alone: true,
-          failed,
-        });
+        const answer = await resolvePhoneSource(
+          this.container,
+          { ...request, providerId: id, signal },
+          blocked,
+          {
+            alone: true,
+            failed,
+          },
+        );
         if (signal.aborted) return null;
         asked.add(id);
         const { stream: bare } = answer;
-        if (!bare) had = whyNothing(answer.attempts);
+        if (!bare) had = answer.miss;
         if (!bare || blocked.includes(bare.url)) return null;
         const limit = AbortSignal.any([
           signal,
@@ -599,39 +607,6 @@ export class PhonePlayback {
     for (const device of this.devices.keys()) this.stop(device);
   }
 
-  private resolve(
-    { title, episode, known, providerId, source, audio, signal }: PhoneRequest,
-    blocked: readonly string[],
-    { alone = false, early = false, failed = new Set<string>() } = {},
-  ) {
-    const { config } = this.container;
-    const mode = modeOf(known.lane);
-    const profile = { mode, title, config } as const;
-    return this.container.playbackResolveWork.resolve(
-      {
-        title,
-        episode,
-        mode,
-        providerId,
-        audioPreference: audio ?? playbackAudioPreference(profile),
-        subtitlePreference: playbackSubtitlePreference(profile),
-        qualityPreference: playbackQualityPreference(profile),
-        startupPriority: config.startupPriority,
-        favoriteSourceNames: config.favoriteSources,
-        // In a race the others are already being asked, and a picked source stands alone.
-        recoveryMode: alone || source ? "manual" : config.recoveryMode,
-        preferFreshStream: blocked.length > 0,
-        blockedStreamUrls: blocked,
-        failedStartupProviders: source ? undefined : [...failed],
-        excludeStremioAddons: true,
-        signal,
-      },
-      early
-        ? { intentKind: "prefetch", budgetLane: "background" }
-        : { intentKind: "playback", budgetLane: "user-blocking" },
-    );
-  }
-
   /**
    * The subtitles the settings ask for, searched with the person's own Wyzie
    * key when the source has none. A page cannot add them once it is playing, so
@@ -654,7 +629,9 @@ export class PhonePlayback {
     const found = await (this.options.searchSubtitles ?? resolveSubtitlesByTmdbId)({
       tmdbId,
       type: title.type,
-      season: series ? episode.season : undefined,
+      season: series
+        ? (linkedSeason(request, this.container.catalogIdentityService) ?? episode.season)
+        : undefined,
       episode: series ? episode.episode : undefined,
       preferredLang: language,
       apiKey,

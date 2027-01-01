@@ -61,6 +61,11 @@ const SOURCE_NS_TO_ARM: Readonly<Record<CrosswalkSourceNs, ArmSource>> = {
 export class CatalogIdentityService {
   constructor(private readonly deps: CatalogIdentityServiceDeps) {}
 
+  /** Read the same stored mapping used by playback, without starting another lookup. */
+  cachedAnime(anilistId: string): CatalogIdGraph | undefined {
+    return this.deps.cache?.get("anilist", anilistId);
+  }
+
   async enrich(
     input: CatalogIdentityEnrichInput,
     options: CatalogIdentityEnrichOptions = {},
