@@ -82,6 +82,8 @@ export interface TmuxSession {
   see(): Promise<string>;
   /** Current visible pane with color escapes preserved. */
   seeRaw(): Promise<string>;
+  /** Resize the window the way a user drags it; the app gets a real SIGWINCH. */
+  resize(columns: number, rows: number): Promise<void>;
   waitFor(pred: (frame: string) => boolean, label?: string, timeoutMs?: number): Promise<void>;
   waitSettled(): Promise<void>;
   /** True once the launched process exited (remain-on-exit keeps the pane). */
@@ -420,6 +422,9 @@ export function attachTmuxSession(input: {
     seeRaw: async () => {
       const out = await tmux(["capture-pane", "-p", "-e", "-t", name]);
       return out.replace(/\s+$/, "");
+    },
+    resize: async (columns, rows) => {
+      await tmux(["resize-window", "-t", name, "-x", String(columns), "-y", String(rows)]);
     },
     async waitFor(pred, label, timeoutMs) {
       const deadline = Date.now() + (timeoutMs ?? SETTLE_TIMEOUT_MS);
