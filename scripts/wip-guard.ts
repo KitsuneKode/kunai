@@ -203,7 +203,7 @@ export function backupLocalWork(git: GitRunner, dir: string, now: Date): BackupR
 }
 
 /** Nightly backups would grow without bound; keep the newest runs only. */
-export const BACKUPS_KEPT = 14;
+export const BACKUPS_KEPT = 3;
 
 export function pruneOldBackups(dir: string, keep: number): string[] {
   const stamps = [
